@@ -325,7 +325,11 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   if (!ownOnly && (!ownBrain.skipClaude() || geminiOn)) {             // (Claude resting: Gemini answers through the same call)
     const model = pickModel(q, hasImage);
     try {
-      const out = await learn.callClaude({ system: petPrompt(lang, ctx), messages, maxTokens: 6000, model });
+      // today's facts (date and panchangam, live weather, prices/scores/results, govt schemes): Gemini has no web search, so it needs these
+      let today = "";
+      if (!hasImage && ownBrain.todayFacts.ASKS(q)) today = await Promise.race([ownBrain.todayFacts.forQuestion(q, lang === "te").catch(() => ""), new Promise(r => setTimeout(() => r(""), 4500))]);
+      const system = today ? petPrompt(lang, ctx) + "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : petPrompt(lang, ctx);
+      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model });
       ownBrain.claudeWorked();
       const p = parsePet(out.text);
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer

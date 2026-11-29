@@ -502,9 +502,9 @@
      },
      {
       "n": 2,
-      "work": "Today's facts: more free sources (news RSS, weather, govt sites) in the pet's memory",
+      "work": "Today's facts: more free sources (news RSS, weather, govt sites) in the pet's memory ✅ done 29 Nov (date + panchangam, live weather for any town or your town, gold/petrol/scores/results/exams from news, govt schemes from PIB + news), for every brain incl. Gemini",
       "who": "Claude",
-      "target": "6 Dec"
+      "target": "✅ 29 Nov"
      },
      {
       "n": 3,
@@ -620,7 +620,7 @@
    [
     "Web search for today's facts",
     "✅",
-    "🟡 Only with Claude credit",
+    "✅ Free sources now (weather, panchangam, news, PIB); full web search only with Claude credit",
     "Me"
    ],
    [
@@ -656,7 +656,7 @@
   ],
   "cant": [
    "1. Think as deeply as Claude → PC link (gemma3:4b) + monthly own-brain training; Claude credit when budget allows · 🎯 3 Dec",
-   "2. Today's facts → more free sources (news RSS, weather, govt sites) into the pet's memory · 🎯 6 Dec",
+   "2. Today's facts → more free sources (news RSS, weather, govt sites) into the pet's memory · ✅ done 29 Nov",
    "3. Recognise your voice → owner voice print on the phone (5 sentences once) · 🎯 2 Dec",
    "4. Noisy places → owner voice + hold-to-talk + 'Only me' switch + Ear v2 noise training · 🎯 4 Dec",
    "5. Better videos → new Studio templates now; GPU PC later · 🎯 10 Dec",

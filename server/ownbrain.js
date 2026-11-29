@@ -118,6 +118,8 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
     return `Weather in ${p.name}${p.admin1 ? ", " + p.admin1 : ""} (Open-Meteo, now): ${Math.round(c.temperature_2m)}°C, ${WMO[c.weather_code] || ""}. Today: ${day(0)}. Tomorrow: ${day(1)}.`;
   }
 
+  const todayFacts = require("./todayfacts.js")({});
+
   async function wiki(q, te) {
     const term = q.replace(/\b(who|what|is|are|was|were|tell me|about|explain|the|a|an|meaning of|define|history of)\b/gi, " ")
       .replace(/ఎవరు|ఏమిటి|ఏంటి|అంటే|గురించి|చెప్పు|చెప్పండి|వివరించు|ఎవరో|ఏమిటో/g, " ").replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
@@ -190,8 +192,9 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
     if (extraFacts) { try { const x = extraFacts(q, te); if (x) out.push(x); } catch (e) { } }
     const jobs = [];
     if (/news|headline|వార్త|న్యూస్|samachar|varthalu/i.test(q)) jobs.push(news(q, te));
-    if (/weather|rain|temperature|forecast|వాతావరణం|వర్షం|ఎండ|వేడి|చలి|ఉష్ణోగ్రత/i.test(q)) jobs.push(weather(q));
-    if (/\b(who|what|which|where|when|why|how|tell me about|explain|meaning|define|history)\b|ఎవరు|ఏమిటి|ఏంటి|అంటే|గురించి|ఎక్కడ|ఎప్పుడు|ఎందుకు|ఎలా/i.test(q) && !/news|weather|వార్త|వాతావరణం/i.test(q)) jobs.push(wiki(q, te));
+    // today's facts (date and panchangam, live weather with the owner's town when none is named, prices/scores/results/exams, govt schemes)
+    if (todayFacts.ASKS(q)) jobs.push(todayFacts.forQuestion(q, te));
+    if (/\b(who|what|which|where|when|why|how|tell me about|explain|meaning|define|history)\b|ఎవరు|ఏమిటి|ఏంటి|అంటే|గురించి|ఎక్కడ|ఎప్పుడు|ఎందుకు|ఎలా/i.test(q) && !/news|weather|వార్త|వాతావరణం/i.test(q) && !todayFacts.ASKS(q)) jobs.push(wiki(q, te));
     const got = await Promise.all(jobs.map(j => j.catch(() => "")));
     for (const g of got) if (g) out.push(g);
     // a small server reads slowly: keep all facts together short
@@ -350,5 +353,5 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
   function quick() { ready().catch(() => {}); return { installed: !!model(), model: model() || "none", ready: seen.ok || home.ok, vision: seen.ok && seen.vision, answered: stats.answered, home: home.ok }; }
 
   const homeWhy = () => !HOME ? "HOME_BRAIN_URL not set" : (off() ? "own brain is off" : (home.why || ""));
-  return { setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
+  return { todayFacts, setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
 };
