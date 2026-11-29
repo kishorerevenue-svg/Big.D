@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-29 19:20",
+ "updated": "2026-11-29 20:00",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -486,6 +486,180 @@
     "what": "Habit's own trained brain (50% exam) shrunk for the home PC",
     "status": "Claude prepares the Kaggle script"
    }
+  ]
+ },
+ "plan": {
+  "goal": "🎯 Goal: Habit strong enough for the Play Store launch — target mid-January 2027",
+  "weeks": [
+   {
+    "title": "Week 1 · 30 Nov – 6 Dec",
+    "items": [
+     {
+      "n": 1,
+      "work": "Owner voice: say a few sentences once, the pet knows you",
+      "who": "Claude builds, you test",
+      "target": "2 Dec"
+     },
+     {
+      "n": 2,
+      "work": "Ear v2 results on Kaggle (wake word 'Habit')",
+      "who": "You send logs, Claude fixes",
+      "target": "1 Dec"
+     },
+     {
+      "n": 3,
+      "work": "Finish the PC link (free gemma3:4b brain, office labels)",
+      "who": "You (SSH key), Claude connects",
+      "target": "3 Dec"
+     },
+     {
+      "n": 4,
+      "work": "👎 corrections list + weekly exam scores",
+      "who": "Claude",
+      "target": "5 Dec"
+     }
+    ]
+   },
+   {
+    "title": "Week 2 · 7 – 13 Dec",
+    "items": [
+     {
+      "n": 5,
+      "work": "More channels (fun first: Sports, Recipes…) + better Studio videos",
+      "who": "Claude",
+      "target": "10 Dec"
+     },
+     {
+      "n": 6,
+      "work": "Calls ring when the app is closed: Firebase push",
+      "who": "You make the project, Claude connects",
+      "target": "12 Dec"
+     }
+    ]
+   },
+   {
+    "title": "Week 3–4 · 14 – 31 Dec",
+    "items": [
+     {
+      "n": 7,
+      "work": "Own brain (habit-gemma) monthly retrain on Kaggle",
+      "who": "Claude prepares, you run",
+      "target": "20 Dec"
+     },
+     {
+      "n": 8,
+      "work": "Play Console account ($25) + store listing + 12 testers",
+      "who": "You and Claude",
+      "target": "20 Dec"
+     },
+     {
+      "n": 9,
+      "work": "Closed test 14 days, then apply for production",
+      "who": "You and testers",
+      "target": "~10 Jan 2027"
+     }
+    ]
+   }
+  ],
+  "compare": [
+   [
+    "Understanding and thinking deeply",
+    "✅ Very strong",
+    "🟡 Good with Claude; weaker with Gemini Flash-Lite or own brains",
+    "Me"
+   ],
+   [
+    "Writing long letters and reports",
+    "✅",
+    "✅ Office letters in your format",
+    "Equal when Claude is on"
+   ],
+   [
+    "Telugu talk by voice",
+    "❌ Text only",
+    "✅ Talks and listens",
+    "Habit"
+   ],
+   [
+    "Lives on the phone 24×7, floating pet",
+    "❌",
+    "✅",
+    "Habit"
+   ],
+   [
+    "Phone actions: calls, WhatsApp, alarms, reminders",
+    "❌",
+    "✅",
+    "Habit"
+   ],
+   [
+    "Called by name (హ్యాబిట్)",
+    "❌",
+    "🟡 Ear v2 still training",
+    "Habit (soon)"
+   ],
+   [
+    "Chats and calls between people",
+    "❌",
+    "✅ Habit Chat",
+    "Habit"
+   ],
+   [
+    "Office files (5,638), Sy.No. history search",
+    "❌",
+    "✅",
+    "Habit"
+   ],
+   [
+    "Fake-message checks, channels, Trending, Media",
+    "❌",
+    "✅",
+    "Habit"
+   ],
+   [
+    "Web search for today's facts",
+    "✅",
+    "🟡 Only with Claude credit",
+    "Me"
+   ],
+   [
+    "Writing and fixing code",
+    "✅",
+    "❌",
+    "Me"
+   ],
+   [
+    "Learning by itself",
+    "❌",
+    "🟡 Keeps answers, channels, corrections",
+    "Habit (growing)"
+   ],
+   [
+    "Works offline",
+    "❌",
+    "🟡 Small phone brain",
+    "Habit"
+   ],
+   [
+    "Knowing your own voice",
+    "❌",
+    "❌ Only loudness for now",
+    "Neither yet"
+   ],
+   [
+    "Good-quality videos",
+    "❌",
+    "🟡 Simple Studio videos",
+    "Habit (basic)"
+   ]
+  ],
+  "cant": [
+   "Think as deeply as Claude while the credit is finished",
+   "Look up today's facts on the web (free Gemini has no search)",
+   "Recognise your voice (only loudness now)",
+   "Hear reliably in noisy places",
+   "Make high-quality videos",
+   "Ring calls when the app is fully closed (needs Firebase)"
   ]
  }
 }

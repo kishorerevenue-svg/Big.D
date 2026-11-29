@@ -33,6 +33,7 @@
   #login { max-width:420px; margin:30px auto; }
   #login input { width:100%; padding:12px; border:1px solid var(--line); border-radius:10px; font-size:16px; margin:8px 0; }
   #login button { width:100%; padding:12px; border:0; border-radius:10px; background:var(--navy); color:#fff; font-size:16px; }
+  table.cmp { width:100%; border-collapse:collapse; font-size:13.5px; } .cmp th, .cmp td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--line); vertical-align:top; } .cmp th { background:#f3f5fa; }
   .bar { height:10px; background:#e7ebf3; border-radius:6px; overflow:hidden; margin:6px 0 2px; }
   .bar i { display:block; height:100%; background:var(--green); }
 </style>
@@ -57,6 +58,7 @@
       <div class="muted" id="progText"></div>
     </div>
     <div class="tabs">
+      <button type="button" data-t="plan">🎯 Plan & targets · ప్లాన్</button>
       <button type="button" data-t="you" class="on">🙋 Your work · మీ పనులు</button>
       <button type="button" data-t="claude">🤖 Claude's work</button>
       <button type="button" data-t="learn">🧠 Habit's skills · నేర్చుకున్నవి</button>
@@ -112,6 +114,28 @@ function show() {
       c.appendChild(body); list.appendChild(c);
     }
     if (!items.length) list.appendChild(el("div", "card muted", "Nothing here right now 🎉"));
+  } else if (tab === "plan") {
+    const P = data.plan || {};
+    if (P.goal) list.appendChild(el("div", "card title", P.goal));
+    for (const w of P.weeks || []) {
+      list.appendChild(el("h2", "", w.title));
+      for (const x of w.items || []) {
+        const c = el("div", "card"); const h = el("div", "title", x.n + ". " + x.work);
+        h.appendChild(el("span", "chip soon", "🎯 " + x.target)); c.appendChild(h);
+        c.appendChild(el("div", "why", "👥 " + x.who)); list.appendChild(c);
+      }
+    }
+    if ((P.compare || []).length) {
+      list.appendChild(el("h2", "", "⚖️ Claude vs Habit · ఎవరు ఏం చేయగలరు"));
+      const c = el("div", "card"); const t = el("table", "cmp");
+      const head = el("tr"); ["Ability", "Claude", "Habit app", "Stronger"].forEach(x => head.appendChild(el("th", "", x))); t.appendChild(head);
+      for (const r of P.compare) { const tr = el("tr"); r.forEach(x => tr.appendChild(el("td", "", x))); t.appendChild(tr); }
+      c.appendChild(t); list.appendChild(c);
+    }
+    if ((P.cant || []).length) {
+      list.appendChild(el("h2", "", "🚧 Habit can't do well yet"));
+      const c = el("div", "card"); const ul = el("ul"); P.cant.forEach(x => ul.appendChild(el("li", "", x))); c.appendChild(ul); list.appendChild(c);
+    }
   } else if (tab === "learn") {
     const L = data.learning || { learned: [], next: [] };
     list.appendChild(el("h2", "", "✅ Already learned · నేర్చుకున్నవి"));
