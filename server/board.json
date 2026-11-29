@@ -1,7 +1,31 @@
 {
- "updated": "2026-11-27 20:30",
+ "updated": "2026-11-29 11:40",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
+  {
+   "id": "t-credit",
+   "who": "you",
+   "prio": "now",
+   "title": "Claude API credit is finished",
+   "why": "Since then: no channel posts, no Trending, Studio videos fail, the pet uses the small brain.",
+   "steps": [
+    "Either add credit: console.anthropic.com › Plans & Billing",
+    "Or a free backup: a Gemini key from aistudio.google.com (check its free limits)",
+    "Or finish the PC link: the home PC brain writes for free"
+   ]
+  },
+  {
+   "id": "t-pclink",
+   "who": "you",
+   "prio": "soon",
+   "title": "Finish the PC link (SSH key)",
+   "why": "5,631 office files wait for their 'what it is about' label; the PC brain also writes when Claude rests.",
+   "steps": [
+    "PC cmd: type %USERPROFILE%\\.ssh\\id_ed25519.pub | clip",
+    "Server: mkdir -p ~/.ssh && echo \"<paste>\" >> ~/.ssh/authorized_keys",
+    "PC: ssh root@bigdai.tech echo OK"
+   ]
+  },
   {
    "id": "c-anu",
    "who": "claude",
@@ -203,6 +227,14 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-11-29",
+   "items": [
+    "📡 Claude now reads the server's hourly report (private habit-reports) and the server auto-updates every 30 min",
+    "📊 Office files checked: 5,638 kept (31% Telugu, 67% English, only 55 old-font)",
+    "📷 Photo uploads say 'try later' (no error) while Claude rests"
+   ]
+  },
   {
    "date": "2026-11-27",
    "items": [
