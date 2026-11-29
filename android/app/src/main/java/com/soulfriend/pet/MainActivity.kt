@@ -757,9 +757,12 @@ class MainActivity : Activity() {
         b.optJSONObject("gemini")?.let { g ->
             row(if (g.optBoolean("on")) "🟢" else "⚪", "Gemini · " + g.optString("model").ifBlank { t("no key", "కీ లేదు") },
                 if (g.optBoolean("on")) (if (on) t("ON (backup)", "ఆన్ (బ్యాకప్)") else t("ON (answering now)", "ఆన్ (ఇప్పుడు ఇదే జవాబిస్తోంది)")) else t("off", "ఆఫ్"),
-                speed(g.optJSONObject("speed")) + " · " + t("used ", "వాడింది ") + g.optInt("used") + "×")
+                speed(g.optJSONObject("speed")) + " · " + t("used ", "వాడింది ") + g.optInt("used") + "×" +
+                (g.optJSONObject("deep")?.let { d -> "\n🧠 " + t("Deep thinking", "లోతుగా ఆలోచన") + " (" + d.optString("model") + "): " + d.optInt("used") + " / " + d.optInt("limit") + (if (d.optLong("restingUntil") > 0) " · " + t("resting", "విశ్రాంతి") else "") } ?: "") +
+                (g.optJSONObject("search")?.let { w -> "\n🔎 " + t("Web search", "వెబ్ సెర్చ్") + ": " + w.optInt("used") + " / " + w.optInt("limit") + (if (w.optLong("restingUntil") > 0) " · " + t("resting", "విశ్రాంతి") else "") } ?: ""))
         }
-        b.optJSONObject("home")?.let { h -> row(if (h.optBoolean("on")) "🟢" else "⚪", t("Home PC", "ఇంటి PC") + " · " + h.optString("model"), if (h.optBoolean("on")) t("ON", "ఆన్") else t("off", "ఆఫ్"), speed(h.optJSONObject("speed"))) }
+        b.optJSONObject("home")?.let { h -> row(if (h.optBoolean("on")) "🟢" else "⚪", t("Home PC", "ఇంటి PC") + " · " + h.optString("model"), if (h.optBoolean("on")) t("ON", "ఆన్") else t("off", "ఆఫ్"),
+            speed(h.optJSONObject("speed")) + (h.optString("why").takeIf { it.isNotBlank() && !h.optBoolean("on") }?.let { "\n" + it } ?: "")) }
         b.optJSONObject("server")?.let { v -> row(if (v.optBoolean("on")) "🟢" else "⚪", t("Server brain", "సర్వర్ మెదడు") + " · " + v.optString("model"), if (v.optBoolean("on")) t("ON", "ఆన్") else t("off", "ఆఫ్"),
             speed(v.optJSONObject("speed")) + " · " + t("answered ", "జవాబులు ") + v.optInt("answered")) }
         val phone = TinyBrain.installed(this@MainActivity)
