@@ -10,6 +10,7 @@
 #   brains            which brains are on
 #   disk              disk, memory and load
 #   ollama-list       the models on the server's own brain
+#   home-link-fix     free port 11435 from an old dead PC link, and make the server drop dead links by itself
 #   home-link         is the home PC link (port 11435) open, and does the PC brain answer
 #   channels          write today's post in each Habit channel now (news, schemes, farmers, tips)
 # It sets itself up: the auto-update (quick-update.sh) adds the 5-minute line to cron when it is missing.
@@ -59,6 +60,7 @@ while read -r id job arg; do
       brains)        curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" ;;
       disk)          uptime; free -m; df -h / ;;
       ollama-list)   ollama list 2>&1 ;;
+      home-link-fix) printf 'ClientAliveInterval 30\nClientAliveCountMax 3\n' > /etc/ssh/sshd_config.d/60-habit-alive.conf; (systemctl reload ssh || systemctl reload sshd) 2>&1 | tail -1; echo "dead links are now dropped by the server within ~90 s"; pids="$(ss -tlnpH 'sport = :11435' 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u)"; if [ -n "$pids" ]; then for p in $pids; do echo "freeing 11435: stopping old link (pid $p)"; kill "$p"; done; else echo "11435 was already free"; fi; sleep 3; ss -tln | grep ":11435 " || echo "11435 is free now; the PC link will take it within 20 s" ;;
       home-link)     echo "== port"; ss -tln 2>&1 | grep -E ":1143[45] " || echo "11435 not open (PC link not connected)"; echo "== PC brain"; curl -sS -m 15 -w "\n(http %{http_code}, %{time_total}s)" http://127.0.0.1:11435/api/tags 2>&1 | head -c 700; echo; echo "== setting"; grep -c "^HOME_BRAIN_URL=" "$SERVER_DIR/.env" 2>/dev/null; echo "== sshd"; grep -iE "^(AllowTcpForwarding|GatewayPorts|PermitListen)" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/* 2>/dev/null; journalctl -u ssh --since "-40 min" --no-pager 2>/dev/null | grep -iE "forward|11435|Accepted publickey" | tail -6 | scrub ;;
       channels)      for c in news govt farm tips; do echo "== $c"; curl -s -m 120 -X POST -H "Content-Type: application/json" -H "X-Teach-Key: $TEACH" -d "{\"ch\":\"$c\"}" "$URL/api/teach/channels/write" | head -c 600; echo; sleep 8; done ;;
       *)             echo "Unknown job (not on the safe list): $job" ;;
