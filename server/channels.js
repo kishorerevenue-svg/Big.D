@@ -33,6 +33,15 @@ module.exports = function makeChannels({ DATA_DIR, learn, MODEL, social, trends,
       about: { en: "Health, money, phone safety and home tips", te: "ఆరోగ్యం, డబ్బు, ఫోన్ భద్రత, ఇంటి చిట్కాలు" },
       ask: "one useful everyday tip for a family (rotate between: health habits, saving money, phone and UPI safety, kitchen and home, children's study, elders' care). Simple and safe; for health, general advice only and 'see a doctor' when needed" },
     { id: "studio", emoji: "🎬", en: "Habit Videos", te: "Habit వీడియోలు", about: { en: "Our own short Telugu videos", te: "మా సొంత చిన్న తెలుగు వీడియోలు" } },
+    // channels filled from Habit Media's sections (posts written from real stories, with their sources)
+    { id: "cinema", emoji: "🎞", en: "Cinema", te: "సినిమా", media: "movies", about: { en: "New Telugu films, reviews round-up, trailers", te: "కొత్త తెలుగు సినిమాలు, రివ్యూలు, ట్రైలర్లు" } },
+    { id: "jobs", emoji: "💼", en: "Jobs & exams", te: "ఉద్యోగాలు & పరీక్షలు", media: "jobs", about: { en: "Real job notifications and last dates", te: "నిజమైన ఉద్యోగ ప్రకటనలు, చివరి తేదీలు" } },
+    { id: "bhakti", emoji: "🙏", en: "Bhakti", te: "భక్తి", media: "devotional", about: { en: "Festivals, temples and good thoughts", te: "పండుగలు, ఆలయాలు, మంచి మాటలు" } },
+    { id: "health", emoji: "🩺", en: "Health", te: "ఆరోగ్యం", media: "health", about: { en: "Simple, trusted health tips for families", te: "కుటుంబానికి సులువైన ఆరోగ్య చిట్కాలు" } },
+    { id: "facts", emoji: "🧠", en: "Did you know?", te: "మీకు తెలుసా?", media: "facts", about: { en: "True, interesting facts to share", te: "పంచుకోదగ్గ నిజమైన ఆసక్తికర విషయాలు" } },
+    { id: "fun", emoji: "😂", en: "Fun & riddles", te: "నవ్వులు & పొడుపు కథలు", media: "fun", about: { en: "Kind jokes and riddles for the family", te: "కుటుంబమంతా నవ్వుకునే జోకులు, పొడుపు కథలు" } },
+    { id: "kids", emoji: "🧸", en: "Kids corner", te: "పిల్లల మూల", media: "kids", about: { en: "Little stories and rhymes to read aloud", te: "చదివి వినిపించే చిన్న కథలు, పాటలు" } },
+    { id: "land", emoji: "🏠", en: "Land & homes", te: "భూమి & ఇళ్ళు", media: "realestate", about: { en: "Land, homes, RERA and plot-fraud warnings", te: "భూములు, ఇళ్ళు, RERA, ప్లాట్ మోసాల హెచ్చరికలు" } },
   ];
   const WRITERS = CHANNELS.filter(c => c.ask);
   const KEEP_POSTS = 60, KEEP_TWEETS = 400, POST_LEN = 280, POSTS_PER_DAY = 10, HIDE_AFTER = 3;
@@ -148,8 +157,18 @@ Reply with only JSON: [{"title":"<the search>","te":"<simple Telugu, 1-2 sentenc
         .map(i => ({ id: "m" + i.id, at: i.at, te: i.title, en: i.title, ai: true, video: i.video.url, poster: i.video.poster || "", mediaId: i.id }));
     } catch (e) { return []; }
   }
+  function mediaPosts(cat) {
+    try {
+      return media.allItems().filter(i => i.cat === cat).sort((a, b) => b.at - a.at).slice(0, 30).map(i => {
+        const text = [String(i.title || "").trim(), String(i.body || "").trim()].filter(Boolean).join("\n\n");
+        return { id: "m" + i.id, at: i.at, te: text, en: text, ai: i.by !== "team", img: i.img || "", source: i.source || "", url: i.url || "", mediaId: i.id };
+      });
+    } catch (e) { return []; }
+  }
   function postsOf(ch) {
     if (ch === "studio") return studioPosts();
+    const mc = CHANNELS.find(c => c.id === ch && c.media);
+    if (mc) return mediaPosts(mc.media);
     if (ch === "fake") return [];
     return (db.posts[ch] || []).slice().reverse();
   }
@@ -256,7 +275,7 @@ Reply with only JSON: [{"title":"<the search>","te":"<simple Telugu, 1-2 sentenc
   };
 
   function status() {
-    return { channels: list().map(c => ({ id: c.id, en: c.en, posts: c.id === "studio" ? studioPosts().length : (db.posts[c.id] || []).length, last: c.last && c.last.at })),
+    return { channels: list().map(c => ({ id: c.id, en: c.en, posts: c.id === "studio" ? studioPosts().length : CHANNELS.find(x => x.id === c.id && x.media) ? postsOf(c.id).length : (db.posts[c.id] || []).length, last: c.last && c.last.at })),
       topics: db.topics.length, posts: db.tweets.filter(t => !t.removed).length, hidden: db.tweets.filter(t => t.hidden && !t.removed).length };
   }
   /** The team's own post (Teach page). */
