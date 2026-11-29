@@ -349,5 +349,6 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
   /** For /health: what we know right now, without waiting (it checks again in the background). */
   function quick() { ready().catch(() => {}); return { installed: !!model(), model: model() || "none", ready: seen.ok || home.ok, vision: seen.ok && seen.vision, answered: stats.answered, home: home.ok }; }
 
-  return { setExtraFacts, ready, homeReady, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
+  const homeWhy = () => !HOME ? "HOME_BRAIN_URL not set" : (off() ? "own brain is off" : (home.why || ""));
+  return { setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
 };

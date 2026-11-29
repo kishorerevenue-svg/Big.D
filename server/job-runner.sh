@@ -10,6 +10,7 @@
 #   brains            which brains are on
 #   disk              disk, memory and load
 #   ollama-list       the models on the server's own brain
+#   home-link         is the home PC link (port 11435) open, and does the PC brain answer
 #   channels          write today's post in each Habit channel now (news, schemes, farmers, tips)
 # It sets itself up: the auto-update (quick-update.sh) adds the 5-minute line to cron when it is missing.
 export PATH=/usr/local/bin:/usr/bin:/bin:$PATH
@@ -58,6 +59,7 @@ while read -r id job arg; do
       brains)        curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" ;;
       disk)          uptime; free -m; df -h / ;;
       ollama-list)   ollama list 2>&1 ;;
+      home-link)     echo "== port"; ss -tln 2>&1 | grep -E ":1143[45] " || echo "11435 not open (PC link not connected)"; echo "== PC brain"; curl -s -m 15 http://127.0.0.1:11435/api/tags 2>&1 | head -c 600 || echo "no answer"; echo; echo "== setting"; grep -c "^HOME_BRAIN_URL=" "$SERVER_DIR/.env" 2>/dev/null; echo "== sshd"; grep -iE "^(AllowTcpForwarding|GatewayPorts|PermitListen)" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/* 2>/dev/null; journalctl -u ssh --since "-40 min" --no-pager 2>/dev/null | grep -iE "forward|11435|Accepted publickey" | tail -6 | scrub ;;
       channels)      for c in news govt farm tips; do echo "== $c"; curl -s -m 120 -X POST -H "Content-Type: application/json" -H "X-Teach-Key: $TEACH" -d "{\"ch\":\"$c\"}" "$URL/api/teach/channels/write" | head -c 600; echo; sleep 8; done ;;
       *)             echo "Unknown job (not on the safe list): $job" ;;
     esac

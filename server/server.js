@@ -559,7 +559,7 @@ async function brainsStatus() {
       today: daily.day === today() ? daily.total : 0, dayCap: DAILY_TOTAL, failed: ai.failed, lastProblem: ai.lastProblem, speed: sp("claude") },
     gemini: { on: ai.gemini !== "off" && !(ai.geminiToday && ai.geminiToday.restingUntil), model: ai.gemini, used: ai.geminiToday ? ai.geminiToday.used : ai.usedGemini,
       limit: ai.geminiToday && ai.geminiToday.limit, restingUntil: ai.geminiToday && ai.geminiToday.restingUntil, speed: sp("gemini") },
-    home: { on: !!home, model: ownBrain.homeModel(), speed: sp("home") },
+    home: { on: !!home, model: ownBrain.homeModel(), why: home ? "" : ownBrain.homeWhy(), speed: sp("home") },
     server: { on: !!here, model: ownBrain.model() || "none", answered: ownBrain.stats.answered, failed: ownBrain.stats.failed, speed: sp("server") },
     quick: { speed: sp("self"), learned: sp("learned") },
     box: { load: Math.round(os.loadavg()[0] * 100) / 100, cores: os.cpus().length, memFreeMb: Math.round(os.freemem() / 1048576), memMb: Math.round(os.totalmem() / 1048576) }
