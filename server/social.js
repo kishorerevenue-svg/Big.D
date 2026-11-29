@@ -209,7 +209,10 @@ Allow ordinary photos: people, family, festivals, food, places, nature, animals,
 Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one short, kind sentence>"}`;
   async function checkPhoto(type, b64) {
     if (!API_KEY) return { ok: false, reason: "Photos can't be checked right now. Please try later." };
-    const o = await claude(PHOTO_RULES, [{ type: "image", source: { type: "base64", media_type: type, data: b64 } }, { type: "text", text: "Check this photo." }]);
+    // photos are never shown unchecked: when the checker can't answer (Claude resting), a kind "try later", not an error
+    let o;
+    try { o = await claude(PHOTO_RULES, [{ type: "image", source: { type: "base64", media_type: type, data: b64 } }, { type: "text", text: "Check this photo." }]); }
+    catch (e) { return { ok: false, reason: "Photos can't be checked right now. Please try again later. · ఫోటోలు ఇప్పుడు చెక్ చేయలేకపోతున్నాం, కాసేపాగి ప్రయత్నించండి." }; }
     return { ok: o.ok === true, reason: str(o.reason, 200) || "This photo can't be shown." };
   }
 
