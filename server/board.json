@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-29 12:35",
+ "updated": "2026-11-29 12:55",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -259,14 +259,16 @@
    "who": "claude",
    "prio": "now",
    "title": "News, channels and Trending into the pet's own memory",
-   "why": "The small brain can then answer today's news without Claude or Gemini."
+   "why": "The small brain can then answer today's news without Claude or Gemini.",
+   "done": true
   },
   {
    "id": "c-learn2",
    "who": "claude",
    "prio": "now",
    "title": "Unanswered questions list + overnight answers",
-   "why": "What nobody could answer today, the app knows tomorrow."
+   "why": "What nobody could answer today, the app knows tomorrow.",
+   "done": true
   },
   {
    "id": "c-learn3",
@@ -289,7 +291,10 @@
    "items": [
     "📡 Claude now reads the server's hourly report (private habit-reports) and the server auto-updates every 30 min",
     "📊 Office files checked: 5,638 kept (31% Telugu, 67% English, only 55 old-font)",
-    "📷 Photo uploads say 'try later' (no error) while Claude rests"
+    "📷 Photo uploads say 'try later' (no error) while Claude rests",
+    "🧠 Own brain now reads Habit's channels + Trending (answers today's news by itself)",
+    "🌙 Questions Habit couldn't answer get prepared overnight (asked once is enough)",
+    "🔷 Gemini answers everything when Claude can't (not office files / scanned documents)"
    ]
   },
   {
