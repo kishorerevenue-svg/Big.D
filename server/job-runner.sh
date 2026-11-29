@@ -10,6 +10,7 @@
 #   brains            which brains are on
 #   disk              disk, memory and load
 #   ollama-list       the models on the server's own brain
+#   open-test         do the big open brains (Groq) answer: the model names Groq has, and one short question each
 #   home-link-fix     free port 11435 from an old dead PC link, and make the server drop dead links by itself
 #   home-link         is the home PC link (port 11435) open, and does the PC brain answer
 #   channels          write today's post in each Habit channel now (news, schemes, farmers, tips)
@@ -60,6 +61,14 @@ while read -r id job arg; do
       brains)        curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" ;;
       disk)          uptime; free -m; df -h / ;;
       ollama-list)   ollama list 2>&1 ;;
+      open-test)     GROQ_API_KEY="$(val GROQ_API_KEY)" GROQ_MODELS="$(val GROQ_MODELS)" node -e '
+const k=process.env.GROQ_API_KEY; if(!k){console.log("no GROQ_API_KEY");process.exit(0)}
+(async()=>{const r=await fetch("https://api.groq.com/openai/v1/models",{headers:{authorization:"Bearer "+k}}).then(r=>r.json()).catch(e=>({error:e.message}));
+console.log("== models Groq has (text):",(r.data||[]).map(m=>m.id).filter(i=>/gpt-oss|qwen|llama|kimi|deepseek|gemma/i.test(i)).join(", ")||JSON.stringify(r).slice(0,200));
+const ob=require(process.argv[1]+"/openbrains.js")({});
+for(const m of (process.env.GROQ_MODELS||"openai/gpt-oss-120b,qwen/qwen3.8-27b").split(",")){process.env.GROQ_MODELS=m;const t0=Date.now();
+ try{const o=await require(process.argv[1]+"/openbrains.js")({}).call({system:"Answer in one short sentence.",messages:[{role:"user",content:"తెలుగులో చెప్పు: వర్షం ఎందుకు పడుతుంది?"}],maxTokens:200,deep:true});console.log("==",m,"OK in",Date.now()-t0,"ms:",o.text.slice(0,160))}
+ catch(e){console.log("==",m,"FAILED:",e.status||"",String(e.message).slice(0,160))}}})()' "$SERVER_DIR" 2>&1 | scrub ;;
       home-link-fix) printf 'ClientAliveInterval 30\nClientAliveCountMax 3\n' > /etc/ssh/sshd_config.d/60-habit-alive.conf; (systemctl reload ssh || systemctl reload sshd) 2>&1 | tail -1; echo "dead links are now dropped by the server within ~90 s"; pids="$(ss -tlnpH 'sport = :11435' 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u)"; if [ -n "$pids" ]; then for p in $pids; do echo "freeing 11435: stopping old link (pid $p)"; kill "$p"; done; else echo "11435 was already free"; fi; sleep 3; ss -tln | grep ":11435 " || echo "11435 is free now; the PC link will take it within 20 s" ;;
       ssh-log)       journalctl -u ssh --since "-${n:-20} min" --no-pager 2>&1 | grep -v "Invalid user\|Connection closed by invalid\|preauth" | tail -60 | scrub; echo "== listeners"; ss -tlnp 2>/dev/null | grep -E "sshd|:1143" | scrub ;;
       home-link)     echo "== port"; ss -tln 2>&1 | grep -E ":1143[45] " || echo "11435 not open (PC link not connected)"; echo "== PC brain"; curl -sS -m 15 -w "\n(http %{http_code}, %{time_total}s)" http://127.0.0.1:11435/api/tags 2>&1 | head -c 700; echo; echo "== setting"; grep -c "^HOME_BRAIN_URL=" "$SERVER_DIR/.env" 2>/dev/null; echo "== sshd"; grep -iE "^(AllowTcpForwarding|GatewayPorts|PermitListen)" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/* 2>/dev/null; journalctl -u ssh --since "-40 min" --no-pager 2>/dev/null | grep -iE "forward|11435|Accepted publickey" | tail -6 | scrub ;;
