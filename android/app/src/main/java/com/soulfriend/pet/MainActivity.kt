@@ -761,6 +761,16 @@ class MainActivity : Activity() {
                 (g.optJSONObject("deep")?.let { d -> "\n🧠 " + t("Deep thinking", "లోతుగా ఆలోచన") + " (" + d.optString("model") + "): " + d.optInt("used") + " / " + d.optInt("limit") + (if (d.optLong("restingUntil") > 0) " · " + t("resting", "విశ్రాంతి") else "") } ?: "") +
                 (g.optJSONObject("search")?.let { w -> "\n🔎 " + t("Web search", "వెబ్ సెర్చ్") + ": " + w.optInt("used") + " / " + w.optInt("limit") + (if (w.optLong("restingUntil") > 0) " · " + t("resting", "విశ్రాంతి") else "") } ?: ""))
         }
+        b.optJSONObject("open")?.let { o ->
+            val ms = o.optJSONArray("models")
+            val lines = (0 until (ms?.length() ?: 0)).mapNotNull { ms?.optJSONObject(it) }.joinToString("\n") { m ->
+                "• " + m.optString("model").substringAfter('/') + ": " + (m.optInt("tokens") / 1000) + "k / " + (m.optInt("tokenLimit") / 1000) + "k " + t("words", "పదాలు") +
+                    (if (m.optLong("restingUntil") > 0) " · " + t("resting", "విశ్రాంతి") else "")
+            }
+            row(if (o.optBoolean("on")) "🟣" else "⚪", t("Big open brains (Groq, free)", "పెద్ద ఓపెన్ మెదళ్ళు (Groq, ఉచితం)"),
+                if (o.optBoolean("on")) t("ON (deep thinking)", "ఆన్ (లోతైన ఆలోచన)") else t("no key yet", "కీ ఇంకా లేదు"),
+                speed(o.optJSONObject("speed")) + (if (lines.isNotBlank()) "\n" + lines else ""))
+        }
         b.optJSONObject("home")?.let { h -> row(if (h.optBoolean("on")) "🟢" else "⚪", t("Home PC", "ఇంటి PC") + " · " + h.optString("model"), if (h.optBoolean("on")) t("ON", "ఆన్") else t("off", "ఆఫ్"),
             speed(h.optJSONObject("speed")) + (h.optString("why").takeIf { it.isNotBlank() && !h.optBoolean("on") }?.let { "\n" + it } ?: "")) }
         b.optJSONObject("server")?.let { v -> row(if (v.optBoolean("on")) "🟢" else "⚪", t("Server brain", "సర్వర్ మెదడు") + " · " + v.optString("model"), if (v.optBoolean("on")) t("ON", "ఆన్") else t("off", "ఆఫ్"),
