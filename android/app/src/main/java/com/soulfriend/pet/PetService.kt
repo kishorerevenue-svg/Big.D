@@ -1049,7 +1049,12 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             override fun onBeginningOfSpeech() { heardSpeech = true; heardNow = true }
             override fun onRmsChanged(rmsdB: Float) { if (rmsdB > peakNow) peakNow = rmsdB }
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { setListening(false) }
+            override fun onEndOfSpeech() {
+                setListening(false)
+                // some voice typings (and those fed by Habit's own ear) never give their final words after the talk ends:
+                // then the words it showed are the question (before, they just stayed on the screen and nothing was answered)
+                main.postDelayed({ val p = lastPartial; if (p.isNotBlank() && recDone !== rec && recognizer === rec && !voiceMode) finishWith(rec, p) }, 2500)
+            }
             override fun onError(error: Int) {
                 if (!take(rec)) return
                 if (thinkingEars && lastPartial.isBlank()) {            // nothing new said while it thinks: keep the ears open quietly
@@ -1099,7 +1104,8 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                     val call = Talk.plainCall(p, store.wakeName) != null || Talk.habitCall(p, store.wakeName) != null
                     if (!call && !thinkingEars) main.postDelayed({ if (lastPartial == p && listening && recognizer === rec) thinkAhead(p) }, 1100)
                     // (a call isn't rushed any more: "call Roja…" is often followed by "…on Habit" or "…video")
-                    main.postDelayed({ if (lastPartial == p && listening && recognizer === rec) finishWith(rec, p) }, if (unfinished(p)) 5000L else if (call) 2300L else 3000L)
+                    // (not "while listening": the end of the talk turns listening off, and the words must still be used)
+                    main.postDelayed({ if (lastPartial == p && recDone !== rec && recognizer === rec) finishWith(rec, p) }, if (unfinished(p)) 5000L else if (call) 2300L else 3000L)
                 }
             }
             override fun onResults(results: Bundle?) {
