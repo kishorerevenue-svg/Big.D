@@ -10,6 +10,7 @@
 #   brains            which brains are on
 #   disk              disk, memory and load
 #   ollama-list       the models on the server's own brain
+#   channels          write today's post in each Habit channel now (news, schemes, farmers, tips)
 # It sets itself up: the auto-update (quick-update.sh) adds the 5-minute line to cron when it is missing.
 export PATH=/usr/local/bin:/usr/bin:/bin:$PATH
 SERVER_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -57,6 +58,7 @@ while read -r id job arg; do
       brains)        curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" ;;
       disk)          uptime; free -m; df -h / ;;
       ollama-list)   ollama list 2>&1 ;;
+      channels)      for c in news govt farm tips; do echo "== $c"; curl -s -m 120 -X POST -H "Content-Type: application/json" -H "X-Teach-Key: $TEACH" -d "{\"ch\":\"$c\"}" "$URL/api/teach/channels/write" | head -c 600; echo; sleep 8; done ;;
       *)             echo "Unknown job (not on the safe list): $job" ;;
     esac
   } > "$f" 2>&1
