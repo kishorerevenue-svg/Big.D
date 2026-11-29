@@ -205,7 +205,9 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
   }
   const PHOTO_RULES = `You check photos before they are shown publicly in Habit AI, a family-friendly app used by people of all ages in India.
 Reject the photo if it has: nudity or sexual content; anyone who may be under 18 shown in a revealing, sexual or unsafe way; graphic violence, blood or dead bodies; hate symbols; weapons used to threaten; drugs; ID cards, bank cards, cheques or documents with personal numbers; screenshots that show phone numbers or private chats; ads, QR codes for payments or spam.
-Allow ordinary photos: people, family, festivals, food, places, nature, animals, events, memes that are not hateful.
+Allow ordinary photos: people, family, festivals, food, places, nature, animals, flowers, gods and temples, cartoons, events, memes that are not hateful.
+Pictures saved or screenshotted from WhatsApp, Facebook, Instagram or the web are FINE (most profile pictures come from there), even with app bars, buttons or watermarks: reject a screenshot only when it shows phone numbers, private chats, personal numbers or one of the things above.
+When unsure about anything other than nudity, children, violence or personal numbers, allow it.
 Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one short, kind sentence>"}`;
   async function checkPhoto(type, b64) {
     if (!API_KEY) return { ok: false, reason: "Photos can't be checked right now. Please try later." };
