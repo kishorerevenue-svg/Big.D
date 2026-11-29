@@ -1014,7 +1014,7 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
       if (e.user) return send(res, 400, { error: e.message });
       if (e.message === "too_large") return send(res, 413, { error: "That file is too big. Keep files under 20 MB." });
-      console.error("Teach error:", e.status || "", e.message);
+      console.error("Teach error:", url.pathname, e.status || "", e.message, String(e.stack || "").split("\n").slice(1, 3).map(l => l.trim()).join(" | "));
       return send(res, 502, { error: "Couldn't add that right now. Try again, or try a smaller file." });
     }
   }
