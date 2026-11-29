@@ -496,8 +496,8 @@
     "items": [
      {
       "n": 1,
-      "work": "Think deeper: PC link (gemma3:4b) + own-brain training",
-      "who": "You: SSH key steps · Claude connects",
+      "work": "Think deeper: 🟢 29 Nov hard questions now go to Gemini's bigger model with deep thinking (free, own daily share). Still to do: PC link (paused: PC black screens) + own-brain training",
+      "who": "Claude ✅ · You: PC link when the PC is steady",
       "target": "3 Dec"
      },
      {
@@ -508,13 +508,13 @@
      },
      {
       "n": 3,
-      "work": "Recognise your voice: owner voice print on the phone",
-      "who": "Claude builds · you record 5 sentences",
-      "target": "2–4 Dec"
+      "work": "Recognise your voice: owner voice print on the phone 🟢 built 29 Nov (app 1.0.305): Settings › 🎙 Knowing voices › Voice check, then Teach Habit my voice",
+      "who": "Claude ✅ · You: Voice check + say 5 sentences",
+      "target": "2 Dec"
      },
      {
       "n": 4,
-      "work": "Noisy places: hold-to-talk, 'Only me' switch, Ear v2 with noise",
+      "work": "Noisy places: hold-to-talk, 'Only me' switch (🟢 built 29 Nov), Ear v2 with noise",
       "who": "Claude · you send Kaggle logs",
       "target": "4 Dec"
      },
