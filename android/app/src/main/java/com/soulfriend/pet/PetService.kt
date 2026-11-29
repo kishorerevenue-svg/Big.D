@@ -1519,7 +1519,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             extra += "\n\nSources:\n" + (0 until src.length()).joinToString("\n") { i -> src.optJSONObject(i)?.let { "• " + it.optString("title") + "\n  " + it.optString("url") } ?: "" }
         // which brain answered and how fast: only for the owner (the Team password is in the app). Others never hear about brains.
         json.optJSONObject("brainInfo")?.takeIf { store.teamKey.isNotBlank() }?.let { b ->
-            val ico = when (b.optString("id")) { "claude" -> "🟢"; "home" -> "🏠"; "server" -> "🖥"; "phone" -> "📱"; "learned" -> "📚"; else -> "⚡" }
+            val ico = when (b.optString("id")) { "claude" -> "🟢"; "gemini" -> "🔷"; "home" -> "🏠"; "server" -> "🖥"; "phone" -> "📱"; "learned" -> "📚"; else -> "⚡" }
             extra += "\n\n$ico ${b.optString("name")} · ${"%.1f".format(b.optLong("ms") / 1000.0)} s"
         }
         val snd = json.optString("sound")

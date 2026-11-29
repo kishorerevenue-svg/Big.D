@@ -731,7 +731,7 @@ class MainActivity : Activity() {
         val on = c?.optBoolean("on") == true
         addView(LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(ui.text("🧠 " + t("Brains", "మెదళ్ళు") + (if (b != null && b.optString("error").isBlank()) (if (on) "  🟢 Claude" else "  🟠 " + t("own brains", "సొంత మెదళ్ళు")) else "") , 15f, Ui.INK).apply { typeface = Fonts.heavy(context) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ui.text("🧠 " + t("Brains", "మెదళ్ళు") + (if (b != null && b.optString("error").isBlank()) (if (on) "  🟢 Claude" else if (b.optJSONObject("gemini")?.optBoolean("on") == true) "  🟢 Gemini" else "  🟠 " + t("own brains", "సొంత మెదళ్ళు")) else "") , 15f, Ui.INK).apply { typeface = Fonts.heavy(context) }, LinearLayout.LayoutParams(0, -2, 1f))
             if (open) addView(ui.text("↻", 18f, Ui.TEAL_DARK, bold = true).apply { gravity = Gravity.CENTER; contentDescription = t("Refresh", "రిఫ్రెష్"); setOnClickListener { loadBrains(true) } }, LinearLayout.LayoutParams(dp(36), dp(36)))
             addView(Ico.view(this@MainActivity, if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, Ui.INK, 20, 36, t("Open or close", "తెరువు లేదా మూసేయి"), ui.round(Ui.TEAL_SOFT, 18)), LinearLayout.LayoutParams(dp(36), dp(36)))
             setOnClickListener { db.setKv("set:brainsOpen", if (open) "0" else "1"); render() }
@@ -753,6 +753,11 @@ class MainActivity : Activity() {
                 "${c.optString("fast").removePrefix("claude-")} / ${c.optString("smart").removePrefix("claude-")} · " + speed(c.optJSONObject("speed")) +
                 "\n" + t("Today: ", "ఈరోజు: ") + "${c.optInt("today")} / ${c.optInt("dayCap")} " + t("messages", "మెసేజ్‌లు") +
                 (if (c.optInt("failed") > 0) " · ${c.optInt("failed")} " + t("failed", "ఫెయిల్") else ""))
+        }
+        b.optJSONObject("gemini")?.let { g ->
+            row(if (g.optBoolean("on")) "🟢" else "⚪", "Gemini · " + g.optString("model").ifBlank { t("no key", "కీ లేదు") },
+                if (g.optBoolean("on")) (if (on) t("ON (backup)", "ఆన్ (బ్యాకప్)") else t("ON (answering now)", "ఆన్ (ఇప్పుడు ఇదే జవాబిస్తోంది)")) else t("off", "ఆఫ్"),
+                speed(g.optJSONObject("speed")) + " · " + t("used ", "వాడింది ") + g.optInt("used") + "×")
         }
         b.optJSONObject("home")?.let { h -> row(if (h.optBoolean("on")) "🟢" else "⚪", t("Home PC", "ఇంటి PC") + " · " + h.optString("model"), if (h.optBoolean("on")) t("ON", "ఆన్") else t("off", "ఆఫ్"), speed(h.optJSONObject("speed"))) }
         b.optJSONObject("server")?.let { v -> row(if (v.optBoolean("on")) "🟢" else "⚪", t("Server brain", "సర్వర్ మెదడు") + " · " + v.optString("model"), if (v.optBoolean("on")) t("ON", "ఆన్") else t("off", "ఆఫ్"),
