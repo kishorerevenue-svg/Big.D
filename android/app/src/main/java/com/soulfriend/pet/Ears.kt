@@ -86,6 +86,9 @@ class QuietEar(val key: String, private val onTalk: () -> Unit, private val onDo
     @Volatile private var stuck = false
     @Volatile private var cap = 65536                                         // how much the pipe holds
     @Volatile private var attached = false
+    /** What was handed to the voice typing (at most 15 s, only in memory): for the owner's voice print, then dropped. */
+    private val kept = java.io.ByteArrayOutputStream()
+    fun heard(): ByteArray = synchronized(kept) { kept.toByteArray() }
     /** Above 1: only clearly louder talk counts (after noise woke it for nothing). */
     @Volatile var strict = 1.0
     /** Habit's own ear for its name ([WakeWord]): with it, only its name counts, not any talk. Set before [start]. */
@@ -122,7 +125,10 @@ class QuietEar(val key: String, private val onTalk: () -> Unit, private val onDo
                         var full = false
                         while (ring.isNotEmpty()) {
                             val f = ring.peekFirst() ?: break
-                            try { android.system.Os.write(fd.fileDescriptor, f, 0, f.size); ring.removeFirst(); sent += f.size }
+                            try {
+                                android.system.Os.write(fd.fileDescriptor, f, 0, f.size); ring.removeFirst(); sent += f.size
+                                synchronized(kept) { if (kept.size() < 16000 * 2 * 15) kept.write(f, 0, f.size) }
+                            }
                             catch (e: android.system.ErrnoException) { if (e.errno == android.system.OsConstants.EAGAIN) { full = true; break } else throw e }
                         }
                         val now = android.os.SystemClock.elapsedRealtime()

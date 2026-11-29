@@ -1123,8 +1123,8 @@ class MainActivity : Activity() {
 
     /** Knowing who in the family is talking: first a check that this phone lets Habit hear the voice (VoiceCheck). */
     private fun voiceIdCard() = ui.section(t("🎙 Knowing voices", "🎙 గొంతు గుర్తింపు"),
-        t("Soon your pet will know who in the family is talking. First, check if this phone lets Habit hear voices. Nothing is recorded or sent.",
-          "త్వరలో కుటుంబంలో ఎవరు మాట్లాడుతున్నారో మీ పెట్ గుర్తిస్తుంది. ముందుగా ఈ ఫోన్ అందుకు అనుమతిస్తుందో చూద్దాం. ఏదీ రికార్డ్ చేయదు, ఎక్కడికీ పంపదు.")).apply {
+        t("Your pet can know your voice. 1) Voice check: does this phone let Habit hear voices? 2) Teach it your voice once. Nothing is sent anywhere.",
+          "మీ పెట్ మీ గొంతు గుర్తిస్తుంది. 1) గొంతు చెక్: ఈ ఫోన్ అనుమతిస్తుందా? 2) మీ గొంతు ఒకసారి నేర్పండి. ఏదీ ఎక్కడికీ పంపదు.")).apply {
         val status = ui.text(when (VoiceCheck.state(this@MainActivity)) {
             "ok" -> t("✅ This phone can do it.", "✅ ఈ ఫోన్‌లో పని చేస్తుంది.")
             "no" -> t("❌ It didn't work on this phone last time. You can check again.", "❌ పోయినసారి ఈ ఫోన్‌లో పని చేయలేదు. మళ్ళీ చెక్ చేయవచ్చు.")
@@ -1149,6 +1149,62 @@ class MainActivity : Activity() {
                 }
             }
         }, 10)
+        // ---- the owner's voice print: 5 sentences once ----
+        val te = store.lang == "te"
+        val printLine = ui.text("", 14f, Ui.INK)
+        val onlyBox = ui.check(t("🙉 Only me: don't answer voices that clearly aren't mine (TV, people nearby)",
+            "🙉 నా గొంతు మాత్రమే: స్పష్టంగా నా గొంతు కాని మాటలకు జవాబు ఇవ్వకు (టీవీ, పక్కవాళ్ళు)"), VoicePrint.onlyMe(this@MainActivity)) { VoicePrint.setOnlyMe(this@MainActivity, it) }
+        fun showPrint() {
+            val has = VoicePrint.enrolled(this@MainActivity)
+            printLine.text = if (has) t("✅ Habit knows your voice. While it thinks, it only stops for your voice, and with \"Only me\" it ignores other voices.",
+                "✅ హ్యాబిట్‌కి మీ గొంతు తెలుసు. ఆలోచిస్తున్నప్పుడు మీ గొంతుకే ఆగుతుంది; \"నా గొంతు మాత్రమే\" ఆన్ చేస్తే ఇతరుల గొంతులు పట్టించుకోదు.")
+                else t("Teach Habit your voice: say 5 short sentences once (about 30 seconds). Only a few numbers about your voice stay on this phone; the sound isn't kept or sent.",
+                "మీ గొంతు నేర్పండి: 5 చిన్న వాక్యాలు ఒకసారి చెప్పండి (దాదాపు 30 సెకన్లు). మీ గొంతు గురించి కొన్ని అంకెలు మాత్రమే ఈ ఫోన్‌లో ఉంటాయి; శబ్దం దాచదు, పంపదు.")
+            onlyBox.visibility = if (has) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        put(printLine, 12)
+        val big = ui.text("", 18f, Ui.TEAL_DARK, bold = true)
+        put(big, 6)
+        var busy = false
+        put(ui.button(t("🎙 Teach Habit my voice", "🎙 నా గొంతు నేర్పు"), "primary") {
+            if (busy) return@button
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                toast(t("Allow the microphone first, then tap again.", "ముందు మైక్రోఫోన్ అనుమతి ఇవ్వండి, తర్వాత మళ్ళీ నొక్కండి."))
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+                return@button
+            }
+            busy = true
+            val lines = if (te) VoicePrint.SENTENCES_TE else VoicePrint.SENTENCES_EN
+            val takes = ArrayList<ByteArray>()
+            fun next(k: Int) {
+                if (k >= lines.size) {
+                    big.text = t("⏳ Learning your voice…", "⏳ మీ గొంతు నేర్చుకుంటోంది…")
+                    Thread {
+                        val n = try { VoicePrint.enroll(this@MainActivity, takes) } catch (e: Exception) { 0 }
+                        runOnUiThread {
+                            busy = false
+                            big.text = if (n >= 3) t("✅ Done! ($n of 5 sentences were clear)", "✅ అయిపోయింది! (5 లో $n వాక్యాలు స్పష్టంగా వినిపించాయి)")
+                                else t("❌ Only $n sentences were clear. Try again in a quiet place, close to the phone.", "❌ $n వాక్యాలే స్పష్టంగా వినిపించాయి. నిశ్శబ్దంగా ఉన్న చోట, ఫోన్ దగ్గరగా మళ్ళీ ప్రయత్నించండి.")
+                            showPrint()
+                        }
+                    }.apply { isDaemon = true; start() }
+                    return
+                }
+                big.text = "${k + 1}/5  🎙 " + t("Say:", "చెప్పండి:") + "\n\"${lines[k]}\""
+                VoicePrint.record(5000, level = { lv -> big.text = "${k + 1}/5  🎙 " + "▮".repeat(1 + lv / 10) + "\n\"${lines[k]}\"" }) { pcm ->
+                    if (pcm != null) takes.add(pcm)
+                    if (pcm == null && k == 0) { busy = false; big.text = t("❌ The microphone didn't open. Close other apps using it and try again.", "❌ మైక్ తెరుచుకోలేదు. మైక్ వాడే ఇతర యాప్‌లు మూసి మళ్ళీ ప్రయత్నించండి."); return@record }
+                    big.postDelayed({ next(k + 1) }, 600)
+                }
+            }
+            big.text = t("Get ready: read each sentence aloud in your normal voice.", "సిద్ధంగా ఉండండి: ప్రతి వాక్యం మామూలు గొంతుతో చదవండి.")
+            big.postDelayed({ next(0) }, 1500)
+        }, 8)
+        put(onlyBox, 8)
+        put(ui.button(t("Forget my voice", "నా గొంతు మర్చిపో")) {
+            VoicePrint.forget(this@MainActivity); VoicePrint.setOnlyMe(this@MainActivity, false); onlyBox.isChecked = false; big.text = ""; showPrint()
+        }, 6)
+        showPrint()
     }
 
     private fun voiceCard() = ui.section("Voice 🔊", "A clear, grown-up voice that speeds up a little when your pet is excited and slows down when it's sad.").apply {
