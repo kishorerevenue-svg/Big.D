@@ -196,9 +196,11 @@ Reply only with JSON: {"answer": "...", "skip": false}`;
     try {
       const month = 30 * 86400000, now = Date.now();
       const todo = Object.entries(qs)
-        .filter(([k, e]) => e.askers.length >= MIN() && !learned.some(a => a.key === k && now - Date.parse(a.at) < month))
-        .sort((a, b) => b[1].askers.length - a[1].askers.length).slice(0, max);
-      if (learn.claudeOut && learn.claudeOut()) { preparing = false; return await selfStudy(max); }   // Claude is resting: Habit studies by itself
+        // asked by several people, or asked once and Habit had no answer (then it knows it tomorrow)
+        .filter(([k, e]) => (e.askers.length >= MIN() || (e.missed && !e.found)) && !e.skip && !learned.some(a => a.key === k && now - Date.parse(a.at) < month))
+        .sort((a, b) => (b[1].missed && !b[1].found ? 1 : 0) - (a[1].missed && !a[1].found ? 1 : 0) || b[1].askers.length - a[1].askers.length).slice(0, max);
+      const canAsk = learn.canWrite ? learn.canWrite() : !(learn.claudeOut && learn.claudeOut());      // Claude, or Gemini when it rests
+      if (!canAsk) { preparing = false; return await selfStudy(max); }   // neither: Habit studies by itself
       for (const [k, e] of todo) {
         try {
           const out = await learn.callClaude({ system: PREP(e.lang), messages: [{ role: "user", content: e.q }], maxTokens: 900, search: true, maxSources: 2 });
@@ -206,7 +208,8 @@ Reply only with JSON: {"answer": "...", "skip": false}`;
           try { const t = out.text; obj = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (x) { }
           if (!obj || obj.skip || !String(obj.answer || "").trim()) { e.skip = true; continue; }
           learned = learned.filter(a => a.key !== k);
-          learned.push({ id: crypto.randomBytes(5).toString("hex"), key: k, q: e.q, lang: e.lang, answer: String(obj.answer).trim().slice(0, 1500), sources: out.sources || [], at: new Date().toISOString(), uses: 0 });
+          learned.push({ id: crypto.randomBytes(5).toString("hex"), key: k, q: e.q, lang: e.lang, answer: String(obj.answer).trim().slice(0, 1500), sources: out.sources || [], at: new Date().toISOString(), uses: 0, by: out.via || "claude" });
+          e.found = true;
           made++; dirty = true;
         } catch (x) { console.error("learning: couldn't prepare an answer:", x.status || "", x.message); break; }   // AI down: try tomorrow
       }

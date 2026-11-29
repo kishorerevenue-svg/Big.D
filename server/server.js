@@ -516,6 +516,7 @@ function cleanMessages(list) {
 // ---------- Media page (starts its morning posts on its own) ----------
 const media = require("./media.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, ai: learn.anthropic, ownBrain,
   adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, clientIp } });
+ownBrain.setExtraFacts((q, te) => channels.factsFor(q, te));       // the own brain knows what Habit published today
 // Daily AI videos (Gemini Omni): safe, timeless topics only, labelled "AI-made", with a monthly money limit
 const aiVideo = require("./aivideo.js")({ DATA_DIR, media, ai: learn.anthropic, MODEL, API_KEY, ownBrain, voice });
 // Habit puppy cartoons: made on our own server, written by our own brain, learning from what people like

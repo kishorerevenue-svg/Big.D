@@ -269,5 +269,25 @@ Reply with only JSON: [{"title":"<the search>","te":"<simple Telugu, 1-2 sentenc
     if (!claudeUp()) throw new Error("Claude is resting now. Try later.");
     return write(c);
   }
-  return { handle, tick, status, write: writeNow, teamPost, refreshTopics, CHANNELS };
+  // ---------- what Habit published, for its own brain (it can answer today's news without Claude or Gemini) ----------
+  const WORDS = t => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3));
+  function factsFor(q, te) {
+    const ask = String(q || "");
+    const now = Date.now(), lines = [];
+    const pick = (o) => (te ? o.te : o.en) || o.te || o.en || "";
+    const recent = (ch, days) => (db.posts[ch] || []).filter(p => now - p.at < days * 86400e3).slice(-3).reverse();
+    const qw = WORDS(ask);
+    const overlap = t => { let n = 0; for (const w of WORDS(t)) if (qw.has(w)) n++; return n; };
+    if (/news|headline|వార్త|న్యూస్|సమాచారం|ఏం జరుగుతోంది|today/i.test(ask)) for (const p of recent("news", 2)) lines.push("📰 " + pick(p));
+    if (/trend|ట్రెండ్|viral|వైరల్|ఏం సెర్చ్/i.test(ask)) for (const t of db.topics.filter(t => now - t.at < 36 * 3600e3).slice(-6).reverse()) lines.push("🔥 " + t.title + ": " + pick(t));
+    // any channel post or trend that shares words with the question
+    const all = [];
+    for (const ch of ["news", "govt", "farm", "tips"]) for (const p of recent(ch, 10)) all.push([overlap(pick(p)) + overlap(p.en), (ch === "govt" ? "🏛 " : ch === "farm" ? "🌾 " : ch === "tips" ? "💡 " : "📰 ") + pick(p)]);
+    for (const t of db.topics.filter(t => now - t.at < 48 * 3600e3)) all.push([overlap(t.title + " " + t.en + " " + t.te) * 1.5, "🔥 " + t.title + ": " + pick(t)]);
+    const body = l => l.replace(/^\S+\s/, "");
+    for (const [s, line] of all.sort((a, b) => b[0] - a[0]).slice(0, 3)) if (s >= 2 && !lines.some(l => body(l) === body(line)) && lines.length < 4) lines.push(line);
+    if (!lines.length) return "";
+    return "What Habit's own channels published recently (use these facts if they answer the question; they are dated today or the last few days):\n" + lines.join("\n").slice(0, 1200);
+  }
+  return { handle, tick, status, factsFor, write: writeNow, teamPost, refreshTopics, CHANNELS };
 };

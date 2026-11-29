@@ -172,6 +172,9 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
   /** Facts for the question: the owner's lessons, what was learned, the owner's library, and the internet. Each look-up gives
    *  up after a few seconds. [used] (optional) gets claude: true when a fact came from Claude (an answer learned from Claude,
    *  or a document Claude read): then this answer is never used to teach Habit's own model. */
+  let extraFacts = null;
+  /** The server gives this after the channels are made: (question, te) → a short facts block or "". */
+  function setExtraFacts(fn) { extraFacts = fn; }
   async function facts(q, lang, used, uid = "") {
     const te = lang === "te" || isTe(q);
     const out = [];
@@ -183,6 +186,8 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
     const k = learn.knowledgeBlock(q, info, false, uid);
     if (k) out.push(k.trim().slice(0, 900));
     if (used && (learned || (k && info.claude))) used.claude = true;
+    // today's Habit channel posts and Trending (news, schemes, farming, tips): what Habit itself published
+    if (extraFacts) { try { const x = extraFacts(q, te); if (x) out.push(x); } catch (e) { } }
     const jobs = [];
     if (/news|headline|వార్త|న్యూస్|samachar|varthalu/i.test(q)) jobs.push(news(q, te));
     if (/weather|rain|temperature|forecast|వాతావరణం|వర్షం|ఎండ|వేడి|చలి|ఉష్ణోగ్రత/i.test(q)) jobs.push(weather(q));
@@ -344,5 +349,5 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
   /** For /health: what we know right now, without waiting (it checks again in the background). */
   function quick() { ready().catch(() => {}); return { installed: !!model(), model: model() || "none", ready: seen.ok || home.ok, vision: seen.ok && seen.vision, answered: stats.answered, home: home.ok }; }
 
-  return { ready, homeReady, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
+  return { setExtraFacts, ready, homeReady, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
 };
