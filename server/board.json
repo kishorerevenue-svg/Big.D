@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-29 20:00",
+ "updated": "2026-11-29 20:05",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -489,72 +489,73 @@
   ]
  },
  "plan": {
-  "goal": "🎯 Goal: Habit strong enough for the Play Store launch — target mid-January 2027",
+  "goal": "🎯 First priority: fix the 6 things Habit can't do yet (by 12 Dec). Then the Play Store launch (target mid-January 2027).",
   "weeks": [
    {
-    "title": "Week 1 · 30 Nov – 6 Dec",
+    "title": "🔥 Priority 1 · the 6 fixes · 29 Nov – 12 Dec",
     "items": [
      {
       "n": 1,
-      "work": "Owner voice: say a few sentences once, the pet knows you",
-      "who": "Claude builds, you test",
-      "target": "2 Dec"
-     },
-     {
-      "n": 2,
-      "work": "Ear v2 results on Kaggle (wake word 'Habit')",
-      "who": "You send logs, Claude fixes",
-      "target": "1 Dec"
-     },
-     {
-      "n": 3,
-      "work": "Finish the PC link (free gemma3:4b brain, office labels)",
-      "who": "You (SSH key), Claude connects",
+      "work": "Think deeper: PC link (gemma3:4b) + own-brain training",
+      "who": "You: SSH key steps · Claude connects",
       "target": "3 Dec"
      },
      {
-      "n": 4,
-      "work": "👎 corrections list + weekly exam scores",
+      "n": 2,
+      "work": "Today's facts: more free sources (news RSS, weather, govt sites) in the pet's memory",
       "who": "Claude",
-      "target": "5 Dec"
-     }
-    ]
-   },
-   {
-    "title": "Week 2 · 7 – 13 Dec",
-    "items": [
+      "target": "6 Dec"
+     },
+     {
+      "n": 3,
+      "work": "Recognise your voice: owner voice print on the phone",
+      "who": "Claude builds · you record 5 sentences",
+      "target": "2–4 Dec"
+     },
+     {
+      "n": 4,
+      "work": "Noisy places: hold-to-talk, 'Only me' switch, Ear v2 with noise",
+      "who": "Claude · you send Kaggle logs",
+      "target": "4 Dec"
+     },
      {
       "n": 5,
-      "work": "More channels (fun first: Sports, Recipes…) + better Studio videos",
+      "work": "Better videos: new Studio templates",
       "who": "Claude",
       "target": "10 Dec"
      },
      {
       "n": 6,
-      "work": "Calls ring when the app is closed: Firebase push",
-      "who": "You make the project, Claude connects",
+      "work": "Calls when closed: Firebase push",
+      "who": "You: free Firebase project · Claude connects",
       "target": "12 Dec"
      }
     ]
    },
    {
-    "title": "Week 3–4 · 14 – 31 Dec",
+    "title": "Then · 13 – 31 Dec",
     "items": [
      {
       "n": 7,
-      "work": "Own brain (habit-gemma) monthly retrain on Kaggle",
-      "who": "Claude prepares, you run",
-      "target": "20 Dec"
+      "work": "👎 corrections list + weekly exam scores",
+      "who": "Claude",
+      "target": "15 Dec"
      },
      {
       "n": 8,
-      "work": "Play Console account ($25) + store listing + 12 testers",
+      "work": "More channels (fun first)",
+      "who": "Claude",
+      "target": "18 Dec"
+     },
+     {
+      "n": 9,
+      "work": "Play Console ($25) + listing + 12 testers",
       "who": "You and Claude",
       "target": "20 Dec"
      },
      {
-      "n": 9,
-      "work": "Closed test 14 days, then apply for production",
+      "n": 10,
+      "work": "Closed test 14 days, then production",
       "who": "You and testers",
       "target": "~10 Jan 2027"
      }
