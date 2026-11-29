@@ -35,7 +35,7 @@ mkdir -p "$OUT"; cd "$OUT" || exit 1
 git -c credential.helper= fetch -q "https://x-access-token:${TOKEN}@github.com/${REPO}.git" main 2>/dev/null && git reset -q --hard FETCH_HEAD 2>/dev/null
 
 # hide anything that looks like a key, a password or a phone/Aadhaar number before it is written
-scrub() { sed -E -e 's/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_)[A-Za-z0-9_.\-]+/\1***/g' -e 's/\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\b/#### #### ####/g' -e 's/(\+91[ -]?)?\b[6-9][0-9]{9}\b/##########/g'; }
+scrub() { sed -E -e 's/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[A-Za-z0-9_.\-]+/\1***/g' -e 's/\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\b/#### #### ####/g' -e 's/(\+91[ -]?)?\b[6-9][0-9]{9}\b/##########/g'; }
 
 {
   echo "Report: $(date '+%F %T %Z')"

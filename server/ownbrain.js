@@ -235,13 +235,15 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
 
   /** The answer's text (JSON: {emotion, reply, sound}) and clean: false when Claude's words were among its facts. Throws if it can't. */
   async function pet(messages, lang, ctx, petInfo) {
-    const here = await localReady();
-    const atHome = !here && await homeReady();
+    const last = messages[messages.length - 1];
+    const photo = Array.isArray(last.content) ? last.content.find(c => c.type === "image") : null;
+    // the home PC's bigger brain first (it thinks better); a photo goes to the brain here when it can see
+    const [localOk, homeOk] = await Promise.all([localReady(), homeReady()]);
+    const here = localOk && (!homeOk || !!(photo && seen.vision));
+    const atHome = !here && homeOk;
     if (!here && !atHome) throw Object.assign(new Error("Our own brain isn't installed or running yet."), { status: 503, user: true });
     const t0 = Date.now();
     lastAsked = t0;
-    const last = messages[messages.length - 1];
-    const photo = Array.isArray(last.content) ? last.content.find(c => c.type === "image") : null;
     const lastText = Array.isArray(last.content) ? String((last.content.find(c => c.type === "text") || {}).text || "") : String(last.content || "");
     const question = lastText.replace(/^\[Your eyes:[^\]]*\]\s*(\(looking again\)\s*)?/, "");
     const used = {};
@@ -262,8 +264,13 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       const r = await fetch((here ? BASE : HOME) + "/api/chat", { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(here ? 80000 : 120000) });
       const j = await r.json();
       if (!r.ok) throw Object.assign(new Error(j.error || "own brain error " + r.status), { status: 502 });
-      const text = String((j.message || {}).content || "").trim();
+      let text = String((j.message || {}).content || "").trim();
       if (!text) throw Object.assign(new Error("own brain gave no answer"), { status: 502 });
+      // think twice (the home PC only; the brain here is too slow for two passes): a hard question's first answer is
+      // checked for mistakes and made better, like a person reading their answer again before saying it
+      if (atHome && !photo && HARD.test(question)) {
+        try { text = await thinkTwice(question, text, lang, found) || text; stats.thoughtTwice = (stats.thoughtTwice || 0) + 1; } catch (e) { }
+      }
       stats.answered++; stats.lastMs = Date.now() - t0; lastAsked = Date.now();
       stats.lastWhere = here ? "server" : "home"; stats.lastModel = here ? model() : homeModel();
       return { text, sources: [], clean: !used.claude };
@@ -272,6 +279,24 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       if (here) seen.at = 0; else home.at = 0;   // check again next time
       throw Object.assign(e, { status: e.status || 502 });
     }
+  }
+
+  // ---------- think twice (hard questions on the home PC) ----------
+  const HARD = /\b(why|how (to|do|does|can|should|much|many)|explain|compare|difference|plan|steps?|calculate|letter|application|advice|should i|which is better|pros and cons)\b|ఎందుకు|ఎలా|వివరించు|తేడా|ప్రణాళిక|లెక్క|లేఖ|దరఖాస్తు|సలహా|ఏది మంచిది|ఏం చేయాలి/i;
+  async function thinkTwice(question, draft, lang, found) {
+    const sys = "You are Habit's careful checker. You get a question, some facts, and Habit's first answer (JSON). Read it again like a careful teacher: " +
+      "1) Is anything wrong, made up, or not in the facts when it should be? Fix it, or say you're not sure. 2) Does it really answer what was asked? " +
+      "3) Is it clear and simple, in the same language as the question" + (lang === "te" ? " (Telugu script)" : "") + "? Keep it short and friendly. " +
+      "Return the improved answer as the SAME JSON shape (same keys). If the first answer is already good, return it unchanged.";
+    const facts = (found || []).join("\n").slice(0, 1500);
+    const r = await fetch(HOME + "/api/chat", { method: "POST", signal: AbortSignal.timeout(90000), body: JSON.stringify({
+      model: homeModel(), stream: false, keep_alive: "30m", format: SCHEMA,
+      messages: [{ role: "system", content: sys }, { role: "user", content: "Question: " + question.slice(0, 1200) + (facts ? "\n\nFacts:\n" + facts : "") + "\n\nFirst answer (JSON):\n" + draft.slice(0, 2500) }],
+      options: { num_ctx: 4096, num_predict: 320, temperature: 0.3 } }) });
+    const j = await r.json();
+    if (!r.ok) return "";
+    const t = String((j.message || {}).content || "").trim();
+    try { const o = JSON.parse(t); return o && String(o.reply || "").trim().length > 5 ? t : ""; } catch (e) { return ""; }
   }
 
   // ---------- writing in the background (Media posts): no one is waiting, so it may take its time ----------

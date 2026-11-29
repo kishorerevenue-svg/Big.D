@@ -34,7 +34,7 @@ TOKEN="$(val REPORT_TOKEN)"; [ -z "$TOKEN" ] && exit 0
 PORT="$(val PORT)"; PORT="${PORT:-3000}"; URL="http://localhost:$PORT"
 ADMIN="$(val ADMIN_PASSWORD)"; TEACH="$(val TEACH_PASSWORD)"
 REMOTE="${JOB_REMOTE:-https://x-access-token:${TOKEN}@github.com/${REPO}.git}"
-scrub() { sed -E -e 's/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_)[A-Za-z0-9_.\-]+/\1***/g' -e 's/\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\b/#### #### ####/g' -e 's/(\+91[ -]?)?\b[6-9][0-9]{9}\b/##########/g'; }
+scrub() { sed -E -e 's/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[A-Za-z0-9_.\-]+/\1***/g' -e 's/\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\b/#### #### ####/g' -e 's/(\+91[ -]?)?\b[6-9][0-9]{9}\b/##########/g'; }
 
 mkdir -p "$OUT"; cd "$OUT" || exit 1
 [ -d .git ] || { git init -q; git checkout -q -b main 2>/dev/null; git config user.name "Habit server"; git config user.email "server@bigdai.tech"; }

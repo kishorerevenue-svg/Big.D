@@ -321,7 +321,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     if (hit) return { emotion: "happy", reply: hit.answer, actions: [], sources: hit.sources, brain: "learned", learned: true };
   }
   let why = ownOnly ? ctx.why || "busy_day" : "";
-  const geminiOn = learn.aiStatus().gemini !== "off";
+  const geminiOn = learn.aiStatus().gemini !== "off" || learn.open.on();   // (or the big open brains)
   if (!ownOnly && (!ownBrain.skipClaude() || geminiOn)) {             // (Claude resting: Gemini answers through the same call)
     const model = pickModel(q, hasImage);
     try {
@@ -335,7 +335,8 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
       if (!hasImage && p.everyone && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
       delete p.everyone;
-      return { ...p, sources: out.sources, brain: out.via === "gemini" ? "gemini" : model === SMART_MODEL ? "smart" : "fast" };
+      if (out.via === "groq") lastOpenModel = out.model || "";
+      return { ...p, sources: out.sources, brain: out.via === "gemini" ? "gemini" : out.via === "groq" ? "open" : model === SMART_MODEL ? "smart" : "fast" };
     } catch (e) {
       ownBrain.claudeFailed(e);
       why = e.resting || learn.accountProblem(e) ? "resting" : "down";
@@ -536,11 +537,13 @@ const selfStudy = require("./selfstudy.js")({ learn, ownBrain });
 answers.setStudy(selfStudy.study);
 // ---------- which brain answered, and how fast (the owner sees it under each answer and in the app's 🧠 Brains card) ----------
 const speeds = {};          // brain → { n, total, last, at }
+let lastOpenModel = "";
 function brainName(out) {
   const b = out.brain || "";
   if (b === "fast") return { id: "claude", name: "Claude · " + MODEL };
   if (b === "smart") return { id: "claude", name: "Claude · " + SMART_MODEL };
   if (b === "gemini") return { id: "gemini", name: "Gemini · " + learn.aiStatus().gemini };
+  if (b === "open") return { id: "open", name: "Open brain · " + (lastOpenModel || "Groq") };
   if (b === "own") return ownBrain.stats.lastWhere === "home" ? { id: "home", name: "Home PC · " + ownBrain.stats.lastModel } : { id: "server", name: "Server · " + ownBrain.stats.lastModel };
   if (out.usePhone) return { id: "phone", name: "Phone brain" };
   if (b === "learned" || out.learned) return { id: "learned", name: "Learned answer" };
@@ -564,6 +567,7 @@ async function brainsStatus() {
     gemini: { on: ai.gemini !== "off" && !(ai.geminiToday && ai.geminiToday.restingUntil), model: ai.gemini, used: ai.geminiToday ? ai.geminiToday.used : ai.usedGemini,
       limit: ai.geminiToday && ai.geminiToday.limit, restingUntil: ai.geminiToday && ai.geminiToday.restingUntil, speed: sp("gemini"),
       deep: ai.geminiToday && ai.geminiToday.smart, search: ai.geminiToday && ai.geminiToday.search },
+    open: (() => { const o = ai.open || { on: false, models: [] }; return { on: !!o.on, models: o.models, speed: sp("open") }; })(),
     home: { on: !!home, model: ownBrain.homeModel(), why: home ? "" : ownBrain.homeWhy(), speed: sp("home") },
     server: { on: !!here, model: ownBrain.model() || "none", answered: ownBrain.stats.answered, failed: ownBrain.stats.failed, speed: sp("server") },
     quick: { speed: sp("self"), learned: sp("learned") },

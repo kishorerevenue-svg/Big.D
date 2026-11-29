@@ -188,6 +188,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   const geminiKey = () => process.env.GEMINI_API_KEY || "";
   // the free tier: Flash-Lite gives 500 a day (Flash only 20), and web search isn't free (GEMINI_SEARCH=1 when paid)
   const geminiModel = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const open = require("./openbrains.js")({});
 
   function backupFor(model) {
     const want = process.env.BACKUP_MODEL || (/haiku/i.test(model || "") ? (SMART_MODEL || "claude-sonnet-5-5") : (MODEL && MODEL !== model ? MODEL : "claude-haiku-5-5"));
@@ -202,16 +203,24 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   async function anthropic(body, opts = {}) {
     try { return await claudeApi(body, opts); }
     catch (e) {
-      if (!(opts.gemini && geminiKey() && (isBusy(e) || accountProblem(e)))) throw e;
+      if (!(opts.gemini && (geminiKey() || open.on()) && (isBusy(e) || accountProblem(e)))) throw e;
       const sys = Array.isArray(body.system) ? body.system.map(b => (b && b.text) || "").join("\n") : body.system;
       const search = (body.tools || []).some(t => String((t && t.type) || "").startsWith("web_search"));
-      let g;
-      try { g = await callGemini({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens, search, maxSources: 5 }, opts.gemini === "bulk"); }
-      catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); throw e; }
+      let g = null;
+      if (geminiKey()) {
+        try { g = await callGemini({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens, search, maxSources: 5 }, opts.gemini === "bulk"); }
+        catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); }
+      }
+      // Gemini rests (or isn't set up): the open brain writes the public things too, but not the many bulk feed posts
+      if (!g && opts.gemini !== "bulk" && open.on()) {
+        try { g = await open.call({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens }); stats.open = (stats.open || 0) + 1; }
+        catch (e3) { console.error("AI: open brain backup failed:", e3.status || "", e3.message); }
+      }
+      if (!g) throw e;
       stats.gemini++;
       const content = [{ type: "text", text: g.text }];
       if (g.sources.length) content.unshift({ type: "web_search_tool_result", content: g.sources.map(x => ({ type: "web_search_result", url: x.url, title: x.title })) });
-      return { content, stop_reason: g.truncated ? "max_tokens" : "end_turn", via: "gemini" };
+      return { content, stop_reason: g.truncated ? "max_tokens" : "end_turn", via: g.via || "gemini" };
     }
   }
   async function claudeApi(body, { tries = 2, backup = false } = {}) {
@@ -384,9 +393,22 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         catch (e) { console.error("AI: backup model " + b + " failed too:", e.status || "", e.message); }
       }
     }
-    if (geminiKey() && !o.private && (isBusy(first) || accountProblem(first))) {      // (never for private things)
-      try { const out = await callGemini(o); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
-      catch (e) { console.error("AI: Gemini backup failed:", e.status || "", e.message); }
+    if (!o.private && (isBusy(first) || accountProblem(first))) {      // (never for private things)
+      // hard questions: the big open brain thinks deeply first; normal ones: Gemini first, the open brain when Gemini rests
+      const hard = !!SMART_MODEL && o.model === SMART_MODEL;
+      let triedOpen = false;
+      const tryOpen = async () => {
+        triedOpen = true;
+        if (!open.on()) return null;
+        try { const out = await open.call(Object.assign({}, o, { deep: hard })); stats.open = (stats.open || 0) + 1; console.log("AI: Claude couldn't answer, the open brain " + out.model + " answered"); return out; }
+        catch (e) { console.error("AI: open brain backup failed:", e.status || "", e.message); return null; }
+      };
+      if (hard) { const out = await tryOpen(); if (out) return out; }
+      if (geminiKey()) {
+        try { const out = await callGemini(o); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
+        catch (e) { console.error("AI: Gemini backup failed:", e.status || "", e.message); }
+      }
+      if (!triedOpen) { const out = await tryOpen(); if (out) return out; }
     }
     stats.failed++;
     throw first;
@@ -395,7 +417,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** For /health: is the backup on, and how often was it needed since the server started. */
   function aiStatus() {
     gxDay();
-    return { geminiToday: { used: gem.used, bulk: gem.bulk, limit: GEM_DAILY(), restingUntil: gem.pausedUntil > Date.now() ? gem.pausedUntil : 0,
+    return { open: open.status(), geminiToday: { used: gem.used, bulk: gem.bulk, limit: GEM_DAILY(), restingUntil: gem.pausedUntil > Date.now() ? gem.pausedUntil : 0,
         smart: { model: GEM_SMART(), used: gx.smart, limit: GEM_SMART_DAILY(), restingUntil: gx.smartOffUntil > Date.now() ? gx.smartOffUntil : 0, why: gx.smartWhy },
         search: { used: gx.search, limit: GEM_SEARCH_DAILY(), restingUntil: gx.searchOffUntil > Date.now() ? gx.searchOffUntil : 0, why: gx.searchWhy } },
       backupModel: backupFor(MODEL) || "none", gemini: geminiKey() ? geminiModel() : "off", calls: stats.calls, retried: stats.retried,
@@ -505,5 +527,5 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** True when an upload is read without Claude (a text file): fileToText reads it directly. */
   const readsItself = (name, mediaType) => /^text\//.test(mediaType) || /\.(txt|md|csv)$/i.test(name);
 
-  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey(), accountProblem, fileToText, urlToText };
+  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, accountProblem, fileToText, urlToText };
 };
