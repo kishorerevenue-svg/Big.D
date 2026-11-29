@@ -4,7 +4,7 @@ rem The server reaches Ollama through this link only; nobody else can. Close thi
 title Habit home brain link - keep this window open
 echo Habit home brain link is ON. Keep this window open (you can minimise it).
 :loop
-ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -R 11435:localhost:11434 root@bigdai.tech
+ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -R 11435:127.0.0.1:11434 root@bigdai.tech
 echo Link dropped. Trying again in 20 seconds...
 timeout /t 20 >nul
 goto loop
