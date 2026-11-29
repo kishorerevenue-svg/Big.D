@@ -43,12 +43,12 @@
    "id": "t-pclink",
    "who": "you",
    "prio": "soon",
-   "title": "Finish the PC link (SSH key)",
-   "why": "5,631 office files wait for their 'what it is about' label; the PC brain also writes when Claude rests.",
+   "title": "Finish the PC link (key ✅ added; PC went black screen during test)",
+   "why": "Key works and the server side is fixed (dead links now cleared automatically). Paused 29 Nov: the PC screen went black several times. When the PC is steady: double-click habit-link and tell Claude.",
    "steps": [
-    "PC cmd: type %USERPROFILE%\\.ssh\\id_ed25519.pub | clip",
-    "Server: mkdir -p ~/.ssh && echo \"<paste>\" >> ~/.ssh/authorized_keys",
-    "PC: ssh root@bigdai.tech echo OK"
+    "Restart the PC normally and see if black screens stop",
+    "If steady: cmd → start habit-link.bat → tell Claude 'done'",
+    "If black screens continue: Claude will switch to a lighter PC brain (gemma3:1b) or skip the PC"
    ]
   },
   {
