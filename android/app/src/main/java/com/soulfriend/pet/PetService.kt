@@ -729,10 +729,22 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     /** The waiting ear lets go of the microphone. [learn]: the voice typing finished by itself, so whether it took the
      *  ear's sound is remembered for next time. */
     private fun endEar(learn: Boolean = false) {
+        tap?.let { t -> tap = null; judgeVoice(t.stop()) }
         val e = quietEar ?: return
         quietEar = null
         e.stop()
+        judgeVoice(e.heard())
         if (learn) e.taken()?.let { Ears.fed(this, e.key, it) }
+    }
+
+    // The owner's voice print (fix #3): Habit hears the sound itself (its waiting ear, or a tap on Android 13+ phones that
+    // passed the Voice check) and compares it with the owner's print. Only a few numbers are compared; the sound is dropped.
+    private var tap: VoiceTap? = null
+    /** This listen's talk: true = the owner, false = clearly someone else, null = can't tell (then loudness decides). */
+    private var voiceOwner: Boolean? = null
+    private fun judgeVoice(pcm: ByteArray) {
+        if (pcm.size < 32000) return
+        try { VoicePrint.isOwner(this, pcm)?.let { voiceOwner = it } } catch (e: Exception) { }
     }
 
     /** Nobody has started talking yet: wait quietly for the rest of this turn. False: it can't (then the old way). */
@@ -996,6 +1008,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         peakNow = -100f
         stopWaking()
         if (ear == null) endEar()                                     // a new try from the start: a waiting ear lets go of the microphone
+        voiceOwner = null
         if (CallManager.active != null || onPhone()) { endEar(); showBubble(if (store.lang == "en") "📞 You're on a call. I'll listen after it." else "📞 మీరు కాల్‌లో ఉన్నారు. కాల్ తర్వాత వింటాను."); return }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             endEar()
@@ -1132,10 +1145,15 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
         // someone started talking while the pet waited quietly: the voice typing gets the ear's sound (Android 13+), from a
         // moment before the talking, so the first word isn't cut; otherwise the ear lets go and the voice typing opens the microphone
-        if (ear != null && !(Ears.feedOk(this, ear.key) && ear.attach(i))) endEar()
+        val attached = ear != null && Ears.feedOk(this, ear.key) && ear.attach(i)
+        if (ear != null && !attached) endEar()
+        // the owner's voice print: Habit hears the talk itself and passes it on to the voice typing (phones that passed the Voice check)
+        if (!attached && Build.VERSION.SDK_INT >= 33 && VoiceCheck.state(this) == "ok" && VoicePrint.enrolled(this)) {
+            val t = VoiceTap(); if (t.start(i)) tap = t
+        }
         setListening(true)
         hushBeeps(true)                                               // no beep each time the voice typing starts or stops
-        try { rec.startListening(i) } catch (e: Exception) { endEar(); unhushSoon(); setListening(false); showBubble("Voice didn't start. Hold me to type instead.", 5000) }
+        try { rec.startListening(i); tap?.handedOver() } catch (e: Exception) { endEar(); unhushSoon(); setListening(false); showBubble("Voice didn't start. Hold me to type instead.", 5000) }
     }
 
     private fun stopListening() { endEar(); try { recognizer?.stopListening() } catch (e: Exception) { }; setListening(false); unhushSoon() }
@@ -1204,7 +1222,8 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             val named = afterName(p)
             val correcting = Regex("^\\s*(కాదు|కాదండి|no\\b|not that|wrong)", RegexOption.IGNORE_CASE).containsMatchIn(p)
             val stopping = Regex("^\\s*(stop|cancel|ఆపు|ఆగు|ఆపేయ్|ఆపేయి|వద్దు|వదిలేయ్|చాలు|క్యాన్సల్)", RegexOption.IGNORE_CASE).containsMatchIn(p)
-            val mine = ownerPeak > -50f && peakNow >= ownerPeak - 2.5f        // as loud as their own question (not someone nearby)
+            // the owner's voice print says who it is; when it can't tell: as loud as their own question (not someone nearby)
+            val mine = voiceOwner ?: (ownerPeak > -50f && peakNow >= ownerPeak - 2.5f)
             if (!(named != null || correcting || stopping || mine)) {
                 // someone else talking nearby (a phone call, the TV): their words are NOT shown or sent; it keeps waiting for the answer
                 thinkingEars = false
@@ -1219,6 +1238,12 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 Regex("^\\s*(ఆపు|ఆగు|వద్దు|చాలు)").containsMatchIn(p)) {
                 pet.mood = PuppyView.Mood.HAPPY; showBubble(if (te()) "సరే, ఆపాను. 👍" else "Okay, stopped. 👍", 3000); return
             }
+        }
+        // "Only me" (Voice settings): talk that clearly isn't the owner's voice is not answered
+        if (voiceOwner == false && VoicePrint.onlyMe(this)) {
+            pet.mood = PuppyView.Mood.CONFUSED
+            showBubble(if (te()) "👂 ఇది మీ గొంతు కాదు అనిపించింది (\"నా గొంతు మాత్రమే\" ఆన్‌లో ఉంది)." else "👂 That didn't sound like you (\"Only me\" is on).", 3000)
+            return
         }
         if (voiceMode) { onVoiceModeHeard(p); return }
         if (tapStopped) { tapStopped = false; replyVoice = false; return }
