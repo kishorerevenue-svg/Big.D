@@ -20,6 +20,9 @@ module.exports = function makeChannels({ DATA_DIR, learn, MODEL, social, trends,
   const FILE = path.join(DATA_DIR, "channels.json");
   const CHANNELS = [
     { id: "fake", emoji: "🛡", en: "Fake message alerts", te: "మోసం మెసేజ్ హెచ్చరికలు", about: { en: "Fraud messages people got, so you can spot them", te: "జనాలకు వచ్చిన మోసం మెసేజ్‌లు — మీరు గుర్తుపట్టడానికి" } },
+    // (fun & entertainment first: the public comes to enjoy)
+    { id: "fun", emoji: "😂", en: "Fun & riddles", te: "నవ్వులు & పొడుపు కథలు", media: "fun", about: { en: "Kind jokes and riddles for the family", te: "కుటుంబమంతా నవ్వుకునే జోకులు, పొడుపు కథలు" } },
+    { id: "cinema", emoji: "🎞", en: "Cinema", te: "సినిమా", media: "movies", about: { en: "New Telugu films, reviews round-up, trailers", te: "కొత్త తెలుగు సినిమాలు, రివ్యూలు, ట్రైలర్లు" } },
     { id: "news", emoji: "📰", en: "Habit News", te: "Habit వార్తలు", hour: 8, search: true,
       about: { en: "Today's important news in a few simple lines", te: "ఈరోజు ముఖ్యమైన వార్తలు, కొన్ని సులువైన లైన్లలో" },
       ask: "the 3 or 4 most useful news items for Andhra Pradesh and Telangana families today (weather warnings, prices, exams and jobs, schemes, sports, science). Neutral, no political opinions, no crime or accident details" },
@@ -34,12 +37,10 @@ module.exports = function makeChannels({ DATA_DIR, learn, MODEL, social, trends,
       ask: "one useful everyday tip for a family (rotate between: health habits, saving money, phone and UPI safety, kitchen and home, children's study, elders' care). Simple and safe; for health, general advice only and 'see a doctor' when needed" },
     { id: "studio", emoji: "🎬", en: "Habit Videos", te: "Habit వీడియోలు", about: { en: "Our own short Telugu videos", te: "మా సొంత చిన్న తెలుగు వీడియోలు" } },
     // channels filled from Habit Media's sections (posts written from real stories, with their sources)
-    { id: "cinema", emoji: "🎞", en: "Cinema", te: "సినిమా", media: "movies", about: { en: "New Telugu films, reviews round-up, trailers", te: "కొత్త తెలుగు సినిమాలు, రివ్యూలు, ట్రైలర్లు" } },
     { id: "jobs", emoji: "💼", en: "Jobs & exams", te: "ఉద్యోగాలు & పరీక్షలు", media: "jobs", about: { en: "Real job notifications and last dates", te: "నిజమైన ఉద్యోగ ప్రకటనలు, చివరి తేదీలు" } },
     { id: "bhakti", emoji: "🙏", en: "Bhakti", te: "భక్తి", media: "devotional", about: { en: "Festivals, temples and good thoughts", te: "పండుగలు, ఆలయాలు, మంచి మాటలు" } },
     { id: "health", emoji: "🩺", en: "Health", te: "ఆరోగ్యం", media: "health", about: { en: "Simple, trusted health tips for families", te: "కుటుంబానికి సులువైన ఆరోగ్య చిట్కాలు" } },
     { id: "facts", emoji: "🧠", en: "Did you know?", te: "మీకు తెలుసా?", media: "facts", about: { en: "True, interesting facts to share", te: "పంచుకోదగ్గ నిజమైన ఆసక్తికర విషయాలు" } },
-    { id: "fun", emoji: "😂", en: "Fun & riddles", te: "నవ్వులు & పొడుపు కథలు", media: "fun", about: { en: "Kind jokes and riddles for the family", te: "కుటుంబమంతా నవ్వుకునే జోకులు, పొడుపు కథలు" } },
     { id: "kids", emoji: "🧸", en: "Kids corner", te: "పిల్లల మూల", media: "kids", about: { en: "Little stories and rhymes to read aloud", te: "చదివి వినిపించే చిన్న కథలు, పాటలు" } },
     { id: "land", emoji: "🏠", en: "Land & homes", te: "భూమి & ఇళ్ళు", media: "realestate", about: { en: "Land, homes, RERA and plot-fraud warnings", te: "భూములు, ఇళ్ళు, RERA, ప్లాట్ మోసాల హెచ్చరికలు" } },
   ];

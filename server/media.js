@@ -33,9 +33,9 @@ module.exports = function makeMedia({ DATA_DIR, API_BASE, API_KEY, MODEL, adminP
   const CATS = {
     news: { te: "వార్తలు", en: "News", search: 3, daily: 3, keepDays: 30,
       brief: "Today's important news for Telugu people: Andhra Pradesh and Telangana first, then India and the world. Only real news from the last two days. Neutral and factual; no political attacks." },
-    movies: { te: "సినిమా", en: "Movie reviews", search: 3, daily: 1, keepDays: 120,
+    movies: { te: "సినిమా", en: "Movie reviews", search: 3, daily: 3, keepDays: 120,          // (fun & entertainment get the bigger share: Kishore's choice)
       brief: "Telugu movies first (and big Indian films): new releases, what critics say about them (a short summary of published reviews and the overall verdict, naming the publications), box office and official trailers. Never write your own made-up review or opinion." },
-    kids: { te: "పిల్లలు", en: "Kids", search: 0, daily: 2, keepDays: 365,
+    kids: { te: "పిల్లలు", en: "Kids", search: 0, daily: 3, keepDays: 365,
       brief: "Short moral stories, simple rhymes, riddles with answers and fun facts for children aged 4 to 10, for parents to read aloud. Original, gentle and happy; nothing scary." },
     crypto: { te: "క్రిప్టో", en: "Crypto", search: 2, daily: 1, keepDays: 60,
       brief: "Crypto news (Bitcoin, Ethereum, Indian rules and tax on crypto) and simple explanations of how things work. Warn about crypto scams. Never tell people to buy or sell, and no price predictions." },
@@ -49,10 +49,10 @@ module.exports = function makeMedia({ DATA_DIR, API_BASE, API_KEY, MODEL, adminP
       brief: "Useful farming tips for this season in Andhra Pradesh and Telangana, crop and market price news, government schemes for farmers (PM-KISAN, state schemes, crop insurance) and weather advice for farmers." },
     health: { te: "ఆరోగ్యం", en: "Health", search: 0, daily: 1, keepDays: 365,
       brief: "Simple, trusted health tips for families (water, food, exercise, sleep, BP, sugar, children's and elders' health, seasonal illnesses). Always add to see a doctor for real problems. No miracle cures, no medicine doses." },
-    facts: { te: "విజ్ఞానం", en: "Facts", search: 1, daily: 2, keepDays: 365,
+    facts: { te: "విజ్ఞానం", en: "Facts", search: 1, daily: 3, keepDays: 365,
       brief: "Interesting, true facts people love to share (మీకు తెలుసా?): science, space, nature, animals, the human body, India's history, inventions, world records. Only well-known, checked facts; no rumours, no 'shocking' claims." },
-    fun: { te: "వినోదం", en: "Fun", search: 0, daily: 1, keepDays: 120,
-      brief: "Clean, kind jokes, riddles (పొడుపు కథలు) and good thoughts for the whole family. Never make fun of any group of people or any real person." }
+    fun: { te: "వినోదం", en: "Fun", search: 0, daily: 5, keepDays: 120,
+      brief: "Clean, kind fun for the whole family, a different kind each time: jokes from everyday Telugu life (home, office, bus, market, school), riddles (పొడుపు కథలు) with the answer at the end, tongue twisters, 'this or that?' questions, funny Telugu proverbs explained, light puzzles and good thoughts. Never make fun of any group of people or any real person." }
   };
 
   // ---------- storage ----------
