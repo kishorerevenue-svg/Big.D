@@ -27,11 +27,15 @@ PORT="$(val PORT)"; PORT="${PORT:-3000}"
 ADMIN="$(val ADMIN_PASSWORD)"; TEACH="$(val TEACH_PASSWORD)"
 URL="http://localhost:$PORT"
 
+# one at a time with the job box (the job "report" runs this inside it, already holding the lock)
+if [ -z "${HABIT_LOCKED:-}" ]; then exec 9>/tmp/habit-reports.lock; flock -w 120 9 || exit 0; fi
 mkdir -p "$OUT"; cd "$OUT" || exit 1
 [ -d .git ] || { git init -q; git checkout -q -b main 2>/dev/null; git config user.name "Habit server"; git config user.email "server@bigdai.tech"; }
+# start from what is on GitHub (Claude may have put jobs there), so the push below always fits
+git -c credential.helper= fetch -q "https://x-access-token:${TOKEN}@github.com/${REPO}.git" main 2>/dev/null && git reset -q --hard FETCH_HEAD 2>/dev/null
 
 # hide anything that looks like a key, a password or a phone/Aadhaar number before it is written
-scrub() { sed -E -e 's/(sk-ant-|AIza|hf_|ghp_|github_pat_)[A-Za-z0-9_\-]+/\1***/g' -e 's/\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\b/#### #### ####/g' -e 's/(\+91[ -]?)?\b[6-9][0-9]{9}\b/##########/g'; }
+scrub() { sed -E -e 's/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_)[A-Za-z0-9_.\-]+/\1***/g' -e 's/\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\b/#### #### ####/g' -e 's/(\+91[ -]?)?\b[6-9][0-9]{9}\b/##########/g'; }
 
 {
   echo "Report: $(date '+%F %T %Z')"

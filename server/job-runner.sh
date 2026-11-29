@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# The "job box": Claude can't log in to the server, so Claude writes a job into the owner's PRIVATE repo habit-reports
+# (file jobs.txt, one job a line: "<id> <job> [number]"), and every 5 minutes the server does it and writes the answer in
+# results/<id>.txt. ONLY these jobs exist (nothing else can run, no other commands):
+#   report            send a fresh report now
+#   logs [lines]      the server's last log lines (errors and output), keys and numbers hidden
+#   office-report     office file counts
+#   restart           restart the Habit server
+#   update            take the newest fixes now (with the same checks as the auto-update)
+#   brains            which brains are on
+#   disk              disk, memory and load
+#   ollama-list       the models on the server's own brain
+# It sets itself up: the auto-update (quick-update.sh) adds the 5-minute line to cron when it is missing.
+export PATH=/usr/local/bin:/usr/bin:/bin:$PATH
+SERVER_DIR="$(cd "$(dirname "$0")" && pwd)"
+OUT=/root/habit-reports
+REPO="${REPORT_REPO:-kishorerevenue-svg/habit-reports}"
+LINE="*/5 * * * * /bin/bash $SERVER_DIR/job-runner.sh >> /root/job-runner.log 2>&1"
+
+if [ "${1:-}" = "--ensure-cron" ]; then
+  crontab -l 2>/dev/null | grep -q 'job-runner.sh' || { (crontab -l 2>/dev/null; echo "$LINE") | crontab -; echo "job box: added to cron"; }
+  exit 0
+fi
+if [ "${1:-}" = "--remove" ]; then crontab -l 2>/dev/null | grep -v 'job-runner.sh' | crontab -; echo "Job box is OFF."; exit 0; fi
+
+exec 9>/tmp/habit-reports.lock
+flock -w 120 9 || exit 0
+
+val() { grep -E "^$1=" "$SERVER_DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"; }
+TOKEN="$(val REPORT_TOKEN)"; [ -z "$TOKEN" ] && exit 0
+PORT="$(val PORT)"; PORT="${PORT:-3000}"; URL="http://localhost:$PORT"
+ADMIN="$(val ADMIN_PASSWORD)"; TEACH="$(val TEACH_PASSWORD)"
+REMOTE="${JOB_REMOTE:-https://x-access-token:${TOKEN}@github.com/${REPO}.git}"
+scrub() { sed -E -e 's/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_)[A-Za-z0-9_.\-]+/\1***/g' -e 's/\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\b/#### #### ####/g' -e 's/(\+91[ -]?)?\b[6-9][0-9]{9}\b/##########/g'; }
+
+mkdir -p "$OUT"; cd "$OUT" || exit 1
+[ -d .git ] || { git init -q; git checkout -q -b main 2>/dev/null; git config user.name "Habit server"; git config user.email "server@bigdai.tech"; }
+git -c credential.helper= fetch -q "$REMOTE" main 2>/dev/null && git reset -q --hard FETCH_HEAD 2>/dev/null
+[ -s jobs.txt ] || exit 0
+
+mkdir -p results
+did=""
+while read -r id job arg; do
+  [ -z "$id" ] && continue
+  case "$id" in \#*) continue;; esac
+  id="$(printf '%s' "$id" | tr -cd 'A-Za-z0-9_-' | cut -c1-40)"; [ -z "$id" ] && continue
+  n="$(printf '%s' "${arg:-}" | tr -cd '0-9' | cut -c1-4)"; n="${n:-200}"; [ "$n" -gt 2000 ] && n=2000
+  f="results/$id.txt"
+  {
+    echo "Job: $job ${arg:-}   Done: $(date '+%F %T %Z')"
+    case "$job" in
+      report)        HABIT_LOCKED=1 bash "$SERVER_DIR/report-push.sh" 2>&1 | tail -3; git -c credential.helper= fetch -q "$REMOTE" main 2>/dev/null && git reset -q --soft FETCH_HEAD 2>/dev/null ;;
+      logs)          pm2 logs soul-friend --lines "$n" --nostream 2>&1 | scrub ;;
+      office-report) node "$SERVER_DIR/office-report.js" 2>&1 ;;
+      restart)       pm2 restart soul-friend --update-env 2>&1 | tail -3 ;;
+      update)        bash "$SERVER_DIR/quick-update.sh" 2>&1 | tail -10 ;;
+      brains)        curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" ;;
+      disk)          uptime; free -m; df -h / ;;
+      ollama-list)   ollama list 2>&1 ;;
+      *)             echo "Unknown job (not on the safe list): $job" ;;
+    esac
+  } > "$f" 2>&1
+  did="$did $id"
+done < jobs.txt
+: > jobs.txt
+git add -A >/dev/null 2>&1
+git commit -q -m "jobs done:$did" >/dev/null 2>&1 || true
+git -c credential.helper= push -q "$REMOTE" HEAD:main 2>&1 | sed "s/${TOKEN}/***/g" | head -3
+echo "$(date '+%F %T') jobs done:$did"

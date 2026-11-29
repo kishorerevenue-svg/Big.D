@@ -24,6 +24,9 @@ fi
 exec 9>/tmp/habit-quick-update.lock
 flock -n 9 || exit 0
 
+# the job box (job-runner.sh) sets itself up here: Claude's on-demand jobs, every 5 minutes
+[ -f "$SERVER_DIR/job-runner.sh" ] && /bin/bash "$SERVER_DIR/job-runner.sh" --ensure-cron
+
 cd "$REPO_DIR" || exit 1
 git fetch -q origin main 2>/dev/null || { echo "$(date '+%F %T') fetch failed"; exit 0; }
 old="$(git rev-parse HEAD)"; new="$(git rev-parse origin/main)"
