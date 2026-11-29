@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-29 12:55",
+ "updated": "2026-11-29 19:20",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -283,6 +283,13 @@
    "prio": "soon",
    "title": "Weekly exam per category, scores on this board",
    "why": "See if the app really gets smarter."
+  },
+  {
+   "id": "c-morechannels",
+   "who": "claude",
+   "prio": "later",
+   "title": "Plan more channels (next working session)",
+   "why": "Kishore: our app can have many channels. Ideas to discuss: 🏏 Sports, 💰 Gold & petrol prices, 🍲 Recipes, 🌦 Weather alerts, 🎓 Students, 👵 Elders, 🛒 Offers, 📚 Telugu words, 🏥 Hospitals & 108, 🚌 Bus/train info"
   }
  ],
  "done": [
@@ -294,7 +301,8 @@
     "📷 Photo uploads say 'try later' (no error) while Claude rests",
     "🧠 Own brain now reads Habit's channels + Trending (answers today's news by itself)",
     "🌙 Questions Habit couldn't answer get prepared overnight (asked once is enough)",
-    "🔷 Gemini answers everything when Claude can't (not office files / scanned documents)"
+    "🔷 Gemini answers everything when Claude can't (not office files / scanned documents)",
+    "📺 14 channels (8 new from Habit Media sections) + pictures and source links (app 1.0.304)"
    ]
   },
   {
