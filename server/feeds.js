@@ -193,7 +193,7 @@ Reply only with JSON: {"title": "<Telugu title, at most 12 words>", "body": "<Te
     if (db.claude.day !== today()) db.claude = { day: today(), n: 0 };
     if (db.claude.n >= CLAUDE_DAILY()) return null;
     db.claude.n++; save();
-    const data = await ai({ model: MODEL, max_tokens: 900, system: SYSTEM(cat), messages: [{ role: "user", content: facts(s, page) }] }, { tries: 1, backup: true, gemini: true });
+    const data = await ai({ model: MODEL, max_tokens: 900, system: SYSTEM(cat), messages: [{ role: "user", content: facts(s, page) }] }, { tries: 1, backup: true, gemini: "bulk" });
     const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("");
     const a = text.indexOf("{"), b = text.lastIndexOf("}");
     try { return { ...JSON.parse(text.slice(a, b + 1)), by: "claude" }; } catch (e) { return null; }

@@ -205,7 +205,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       const sys = Array.isArray(body.system) ? body.system.map(b => (b && b.text) || "").join("\n") : body.system;
       const search = (body.tools || []).some(t => String((t && t.type) || "").startsWith("web_search"));
       let g;
-      try { g = await callGemini({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens, search, maxSources: 5 }); }
+      try { g = await callGemini({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens, search, maxSources: 5 }, opts.gemini === "bulk"); }
       catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); throw e; }
       stats.gemini++;
       const content = [{ type: "text", text: g.text }];
@@ -271,8 +271,34 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     return { text, sources, truncated: data.stop_reason === "max_tokens" };
   }
 
+  // ---------- Gemini's free limits: a budget, so the important things come first ----------
+  // A few a minute, a daily total, and the many Media feed posts ("bulk") only get a small share of it. When Google says
+  // the limit is reached (429), Gemini rests for a while instead of being asked again and again.
+  const gem = { day: "", used: 0, bulk: 0, minute: [], pausedUntil: 0, last429: 0, strikes: 0 };
+  const GEM_RPM = () => Number(process.env.GEMINI_RPM || 6), GEM_DAILY = () => Number(process.env.GEMINI_DAILY || 220), GEM_BULK = () => Number(process.env.GEMINI_BULK_DAILY || 40);
+  function gemOk(bulk) {
+    const now = Date.now(), d = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
+    if (gem.day !== d) { gem.day = d; gem.used = 0; gem.bulk = 0; gem.strikes = 0; }
+    if (now < gem.pausedUntil) return false;
+    gem.minute = gem.minute.filter(t => now - t < 60e3);
+    if (gem.minute.length >= GEM_RPM() || gem.used >= GEM_DAILY()) return false;
+    if (bulk && (gem.bulk >= GEM_BULK() || gem.used >= GEM_DAILY() * 0.7)) return false;   // feeds never take the last 30%
+    gem.minute.push(now); gem.used++; if (bulk) gem.bulk++;
+    return true;
+  }
+  function gemLimit(e) {
+    if (!e || e.status !== 429) return;
+    gem.strikes++; gem.last429 = Date.now();
+    gem.pausedUntil = Date.now() + (gem.strikes >= 3 ? 2 * 3600e3 : 15 * 60e3);           // rests 15 minutes; again and again: 2 hours
+  }
+
   /** The same question to Google Gemini (only when Claude can't answer). Same result shape as Claude's. */
-  async function callGemini({ system, messages, maxTokens, search, maxSources }) {
+  async function callGemini(opts, bulk = false) {
+    if (!gemOk(bulk)) throw Object.assign(new Error("Gemini's free limit for now is used (it rests a little)"), { status: 429, gemBudget: true });
+    try { const r = await callGeminiNow(opts); gem.strikes = 0; return r; }
+    catch (e) { if (!e.gemBudget) gemLimit(e); throw e; }
+  }
+  async function callGeminiNow({ system, messages, maxTokens, search, maxSources }) {
     const contents = [];
     for (const m of messages) {
       const role = m.role === "assistant" ? "model" : "user";
@@ -337,7 +363,8 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
 
   /** For /health: is the backup on, and how often was it needed since the server started. */
   function aiStatus() {
-    return { backupModel: backupFor(MODEL) || "none", gemini: geminiKey() ? geminiModel() : "off", calls: stats.calls, retried: stats.retried,
+    return { geminiToday: { used: gem.used, bulk: gem.bulk, limit: GEM_DAILY(), restingUntil: gem.pausedUntil > Date.now() ? gem.pausedUntil : 0 },
+      backupModel: backupFor(MODEL) || "none", gemini: geminiKey() ? geminiModel() : "off", calls: stats.calls, retried: stats.retried,
       usedBackupModel: stats.backupModel, usedGemini: stats.gemini, failed: stats.failed, lastProblem: stats.lastProblem,
       claudeResting: claudeOut(), notSentWhileResting: stats.rested };
   }

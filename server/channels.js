@@ -123,7 +123,7 @@ Reply with only JSON: [{"title":"<the search>","te":"<simple Telugu, 1-2 sentenc
         const last = (db.posts[c.id] || []).slice(-1)[0];
         if (last && new Date(last.at + 5.5 * 3600e3).toISOString().slice(0, 10) === d) continue;
         const k = c.id + "|" + d;
-        if ((db.tried[k] || 0) >= 2) continue;               // at most 2 tries a day each
+        if ((db.tried[k] || 0) >= 4) continue;               // at most 4 tries a day each
         db.tried[k] = (db.tried[k] || 0) + 1; save();
         try { await write(c); } catch (e) { console.error("Channel " + c.id + ":", String(e.message || e).slice(0, 160)); }
       }
