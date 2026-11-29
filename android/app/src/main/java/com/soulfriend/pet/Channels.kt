@@ -131,7 +131,16 @@ class Channels(private val m: MainActivity) {
                 }
             }, LinearLayout.LayoutParams(-1, dp(380)))
         }
+        val img = o.optString("img")
+        if (video.isBlank() && img.startsWith("https://")) addView(ImageView(m).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = ui.round(Ui.LINE, 14)
+            Images.load(img, this, 720)
+        }, LinearLayout.LayoutParams(-1, dp(190)).apply { bottomMargin = dp(10) })
         addView(ui.text(words, 15.5f, Ui.INK).apply { setLineSpacing(0f, 1.15f); setTextIsSelectable(true); if (video.isNotBlank()) setPadding(0, dp(10), 0, 0) })
+        val url = o.optString("url")
+        if (url.startsWith("https://")) addView(ui.text("🔗 " + o.optString("source").ifBlank { t("Source", "మూలం") } + " · " + t("read more", "ఇంకా చదవండి"), 13f, Ui.TEAL_DARK, bold = true).apply {
+            setPadding(0, dp(8), 0, 0); setOnClickListener { m.openUrl(url) }
+        })
         val whenTxt = ChatStatus.ago(o.optLong("at"), te)
         addView(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0)
