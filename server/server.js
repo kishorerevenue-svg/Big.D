@@ -196,7 +196,7 @@ Reply with only a JSON object: {"reply":"<the message to send>","emotion":"<one 
 async function draftReply(ctx) {
   const who = ctx.group ? `${ctx.sender} in the group "${ctx.chat}"` : ctx.sender;
   const user = `Incoming message from ${who}:\n<<<\n${ctx.text}\n>>>`;
-  const out = await learn.callClaude({ private: true, system: replyPrompt(ctx), messages: [{ role: "user", content: user }], maxTokens: 400, search: false, model: MODEL });
+  const out = await learn.callClaude({ system: replyPrompt(ctx), messages: [{ role: "user", content: user }], maxTokens: 400, search: false, model: MODEL });
   let obj = null;
   try { obj = JSON.parse(out.text); } catch (e) { const a = out.text.indexOf("{"), b = out.text.lastIndexOf("}"); if (a >= 0 && b > a) { try { obj = JSON.parse(out.text.slice(a, b + 1)); } catch (e2) { } } }
   const reply = String((obj && obj.reply) || "").trim().slice(0, 1000);
@@ -321,10 +321,11 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     if (hit) return { emotion: "happy", reply: hit.answer, actions: [], sources: hit.sources, brain: "learned", learned: true };
   }
   let why = ownOnly ? ctx.why || "busy_day" : "";
-  if (!ownOnly && !ownBrain.skipClaude()) {
+  const geminiOn = learn.aiStatus().gemini !== "off";
+  if (!ownOnly && (!ownBrain.skipClaude() || geminiOn)) {             // (Claude resting: Gemini answers through the same call)
     const model = pickModel(q, hasImage);
     try {
-      const out = await learn.callClaude({ private: true, system: petPrompt(lang, ctx), messages, maxTokens: 6000, model });
+      const out = await learn.callClaude({ system: petPrompt(lang, ctx), messages, maxTokens: 6000, model });
       ownBrain.claudeWorked();
       const p = parsePet(out.text);
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
@@ -473,7 +474,7 @@ function parseReply(text) {
 // ---------- the chat call to Claude ----------
 async function askClaude(messages, lang) {
   const extra = learn.knowledgeBlock(messages[messages.length - 1].content);
-  const out = await learn.callClaude({ private: true, system: systemPrompt(lang, extra), messages, maxTokens: 900 });
+  const out = await learn.callClaude({ system: systemPrompt(lang, extra), messages, maxTokens: 900 });
   const r = parseReply(out.text);
   if (out.sources.length) r.reply += "\n\nSources: " + out.sources.map(s => s.title + " (" + s.url + ")").join("; ");
   return r;
@@ -534,7 +535,7 @@ function brainName(out) {
   const b = out.brain || "";
   if (b === "fast") return { id: "claude", name: "Claude · " + MODEL };
   if (b === "smart") return { id: "claude", name: "Claude · " + SMART_MODEL };
-  if (b === "gemini") return { id: "gemini", name: "Gemini (backup)" };
+  if (b === "gemini") return { id: "gemini", name: "Gemini · " + learn.aiStatus().gemini };
   if (b === "own") return ownBrain.stats.lastWhere === "home" ? { id: "home", name: "Home PC · " + ownBrain.stats.lastModel } : { id: "server", name: "Server · " + ownBrain.stats.lastModel };
   if (out.usePhone) return { id: "phone", name: "Phone brain" };
   if (b === "learned" || out.learned) return { id: "learned", name: "Learned answer" };
@@ -555,6 +556,7 @@ async function brainsStatus() {
   return {
     claude: { on: !!API_KEY && !out, why: out ? out.why : (API_KEY ? "" : "no_key"), until: out && out.until || 0, fast: MODEL, smart: SMART_MODEL,
       today: daily.day === today() ? daily.total : 0, dayCap: DAILY_TOTAL, failed: ai.failed, lastProblem: ai.lastProblem, speed: sp("claude") },
+    gemini: { on: ai.gemini !== "off", model: ai.gemini, used: ai.usedGemini, speed: sp("gemini") },
     home: { on: !!home, model: ownBrain.homeModel(), speed: sp("home") },
     server: { on: !!here, model: ownBrain.model() || "none", answered: ownBrain.stats.answered, failed: ownBrain.stats.failed, speed: sp("server") },
     quick: { speed: sp("self"), learned: sp("learned") },
@@ -695,7 +697,7 @@ const server = http.createServer(async (req, res) => {
     if (!talk.length) return send(res, 200, { memories: mems, changed: false }, origin);
     { const lim = dailyCheck(req, "msg"); if (lim) return send(res, 429, { error: lim }, origin); }
     try {
-      const out = await learn.callClaude({ private: true, system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk) }], maxTokens: 3000, model: MODEL, search: false });
+      const out = await learn.callClaude({ system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk) }], maxTokens: 3000, model: MODEL, search: false });
       const list = parseMemories(out.text);
       if (!list) return send(res, 502, { error: "Couldn't update the memory now." }, origin);
       return send(res, 200, { memories: list, changed: true }, origin);
@@ -731,7 +733,7 @@ const server = http.createServer(async (req, res) => {
     let ownOnly = false, why = "";
     if (!API_KEY) { ownOnly = true; why = "no_key"; }
     else if (daily.day === today() && daily.total >= DAILY_TOTAL) { ownOnly = true; why = "busy_day"; }
-    else if (!learn.claudeOut()) { const lim = dailyCheck(req, "msg"); if (lim) { ownOnly = true; why = /very busy/.test(lim) ? "busy_day" : "your_day"; } }
+    else if (learn.canWrite()) { const lim = dailyCheck(req, "msg"); if (lim) { ownOnly = true; why = /very busy/.test(lim) ? "busy_day" : "your_day"; } }
     // (while Claude rests, our own brains answer and nothing is counted: they cost nothing)
     let body;
     try { body = await readBody(req, 8 * 1024 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }

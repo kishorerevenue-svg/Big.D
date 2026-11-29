@@ -196,7 +196,8 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** One request to Claude's Messages API, tried again (up to [tries] more times) when Claude is busy. Returns Claude's JSON. */
   /** Claude's own API. With { gemini: true } (only PUBLIC writing: Media posts, channels, Trending, Studio scripts, public
    *  post checks): when Claude can't answer (resting, credit, busy) Gemini answers instead, in Claude's answer shape.
-   *  Private things (office files, people's documents and chats) never set it: Gemini's free tier may learn from what it gets. */
+   *  Office files and scanned documents never go to Gemini (other people's land records, ID numbers): Gemini's free tier
+   *  may learn from what it gets. */
   async function anthropic(body, opts = {}) {
     try { return await claudeApi(body, opts); }
     catch (e) {
