@@ -24,6 +24,8 @@ if [ -z "$raw" ] && [ -t 0 ] && [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]]; then
   IFS= read -rs raw; echo
 fi
 value="$(printf '%s' "$raw" | tr -d '[:space:]"'"'"'')"   # drop spaces and quotes that sneak in when pasting
+# browser terminals add paste markers (ESC[200~ ... ESC[201~, or "^[[200~" as letters): drop them too
+value="$(printf '%s' "$value" | sed -e 's/\x1b\[20[01]~//g' -e 's/\^\[\[20[01]~//g' -e 's/\[20[01]~//g')"
 if ! [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]] || [ -z "$value" ]; then
   echo "Usage: set-key.sh NAME          (then paste the key: it stays hidden)"
   echo "       set-key.sh NAME VALUE    (for example: set-key.sh GOOGLE_TTS_KEY AIzaSy...)"
