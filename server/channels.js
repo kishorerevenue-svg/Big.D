@@ -76,7 +76,11 @@ Never make up facts, dates, amounts or names: if you are not sure, leave it out.
 Reply with only JSON: {"te":"<the post in Telugu>","en":"<the same post in simple English>"}`;
   async function write(c) {
     const recent = (db.posts[c.id] || []).slice(-6).map(p => "- " + (p.en || "").slice(0, 120)).join("\n");
+    // today's real headlines (Google Trends news), so the news is about today even when nothing can be looked up
+    const heads = c.id === "news" && trends && trends.kindNow ? trends.kindNow().slice(0, 12).map(i => `- ${i.title}: ${(i.news || []).slice(0, 2).join(" | ")}`).join("\n") : "";
     const prompt = `Today is ${ist().toDateString()} (India). Channel: ${c.emoji} ${c.en}.\nWrite about ${c.ask}.\n` +
+      (heads ? `Today's headlines (take the news ONLY from these; if you can look things up, you may add facts you found):\n${heads}\n` : "") +
+      (c.search ? "If you cannot look anything up, write only what you are sure of and leave out dates, amounts and numbers that may have changed.\n" : "") +
       (recent ? `Recent posts (don't repeat these):\n${recent}\n` : "");
     const out = await learn.callClaude({ system: WRITE, messages: [{ role: "user", content: prompt }], maxTokens: 2500, search: !!c.search, model: MODEL });
     const j = parse(out.text);

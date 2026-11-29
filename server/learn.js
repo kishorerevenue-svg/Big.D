@@ -186,7 +186,8 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     return true;
   }
   const geminiKey = () => process.env.GEMINI_API_KEY || "";
-  const geminiModel = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  // the free tier: Flash-Lite gives 500 a day (Flash only 20), and web search isn't free (GEMINI_SEARCH=1 when paid)
+  const geminiModel = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
   function backupFor(model) {
     const want = process.env.BACKUP_MODEL || (/haiku/i.test(model || "") ? (SMART_MODEL || "claude-sonnet-5-5") : (MODEL && MODEL !== model ? MODEL : "claude-haiku-5-5"));
@@ -275,7 +276,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   // A few a minute, a daily total, and the many Media feed posts ("bulk") only get a small share of it. When Google says
   // the limit is reached (429), Gemini rests for a while instead of being asked again and again.
   const gem = { day: "", used: 0, bulk: 0, minute: [], pausedUntil: 0, last429: 0, strikes: 0 };
-  const GEM_RPM = () => Number(process.env.GEMINI_RPM || 6), GEM_DAILY = () => Number(process.env.GEMINI_DAILY || 220), GEM_BULK = () => Number(process.env.GEMINI_BULK_DAILY || 40);
+  const GEM_RPM = () => Number(process.env.GEMINI_RPM || 12), GEM_DAILY = () => Number(process.env.GEMINI_DAILY || 450), GEM_BULK = () => Number(process.env.GEMINI_BULK_DAILY || 120);
   function gemOk(bulk) {
     const now = Date.now(), d = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
     if (gem.day !== d) { gem.day = d; gem.used = 0; gem.bulk = 0; gem.strikes = 0; }
@@ -315,7 +316,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     if (!contents.length) throw Object.assign(new Error("nothing to send"), { status: 400 });
     const body = { contents, generationConfig: { maxOutputTokens: (Number(maxTokens) || 1500) + 2048 } };
     if (system) body.systemInstruction = { parts: [{ text: String(system) }] };
-    if (search) body.tools = [{ google_search: {} }];
+    if (search && process.env.GEMINI_SEARCH === "1") body.tools = [{ google_search: {} }];
     const url = (process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com") + "/v1beta/models/" + encodeURIComponent(geminiModel()) + ":generateContent";
     const go = async thinking => {
       const b = thinking ? Object.assign({}, body, { generationConfig: Object.assign({}, body.generationConfig, { thinkingConfig: { thinkingLevel: "low" } }) }) : body;
