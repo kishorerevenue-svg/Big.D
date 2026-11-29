@@ -189,10 +189,10 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             ACTION_HUSH -> hush()
             ACTION_LISTEN -> if (pet.talking || greeting) {
                 greeting = false
-                val go = { startListening() }
+                val go = { autoListen = true; startListening() }
                 afterSpeech = go
                 main.postDelayed({ if (afterSpeech === go && !pet.talking && !listening) { afterSpeech = null; go() } }, 12_000)   // (the voice never started)
-            } else if (!listening) startListening()
+            } else if (!listening) { autoListen = true; startListening() }
             ACTION_PHOTO -> { showPetAgain(); intent.getStringExtra("path")?.let { sendPhoto(it, intent.getBooleanExtra("screen", false)) } }
             ACTION_REMOTE -> { if (store.remoteOn) showRemote() else hideRemote() }
             ACTION_VOICE_MODE -> startVoiceMode()
@@ -934,6 +934,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     /** The turn ended without words: it asks again once, ends the conversation quietly, or says it didn't hear. */
     private fun heardNothing(error: Int) {
         val silent = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+        if (autoListen && !heardSpeech) { autoListen = false; replyVoice = false; setListening(false); pet.mood = PuppyView.Mood.HAPPY; removeBubble(); return }
         if (silent && heardSpeech && askAgain()) return
         replyVoice = false
         if (convoAsking) { convoAsking = false; if (silent) { removeBubble(); return } }   // no answer: it asks again another time
@@ -992,6 +993,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
 
     private fun startListening(again: Boolean = false, ear: QuietEar? = null) {
         awake()
+        peakNow = -100f
         stopWaking()
         if (ear == null) endEar()                                     // a new try from the start: a waiting ear lets go of the microphone
         if (CallManager.active != null || onPhone()) { endEar(); showBubble(if (store.lang == "en") "📞 You're on a call. I'll listen after it." else "📞 మీరు కాల్‌లో ఉన్నారు. కాల్ తర్వాత వింటాను."); return }
@@ -1032,7 +1034,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 }, 0)
             }
             override fun onBeginningOfSpeech() { heardSpeech = true; heardNow = true }
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) { if (rmsdB > peakNow) peakNow = rmsdB }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { setListening(false) }
             override fun onError(error: Int) {
@@ -1071,7 +1073,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 if (voiceMode) return
                 partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { p ->
                     if (p.isBlank()) return@let
-                    heardSpeech = true; heardNow = true; showBubble("“$p”", 0)
+                    heardSpeech = true; heardNow = true
+                    // while it thinks, words heard are not shown (they may be someone else's) until they count as the person's
+                    if (!thinkingEars) showBubble("“$p”", 0)
                     // like a person: it keeps listening while they talk, and in each small pause it already starts thinking
                     // about what it heard so far (quietly, nothing is said). More words, or a correction ("Musapet… no,
                     // Gajuwaka"): that thought is dropped and it thinks again with the whole sentence. When they have really
@@ -1080,7 +1084,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                     // voice typing otherwise waits 30 seconds after the last word. A call is done sooner.
                     lastPartial = p
                     val call = Talk.plainCall(p, store.wakeName) != null || Talk.habitCall(p, store.wakeName) != null
-                    if (!call) main.postDelayed({ if (lastPartial == p && listening && recognizer === rec) thinkAhead(p) }, 1100)
+                    if (!call && !thinkingEars) main.postDelayed({ if (lastPartial == p && listening && recognizer === rec) thinkAhead(p) }, 1100)
                     // (a call isn't rushed any more: "call Roja…" is often followed by "…on Habit" or "…video")
                     main.postDelayed({ if (lastPartial == p && listening && recognizer === rec) finishWith(rec, p) }, if (unfinished(p)) 5000L else if (call) 2300L else 3000L)
                 }
@@ -1195,7 +1199,20 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         unhushSoon()
         setListening(false)
         // new words while it was still thinking: the old question is dropped; "stop" / "ఆపు" / "వద్దు" just stops
+        autoListen = false
         if (thinkingEars) {
+            val named = afterName(p)
+            val correcting = Regex("^\\s*(కాదు|కాదండి|no\\b|not that|wrong)", RegexOption.IGNORE_CASE).containsMatchIn(p)
+            val stopping = Regex("^\\s*(stop|cancel|ఆపు|ఆగు|ఆపేయ్|ఆపేయి|వద్దు|వదిలేయ్|చాలు|క్యాన్సల్)", RegexOption.IGNORE_CASE).containsMatchIn(p)
+            val mine = ownerPeak > -50f && peakNow >= ownerPeak - 2.5f        // as loud as their own question (not someone nearby)
+            if (!(named != null || correcting || stopping || mine)) {
+                // someone else talking nearby (a phone call, the TV): their words are NOT shown or sent; it keeps waiting for the answer
+                thinkingEars = false
+                val no = askNo
+                pet.mood = PuppyView.Mood.THINKING; showBubble("“$lastQuestion”\n…", 0)
+                if (no != 0) main.postDelayed({ earsWhileThinking(no) }, 600)
+                return
+            }
             thinkingEars = false
             askNo = 0
             if (Regex("^\\s*(stop|cancel|leave it|wait|ఆపు|ఆగు|ఆపేయ్|ఆపేయి|వద్దు|వదిలేయ్|వదిలెయ్|చాలు|క్యాన్సల్)\\b", RegexOption.IGNORE_CASE).containsMatchIn(p) ||
@@ -1328,6 +1345,11 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private var askNo = 0                            // which question is waiting for its answer (0: none)
     /** It keeps its ears open while it thinks (like a person): new words replace the question; "stop" / "ఆపు" drops it. */
     private var thinkingEars = false
+    /** How loud the talk was in this listen, and in the person's own last question (to tell them from people nearby). */
+    private var peakNow = -100f
+    private var ownerPeak = -100f
+    /** The listen right after the pet came on screen: if nobody talks, it just goes quiet (no "didn't hear"). */
+    private var autoListen = false
     private fun earsWhileThinking(no: Int) {
         if (askNo != no || listening || pet.talking || voiceMode || onPhone() || CallManager.active != null || GamesActivity.shown != null) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
@@ -1343,6 +1365,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     }
     private fun askBrain(text: String, byVoice: Boolean, context: String = "", ears: Boolean = true) {
         lastQuestion = text
+        if (byVoice && ears && peakNow > -50f) ownerPeak = peakNow
         pet.mood = PuppyView.Mood.THINKING
         showBubble("“$text”\n…", 0)
         // a slow answer (a search on the internet, a weak network) mustn't look stuck: it says what it is doing, and after
