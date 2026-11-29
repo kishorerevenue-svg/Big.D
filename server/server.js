@@ -329,7 +329,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       let today = "";
       if (!hasImage && ownBrain.todayFacts.ASKS(q)) today = await Promise.race([ownBrain.todayFacts.forQuestion(q, lang === "te").catch(() => ""), new Promise(r => setTimeout(() => r(""), 4500))]);
       const system = today ? petPrompt(lang, ctx) + "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : petPrompt(lang, ctx);
-      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model });
+      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q) });
       ownBrain.claudeWorked();
       const p = parsePet(out.text);
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
@@ -562,7 +562,8 @@ async function brainsStatus() {
     claude: { on: !!API_KEY && !out, why: out ? out.why : (API_KEY ? "" : "no_key"), until: out && out.until || 0, fast: MODEL, smart: SMART_MODEL,
       today: daily.day === today() ? daily.total : 0, dayCap: DAILY_TOTAL, failed: ai.failed, lastProblem: ai.lastProblem, speed: sp("claude") },
     gemini: { on: ai.gemini !== "off" && !(ai.geminiToday && ai.geminiToday.restingUntil), model: ai.gemini, used: ai.geminiToday ? ai.geminiToday.used : ai.usedGemini,
-      limit: ai.geminiToday && ai.geminiToday.limit, restingUntil: ai.geminiToday && ai.geminiToday.restingUntil, speed: sp("gemini") },
+      limit: ai.geminiToday && ai.geminiToday.limit, restingUntil: ai.geminiToday && ai.geminiToday.restingUntil, speed: sp("gemini"),
+      deep: ai.geminiToday && ai.geminiToday.smart, search: ai.geminiToday && ai.geminiToday.search },
     home: { on: !!home, model: ownBrain.homeModel(), why: home ? "" : ownBrain.homeWhy(), speed: sp("home") },
     server: { on: !!here, model: ownBrain.model() || "none", answered: ownBrain.stats.answered, failed: ownBrain.stats.failed, speed: sp("server") },
     quick: { speed: sp("self"), learned: sp("learned") },

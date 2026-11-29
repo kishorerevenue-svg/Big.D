@@ -293,13 +293,42 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     gem.pausedUntil = Date.now() + (gem.strikes >= 3 ? 2 * 3600e3 : 15 * 60e3);           // rests 15 minutes; again and again: 2 hours
   }
 
+  // Thinking deeper without Claude (fix #1): hard questions (the ones Claude would give its smart model) go to Gemini's
+  // bigger free model with more thinking, within its own small daily share; if it is busy or unknown, the light model answers.
+  // Today's facts on the web (fix #2): "today" questions (news, prices, results, weather, schemes) may use Google Search
+  // through Gemini, a few times a day; if Google refuses, Gemini answers without it (the pet still has Habit's own today facts).
+  const GEM_SMART = () => String(process.env.GEMINI_SMART_MODEL || "gemini-3.5-flash").trim();
+  const GEM_SMART_DAILY = () => Number(process.env.GEMINI_SMART_DAILY || 80), GEM_SEARCH_DAILY = () => Number(process.env.GEMINI_SEARCH_DAILY || 60);
+  const gx = { day: "", smart: 0, search: 0, smartOffUntil: 0, searchOffUntil: 0, smartWhy: "", searchWhy: "" };
+  function gxDay() { const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (gx.day !== d) Object.assign(gx, { day: d, smart: 0, search: 0 }); }
+  const smartOk = () => { gxDay(); return GEM_SMART() !== "off" && Date.now() > gx.smartOffUntil && gx.smart < GEM_SMART_DAILY(); };
+  const searchOk = () => { gxDay(); return process.env.GEMINI_SEARCH !== "0" && Date.now() > gx.searchOffUntil && gx.search < GEM_SEARCH_DAILY(); };
+
   /** The same question to Google Gemini (only when Claude can't answer). Same result shape as Claude's. */
   async function callGemini(opts, bulk = false) {
     if (!gemOk(bulk)) throw Object.assign(new Error("Gemini's free limit for now is used (it rests a little)"), { status: 429, gemBudget: true });
-    try { const r = await callGeminiNow(opts); gem.strikes = 0; return r; }
+    const smart = !bulk && !!SMART_MODEL && opts.model === SMART_MODEL && smartOk();
+    const web = !bulk && !!opts.search && (process.env.GEMINI_SEARCH === "1" || (opts.timely && searchOk()));
+    const o = Object.assign({}, opts, { gemModel: smart ? GEM_SMART() : geminiModel(), deep: smart, search: web });
+    try {
+      let r;
+      try { r = await callGeminiNow(o); }
+      catch (e) {
+        // the bigger model or Google Search said no: rest that part for a while, and the light model answers now without it
+        if (!(smart || web) || ![400, 403, 404, 429].includes(e.status)) throw e;
+        const rest = e.status === 429 ? 3600e3 : 6 * 3600e3, why = String(e.status) + " " + String(e.message || "").slice(0, 80);
+        if (web) { gx.searchOffUntil = Date.now() + rest; gx.searchWhy = why; }
+        if (smart && (!web || e.status === 404)) { gx.smartOffUntil = Date.now() + rest; gx.smartWhy = why; }
+        console.error("AI: Gemini " + (web ? "search" : "") + (web && smart ? "+" : "") + (smart ? GEM_SMART() : "") + " refused (" + why + "): the light model answers");
+        r = await callGeminiNow(Object.assign({}, o, { gemModel: geminiModel(), deep: false, search: false }));
+      }
+      if (r.model === GEM_SMART()) gx.smart++;
+      if (r.searched) gx.search++;
+      gem.strikes = 0; return r;
+    }
     catch (e) { if (!e.gemBudget) gemLimit(e); throw e; }
   }
-  async function callGeminiNow({ system, messages, maxTokens, search, maxSources }) {
+  async function callGeminiNow({ system, messages, maxTokens, search, maxSources, gemModel, deep }) {
     const contents = [];
     for (const m of messages) {
       const role = m.role === "assistant" ? "model" : "user";
@@ -316,10 +345,11 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     if (!contents.length) throw Object.assign(new Error("nothing to send"), { status: 400 });
     const body = { contents, generationConfig: { maxOutputTokens: (Number(maxTokens) || 1500) + 2048 } };
     if (system) body.systemInstruction = { parts: [{ text: String(system) }] };
-    if (search && process.env.GEMINI_SEARCH === "1") body.tools = [{ google_search: {} }];
-    const url = (process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com") + "/v1beta/models/" + encodeURIComponent(geminiModel()) + ":generateContent";
+    if (search) body.tools = [{ google_search: {} }];
+    const useModel = gemModel || geminiModel();
+    const url = (process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com") + "/v1beta/models/" + encodeURIComponent(useModel) + ":generateContent";
     const go = async thinking => {
-      const b = thinking ? Object.assign({}, body, { generationConfig: Object.assign({}, body.generationConfig, { thinkingConfig: { thinkingLevel: "low" } }) }) : body;
+      const b = thinking ? Object.assign({}, body, { generationConfig: Object.assign({}, body.generationConfig, { maxOutputTokens: body.generationConfig.maxOutputTokens + (deep ? 4096 : 0), thinkingConfig: { thinkingLevel: deep ? "high" : "low" } }) }) : body;
       const r = await fetch(url, { method: "POST", headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
         body: JSON.stringify(b), signal: AbortSignal.timeout(60000 + (Number(maxTokens) || 1500) * 15) });
       const data = await r.json().catch(() => ({}));
@@ -336,7 +366,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       const w = (c && c.web) || {};
       if (w.uri && !seen.has(w.uri) && sources.length < (maxSources || 3)) { seen.add(w.uri); sources.push({ title: String(w.title || w.uri).slice(0, 120), url: w.uri }); }
     }
-    return { text, sources, truncated: cand.finishReason === "MAX_TOKENS", via: "gemini" };
+    return { text, sources, truncated: cand.finishReason === "MAX_TOKENS", via: "gemini", model: useModel, searched: !!search };
   }
 
   /** Ask Claude. Busy: try again, then the second Claude model, then Gemini (if set up). Throws only when nothing could answer. */
@@ -364,7 +394,10 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
 
   /** For /health: is the backup on, and how often was it needed since the server started. */
   function aiStatus() {
-    return { geminiToday: { used: gem.used, bulk: gem.bulk, limit: GEM_DAILY(), restingUntil: gem.pausedUntil > Date.now() ? gem.pausedUntil : 0 },
+    gxDay();
+    return { geminiToday: { used: gem.used, bulk: gem.bulk, limit: GEM_DAILY(), restingUntil: gem.pausedUntil > Date.now() ? gem.pausedUntil : 0,
+        smart: { model: GEM_SMART(), used: gx.smart, limit: GEM_SMART_DAILY(), restingUntil: gx.smartOffUntil > Date.now() ? gx.smartOffUntil : 0, why: gx.smartWhy },
+        search: { used: gx.search, limit: GEM_SEARCH_DAILY(), restingUntil: gx.searchOffUntil > Date.now() ? gx.searchOffUntil : 0, why: gx.searchWhy } },
       backupModel: backupFor(MODEL) || "none", gemini: geminiKey() ? geminiModel() : "off", calls: stats.calls, retried: stats.retried,
       usedBackupModel: stats.backupModel, usedGemini: stats.gemini, failed: stats.failed, lastProblem: stats.lastProblem,
       claudeResting: claudeOut(), notSentWhileResting: stats.rested };
