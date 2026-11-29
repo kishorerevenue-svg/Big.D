@@ -217,7 +217,7 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
       for (let k = 0; k < 2 && !j; k++) {     // once more (shorter) if the first answer can't be read
         const ask = k ? prompt + "\n(Reply with the JSON only: 4 beats, short lines.)" : prompt;
         let data;
-        try { data = await ai({ model: MODEL, max_tokens: 4000, system: SYSTEM(type), messages: [{ role: "user", content: ask }] }, { tries: 1, backup: true }); }
+        try { data = await ai({ model: MODEL, max_tokens: 4000, system: SYSTEM(type), messages: [{ role: "user", content: ask }] }, { tries: 1, backup: true, gemini: true }); }
         catch (x) { if (x.resting || x.why || (claudeOut && claudeOut())) throw new Error(restingError()); throw x; }
         const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("");
         j = parseLoose(text);

@@ -165,7 +165,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     const od = office ? officeLine(body.office) : "";
     if (od) lines.push("Their office: " + od);
     if (papers.length) lines.push(`${papers.length} paper(s) about the matter are attached above.`);
-    const out = await learn.callClaude({ system: office ? PLAN_OFFICE(lang, papers.length > 0) : PLAN_PROMPT(lang, papers.length > 0),
+    const out = await learn.callClaude({ private: !!office, system: office ? PLAN_OFFICE(lang, papers.length > 0) : PLAN_PROMPT(lang, papers.length > 0),
       messages: [{ role: "user", content: withPapers(papers, lines.join("\n")) }], maxTokens: papers.length ? 9000 : 3000, search: false, model: MODEL });
     const o = parseJson(out.text) || {};
     const q = (Array.isArray(o.questions) ? o.questions : []).slice(0, 10).map((x, i) => ({
@@ -200,7 +200,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
     if (papers.length) lines.push(`Their ${papers.length} paper(s) about the matter are attached above (an earlier letter, an order, a petition): take the references, numbers, dates and facts from them.`);
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const ask = model => learn.callClaude({ system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const ask = model => learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, lines.join("\n")) }], maxTokens: 16000, search: false, model });
     let out;
     try { out = await ask(SMART_MODEL || MODEL); }
@@ -267,7 +267,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     if (old) lines.push(old.trim() + "\nUse this older information only where it really belongs to this matter (an earlier order, a rule, the history of the case); the facts of this letter come first from the person's words and papers.");
     lines.push("Write the complete document now: this is a rough copy the person will read line by line and then ask to change.");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const ask = model => learn.callClaude({ system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const ask = model => learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers.concat(ex.file), lines.join("\n")) }], maxTokens: 16000, search: false, model });
     let o = null;
     try { o = parseJson((await ask(SMART_MODEL || MODEL)).text); } catch (e) { if (e.user || !SMART_MODEL || SMART_MODEL === MODEL) throw e; }
@@ -376,7 +376,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
       `If a row is clearly not about this matter (for example a staff list, or the number is only a serial number), say so in a few words. Use only what is in the rows; never invent. At most 8 lines, no greeting. ` + langRule(lang);
     if (API_KEY && !learn.claudeOut()) {
       try {
-        const out = await learn.callClaude({ system, messages: [{ role: "user", content: rows.slice(0, history ? 24000 : 9000) }], maxTokens: history ? 1800 : 700, search: false, model: history ? (SMART_MODEL || MODEL) : MODEL });
+        const out = await learn.callClaude({ private: true, system, messages: [{ role: "user", content: rows.slice(0, history ? 24000 : 9000) }], maxTokens: history ? 1800 : 700, search: false, model: history ? (SMART_MODEL || MODEL) : MODEL });
         const t = String(out.text || "").trim();
         if (t) return { answer: t.slice(0, 3000), by: "claude" };
       } catch (e) { }
@@ -449,7 +449,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
       "Make exactly that change (and only what it needs: keep every other line as it is, word for word). Then return the WHOLE updated document in the same JSON format."
     ].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const out = await learn.callClaude({ system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const out = await learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
     const o = parseJson(out.text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
@@ -500,7 +500,7 @@ When a picture is given, also return "read": the text you read in it (at most 15
       if (data.length < 1000 || data.length > 5.5 * 1024 * 1024 || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw Object.assign(new Error("Please choose a clear picture."), { user: true });
       content = [{ type: "image", source: { type: "base64", media_type: type, data } }, { type: "text", text: user }];
     }
-    const out = await learn.callClaude({ system: SCAN_PROMPT(lang), messages: [{ role: "user", content }], maxTokens: img ? 1500 : 700, search: false, model: MODEL });
+    const out = await learn.callClaude({ private: true, system: SCAN_PROMPT(lang), messages: [{ role: "user", content }], maxTokens: img ? 1500 : 700, search: false, model: MODEL });
     const o = parseJson(out.text) || {};
     const level = ["safe", "careful", "danger"].includes(o.level) ? o.level : "careful";
     const list = v => (Array.isArray(v) ? v : []).slice(0, 4).map(x => str(x, 220)).filter(Boolean);

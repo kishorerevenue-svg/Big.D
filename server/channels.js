@@ -57,7 +57,8 @@ module.exports = function makeChannels({ DATA_DIR, learn, MODEL, social, trends,
     if (a < 0 || b <= a) return null;
     try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
   }
-  const claudeUp = () => learn && !(learn.claudeOut && learn.claudeOut());
+  // Claude, or Gemini when Claude rests (channels and Trending are public writing)
+  const claudeUp = () => !!learn && (learn.canWrite ? learn.canWrite() : !(learn.claudeOut && learn.claudeOut()));
 
   // ---------- the channel posts ----------
   function addPost(ch, p) {

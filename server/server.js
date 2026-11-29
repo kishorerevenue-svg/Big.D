@@ -196,7 +196,7 @@ Reply with only a JSON object: {"reply":"<the message to send>","emotion":"<one 
 async function draftReply(ctx) {
   const who = ctx.group ? `${ctx.sender} in the group "${ctx.chat}"` : ctx.sender;
   const user = `Incoming message from ${who}:\n<<<\n${ctx.text}\n>>>`;
-  const out = await learn.callClaude({ system: replyPrompt(ctx), messages: [{ role: "user", content: user }], maxTokens: 400, search: false, model: MODEL });
+  const out = await learn.callClaude({ private: true, system: replyPrompt(ctx), messages: [{ role: "user", content: user }], maxTokens: 400, search: false, model: MODEL });
   let obj = null;
   try { obj = JSON.parse(out.text); } catch (e) { const a = out.text.indexOf("{"), b = out.text.lastIndexOf("}"); if (a >= 0 && b > a) { try { obj = JSON.parse(out.text.slice(a, b + 1)); } catch (e2) { } } }
   const reply = String((obj && obj.reply) || "").trim().slice(0, 1000);
@@ -324,7 +324,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   if (!ownOnly && !ownBrain.skipClaude()) {
     const model = pickModel(q, hasImage);
     try {
-      const out = await learn.callClaude({ system: petPrompt(lang, ctx), messages, maxTokens: 6000, model });
+      const out = await learn.callClaude({ private: true, system: petPrompt(lang, ctx), messages, maxTokens: 6000, model });
       ownBrain.claudeWorked();
       const p = parsePet(out.text);
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
@@ -473,7 +473,7 @@ function parseReply(text) {
 // ---------- the chat call to Claude ----------
 async function askClaude(messages, lang) {
   const extra = learn.knowledgeBlock(messages[messages.length - 1].content);
-  const out = await learn.callClaude({ system: systemPrompt(lang, extra), messages, maxTokens: 900 });
+  const out = await learn.callClaude({ private: true, system: systemPrompt(lang, extra), messages, maxTokens: 900 });
   const r = parseReply(out.text);
   if (out.sources.length) r.reply += "\n\nSources: " + out.sources.map(s => s.title + " (" + s.url + ")").join("; ");
   return r;
@@ -695,7 +695,7 @@ const server = http.createServer(async (req, res) => {
     if (!talk.length) return send(res, 200, { memories: mems, changed: false }, origin);
     { const lim = dailyCheck(req, "msg"); if (lim) return send(res, 429, { error: lim }, origin); }
     try {
-      const out = await learn.callClaude({ system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk) }], maxTokens: 3000, model: MODEL, search: false });
+      const out = await learn.callClaude({ private: true, system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk) }], maxTokens: 3000, model: MODEL, search: false });
       const list = parseMemories(out.text);
       if (!list) return send(res, 502, { error: "Couldn't update the memory now." }, origin);
       return send(res, 200, { memories: list, changed: true }, origin);

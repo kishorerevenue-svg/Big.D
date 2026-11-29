@@ -187,7 +187,7 @@ module.exports = function makeSocial({ DATA_DIR, API_BASE, API_KEY, MODEL, admin
     return "";
   }
   async function claude(system, content, maxTokens = 200) {
-    const data = await ai({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: "user", content }] }, { tries: 1, backup: true });
+    const data = await ai({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: "user", content }] }, { tries: 1, backup: true, gemini: true });
     const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("");
     try { return JSON.parse(text); } catch (e) { const a = text.indexOf("{"), b = text.lastIndexOf("}"); if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e2) { } } }
     return {};

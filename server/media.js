@@ -122,7 +122,7 @@ module.exports = function makeMedia({ DATA_DIR, API_BASE, API_KEY, MODEL, adminP
     if (searches > 0) body.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: searches, user_location: { type: "approximate", country: "IN", timezone: "Asia/Kolkata" } }];
     const pages = new Map(); let data = null; const texts = [];
     for (let round = 0; round < 3; round++) {
-      data = await ai(body, { tries: 2, backup: true });   // tried again when Claude is busy, then the second Claude model
+      data = await ai(body, { tries: 2, backup: true, gemini: true });   // tried again when Claude is busy, then the second Claude model
       for (const c of data.content || []) {
         if (c.type === "web_search_tool_result" && Array.isArray(c.content)) c.content.forEach(x => x && x.url && !pages.has(x.url) && pages.set(x.url, str(x.title, 160)));
         if (c.type === "text") texts.push(c.text);

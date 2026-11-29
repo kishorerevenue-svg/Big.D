@@ -135,14 +135,14 @@ Reply with only JSON: {"title":"<the video title in Telugu, at most 10 words>","
     const tr = trendingNow();
     const prompt = `Topic: ${topic}\n${tr.length ? "Trending today (for a hook only if it truly connects): " + tr.join(" | ") + "\n" : ""}Make the explainer video.`;
     let why = "";
-    if (learn && !learn.claudeOut()) {
+    if (learn && (learn.canWrite ? learn.canWrite() : !learn.claudeOut())) {       // Claude, or Gemini when it rests
       // (Telugu takes many tokens: room for a full 8-scene script, and one more try if the JSON came out cut or broken)
       for (let tries = 0; tries < 2; tries++) {
         try {
           const out = await learn.callClaude({ system: SYSTEM, messages: [{ role: "user", content: prompt }], maxTokens: 6000, search: false, model: MODEL });
           const j = clean(parse(out.text), icon);
           if (j) return Object.assign(j, { by: "claude" });
-          why = "Claude's script came out incomplete" + (out.truncated ? " (too long)" : "");
+          why = "The script came out incomplete" + (out.truncated ? " (too long)" : "");
         } catch (e) { why = "Claude: " + String(e.message || e).slice(0, 120); }
       }
     } else why = "Claude is resting";

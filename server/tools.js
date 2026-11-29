@@ -52,7 +52,7 @@ Reply with only a JSON object: {"from":"<the original language in English, e.g. 
       if (!text) return { status: 400, error: "Type or say something to translate first." };
       content = `<<<\n${text}\n>>>`;
     }
-    const out = await learn.callClaude({ system: TRANSLATE(to), messages: [{ role: "user", content }], maxTokens: 3000, search: false, model: MODEL });
+    const out = await learn.callClaude({ private: true, system: TRANSLATE(to), messages: [{ role: "user", content }], maxTokens: 3000, search: false, model: MODEL });
     const o = parseJson(out.text) || {};
     const result = str(o.text || (o.from ? "" : out.text), 8000);
     if (!result) return { status: 502, error: "Couldn't translate that. Please try again." };
@@ -137,7 +137,7 @@ Reply with only the explanation, no headings.`;
   async function explain(body) {
     const text = str(body.text, 4000);
     if (text.length < 3) return { status: 400, error: "Paste or share a message first." };
-    const out = await learn.callClaude({ system: EXPLAIN(str(body.lang, 4)), messages: [{ role: "user", content: `<<<\n${text}\n>>>` }], maxTokens: 800, search: false, model: MODEL });
+    const out = await learn.callClaude({ private: true, system: EXPLAIN(str(body.lang, 4)), messages: [{ role: "user", content: `<<<\n${text}\n>>>` }], maxTokens: 800, search: false, model: MODEL });
     const t = str(out.text, 3000);
     return t ? { status: 200, text: t } : { status: 502, error: "Couldn't explain it. Please try again." };
   }

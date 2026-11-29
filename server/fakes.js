@@ -109,7 +109,7 @@ Reply with only JSON: {"ok":true|false,"reason":"<if not ok: one short kind sent
 Allow: "I got this too", where or how it came, warnings, advice, questions, polite talk. Reject: abuse, bad words, hate, sexual content, threats, personal details, links, spam or ads, naming or accusing a private person.
 Reply with only JSON: {"ok":true|false,"reason":"<if rejected: one short kind sentence in the comment's language>"}`;
   async function askClaude(system, content, maxTokens) {
-    if (!API_KEY || !learn || (learn.claudeOut && learn.claudeOut())) return null;
+    if (!API_KEY || !learn || !(learn.canWrite ? learn.canWrite() : !learn.claudeOut())) return null;   // (Gemini checks when Claude rests: public posts)
     try {
       const out = await learn.callClaude({ system, messages: [{ role: "user", content }], maxTokens, search: false, model: MODEL });
       const t = String(out.text || ""), a = t.indexOf("{"), b = t.lastIndexOf("}");
@@ -177,7 +177,7 @@ Reply with only JSON: {"ok":true|false,"reason":"<if rejected: one short kind se
       same.seen = Date.now(); save();
       return { status: 200, merged: true, item: same };
     }
-    const aiCan = !!API_KEY && !!learn && !(learn.claudeOut && learn.claudeOut());
+    const aiCan = !!API_KEY && !!learn && (learn.canWrite ? learn.canWrite() : !learn.claudeOut());
     const notFake = "This doesn't look like a fake message. Check it above with 🛡️ Check it, or add the whole message as you got it.";
     if (!aiCan && k.score < 1) return { status: 400, error: notFake };
     const lim = within("add", uid, ADD_PER_DAY, 20_000);

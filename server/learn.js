@@ -194,7 +194,25 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   }
 
   /** One request to Claude's Messages API, tried again (up to [tries] more times) when Claude is busy. Returns Claude's JSON. */
-  async function anthropic(body, { tries = 2, backup = false } = {}) {
+  /** Claude's own API. With { gemini: true } (only PUBLIC writing: Media posts, channels, Trending, Studio scripts, public
+   *  post checks): when Claude can't answer (resting, credit, busy) Gemini answers instead, in Claude's answer shape.
+   *  Private things (office files, people's documents and chats) never set it: Gemini's free tier may learn from what it gets. */
+  async function anthropic(body, opts = {}) {
+    try { return await claudeApi(body, opts); }
+    catch (e) {
+      if (!(opts.gemini && geminiKey() && (isBusy(e) || accountProblem(e)))) throw e;
+      const sys = Array.isArray(body.system) ? body.system.map(b => (b && b.text) || "").join("\n") : body.system;
+      const search = (body.tools || []).some(t => String((t && t.type) || "").startsWith("web_search"));
+      let g;
+      try { g = await callGemini({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens, search, maxSources: 5 }); }
+      catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); throw e; }
+      stats.gemini++;
+      const content = [{ type: "text", text: g.text }];
+      if (g.sources.length) content.unshift({ type: "web_search_tool_result", content: g.sources.map(x => ({ type: "web_search_result", url: x.url, title: x.title })) });
+      return { content, stop_reason: g.truncated ? "max_tokens" : "end_turn", via: "gemini" };
+    }
+  }
+  async function claudeApi(body, { tries = 2, backup = false } = {}) {
     if (resting()) { stats.rested++; throw Object.assign(new Error(out.message || "Claude can't answer for a while"), { status: 400, resting: true, why: out.why }); }
     let last = null;
     const timeoutMs = 45000 + (Number(body.max_tokens) || 1500) * 12;
@@ -222,7 +240,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     if (backup && isBusy(last)) {
       const b = backupFor(body.model);
       if (b) {
-        try { const data = await anthropic(Object.assign({}, body, { model: b }), { tries: 1 }); stats.backupModel++; console.log("AI: " + body.model + " was busy, " + b + " answered"); return data; }
+        try { const data = await claudeApi(Object.assign({}, body, { model: b }), { tries: 1 }); stats.backupModel++; console.log("AI: " + body.model + " was busy, " + b + " answered"); return data; }
         catch (e) { console.error("AI: backup model " + b + " failed too:", e.status || "", e.message); }
       }
     }
@@ -235,7 +253,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     if (search) body.tools = [Object.assign({ type: "web_search_20250305", name: "web_search", max_uses: maxUses }, domains ? { allowed_domains: domains } : {})];
     let data = null;
     for (let round = 0; round < 3; round++) {
-      data = await anthropic(body, { tries });
+      data = await claudeApi(body, { tries });
       if (data.stop_reason !== "pause_turn") break;
       body.messages = body.messages.concat([{ role: "assistant", content: data.content }]); // long search: continue it
     }
@@ -308,7 +326,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         catch (e) { console.error("AI: backup model " + b + " failed too:", e.status || "", e.message); }
       }
     }
-    if (geminiKey() && (isBusy(first) || accountProblem(first))) {
+    if (geminiKey() && !o.private && (isBusy(first) || accountProblem(first))) {      // (never for private things)
       try { const out = await callGemini(o); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
       catch (e) { console.error("AI: Gemini backup failed:", e.status || "", e.message); }
     }
@@ -394,7 +412,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     if (mediaType === "application/pdf") block = { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } };
     else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mediaType)) block = { type: "image", source: { type: "base64", media_type: mediaType, data: b64 } };
     else throw Object.assign(new Error("Only PDF, photos (JPG, PNG, WEBP) and text files can be added. Save Word files as PDF first."), { user: true });
-    const out = await callClaude({ system: "You turn documents into plain text.", messages: [{ role: "user", content: [block, { type: "text", text: TRANSCRIBE }] }], maxTokens: opt.maxTokens || 16000, search: false, model: opt.model || SMART_MODEL || MODEL });
+    const out = await callClaude({ private: true, system: "You turn documents into plain text.", messages: [{ role: "user", content: [block, { type: "text", text: TRANSCRIBE }] }], maxTokens: opt.maxTokens || 16000, search: false, model: opt.model || SMART_MODEL || MODEL });
     return out.text + (out.truncated ? "\n\n[The document was very long; only the first part was saved. Split it into smaller files to add the rest.]" : "");
   }
 
@@ -425,5 +443,5 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** True when an upload is read without Claude (a text file): fileToText reads it directly. */
   const readsItself = (name, mediaType) => /^text\//.test(mediaType) || /\.(txt|md|csv)$/i.test(name);
 
-  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, accountProblem, fileToText, urlToText };
+  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey(), accountProblem, fileToText, urlToText };
 };
