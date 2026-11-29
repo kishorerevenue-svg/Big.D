@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>My work pack · నా పనులు · Habit AI</title>
+<style>
+  :root { --ink:#16213a; --sub:#5b6680; --line:#e3e7f0; --bg:#f5f6fa; --card:#fff; --navy:#0f2a4d; --green:#16a34a; --red:#dc2626; --gold:#d9a521; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Hind Guntur","Noto Sans Telugu",system-ui,sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+  header { background:var(--navy); color:#fff; padding:18px 16px 14px; }
+  header h1 { margin:0; font-size:22px; }
+  header p { margin:4px 0 0; color:#c9d3e8; font-size:14px; }
+  main { max-width:820px; margin:0 auto; padding:12px; }
+  .progress { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:10px 0; }
+  .bar { height:12px; background:#e7ebf3; border-radius:6px; overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; width:0; background:var(--green); transition:width .3s; }
+  details.job { background:var(--card); border:1px solid var(--line); border-radius:14px; margin:10px 0; overflow:hidden; }
+  details.job[open] { border-color:#c7d0e3; }
+  summary { list-style:none; cursor:pointer; padding:12px 14px; display:flex; gap:10px; align-items:center; }
+  summary::-webkit-details-marker { display:none; }
+  .num { flex:none; width:30px; height:30px; border-radius:50%; background:#eef2fb; color:var(--navy); font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .done .num { background:var(--green); color:#fff; }
+  .t { font-weight:700; font-size:16px; }
+  .done .t { text-decoration:line-through; color:var(--sub); }
+  .chip { font-size:11.5px; font-weight:700; border-radius:999px; padding:2px 8px; margin-left:4px; white-space:nowrap; }
+  .now { background:#fde8e8; color:var(--red); } .soon { background:#fff4d6; color:#a16207; } .week { background:#e7f0ff; color:#2563eb; } .later { background:#eef0f4; color:var(--sub); }
+  .body { padding:0 14px 14px 54px; font-size:14.5px; }
+  .why { color:var(--sub); font-size:13.5px; margin:0 0 6px; }
+  ol { margin:6px 0; padding-left:20px; } li { margin:5px 0; }
+  .where { display:inline-block; font-size:11.5px; font-weight:700; padding:1px 7px; border-radius:6px; margin-right:4px; }
+  .phone { background:#e8f7ee; color:#15803d; } .pc { background:#eef2fb; color:#1e3a8a; } .server { background:#111827; color:#fff; } .web { background:#fff4d6; color:#a16207; }
+  .cmd { display:flex; gap:6px; align-items:center; margin:6px 0; }
+  code { background:#eef2fb; padding:6px 8px; border-radius:8px; font-size:13px; word-break:break-all; flex:1; display:block; }
+  button.copy { flex:none; border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 10px; font-size:13px; cursor:pointer; }
+  .warn { background:#fff7ed; border-left:4px solid #f97316; padding:8px 10px; border-radius:8px; font-size:13.5px; margin:8px 0; }
+  .ok { background:#ecfdf5; border-left:4px solid var(--green); padding:8px 10px; border-radius:8px; font-size:13.5px; margin:8px 0; }
+  label.mark { display:flex; gap:8px; align-items:center; margin-top:10px; font-weight:700; color:var(--green); cursor:pointer; }
+  label.mark input { width:22px; height:22px; accent-color:var(--green); }
+  h2 { font-size:17px; margin:20px 4px 6px; }
+  a { color:#2563eb; }
+  .muted { color:var(--sub); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧰 My work pack · నా పనుల ప్యాక్</h1>
+  <p>The clicks only you can do (your accounts, your PC, your phone). Open one, follow the steps, tick ✅ when done. Claude does everything else.</p>
+</header>
+<main>
+  <div class="progress"><b id="pText">0 of 0 done</b><div class="bar"><i id="pBar"></i></div>
+    <div class="muted" style="margin-top:6px">Where: <span class="where phone">📱 Phone</span> <span class="where pc">💻 PC cmd</span> <span class="where server">🖥 Server window</span> <span class="where web">🌐 Website</span> · The ticks stay on this phone/browser only.</div>
+  </div>
+
+  <h2>🔥 This week · ఈ వారం</h2>
+
+  <details class="job" data-id="voice">
+    <summary><span class="num">1</span><span><span class="t">Teach Habit your voice</span><span class="chip now">Today · 2 min</span><br><span class="muted">నా గొంతు నేర్పు (fix #3, #4)</span></span></summary>
+    <div class="body">
+      <p class="why">So the pet knows you, and ignores the TV and people nearby. Only a few numbers stay on your phone; the sound is never kept or sent.</p>
+      <ol>
+        <li><span class="where phone">📱</span> Update Habit AI to <b>1.0.308</b> or newer (Home › Updates, or the update message).</li>
+        <li><span class="where phone">📱</span> Open the app › the <b>🐾 Your pet</b> page › scroll down to <b>🎙 గొంతు గుర్తింపు</b> › tap <b>🎙 గొంతు చెక్</b> and say the sentence.</li>
+        <li><span class="where phone">📱</span> Same card: tap <b>🎙 నా గొంతు నేర్పు</b>. Sit in a quiet place, phone near your mouth, and read the 5 sentences in your normal voice.</li>
+        <li><span class="where phone">📱</span> When it says ✅, tick <b>🙉 నా గొంతు మాత్రమే</b> (Only me).</li>
+        <li>Test: ask the pet a question while the TV is on. If it ever ignores <b>you</b>, untick "Only me" and tell Claude.</li>
+      </ol>
+      <div class="warn">If Voice check shows ❌: your phone doesn't share the sound. Teaching still saves your voice, but the pet goes by loudness. Tell Claude the line under the ❌.</div>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <details class="job" data-id="pc">
+    <summary><span class="num">2</span><span><span class="t">Make the PC steady, then link its brain</span><span class="chip now">This week</span><br><span class="muted">PC బ్రెయిన్ లింక్ (fix #1)</span></span></summary>
+    <div class="body">
+      <p class="why">Your PC runs our own bigger brain (gemma 4b, about 4 times smarter than the server's). The server side is ready; only the PC is left.</p>
+      <b>A. Stop the black screens first</b>
+      <ol>
+        <li><span class="where pc">💻</span> Start › type <b>Windows Update</b> › Check for updates › install all › restart.</li>
+        <li><span class="where pc">💻</span> Start › type <b>Device Manager</b> › Display adapters › right-click your graphics › <b>Update driver</b> › Search automatically › restart.</li>
+        <li>Clean the dust from the PC fan if it's hot or loud. Don't install Tailscale again.</li>
+        <li>Use the PC for one day. If there are no black screens, go to B.</li>
+      </ol>
+      <b>B. Link the brain (1 minute, each time the PC is on)</b>
+      <ol>
+        <li><span class="where pc">💻</span> Check Ollama: open <a href="http://127.0.0.1:11434" target="_blank" rel="noopener">http://127.0.0.1:11434</a> in Chrome on the PC. It should say <b>Ollama is running</b>.</li>
+        <li><span class="where pc">💻</span> Open cmd and run:
+          <div class="cmd"><code>start habit-link.bat</code><button class="copy">Copy</button></div>
+          (If it says the file is missing, first run:)
+          <div class="cmd"><code>curl -o habit-link.bat https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-link.bat</code><button class="copy">Copy</button></div></li>
+        <li>A window says <b>Habit home brain link is ON</b>. Minimise it; don't close it.</li>
+        <li><span class="where phone">📱</span> Home › 🧠 మెదళ్ళు › ↻. <b>Home PC</b> should be 🟢. If it isn't, send Claude a screenshot of the link window.</li>
+      </ol>
+      <div class="warn">If the black screen comes while the brain is working, close the link window. The app works without the PC.</div>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <details class="job" data-id="token">
+    <summary><span class="num">3</span><span><span class="t">Safety: renew the report token</span><span class="chip now">This week · 5 min</span><br><span class="muted">రిపోర్ట్ టోకెన్ మార్చు</span></span></summary>
+    <div class="body">
+      <p class="why">The old token was seen in screenshots and WhatsApp. A new one keeps the hourly reports private.</p>
+      <ol>
+        <li><span class="where phone">📱</span> WhatsApp: delete the message that has the token (Delete for everyone).</li>
+        <li><span class="where web">🌐</span> Open <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">github.com › Settings › Personal access tokens (Fine-grained)</a>. Open the old report token › <b>Delete</b>.</li>
+        <li><span class="where web">🌐</span> <b>Generate new token</b>: name <code style="display:inline">habit-reports</code>, expiry <b>1 year</b>, Repository access › Only select repositories › <b>habit-reports</b>, Permissions › Repository › <b>Contents: Read and write</b> › Generate › Copy.</li>
+        <li><span class="where server">🖥</span> In the server window, first run this (it stops the strange paste marks):
+          <div class="cmd"><code>bind 'set enable-bracketed-paste off'</code><button class="copy">Copy</button></div>
+          then:
+          <div class="cmd"><code>bash /root/Big.D/server/set-key.sh REPORT_TOKEN</code><button class="copy">Copy</button></div>
+          Paste the token when it asks and press Enter. Then clear the history:
+          <div class="cmd"><code>history -c; history -w</code><button class="copy">Copy</button></div></li>
+      </ol>
+      <div class="ok">Never send the token to anyone, including Claude. Claude will see that the reports keep coming.</div>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <details class="job" data-id="reboot">
+    <summary><span class="num">4</span><span><span class="t">Restart the server once (at night)</span><span class="chip soon">This week · 3 min</span><br><span class="muted">సర్వర్ రీస్టార్ట్ (రాత్రి)</span></span></summary>
+    <div class="body">
+      <p class="why">The server says "System restart required" (security updates). The Habit server starts by itself afterwards.</p>
+      <ol>
+        <li>At night, when few people use the app.</li>
+        <li><span class="where server">🖥</span> Run:
+          <div class="cmd"><code>reboot</code><button class="copy">Copy</button></div></li>
+        <li>Wait 3 minutes, then open <a href="https://bigdai.tech/health" target="_blank" rel="noopener">bigdai.tech/health</a>. It should start with <b>{"ok":true</b>.</li>
+        <li>If it doesn't open after 10 minutes, tell Claude.</li>
+      </ol>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <details class="job" data-id="ear">
+    <summary><span class="num">5</span><span><span class="t">Ear v2: run the Kaggle notebook, send the logs</span><span class="chip soon">This week</span><br><span class="muted">శబ్దంలో వినడం (fix #4)</span></span></summary>
+    <div class="body">
+      <p class="why">Habit's own ear, trained with noise, so it hears its name in noisy places.</p>
+      <ol>
+        <li><span class="where web">🌐</span> Open your notebook: <a href="https://www.kaggle.com/code/kishore7479/notebookc9053e4218" target="_blank" rel="noopener">kaggle.com/code/kishore7479/notebookc9053e4218</a> › <b>Edit</b>.</li>
+        <li>Right side › Session options: keep them as before (Internet <b>On</b>).</li>
+        <li><b>Save Version</b> › <b>Save &amp; Run All</b>. You can close the phone; it runs on Kaggle.</li>
+        <li>When it finishes: open the version › <b>Logs</b> › take screenshots of the last part and send them to Claude.</li>
+      </ol>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <h2>⭐ Our own brain · మన సొంత మెదడు</h2>
+
+  <details class="job" data-id="gemma">
+    <summary><span class="num">6</span><span><span class="t">Train habit-gemma on Kaggle (free)</span><span class="chip week">After the PC is steady</span><br><span class="muted">హ్యాబిట్-జెమ్మా తయారీ (fix #1)</span></span></summary>
+    <div class="body">
+      <p class="why">A big open brain (Big Gemma, on Kaggle's free GPU) teaches a small one (habit-gemma) to answer like Habit in Telugu and English. Then habit-gemma runs on your PC: ours, free, no daily limits. Claude's and Gemini's words are never used.</p>
+      <ol>
+        <li><span class="where web">🌐</span> Open <a href="https://bigdai.tech/teach" target="_blank" rel="noopener">bigdai.tech/teach</a> › <b>🎓 Teach Gemma</b> › open <b>How to make habit-gemma</b>. All the steps are there (Kaggle + Hugging Face accounts, the token, the link, the one cell to paste).</li>
+        <li>First the 1-hour <b>--test</b> run. When it says <b>THE TEST WORKED</b>, do the <b>--full</b> run (4 to 8 hours).</li>
+        <li>When it says <b>habit-gemma IS READY</b>, tell Claude. Claude puts it on your PC brain.</li>
+      </ol>
+      <div class="ok">Do it once a month: each month it learns from your new lessons and people's 👍/👎, so it gets better.</div>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <details class="job" data-id="lessons">
+    <summary><span class="num">7</span><span><span class="t">10 minutes a day: teach answers</span><span class="chip week">Every day</span><br><span class="muted">రోజూ 10 నిమిషాలు నేర్పించండి</span></span></summary>
+    <div class="body">
+      <p class="why">This is what makes OUR brain smarter, more than anything else. Every answer you write is used straight away, and it also teaches habit-gemma.</p>
+      <ol>
+        <li><span class="where web">🌐</span> <a href="https://bigdai.tech/teach" target="_blank" rel="noopener">bigdai.tech/teach</a> › look at <b>questions people asked</b>, especially those marked <b>🔎 nothing found yet</b>.</li>
+        <li>Write a good answer for 3 to 5 of them in <b>🎓 Your lessons</b> (Telugu or English, the way you'd explain to a friend).</li>
+        <li>Revenue, land, office and Mandal questions: you know these best. They make Habit special.</li>
+      </ol>
+      <label class="mark"><input type="checkbox"> Done today · ఈరోజు అయిపోయింది</label>
+    </div>
+  </details>
+
+  <h2>📅 Next · తర్వాత</h2>
+
+  <details class="job" data-id="firebase">
+    <summary><span class="num">8</span><span><span class="t">Firebase project (calls when the app is closed)</span><span class="chip soon">Before 12 Dec · 10 min</span><br><span class="muted">యాప్ మూసి ఉన్నా కాల్ మోగడం (fix #6)</span></span></summary>
+    <div class="body">
+      <p class="why">Firebase (free, Google) wakes the phone when a Habit call comes, even when the app is fully closed.</p>
+      <ol>
+        <li><span class="where web">🌐</span> Open <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> with your Google account › <b>Create a project</b> › name <b>Habit AI</b> › Google Analytics <b>off</b> › Create.</li>
+        <li>In the project: the <b>Android</b> icon (Add app) › package name <code style="display:inline">com.kishore.bigd.lite</code> › nickname <b>Habit Lite</b> › Register app › <b>Download google-services.json</b> › then Next, Next, Continue to console (skip the code steps; Claude does them).</li>
+        <li>Add app again › Android › package name <code style="display:inline">com.kishore.bigd</code> › nickname <b>Habit</b> › Register › Download google-services.json again (this one has both apps).</li>
+        <li>Send that <b>google-services.json</b> file to Claude in the chat (it's fine to share; it only says which project the app uses).</li>
+        <li><b>Stop there.</b> Claude will build a safe upload box for the second, secret file (the "service account key"). Don't send that one in chat.</li>
+      </ol>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <details class="job" data-id="play">
+    <summary><span class="num">9</span><span><span class="t">Play Store launch</span><span class="chip later">Mid-January</span><br><span class="muted">ప్లే స్టోర్ విడుదల</span></span></summary>
+    <div class="body">
+      <p class="why">After the 6 fixes. Claude will add the exact steps here when we get there.</p>
+      <ol>
+        <li>Your Play Console account is ready (the saved upload).</li>
+        <li>If Google asks for a closed test first (12 testers for 14 days for new personal accounts), friends and family install it from a test link. Start collecting 12+ Gmail addresses now.</li>
+      </ol>
+      <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
+    </div>
+  </details>
+
+  <p class="muted" style="text-align:center;margin:24px 0">Team board: <a href="/board">bigdai.tech/board</a> · Teach page: <a href="/teach">bigdai.tech/teach</a></p>
+</main>
+<script>
+(function () {
+  const KEY = "habit-mywork";
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } };
+  const today = new Date().toISOString().slice(0, 10);
+  const jobs = [...document.querySelectorAll("details.job")];
+  function paint() {
+    let n = 0;
+    for (const j of jobs) {
+      const id = j.dataset.id, box = j.querySelector("label.mark input");
+      // the daily job counts as done only today
+      const v = state[id];
+      const done = id === "lessons" ? v === today : !!v;
+      box.checked = done; j.classList.toggle("done", done);
+      if (done) n++;
+    }
+    document.getElementById("pText").textContent = n + " of " + jobs.length + " done · " + n + " / " + jobs.length + " అయిపోయాయి";
+    document.getElementById("pBar").style.width = Math.round(n * 100 / jobs.length) + "%";
+  }
+  for (const j of jobs) {
+    const id = j.dataset.id;
+    j.querySelector("label.mark input").addEventListener("change", e => {
+      state[id] = e.target.checked ? (id === "lessons" ? today : true) : false;
+      save(); paint();
+    });
+  }
+  for (const b of document.querySelectorAll("button.copy")) {
+    b.addEventListener("click", async () => {
+      const text = b.previousElementSibling.textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = "✓"; }
+      catch (e) { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Select"; }
+      setTimeout(() => { b.textContent = "Copy"; }, 1500);
+    });
+  }
+  // open the first job that isn't done
+  const first = jobs.find(j => !j.classList.contains("done"));
+  paint();
+  if (first) first.open = true;
+})();
+</script>
+</body>
+</html>

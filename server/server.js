@@ -1060,6 +1060,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/privacy") p = "/privacy.html";
     if (p === "/teach") p = "/teach.html";
     if (p === "/board") p = "/board.html";
+    if (p === "/mywork" || p === "/work") p = "/mywork.html";
     // one page with the two boxes: 🌐 public and 🏛 office (bigdai.tech/office opens it on the office side)
     if (p === "/library" || p === "/my" || p === "/office" || p === "/office.html") p = "/library.html";
     if (p === "/rules" || p === "/child-safety") p = "/rules.html";
