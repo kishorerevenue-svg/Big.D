@@ -1,17 +1,42 @@
 {
- "updated": "2026-11-29 11:40",
+ "updated": "2026-11-29 12:35",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
-   "id": "t-credit",
+   "id": "t-token",
    "who": "you",
    "prio": "now",
-   "title": "Claude API credit is finished",
-   "why": "Since then: no channel posts, no Trending, Studio videos fail, the pet uses the small brain.",
+   "title": "Regenerate the GitHub report token (it showed in a screenshot)",
+   "why": "Keeps the private reports safe.",
    "steps": [
-    "Either add credit: console.anthropic.com › Plans & Billing",
-    "Or a free backup: a Gemini key from aistudio.google.com (check its free limits)",
-    "Or finish the PC link: the home PC brain writes for free"
+    "github.com/settings/personal-access-tokens › habit-reports › Regenerate token › Copy",
+    "Server: bind 'set enable-bracketed-paste off'",
+    "Type: bash /root/Big.D/server/set-key.sh REPORT_TOKEN  (space) › paste › Enter",
+    "history -c; history -w",
+    "Delete the WhatsApp message with the token"
+   ]
+  },
+  {
+   "id": "t-app300",
+   "who": "you",
+   "prio": "now",
+   "title": "Update the app to 1.0.300 and try the new things",
+   "why": "Pet listens at once, you can talk while it thinks, 'X కాల్ టు X' calls, 🔷 Gemini line under answers, Gemini row in 🧠 Brains.",
+   "steps": [
+    "Home › update card › install",
+    "Show my pet › speak at once",
+    "Ask something, then speak again while it thinks",
+    "Say 'శివ ప్రసాద్‌కి కాల్ చెయ్'"
+   ]
+  },
+  {
+   "id": "t-credit",
+   "who": "you",
+   "prio": "later",
+   "title": "Claude API credit (optional now: Gemini answers meanwhile)",
+   "why": "Gemini (free) answers everything except office files and scanned documents. Claude is better, when you have budget.",
+   "steps": [
+    "console.anthropic.com › Plans & Billing › add credit"
    ]
   },
   {
@@ -29,9 +54,10 @@
   {
    "id": "c-anu",
    "who": "claude",
-   "prio": "soon",
+   "prio": "later",
    "title": "Build 📖 Anu / Shree-Lipi → proper Telugu converter for office files",
-   "steps": []
+   "steps": [],
+   "why": "Only 55 of 5,638 office files are in old fonts."
   },
   {
    "id": "t-channels",
@@ -57,7 +83,7 @@
     "Type: true; /root/Big.D/server/update.sh  and press Enter",
     "Wait until it says done (about 1 minute)"
    ],
-   "done": false
+   "done": true
   },
   {
    "id": "t-claudekey",
@@ -68,7 +94,8 @@
    "steps": [
     "Open bigdai.tech/teach: the top should say '✓ Claude is answering'",
     "If not: make a new key at console.anthropic.com and set it with: bash /root/Big.D/server/set-key.sh ANTHROPIC_API_KEY (paste when asked, never on the command line)"
-   ]
+   ],
+   "done": true
   },
   {
    "id": "t-pc",
@@ -81,7 +108,8 @@
     "Check Tailscale is connected (100.106.68.7)",
     "Open Ollama",
     "bigdai.tech/teach should say '🏠 Home brain … is on'"
-   ]
+   ],
+   "done": true
   },
   {
    "id": "t-ear2",
@@ -132,7 +160,8 @@
     "bigdai.tech/office › 🏛 Office box › office code › Open",
     "choose a folder › one office folder › Upload",
     "Leave personal folders out"
-   ]
+   ],
+   "done": true
   },
   {
    "id": "t-practice",
@@ -224,6 +253,34 @@
    "prio": "later",
    "title": "Habit on WhatsApp (needs a WhatsApp Business number)",
    "why": "People could chat with Habit inside WhatsApp; needs Meta business verification first."
+  },
+  {
+   "id": "c-learn1",
+   "who": "claude",
+   "prio": "now",
+   "title": "News, channels and Trending into the pet's own memory",
+   "why": "The small brain can then answer today's news without Claude or Gemini."
+  },
+  {
+   "id": "c-learn2",
+   "who": "claude",
+   "prio": "now",
+   "title": "Unanswered questions list + overnight answers",
+   "why": "What nobody could answer today, the app knows tomorrow."
+  },
+  {
+   "id": "c-learn3",
+   "who": "claude",
+   "prio": "soon",
+   "title": "👎 answers list on the Teach page for corrections",
+   "why": "Correct once, never repeated."
+  },
+  {
+   "id": "c-exam",
+   "who": "claude",
+   "prio": "soon",
+   "title": "Weekly exam per category, scores on this board",
+   "why": "See if the app really gets smarter."
   }
  ],
  "done": [
