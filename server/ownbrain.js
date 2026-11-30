@@ -277,7 +277,7 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       options: here ? { num_ctx: 4096, num_predict: 260, temperature: 0.6, num_thread: Math.max(1, os.cpus().length - 1) } : { num_ctx: 4096, num_predict: 260, temperature: 0.6 }
     };
     try {
-      const r = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(here ? 80000 : 120000) });
+      const r = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", headers: { "x-habit-priority": "pet" }, body: JSON.stringify(body), signal: AbortSignal.timeout(here ? 80000 : 120000) });
       const j = await r.json();
       if (!r.ok) throw Object.assign(new Error(j.error || "own brain error " + r.status), { status: 502 });
       let text = String((j.message || {}).content || "").trim();

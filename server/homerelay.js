@@ -18,7 +18,8 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
 
   const url = "http://127.0.0.1:" + port + "/home-relay";
   let seen = 0, tags = null, pcName = "";          // the helper's last call, its brain's models
-  const alive = () => Date.now() - seen < 45e3;
+  // connected: it asked for work lately, or it is working on something now (a long answer can take minutes)
+  const alive = () => Date.now() - seen < 45e3 || [...taken.values()].some(j => Date.now() - j.at < 300e3);
   const queue = [];                                // jobs waiting for the PC: { id, method, path, body, resolve, reject, at }
   const taken = new Map();                         // id → job, while the PC works on it
   let waiter = null;                               // the PC helper's open "any work?" request
@@ -80,7 +81,8 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
     new Promise((resolve, reject) => {
       const job = { id, method: req.method, path: subPath, body: bodyBuf, resolve, reject, at: Date.now() };
       timer = setTimeout(() => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); taken.delete(id); reject(new Error("the PC took too long")); }, 300e3);
-      if (waiter) waiter.give(job); else queue.push(job);
+      // a person waiting for the pet's answer goes before background writing
+      if (waiter) waiter.give(job); else if (req.headers["x-habit-priority"] === "pet") queue.unshift(job); else queue.push(job);
     }).then(r => {
       clearTimeout(timer);
       res.writeHead(r.status, { "content-type": "application/json; charset=utf-8" }); res.end(r.body);
