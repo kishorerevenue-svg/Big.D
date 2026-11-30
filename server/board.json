@@ -583,6 +583,29 @@
       "target": "After the server"
      }
     ]
+   },
+   {
+    "title": "🛠 Habit Workshop · self-improving and programming skills (safe)",
+    "items": [
+     {
+      "n": 14,
+      "work": "Phase 1 Self-tuning: every night Habit looks at its own wrong exam answers, the problem diary and 👎, and prepares corrected lessons; you approve on the teach page with one tap",
+      "who": "Claude builds · you approve",
+      "target": "Dec 2026"
+     },
+     {
+      "n": 15,
+      "work": "Phase 2 Programming skill for people: write, explain and fix code in Telugu/English (Files › Code), run small JavaScript safely on the phone",
+      "who": "Claude",
+      "target": "Dec–Jan"
+     },
+     {
+      "n": 16,
+      "work": "Phase 3 Self-programming: Habit's big open brain writes small code fixes on its own test branch (habit-self/…), the build and the self-test check them, Claude reviews, you tap to merge — never goes live by itself",
+      "who": "Claude builds · Claude reviews · you merge",
+      "target": "After launch"
+     }
+    ]
    }
   ],
   "compare": [
