@@ -43,7 +43,7 @@
    "id": "t-pclink",
    "who": "you",
    "prio": "soon",
-   "title": "Finish the PC link (key ✅ added; PC went black screen during test)",
+   "title": "PC link v2 (PC helper): paired ✅ 1 Dec, connected once; check it reconnects after server restarts",
    "why": "Key works and the server side is fixed (dead links now cleared automatically). Paused 29 Nov: the PC screen went black several times. When the PC is steady: double-click habit-link and tell Claude.",
    "steps": [
     "Restart the PC normally and see if black screens stop",
