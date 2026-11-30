@@ -582,6 +582,7 @@ async function brainsStatus() {
       limit: ai.geminiToday && ai.geminiToday.limit, restingUntil: ai.geminiToday && ai.geminiToday.restingUntil, speed: sp("gemini"),
       deep: ai.geminiToday && ai.geminiToday.smart, search: ai.geminiToday && ai.geminiToday.search },
     open: (() => { const o = ai.open || { on: false, models: [] }; return { on: !!o.on, models: o.models, speed: sp("open") }; })(),
+    pcHelper: homeRelay.status(),
     home: { on: !!home, model: ownBrain.homeModel(), why: home ? "" : ownBrain.homeWhy(), speed: sp("home") },
     server: { on: !!here, model: ownBrain.model() || "none", answered: ownBrain.stats.answered, failed: ownBrain.stats.failed, speed: sp("server") },
     quick: { speed: sp("self"), learned: sp("learned") },

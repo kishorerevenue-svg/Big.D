@@ -36,6 +36,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
     const key = crypto.randomBytes(24).toString("hex");
     keys = keys.slice(-2).concat([{ hash: sha(key), at: new Date().toISOString(), name: String(name || "PC").slice(0, 40) }]);   // (at most 3 PCs)
     save();
+    console.log("Home PC: paired " + String(name || "PC").slice(0, 40));
     return key;
   }
   const keyOk = k => !!k && keys.some(x => x.hash === sha(k));
@@ -43,6 +44,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
 
   // the PC helper: "any work for me?" (waits up to 25 s); its body is the PC brain's model list (a heartbeat too)
   function next(req, res, bodyBuf, name) {
+    if (!alive()) console.log("Home PC: the PC helper connected (" + String(name || "PC").slice(0, 40) + ")");
     seen = Date.now(); pcName = String(name || "").slice(0, 40);
     try { if (bodyBuf && bodyBuf.length) tags = JSON.parse(bodyBuf.toString("utf8")); } catch (e) { }
     const give = job => {

@@ -18,6 +18,17 @@ public class HabitClient : WebClient {
 }
 "@
 
+# a click inside this window must not pause it (Windows "QuickEdit" freezes a console while text is selected)
+try {
+    Add-Type -Namespace Habit -Name Con -MemberDefinition @"
+[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int h);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);
+"@
+    $h = [Habit.Con]::GetStdHandle(-10); $m = 0
+    if ([Habit.Con]::GetConsoleMode($h, [ref]$m)) { [void][Habit.Con]::SetConsoleMode($h, (($m -bor 0x80) -band (-bnot 0x40))) }
+} catch { }
+
 function New-Client([int]$ms) { $c = New-Object HabitClient; $c.TimeoutMs = $ms; $c.Encoding = [Text.Encoding]::UTF8; return $c }
 function Say([string]$t) { Write-Host ("[" + (Get-Date -Format "HH:mm:ss") + "] " + $t) }
 
@@ -49,6 +60,7 @@ $key = (Get-Content $KeyFile -Raw).Trim()
 Write-Host ""
 Write-Host "Habit home brain link is ON. Keep this window open (you can minimise it)." -ForegroundColor Green
 $quiet = 0
+$first = $true
 
 while ($true) {
     try {
@@ -62,6 +74,7 @@ while ($true) {
         $c.Headers.Add("X-PC-Name", $env:COMPUTERNAME)
         $c.Headers.Add("Content-Type", "application/json")
         $job = $c.UploadData("$Server/api/home/next", "POST", $tags)
+        if ($first) { Say "Connected to the Habit server."; $first = $false }
         $id = $c.ResponseHeaders["X-Job-Id"]
         if (-not $id) { continue }                                   # no work right now (the server waited 25 s)
 
