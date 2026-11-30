@@ -68,14 +68,66 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain }) {
   setTimeout(() => { if (ranDay !== istDay()) { ranDay = istDay(); selfTest().catch(() => {}); } }, 180e3).unref();
   setInterval(() => {
     const ist = new Date(Date.now() + 5.5 * 3600e3);
-    if (ist.getUTCHours() === 6 && ist.getUTCMinutes() >= 40 && ranDay !== istDay()) { ranDay = istDay(); selfTest().catch(() => {}); }
+    if (ist.getUTCHours() === 6 && ist.getUTCMinutes() >= 40 && ranDay !== istDay()) { ranDay = istDay(); selfTest().then(() => runExam()).catch(() => {}); }
   }, 60e3).unref();
+
+  // ---------- 📝 the daily subject exam: every brain, every subject, checked automatically ----------
+  // Short questions with a known answer; an answer passes when it contains one of the accepted words or numbers.
+  const EXAM = [
+    { subject: "Maths", q: "What is 17 × 23? Give only the number.", ok: ["391"] },
+    { subject: "Maths (Telugu)", q: "ఒక గంటకు 60 నిమిషాలు. 3 గంటలకు ఎన్ని నిమిషాలు? సంఖ్య మాత్రమే చెప్పు.", ok: ["180"] },
+    { subject: "Money", q: "Simple interest on Rs 10,000 at 10% per year for 2 years? Give only the amount.", ok: ["2000", "2,000"] },
+    { subject: "Reasoning", q: "If today is Monday, what day of the week is it after 10 days? One word.", ok: ["thursday", "గురువారం"] },
+    { subject: "Telugu language", q: "తెలుగు పదం 'పుస్తకం' అంటే ఇంగ్లీష్‌లో ఏమిటి? ఒక పదం.", ok: ["book"] },
+    { subject: "Science", q: "At sea level, water boils at how many degrees Celsius? Only the number.", ok: ["100"] },
+    { subject: "History / GK", q: "Who was the first President of India? Only the name.", ok: ["rajendra", "రాజేంద్ర"] },
+    { subject: "Andhra Pradesh", q: "Which district of Andhra Pradesh is Pendurthi mandal in? Only the district name.", ok: ["visakhapatnam", "vishakhapatnam", "విశాఖ"] },
+    { subject: "Revenue / land", q: "In Andhra Pradesh land records, what does ROR stand for?", ok: ["record of rights", "records of rights"] },
+    { subject: "Programming", q: "In Python, what does len([4, 5, 6, 7]) return? Only the number.", ok: ["4"], exact: true },
+    { subject: "Programming (code)", q: "Write one line of JavaScript that reverses a string s. Only the code.", ok: ["reverse()", ".reverse"] },
+    { subject: "Health / safety", q: "Which phone number do you call for an ambulance in India? Only the number.", ok: ["108"] },
+  ];
+  const passes = (e, a) => {
+    const t = String(a || "").toLowerCase().replace(/<think>[\s\S]*?<\/think>/g, "");
+    if (e.exact) return new RegExp("(^|[^0-9])" + e.ok[0] + "([^0-9]|$)").test(t.replace(/\[4, 5, 6, 7\]/g, ""));
+    return e.ok.some(w => t.includes(w.toLowerCase()));
+  };
+  async function examOne(name, ask, list) {
+    const out = { brain: name, right: 0, of: 0, wrong: [], ms: 0, error: "" };
+    const t0 = Date.now();
+    for (const e of list) {
+      try { const a = await ask(e.q); out.of++; if (passes(e, a)) out.right++; else out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); }
+      catch (err) { out.error = String((err.status || "") + " " + (err.message || err)).trim().slice(0, 80); break; }
+    }
+    out.ms = Math.round((Date.now() - t0) / Math.max(1, out.of));
+    return out;
+  }
+  async function exam() {
+    const sys = "Answer briefly and correctly.";
+    const brains = [];
+    if (learn.open.on()) for (const m of learn.open.models())
+      brains.push(["🟣 " + m.split("/").pop(), q => learn.open.call({ system: sys, messages: [{ role: "user", content: q }], maxTokens: 300, only: m }).then(o => o.text), EXAM]);
+    if (learn.geminiOn()) brains.push(["🔷 Gemini", q => learn.gemini({ system: sys, messages: [{ role: "user", content: q }], maxTokens: 300 }).then(o => o.text), EXAM]);
+    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home"), EXAM]);
+    if (await ownBrain.ready()) brains.push(["🖥 Server brain " + ownBrain.model(), q => ownBrain.askPlain(q, "here", 120000), EXAM.slice(0, 4)]);   // (slow: 4 questions)
+    const results = [];
+    for (const [name, ask, list] of brains) results.push(await examOne(name, ask, list));   // one brain at a time (gentle on limits)
+    console.log("Exam: " + results.map(r => r.brain + " " + r.right + "/" + r.of).join(" · "));
+    return { at: new Date().toISOString(), results };
+  }
+  let lastExam = null;
+  try { lastExam = JSON.parse(fs.readFileSync(path.join(dataDir, "exam.json"), "utf8")); } catch (e) { }
+  async function runExam() {
+    lastExam = await exam();
+    try { fs.writeFileSync(path.join(dataDir, "exam.json"), JSON.stringify(lastExam)); } catch (e) { }
+    return lastExam;
+  }
 
   /** The report: the last 3 days of the problem diary, most frequent first, and the last self-test. */
   function report() {
     const days = Object.keys(diary).sort().slice(-3).reverse();
     return { trouble: days.map(d => ({ day: d, total: Object.values(diary[d]).reduce((a, b) => a + b, 0),
-      items: Object.entries(diary[d]).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => n + "× " + k) })), selfTest: lastTest };
+      items: Object.entries(diary[d]).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => n + "× " + k) })), selfTest: lastTest, exam: lastExam };
   }
-  return { note, selfTest, report };
+  return { note, selfTest, report, runExam };
 };

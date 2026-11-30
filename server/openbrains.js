@@ -31,7 +31,8 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     return t.slice(0, head) + "\n…\n" + t.slice(t.length - tail);
   }
 
-  async function once(model, { system, messages, maxTokens, deep }, squeeze) {
+  async function once(model, opts, squeeze) {
+    const { system, messages, maxTokens, deep } = opts;
     const msgs = messages.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: textOf(m) })).filter(m => m.content);
     if (!msgs.length) throw Object.assign(new Error("nothing to send"), { status: 400 });
     const reasoning = /gpt-oss/i.test(model);
@@ -49,7 +50,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     const s = of(model);
     s.minute.push(Date.now()); s.reqs++;
     const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(deep ? 90000 : 60000) });
+      body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(3000, Math.min(deep ? 40000 : 25000, opts.deadline ? opts.deadline - Date.now() : 1e9))) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const msg = String((data.error && data.error.message) || "groq " + r.status);
@@ -76,8 +77,9 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     if (!key()) throw Object.assign(new Error("no Groq key"), { status: 503 });
     if ((opts.messages || []).some(m => Array.isArray(m.content) && m.content.some(b => b && b.type !== "text"))) throw Object.assign(new Error("photos and files don't go to the open brains"), { status: 400 });
     let last = null;
-    for (const m of MODELS()) {
+    for (const m of (opts.only ? [opts.only] : MODELS())) {
       if (!okModel(m)) continue;
+      if (opts.deadline && opts.deadline - Date.now() < 4000) break;          // ⏱ too little time left: the next way answers
       try { return await once(m, opts, false); }
       catch (e) {
         last = e;
@@ -93,5 +95,5 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   function status() {
     return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: TPD(), used: s.reqs, limit: RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
-  return { on, call, status, est, cut };
+  return { on, call, status, est, cut, models: MODELS };
 };

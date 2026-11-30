@@ -314,6 +314,7 @@ function parseMemories(text) {
 }
 
 async function askPet(messages, lang, ctx, ownOnly = false) {
+  const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
   const hasImage = Array.isArray(last.content);
   const q = hasImage ? String((last.content[1] && last.content[1].text) || "") : String(last.content || "");
@@ -330,7 +331,8 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       let today = "";
       if (!hasImage && ownBrain.todayFacts.ASKS(q)) today = await Promise.race([ownBrain.todayFacts.forQuestion(q, lang === "te").catch(() => ""), new Promise(r => setTimeout(() => r(""), 4500))]);
       const system = today ? petPrompt(lang, ctx) + "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : petPrompt(lang, ctx);
-      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q) });
+      // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
+      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + 45000 });
       ownBrain.claudeWorked();
       const p = parsePet(out.text);
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
@@ -1059,7 +1061,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === "/api/health-report") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Team only." }, origin);
-    if (req.method === "POST") { await health.selfTest(); }
+    if (req.method === "POST") { if (url.searchParams.get("exam") === "1") await health.runExam(); else await health.selfTest(); }
     return send(res, 200, health.report(), origin);
   }
 

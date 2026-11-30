@@ -10,6 +10,7 @@
 #   brains            which brains are on
 #   disk              disk, memory and load
 #   ollama-list       the models on the server's own brain
+#   exam              the subject exam now: every brain answers 12 questions (maths, Telugu, science, GK, AP, land, programming, health)
 #   selftest          run the daily self-test now (every brain + weather, panchangam, news) and show the problem diary
 #   open-test         do the big open brains (Groq) answer: the model names Groq has, and one short question each
 #   home-link-fix     free port 11435 from an old dead PC link, and make the server drop dead links by itself
@@ -61,6 +62,7 @@ while read -r id job arg; do
       update)        bash "$SERVER_DIR/quick-update.sh" 2>&1 | tail -10 ;;
       brains)        curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" ;;
       selftest)      curl -s -m 150 -X POST -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/health-report" ;;
+      exam)          curl -s -m 280 -X POST -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/health-report?exam=1" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const e=JSON.parse(s).exam;for(const r of e.results)console.log(r.brain,r.right+"/"+r.of,r.ms+"ms/q",r.error?"ERROR "+r.error:"",r.wrong.length?"\n   wrong: "+r.wrong.join(" | "):"")}catch(x){console.log(s.slice(0,400))}})' ;;
       disk)          uptime; free -m; df -h / ;;
       ollama-list)   ollama list 2>&1 ;;
       open-test)     GROQ_API_KEY="$(val GROQ_API_KEY)" GROQ_MODELS="$(val GROQ_MODELS)" node -e '

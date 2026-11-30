@@ -337,7 +337,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     }
     catch (e) { if (!e.gemBudget) gemLimit(e); throw e; }
   }
-  async function callGeminiNow({ system, messages, maxTokens, search, maxSources, gemModel, deep }) {
+  async function callGeminiNow({ system, messages, maxTokens, search, maxSources, gemModel, deep, deadline }) {
     const contents = [];
     for (const m of messages) {
       const role = m.role === "assistant" ? "model" : "user";
@@ -360,7 +360,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     const go = async thinking => {
       const b = thinking ? Object.assign({}, body, { generationConfig: Object.assign({}, body.generationConfig, { maxOutputTokens: body.generationConfig.maxOutputTokens + (deep ? 4096 : 0), thinkingConfig: { thinkingLevel: deep ? "high" : "low" } }) }) : body;
       const r = await fetch(url, { method: "POST", headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
-        body: JSON.stringify(b), signal: AbortSignal.timeout(60000 + (Number(maxTokens) || 1500) * 15) });
+        body: JSON.stringify(b), signal: AbortSignal.timeout(deadline ? Math.max(3000, deadline - Date.now()) : 60000 + (Number(maxTokens) || 1500) * 15) });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw Object.assign(new Error((data.error && data.error.message) || "gemini_error " + r.status), { status: r.status });
       return data;
@@ -397,14 +397,17 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       // hard questions: the big open brain thinks deeply first; normal ones: Gemini first, the open brain when Gemini rests
       const hard = !!SMART_MODEL && o.model === SMART_MODEL;
       let triedOpen = false;
+      // ⏱ the speed guard: a question someone is waiting for has a deadline (the phone gives up after a minute); each
+      // brain gets only the time that is left, and a brain is skipped when too little is left (the next way answers)
+      const late = () => o.deadline && o.deadline - Date.now() < 4000;
       const tryOpen = async () => {
         triedOpen = true;
-        if (!open.on()) return null;
+        if (!open.on() || late()) return null;
         try { const out = await open.call(Object.assign({}, o, { deep: hard })); stats.open = (stats.open || 0) + 1; console.log("AI: Claude couldn't answer, the open brain " + out.model + " answered"); return out; }
         catch (e) { console.error("AI: open brain backup failed:", e.status || "", e.message); return null; }
       };
       if (hard) { const out = await tryOpen(); if (out) return out; }
-      if (geminiKey()) {
+      if (geminiKey() && !late()) {
         try { const out = await callGemini(o); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
         catch (e) { console.error("AI: Gemini backup failed:", e.status || "", e.message); }
       }
@@ -527,5 +530,5 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** True when an upload is read without Claude (a text file): fileToText reads it directly. */
   const readsItself = (name, mediaType) => /^text\//.test(mediaType) || /\.(txt|md|csv)$/i.test(name);
 
-  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, accountProblem, fileToText, urlToText };
+  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, gemini: o => callGemini(o), geminiOn: () => !!geminiKey(), accountProblem, fileToText, urlToText };
 };

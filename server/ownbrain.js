@@ -378,5 +378,16 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
   function quick() { ready().catch(() => {}); return { installed: !!model(), model: model() || "none", ready: seen.ok || home.ok, vision: seen.ok && seen.vision, answered: stats.answered, home: home.ok }; }
 
   const homeWhy = () => !HOME ? "HOME_BRAIN_URL not set" : (off() ? "own brain is off" : (home.why || ""));
-  return { todayFacts, setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
+  /** A plain short answer from one of our own brains ("here" = the server, "home" = the PC): for the daily exam. */
+  async function askPlain(question, where, ms = 90000) {
+    const url = where === "home" ? HOME : BASE;
+    if (!url) throw Object.assign(new Error("not set"), { status: 503 });
+    const r = await fetch(url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify({
+      model: where === "home" ? homeModel() : model(), stream: false, keep_alive: "10m",
+      messages: [{ role: "system", content: "Answer briefly and correctly." }, { role: "user", content: question }], options: { num_predict: 120, temperature: 0.2 } }) });
+    const j = await r.json();
+    if (!r.ok) throw Object.assign(new Error(String(j.error || r.status)), { status: r.status });
+    return String((j.message || {}).content || "").trim();
+  }
+  return { askPlain, todayFacts, setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
 };
