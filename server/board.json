@@ -560,6 +560,29 @@
       "target": "~10 Jan 2027"
      }
     ]
+   },
+   {
+    "title": "🖥 Big server · our own brain 24/7 (shared target)",
+    "items": [
+     {
+      "n": 11,
+      "work": "Claude: write the big-server plan (what size, which brain models, cost per month, what moves from the PC and the small server)",
+      "who": "Claude",
+      "target": "Dec 2026"
+     },
+     {
+      "n": 12,
+      "work": "Kishore: choose and buy the big server with Claude's direction",
+      "who": "You",
+      "target": "When ready"
+     },
+     {
+      "n": 13,
+      "work": "Claude: move Habit's own brains (habit-gemma, bigger open models) onto it, so answers come from our own brain all day without the PC",
+      "who": "Claude",
+      "target": "After the server"
+     }
+    ]
    }
   ],
   "compare": [
