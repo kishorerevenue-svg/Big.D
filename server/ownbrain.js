@@ -21,16 +21,20 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
   // A PC at home with more memory runs a bigger model (Ollama) and is reached over a private link (Tailscale), never
   // the open internet. It does the writing jobs (Media posts, letters) that the small model here can't do well, and
   // answers chats when the brain here isn't there. When the PC is off, everything goes on as before.
-  const HOME = String(process.env.HOME_BRAIN_URL || "").trim().replace(/\/+$/, "");
+  const HOME_ENV = String(process.env.HOME_BRAIN_URL || "").trim().replace(/\/+$/, "");
+  // the PC brain: through the PC helper when it is connected (homerelay.js), else the older SSH pipe address, if set
+  let relay = null;
+  const setRelay = r => { relay = r; };
+  const homeUrl = () => (relay && relay.alive()) ? relay.url : HOME_ENV;
   const homeModel = () => String(process.env.HOME_BRAIN_MODEL || "gemma3:4b").trim();
   let home = { at: 0, ok: false };
   async function homeReady() {
-    if (!HOME || off()) return false;
+    if (!homeUrl() || off()) return false;
     if (Date.now() - home.at < (home.ok ? 30000 : 10000)) return home.ok;   // (off: looked at again sooner)
     let ok = false;
     try {
       // (a home PC over the private link can be slow to answer the first time: 10 seconds)
-      const j = await fetch(HOME + "/api/tags", { signal: AbortSignal.timeout(10000) }).then(r => r.json());
+      const j = await fetch(homeUrl() + "/api/tags", { signal: AbortSignal.timeout(10000) }).then(r => r.json());
       const names = (j.models || []).map(m => String(m.name || m.model || ""));
       ok = names.includes(homeModel()) || names.includes(homeModel() + ":latest");
       home.why = ok ? "" : "the PC answered, but it has no " + homeModel() + " (it has: " + (names.join(", ") || "nothing") + ")";
@@ -261,7 +265,7 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       options: here ? { num_ctx: 4096, num_predict: 260, temperature: 0.6, num_thread: Math.max(1, os.cpus().length - 1) } : { num_ctx: 4096, num_predict: 260, temperature: 0.6 }
     };
     try {
-      const r = await fetch((here ? BASE : HOME) + "/api/chat", { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(here ? 80000 : 120000) });
+      const r = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(here ? 80000 : 120000) });
       const j = await r.json();
       if (!r.ok) throw Object.assign(new Error(j.error || "own brain error " + r.status), { status: 502 });
       let text = String((j.message || {}).content || "").trim();
@@ -289,7 +293,7 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       "3) Is it clear and simple, in the same language as the question" + (lang === "te" ? " (Telugu script)" : "") + "? Keep it short and friendly. " +
       "Return the improved answer as the SAME JSON shape (same keys). If the first answer is already good, return it unchanged.";
     const facts = (found || []).join("\n").slice(0, 1500);
-    const r = await fetch(HOME + "/api/chat", { method: "POST", signal: AbortSignal.timeout(90000), body: JSON.stringify({
+    const r = await fetch(homeUrl() + "/api/chat", { method: "POST", signal: AbortSignal.timeout(90000), body: JSON.stringify({
       model: homeModel(), stream: false, keep_alive: "30m", format: SCHEMA,
       messages: [{ role: "system", content: sys }, { role: "user", content: "Question: " + question.slice(0, 1200) + (facts ? "\n\nFacts:\n" + facts : "") + "\n\nFirst answer (JSON):\n" + draft.slice(0, 2500) }],
       options: { num_ctx: 4096, num_predict: 320, temperature: 0.3 } }) });
@@ -303,14 +307,14 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
   /** True when the installed model is big enough to write good Telugu posts (the 1B model answers chats, but writes poorly). */
   const localWrites = () => !/(?:^|[:\-_])(?:270m|0\.5b|1b|1\.5b)\b/i.test(model()) || /^(1|true|yes)$/i.test(process.env.OWN_BRAIN_WRITES || "");
   /** (the home brain, when it is on, writes; else the model here, if it is big enough) */
-  const canWrite = () => (home.ok && !!HOME) || localWrites();
+  const canWrite = () => (home.ok && !!homeUrl()) || localWrites();
   /** Writes JSON that fits [schema]. Throws (status 503, with a reason) if the own brain isn't there or can't write well
    *  ("not_ready", "too_small"), or if Claude is down ("busy": then people need the own brain for chat). */
   async function writeJson({ system, prompt, schema, maxTokens = 700, timeoutMs = 240000 }) {
     // the home PC first: it has the bigger model, and people chatting here don't wait for it
     if (await homeReady()) {
       try {
-        const r = await fetch(HOME + "/api/chat", { method: "POST", signal: AbortSignal.timeout(Math.max(timeoutMs, 300000)), body: JSON.stringify({
+        const r = await fetch(homeUrl() + "/api/chat", { method: "POST", signal: AbortSignal.timeout(Math.max(timeoutMs, 300000)), body: JSON.stringify({
           model: homeModel(), stream: false, keep_alive: "30m", format: schema,
           messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
           options: { num_ctx: 4096, num_predict: maxTokens, temperature: 0.5 } }) });
@@ -371,16 +375,16 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     return { on: !off(), installed: !!model(), model: model(), ready: ok, vision: ok && seen.vision, installing: installing(), writes: ok && canWrite(),
       answered: stats.answered, wrote: stats.wrote || 0, failed: stats.failed, skippedClaude: stats.skippedClaude, lastSeconds: Math.round(stats.lastMs / 1000), lastProblem: stats.lastProblem,
       claudeResting: Date.now() < claude.skipUntil, log,
-      home: { set: !!HOME, model: HOME ? homeModel() : "", ready: HOME ? await homeReady() : false, wrote: stats.homeWrote || 0, why: home.why || "" } };
+      home: { set: !!homeUrl(), model: homeUrl() ? homeModel() : "", ready: homeUrl() ? await homeReady() : false, wrote: stats.homeWrote || 0, why: home.why || "" } };
   }
 
   /** For /health: what we know right now, without waiting (it checks again in the background). */
   function quick() { ready().catch(() => {}); return { installed: !!model(), model: model() || "none", ready: seen.ok || home.ok, vision: seen.ok && seen.vision, answered: stats.answered, home: home.ok }; }
 
-  const homeWhy = () => !HOME ? "HOME_BRAIN_URL not set" : (off() ? "own brain is off" : (home.why || ""));
+  const homeWhy = () => !homeUrl() ? "PC helper not connected" : (off() ? "own brain is off" : (home.why || ""));
   /** A plain short answer from one of our own brains ("here" = the server, "home" = the PC): for the daily exam. */
   async function askPlain(question, where, ms = 90000) {
-    const url = where === "home" ? HOME : BASE;
+    const url = where === "home" ? homeUrl() : BASE;
     if (!url) throw Object.assign(new Error("not set"), { status: 503 });
     const r = await fetch(url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify({
       model: where === "home" ? homeModel() : model(), stream: false, keep_alive: "10m",
@@ -389,5 +393,5 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     if (!r.ok) throw Object.assign(new Error(String(j.error || r.status)), { status: r.status });
     return String((j.message || {}).content || "").trim();
   }
-  return { askPlain, todayFacts, setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
+  return { setRelay, askPlain, todayFacts, setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
 };

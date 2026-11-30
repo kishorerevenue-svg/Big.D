@@ -1,10 +1,15 @@
 @echo off
-rem Habit AI: links this PC's brain (Ollama) to the Habit server, privately, with Windows' own SSH (no extra app, no network driver).
-rem The server reaches Ollama through this link only; nobody else can. Close this window to stop the link.
-title Habit home brain link - keep this window open
-echo Habit home brain link is ON. Keep this window open (you can minimise it).
+rem Habit AI: links this PC's brain (Ollama) to the Habit server (version 2: the PC helper, normal HTTPS, no SSH, no open ports).
+rem It fetches the newest helper each time it starts. Close this window to stop the link.
+title Habit home brain - keep this window open
+curl -s -f -o "%TEMP%\habit-helper.ps1" https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1
+if not exist "%TEMP%\habit-helper.ps1" (
+  echo Could not download the helper. Check the internet and try again.
+  pause
+  exit /b
+)
 :loop
-ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -R 11435:127.0.0.1:11434 root@bigdai.tech
-echo Link dropped. Trying again in 20 seconds...
-timeout /t 20 >nul
-goto loop
+powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\habit-helper.ps1"
+echo The helper stopped. Starting again in 10 seconds...
+timeout /t 10 >nul
+goto loop

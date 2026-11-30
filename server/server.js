@@ -30,6 +30,8 @@ const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
 // learning answers to common questions, and our own brain (an open model on this server) for when Claude can't answer
 const answers = require("./answers.js")({ DATA_DIR, learn });
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
+const homeRelay = require("./homerelay.js")({ dataDir: DATA_DIR, port: Number(process.env.PORT || 3000) });   // 🏠 the PC helper
+ownBrain.setRelay(homeRelay);
 const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
@@ -432,6 +434,15 @@ function cors(origin) {
         "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-Device, X-Office-Code, X-Office-Head" }
     : {};
 }
+const body0 = url => String(url.searchParams.get("do") || "");
+function readRaw(req, max) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on("data", c => { size += c.length; if (size > max) { reject(new Error("too_large")); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
 function readBody(req, max = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0, chunks = [];
@@ -628,6 +639,26 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
 
   if (req.method === "OPTIONS") { res.writeHead(204, cors(origin)); return res.end(); }
+
+  // 🏠 the PC helper (see homerelay.js): pairing, "any work for me?", answers; and the local relay the own brain talks to
+  if (url.pathname.startsWith("/home-relay/")) {
+    const ra = String(req.socket.remoteAddress || "");
+    if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ra) || req.headers["x-forwarded-for"]) { res.writeHead(404); return res.end(); }
+    let buf; try { buf = await readRaw(req, 8 * 1024 * 1024); } catch (e) { res.writeHead(413); return res.end(); }
+    return homeRelay.local(req, res, buf, url.pathname.slice("/home-relay".length));
+  }
+  if (url.pathname === "/api/home/pair" && req.method === "POST") {
+    if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests." }, origin);
+    let b; try { b = await readBody(req, 4 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    try { return send(res, 200, { key: homeRelay.pair(b.code, b.name) }, origin); } catch (e) { return send(res, e.status || 400, { error: e.message }, origin); }
+  }
+  if ((url.pathname === "/api/home/next" || url.pathname === "/api/home/done") && req.method === "POST") {
+    if (!homeRelay.keyOk(String(req.headers["x-home-key"] || ""))) { res.writeHead(401, { "content-type": "application/json" }); return res.end('{"error":"pair again"}'); }
+    let buf; try { buf = await readRaw(req, 8 * 1024 * 1024); } catch (e) { res.writeHead(413); return res.end(); }
+    if (url.pathname === "/api/home/next") return homeRelay.next(req, res, buf, req.headers["x-pc-name"]);
+    homeRelay.done(String(url.searchParams.get("id") || ""), req.headers["x-status"], buf);
+    res.writeHead(200, { "content-type": "application/json" }); return res.end('{"ok":true}');
+  }
 
   if (await offices.handle(req, res, url, origin)) return;
   if (await library.handle(req, res, url, origin)) return;
@@ -849,6 +880,11 @@ const server = http.createServer(async (req, res) => {
     if (tries.length >= 10) return send(res, 429, { error: "Too many tries. Wait 10 minutes." });
     if (!teachAllowed(req)) { hits.set(tk, [...tries, Date.now()]); return send(res, 401, { error: "Wrong password." }); }
     try {
+      if (url.pathname === "/api/teach/home") {
+        if (req.method === "POST" && body0(url) === "pair") return send(res, 200, homeRelay.newCode());
+        if (req.method === "POST" && body0(url) === "forget") { homeRelay.forget(); return send(res, 200, homeRelay.status()); }
+        return send(res, 200, homeRelay.status());
+      }
       if (req.method === "GET" && url.pathname === "/api/teach/list") return send(res, 200, { items: learn.listKnowledge().filter(i => !String(i.scope || "").startsWith("my:") && !i.held).map(i => Object.assign({}, i, { byName: i.byName || "" })) });
       if (req.method === "GET" && url.pathname === "/api/teach/formats") return send(res, 200, { items: formats.list() });
       if (req.method === "GET" && url.pathname === "/api/teach/office-code") return send(res, 200, { set: !!officeHash });

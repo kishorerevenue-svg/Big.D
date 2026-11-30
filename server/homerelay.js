@@ -1,0 +1,94 @@
+// 🏠 The PC helper relay (replaces the SSH pipe, which got stuck on Windows).
+// A small helper window on the owner's PC asks the server "any work for me?" (normal HTTPS, like a browser), runs the work
+// on the PC's Ollama brain, and sends the answer back. No SSH, no open ports on the PC.
+//  - Pairing: the teach page shows a 6-digit code (10 minutes); the PC helper exchanges it once for a long key (kept on the PC).
+//  - The server's own code talks to the PC brain exactly like to Ollama, at http://127.0.0.1:PORT/home-relay (local only).
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+module.exports = function makeHomeRelay({ dataDir, port }) {
+  const FILE = path.join(dataDir, "home-keys.json");
+  let keys = [];                                   // [{ hash, at, name }]
+  try { keys = JSON.parse(fs.readFileSync(FILE, "utf8")) || []; } catch (e) { keys = []; }
+  const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(keys), { mode: 0o600 }); } catch (e) { } };
+  const sha = s => crypto.createHash("sha256").update(String(s)).digest("hex");
+  let pairing = null;                              // { code, until }
+  let tries = 0, triesAt = 0;
+
+  const url = "http://127.0.0.1:" + port + "/home-relay";
+  let seen = 0, tags = null, pcName = "";          // the helper's last call, its brain's models
+  const alive = () => Date.now() - seen < 45e3;
+  const queue = [];                                // jobs waiting for the PC: { id, method, path, body, resolve, reject, at }
+  const taken = new Map();                         // id → job, while the PC works on it
+  let waiter = null;                               // the PC helper's open "any work?" request
+
+  function newCode() {
+    const code = String(crypto.randomInt(100000, 1000000));
+    pairing = { code, until: Date.now() + 10 * 60e3 };
+    return { code, minutes: 10 };
+  }
+  function pair(code, name) {
+    if (Date.now() - triesAt > 10 * 60e3) { tries = 0; triesAt = Date.now(); }
+    if (++tries > 10) throw Object.assign(new Error("Too many tries. Make a new code on the teach page."), { status: 429 });
+    if (!pairing || Date.now() > pairing.until || String(code || "").trim() !== pairing.code) throw Object.assign(new Error("That code is wrong or old. Make a new code on the teach page."), { status: 403 });
+    pairing = null;
+    const key = crypto.randomBytes(24).toString("hex");
+    keys = keys.slice(-2).concat([{ hash: sha(key), at: new Date().toISOString(), name: String(name || "PC").slice(0, 40) }]);   // (at most 3 PCs)
+    save();
+    return key;
+  }
+  const keyOk = k => !!k && keys.some(x => x.hash === sha(k));
+  function forget() { keys = []; save(); }
+
+  // the PC helper: "any work for me?" (waits up to 25 s); its body is the PC brain's model list (a heartbeat too)
+  function next(req, res, bodyBuf, name) {
+    seen = Date.now(); pcName = String(name || "").slice(0, 40);
+    try { if (bodyBuf && bodyBuf.length) tags = JSON.parse(bodyBuf.toString("utf8")); } catch (e) { }
+    const give = job => {
+      taken.set(job.id, job);
+      res.writeHead(200, { "content-type": "application/octet-stream", "x-job-id": job.id, "x-job-path": job.path, "x-job-method": job.method });
+      res.end(job.body || Buffer.alloc(0));
+    };
+    const j = queue.shift();
+    if (j) return give(j);
+    if (waiter) { try { waiter.done(); } catch (e) { } }
+    const t = setTimeout(() => { if (waiter && waiter.res === res) waiter = null; res.writeHead(204); res.end(); }, 25e3);
+    waiter = { res, done: () => { clearTimeout(t); res.writeHead(204); res.end(); }, give: job => { clearTimeout(t); waiter = null; give(job); } };
+    req.on("close", () => { if (waiter && waiter.res === res) { clearTimeout(t); waiter = null; } });
+  }
+  function done(id, status, bodyBuf) {
+    seen = Date.now();
+    const job = taken.get(id);
+    if (!job) return false;
+    taken.delete(id);
+    job.resolve({ status: Number(status) || 200, body: bodyBuf || Buffer.alloc(0) });
+    return true;
+  }
+
+  // the server's own code (local only): /home-relay/api/tags and /home-relay/api/chat, like Ollama
+  function local(req, res, bodyBuf, subPath) {
+    if (subPath === "/api/tags" && req.method === "GET") {
+      if (!alive() || !tags) { res.writeHead(503, { "content-type": "application/json" }); return res.end('{"error":"the PC helper is not connected"}'); }
+      res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(tags));
+    }
+    if (!alive()) { res.writeHead(503, { "content-type": "application/json" }); return res.end('{"error":"the PC helper is not connected"}'); }
+    const id = crypto.randomBytes(8).toString("hex");
+    let timer;
+    new Promise((resolve, reject) => {
+      const job = { id, method: req.method, path: subPath, body: bodyBuf, resolve, reject, at: Date.now() };
+      timer = setTimeout(() => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); taken.delete(id); reject(new Error("the PC took too long")); }, 300e3);
+      if (waiter) waiter.give(job); else queue.push(job);
+    }).then(r => {
+      clearTimeout(timer);
+      res.writeHead(r.status, { "content-type": "application/json; charset=utf-8" }); res.end(r.body);
+    }, e => {
+      clearTimeout(timer);
+      res.writeHead(504, { "content-type": "application/json" }); res.end(JSON.stringify({ error: e.message }));
+    });
+    req.on("close", () => { if (!res.writableEnded) { const i = queue.findIndex(j => j.id === id); if (i >= 0) queue.splice(i, 1); } });
+  }
+
+  function status() { return { paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
+  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status };
+};

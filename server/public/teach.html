@@ -237,6 +237,15 @@ summary{cursor:pointer;font-weight:600}
       <div id="vidList"></div>
     </section>
 
+    <section class="card" id="homeCard">
+      <h2>🏠 Home PC brain · ఇంటి PC మెదడు</h2>
+      <p class="hint">Your PC's bigger brain (Ollama, gemma3:4b) helps the app when the PC is on. On the PC: open cmd, run <code>curl -o habit-link.bat https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-link.bat</code> then <code>start habit-link.bat</code>. The first time it asks for a code: press the button below (on that PC) and type the 6 numbers there.</p>
+      <p id="homeState" class="msg"></p>
+      <button id="homePair" type="button">🔑 Pair this PC (show a code)</button>
+      <p id="homeCode" style="font-size:34px;font-weight:800;letter-spacing:6px;margin:8px 0"></p>
+      <button id="homeForget" type="button" class="ghost">Unpair all PCs</button>
+    </section>
+
     <section class="card">
       <h2>📺 Channels · ఛానెల్స్</h2>
       <p class="hint">Our own channels in the app (Chats › Updates › Channels). Only we post in them. Claude writes one post a day in each by itself (marked 🤖 AI-made); you can also ask for one now or write your own. 🔥 Trending (Tasks page) fills by itself every 3 hours.</p>
@@ -549,6 +558,12 @@ async function loadVideos() {
     row.append(vid, side);
     box.appendChild(row);
   }
+}
+async function loadHome() {
+  const d = await api("home");
+  say($("homeState"), d.alive ? `🟢 Connected: ${d.pc || "PC"} · brains on it: ${(d.models || []).join(", ") || "none (start Ollama)"}${d.working ? " · working now" : ""}`
+    : d.paired ? `⚪ Paired (${d.paired}), but the PC helper isn't running now${d.lastSeen ? " · last seen " + new Date(d.lastSeen).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""}`
+    : "⚪ No PC paired yet", !!d.alive);
 }
 async function loadChannels() {
   const d = await api("channels");
@@ -989,6 +1004,8 @@ async function refresh() {
   loadMedia().catch(() => {});
   loadStudio().catch(() => {});
   loadChannels().catch(() => {});
+  loadHome().catch(() => {});
+  setInterval(() => loadHome().catch(() => {}), 15000);
   $("chWrite").onclick = async () => {
     say($("chState"), "⏳ Claude is writing (about 30 seconds)…", true);
     try { const r = await api("channels/write", { ch: $("chPick").value }); say($("chState"), "✅ Posted: " + (r.post.te || r.post.en).slice(0, 140), true); }
@@ -1063,6 +1080,15 @@ $("addUrl").onclick = () => busy($("addUrl"), $("urlMsg"), async () => {
   const { item } = await api("url", { url: $("url").value.trim() });
   say($("urlMsg"), `Added "${item.title}".`, true); $("url").value = "";
 });
+
+$("homePair").onclick = async () => {
+  try { const d = await api("home?do=pair", {}); $("homeCode").textContent = d.code; say($("homeState"), "Type this code in the PC helper window within " + d.minutes + " minutes.", true); }
+  catch (e) { say($("homeState"), e.message, false); }
+};
+$("homeForget").onclick = async () => {
+  if (!confirm("Unpair all PCs? Each PC will ask for a new code.")) return;
+  try { await api("home?do=forget", {}); $("homeCode").textContent = ""; await loadHome(); } catch (e) { say($("homeState"), e.message, false); }
+};
 </script>
 </body>
 </html>
