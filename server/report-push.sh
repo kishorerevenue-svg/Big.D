@@ -46,6 +46,7 @@ scrub() { sed -E -e 's/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[A-Za-z0-9_.
 } > status.txt 2>&1
 
 curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" > brains.json 2>/dev/null
+curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/health-report" > health.json 2>/dev/null   # 🩺 problem diary + 🧪 self-test
 curl -s -m 20 -H "X-Teach-Key: $TEACH" "$URL/api/teach/studio" | head -c 20000 > studio.json 2>/dev/null
 curl -s -m 20 -H "X-Teach-Key: $TEACH" "$URL/api/teach/channels" > channels.json 2>/dev/null
 node "$SERVER_DIR/office-report.js" > offices.txt 2>&1

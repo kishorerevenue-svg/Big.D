@@ -30,6 +30,7 @@ const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
 // learning answers to common questions, and our own brain (an open model on this server) for when Claude can't answer
 const answers = require("./answers.js")({ DATA_DIR, learn });
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
+const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
@@ -1046,6 +1047,20 @@ const server = http.createServer(async (req, res) => {
     appendLine("feedback.jsonl", { at: new Date().toISOString(), rating, kind: String(body.kind || "").slice(0, 20), text,
       version: String(body.version || "").slice(0, 20), android: String(body.android || "").slice(0, 10), pet: String(body.pet || "").slice(0, 20) });
     return send(res, 200, { ok: true }, origin);
+  }
+
+  // 🩺 the problem diary: only the kind of problem, the app version and the phone model (never words or voice)
+  if (req.method === "POST" && url.pathname === "/api/trouble") {
+    if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests." }, origin);
+    let body;
+    try { body = await readBody(req, 2 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    health.note(body || {});
+    return send(res, 200, { ok: true }, origin);
+  }
+  if (url.pathname === "/api/health-report") {
+    if (!ownerOrTeach(req)) return send(res, 403, { error: "Team only." }, origin);
+    if (req.method === "POST") { await health.selfTest(); }
+    return send(res, 200, health.report(), origin);
   }
 
   if (req.method === "POST" && url.pathname === "/api/report") {
