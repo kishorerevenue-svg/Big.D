@@ -26,7 +26,18 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
   let relay = null;
   const setRelay = r => { relay = r; };
   const homeUrl = () => (relay && relay.alive()) ? relay.url : HOME_ENV;
-  const homeModel = () => String(process.env.HOME_BRAIN_MODEL || "gemma3:4b").trim();
+  // the PC's big brain (gemma3:4b), and its small brain (gemma3:1b) as a backup: the small one is used when the PC has no big
+  // one, or for 30 minutes after the big one was too slow (over 70 s) or failed (a PC that is busy or struggling)
+  const bigModel = () => String(process.env.HOME_BRAIN_MODEL || "gemma3:4b").trim();
+  const smallModel = () => String(process.env.HOME_BRAIN_SMALL || "gemma3:1b").trim();
+  let pcHas = [], lightUntil = 0, lightWhy = "";
+  const has = m => pcHas.includes(m) || pcHas.includes(m + ":latest");
+  const homeModel = () => {
+    if (!has(bigModel()) && has(smallModel())) return smallModel();
+    if (Date.now() < lightUntil && has(smallModel())) return smallModel();
+    return bigModel();
+  };
+  const bigStruggled = why => { if (has(smallModel())) { lightUntil = Date.now() + 30 * 60e3; lightWhy = why; console.log("Home PC: the big brain " + why + "; the small one answers for 30 minutes"); } };
   let home = { at: 0, ok: false };
   async function homeReady() {
     if (!homeUrl() || off()) return false;
@@ -36,8 +47,9 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
       // (a home PC over the private link can be slow to answer the first time: 10 seconds)
       const j = await fetch(homeUrl() + "/api/tags", { signal: AbortSignal.timeout(10000) }).then(r => r.json());
       const names = (j.models || []).map(m => String(m.name || m.model || ""));
-      ok = names.includes(homeModel()) || names.includes(homeModel() + ":latest");
-      home.why = ok ? "" : "the PC answered, but it has no " + homeModel() + " (it has: " + (names.join(", ") || "nothing") + ")";
+      pcHas = names;
+      ok = has(homeModel());
+      home.why = ok ? (homeModel() === smallModel() && has(bigModel()) ? "small brain for now (" + lightWhy + ")" : "") : "the PC answered, but it has no " + bigModel() + " or " + smallModel() + " (it has: " + (names.join(", ") || "nothing") + ")";
     } catch (e) { ok = false; home.why = "the PC didn't answer (" + String(e.message || e).slice(0, 60) + ")"; }
     home = { at: Date.now(), ok, why: home.why };
     return ok;
@@ -275,12 +287,13 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       if (atHome && !photo && HARD.test(question)) {
         try { text = await thinkTwice(question, text, lang, found) || text; stats.thoughtTwice = (stats.thoughtTwice || 0) + 1; } catch (e) { }
       }
+      if (atHome && homeModel() === bigModel() && Date.now() - t0 > 70000) bigStruggled("was slow (" + Math.round((Date.now() - t0) / 1000) + " s)");
       stats.answered++; stats.lastMs = Date.now() - t0; lastAsked = Date.now();
       stats.lastWhere = here ? "server" : "home"; stats.lastModel = here ? model() : homeModel();
       return { text, sources: [], clean: !used.claude };
     } catch (e) {
       stats.failed++; stats.lastProblem = new Date().toISOString() + " " + String(e.message || e).slice(0, 120);
-      if (here) seen.at = 0; else home.at = 0;   // check again next time
+      if (here) seen.at = 0; else { home.at = 0; if (homeModel() === bigModel()) bigStruggled("failed (" + String(e.message || e).slice(0, 40) + ")"); }   // check again next time
       throw Object.assign(e, { status: e.status || 502 });
     }
   }
