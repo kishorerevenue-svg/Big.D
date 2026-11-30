@@ -1053,7 +1053,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 setListening(false)
                 // some voice typings (and those fed by Habit's own ear) never give their final words after the talk ends:
                 // then the words it showed are the question (before, they just stayed on the screen and nothing was answered)
-                main.postDelayed({ val p = lastPartial; if (p.isNotBlank() && recDone !== rec && recognizer === rec && !voiceMode) finishWith(rec, p) }, 2500)
+                main.postDelayed({ val p = lastPartial; if (p.isNotBlank() && recDone !== rec && recognizer === rec && !voiceMode) { Trouble.note(this@PetService, "voice_no_final"); finishWith(rec, p) } }, 2500)
             }
             override fun onError(error: Int) {
                 if (!take(rec)) return
@@ -1075,6 +1075,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 if (voiceMode) { replyVoice = false; voiceModeNext(error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT); return }
                 if (tapStopped) { tapStopped = false; replyVoice = false; return }   // they tapped to end the conversation
                 val silent = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                if (!silent) Trouble.note(this@PetService, "voice_error", error.toString())          // 🩺 (only the error number)
                 // busy, broken, or doesn't know the language: another voice typing, if the phone has one
                 val broken = error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_SERVER || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                     error == 11 || error == 12 || error == 13 || error == 14   // server disconnected, language not supported / unavailable, can't check
@@ -1159,7 +1160,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         }
         setListening(true)
         hushBeeps(true)                                               // no beep each time the voice typing starts or stops
-        try { rec.startListening(i); tap?.handedOver() } catch (e: Exception) { endEar(); unhushSoon(); setListening(false); showBubble("Voice didn't start. Hold me to type instead.", 5000) }
+        try { rec.startListening(i); tap?.handedOver() } catch (e: Exception) { Trouble.note(this, "mic_not_started", e.javaClass.simpleName); endEar(); unhushSoon(); setListening(false); showBubble("Voice didn't start. Hold me to type instead.", 5000) }
     }
 
     private fun stopListening() { endEar(); try { recognizer?.stopListening() } catch (e: Exception) { }; setListening(false); unhushSoon() }
@@ -1409,6 +1410,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         main.postDelayed({
             if (askNo != no) return@postDelayed
             askNo = 0; closeThinkingEars()
+            Trouble.note(this, "answer_too_slow")                                   // 🩺 a minute and no answer
             pet.mood = PuppyView.Mood.SAD
             showBubble(if (te) "జవాబు రావడానికి చాలా సమయం పడుతోంది. నెట్ చూసి మళ్లీ అడగండి." else "The answer is taking too long. Please check the internet and ask again.", 7000)
             if (convoOn) endConvo(quiet = true)
@@ -1417,6 +1419,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             brain.ask(if (context.isBlank()) text else "[$context]\n$text", onReply = { json -> if (askNo == no) { askNo = 0; closeThinkingEars(); handleReply(json, byVoice = byVoice) } }, onError = { err ->
                 if (askNo == no) {
                     askNo = 0; closeThinkingEars()
+                    Trouble.note(this, "no_answer", Regex("\\d{3}").find(err)?.value ?: if (err.contains("internet", true) || err.contains("ఇంటర్నెట్")) "net" else "other")
                     pet.mood = PuppyView.Mood.SAD; showBubble(err, 7000)
                     if (convoOn) endConvo(quiet = true)
                 }
