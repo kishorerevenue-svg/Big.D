@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>How Habit works · హ్యాబిట్ ఎలా పని చేస్తుంది</title>
+<style>
+  :root { --ink:#16213a; --sub:#5b6680; --line:#e3e7f0; --bg:#f5f6fa; --navy:#0f2a4d; --gold:#d9a521; --green:#16a34a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Hind Guntur","Noto Sans Telugu",system-ui,sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+  header { background:var(--navy); color:#fff; padding:20px 16px 16px; }
+  header h1 { margin:0; font-size:23px; } header p { margin:6px 0 0; color:#c9d3e8; font-size:14.5px; }
+  main { max-width:860px; margin:0 auto; padding:12px; }
+  .roles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0; }
+  .role { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; font-size:14px; }
+  .role b { display:block; font-size:22px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; margin:12px 0; }
+  h2 { font-size:18px; margin:0 0 6px; }
+  .te { color:var(--sub); font-size:14px; margin-top:-2px; }
+  ol, ul { padding-left:20px; margin:8px 0; } li { margin:5px 0; }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:10px 0; font-size:14px; }
+  .flow span { background:#eef2fb; border-radius:999px; padding:4px 10px; font-weight:600; } .flow i { color:var(--sub); font-style:normal; }
+  .live { background:#ecfdf5; border-left:4px solid var(--green); padding:8px 10px; border-radius:8px; font-size:14px; margin-top:8px; }
+  .gate { background:#fff7ed; border-left:4px solid #f97316; padding:8px 10px; border-radius:8px; font-size:14px; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; } td, th { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; }
+  a { color:#2563eb; }
+  .muted { color:var(--sub); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📖 How Habit works · హ్యాబిట్ ఎలా పని చేస్తుంది</h1>
+  <p>Every part of Habit's brain and workshop, in simple words, with live numbers. For Kishore garu and Claude to study and improve together.</p>
+</header>
+<main>
+  <div class="roles">
+    <div class="role"><b>👑</b>Kishore garu<br><span class="muted">Owner: decides, approves</span></div>
+    <div class="role"><b>🎓</b>Claude<br><span class="muted">Principal: designs, reviews, fixes</span></div>
+    <div class="role"><b>🏫</b>Habit<br><span class="muted">Teacher & junior: learns, works, proposes</span></div>
+  </div>
+
+  <section>
+    <h2>1. 🧠 The brains</h2>
+    <div class="te">మెదళ్ళు: ఎవరు జవాబు ఇస్తారు</div>
+    <p>Each question goes down this line until one brain answers. If a brain is resting (daily limit) or slow, the next one answers. The phone waits at most a minute, so each brain gets only the time that's left (the speed guard).</p>
+    <div class="flow"><span>Claude</span><i>→</i><span>🟣 Groq big open brains (hard questions, deep thinking)</span><i>→</i><span>🔷 Gemini</span><i>→</i><span>🏠 PC brain (thinks twice)</span><i>→</i><span>🖥 Server brain</span><i>→</i><span>⚡ Quick answers</span></div>
+    <ul>
+      <li><b>Borrowed (free, with daily limits):</b> Groq (gpt-oss-120b, Qwen), Gemini. <b>Ours:</b> the PC brain, the server brain, and habit-gemma (training).</li>
+      <li><b>Private things</b> (office files, scans) never go to Groq or Gemini.</li>
+    </ul>
+    <div class="live" id="lBrains">…</div>
+  </section>
+
+  <section>
+    <h2>2. 📍 Habit's own knowledge</h2>
+    <div class="te">హ్యాబిట్ సొంత జ్ఞానం</div>
+    <p>Big brains know a lot but get local facts wrong (they said "Pendurthi is in Anakapalli"). So before any brain answers, Habit adds <b>its own knowledge</b> when the question needs it, and tells the brain to trust it over its memory:</p>
+    <ul>
+      <li><b>Local facts</b> (Pendurthi → Visakhapatnam district, AP emergency numbers, land records), written by Claude, checked.</li>
+      <li><b>Your lessons</b> from the teach page. Your answer is the boss.</li>
+      <li><b>Today's facts</b>: weather, panchangam, news, govt press releases, read live.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. 🛠 Self-tuning (the Workshop)</h2>
+    <div class="te">తనంతట తానే సరిదిద్దుకోవడం</div>
+    <div class="flow"><span>2:30 AM</span><i>→</i><span>its mistakes: ❓ couldn't answer · 👎 disliked · 📝 wrong in the exam</span><i>→</i><span>🟣 big open brain writes the correct answer</span><i>→</i><span>👑 your ✅</span><i>→</i><span>a lesson every brain follows</span></div>
+    <div class="gate">🔒 Safety gate: nothing becomes a lesson without your ✅ on the teach page (🛠 Workshop card).</div>
+    <div class="live" id="lWs">…</div>
+  </section>
+
+  <section>
+    <h2>4. 👨‍💻 The junior programmer</h2>
+    <div class="te">జూనియర్ ప్రోగ్రామర్</div>
+    <div class="flow"><span>3:10 AM</span><i>→</i><span>real errors: server log + app crashes</span><i>→</i><span>🟣 writes the smallest fix</span><i>→</i><span>🧪 tests it on a copy</span><i>→</i><span>🎓 Claude reviews & corrects</span><i>→</i><span>👑 your ✅</span><i>→</i><span>🚀 live (app: test build first)</span></div>
+    <div class="gate">🔒 Safety gate: it never changes the live app or server by itself. Its first fix (the teach page "length" error) was half right; Claude corrected it before it went live.</div>
+    <div class="live" id="lJr">…</div>
+  </section>
+
+  <section>
+    <h2>5. 🏫 Habit Code School</h2>
+    <div class="te">కోడ్ స్కూల్: హ్యాబిట్ టీచర్</div>
+    <ol>
+      <li>Claude (principal) writes the syllabus and an automatic check for every task, and tests the checks: right answers pass, wrong ones fail.</li>
+      <li>Habit (teacher) shows each lesson in Telugu or English: explanation → example to run → task.</li>
+      <li>The learner writes code and presses ▶ <b>Run & check</b>. It runs <b>only on their phone</b>, sandboxed: no internet, no app access.</li>
+      <li>✅ The next lesson opens. Stuck? <b>🙋 Ask the teacher</b>: Habit's deep brain gives a hint, never the full answer.</li>
+      <li>Asking the pet for code ("write a program…") opens the 💻 code page: copy, share, save, run.</li>
+    </ol>
+    <div class="live" id="lSchool">…</div>
+  </section>
+
+  <section>
+    <h2>6. 🩺 Keeping healthy</h2>
+    <div class="te">ఆరోగ్యం: రోజూ పరీక్షలు</div>
+    <ul>
+      <li><b>🧪 Self-test (6:40 AM):</b> every brain + weather, news, panchangam sources.</li>
+      <li><b>📝 Subject exam (after it):</b> 12 questions (maths, Telugu, money, reasoning, science, GK, AP, land, programming, health) for every brain, with Habit's knowledge.</li>
+      <li><b>🩺 Problem diary:</b> the app notes only the kind of problem (no words, no voice) when something goes wrong.</li>
+      <li><b>🔄 Auto-update:</b> new code is checked; if the server doesn't answer, it goes back to the last code that worked.</li>
+      <li><b>🔌 Connector:</b> Claude can look at all of this from any chat (only with the owner's password).</li>
+    </ul>
+    <table id="lExam"><tr><td>…</td></tr></table>
+  </section>
+
+  <p class="muted" style="text-align:center;margin:22px 0">Team board: <a href="/board">bigdai.tech/board</a> · Your work pack: <a href="/mywork">bigdai.tech/mywork</a> · Teach page: <a href="/teach">bigdai.tech/teach</a></p>
+</main>
+<script>
+fetch("/api/how").then(r => r.json()).then(d => {
+  const on = b => b ? "🟢 on" : "⚪ off";
+  if (d.brains) document.getElementById("lBrains").textContent = `Live: Groq ${on(d.brains.open)} · Gemini ${on(d.brains.gemini)} · PC brain ${on(d.brains.pc)} · self-test ${d.selfTestOk ? "✅" : "❌"}`;
+  if (d.workshop) document.getElementById("lWs").textContent = `Live: ${d.workshop.waiting} lessons waiting for your ✅ · ${d.workshop.approved} approved so far`;
+  if (d.junior) document.getElementById("lJr").textContent = `Live: ${d.junior.proposals} fixes proposed · ${d.junior.applied} applied after review`;
+  if (d.school) document.getElementById("lSchool").textContent = `Live: JavaScript track, ${d.school.lessons} lessons (HTML/CSS and Python next)`;
+  if (d.exam) {
+    const t = document.getElementById("lExam");
+    t.innerHTML = "<tr><th>Brain (exam " + new Date(d.exam.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + ")</th><th>Score</th></tr>";
+    for (const r of d.exam.results) { const tr = document.createElement("tr"); tr.innerHTML = "<td></td><td></td>"; tr.cells[0].textContent = r.brain; tr.cells[1].textContent = r.right + " / " + r.of; t.append(tr); }
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>

@@ -150,7 +150,7 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"show_text","title":"<short title>","text":"<the full letter, message, translation or list>"}
 - {"type":"copy_text","text":"<text to copy to clipboard>"}
 - {"type":"remember","text":"<a lasting fact about the user worth remembering, e.g. their name, family, likes, important dates>"}  (use when they tell you something personal and lasting; when the person talking is not the phone's owner, put their name in it, e.g. "Ravi (son) likes cricket"; do not remember passwords, bank or card numbers)
-- {"type":"open_page","page":"home" | "chats" | "files" | "office" | "tasks" | "vault" | "media" | "translate" | "family" | "govt" | "safety" | "pet"}  (opens that part of the Habit AI app: chats = Habit Chat, files = letters and papers for the public, office = office letters, tasks = to-do list, reminders and notes, vault = the locked vault, media = Habit Media, family = Family & SOS, govt = government services, safety = the fake messages list, pet = your pet's settings. Use it when they ask to open, show or go to one of these.)
+- {"type":"open_page","page":"home" | "chats" | "files" | "office" | "tasks" | "vault" | "media" | "translate" | "family" | "govt" | "safety" | "pet" | "school"}  (opens that part of the Habit AI app: chats = Habit Chat, files = letters and papers for the public, office = office letters, tasks = to-do list, reminders and notes, vault = the locked vault, media = Habit Media, family = Family & SOS, govt = government services, safety = the fake messages list, pet = your pet's settings, school = Habit Code School (learn programming step by step: lessons, tasks Habit checks, ask the teacher; open it when someone wants to LEARN coding). Use it when they ask to open, show or go to one of these.)
 - {"type":"game","name":"quiz" | "riddles" | "memory" | "tictactoe" | "maths" | "any"}  (opens Habit's games page on the phone, which works without internet: a quiz on India, science and safety, riddles, memory cards, tic-tac-toe against you, quick maths. Use it when they want to play a game: "let's play", "I'm bored, let's play", "ఆట ఆడదాం", "quiz ఆడదాం". Use "any" unless they named the game: then the games page asks them which game they want (don't choose for them). Then say one fun line in "reply". If they just want you to tell a riddle or a joke by voice, tell it yourself instead.)
 - {"type":"speaker","name":"<their first name>"}  (when the person talking tells you who they are: "I'm Ravi", "నేను రవి", "this is Ravi's mother". Then greet them by that name. The phone remembers who is talking for this conversation only.)
 - {"type":"forget","text":"<the remembered fact to remove>"}  (when they ask you to forget something)
@@ -640,6 +640,8 @@ const channels = require("./channels.js")({ DATA_DIR, learn, MODEL, social, tren
 // Translate page, and Govt services (official links + answers from official websites only)
 const tools = require("./tools.js")({ learn, API_KEY, MODEL, DATA_DIR, h: { send, readBody, allowed, clientIp } });
 
+// 🏫 Habit Code School (the course, and "ask the teacher")
+const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody, allowed, clientIp } });
 // 🔌 the Claude connector (https://bigdai.tech/mcp): the owner's Claude can see how Habit is doing and run the safe actions
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
@@ -651,6 +653,17 @@ const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || "";
   const url = new URL(req.url, "http://x");
 
+  // 📖 live numbers for the "How Habit works" page (counts and scores only)
+  if (req.method === "GET" && url.pathname === "/api/how") {
+    try {
+      const ex = health.report().exam, ws = workshop.list(), jr = junior.list(), ai = learn.aiStatus();
+      return send(res, 200, { exam: ex ? { at: ex.at, results: ex.results.map(r => ({ brain: r.brain, right: r.right, of: r.of })) } : null,
+        selfTestOk: !!(health.report().selfTest || {}).ok, workshop: { waiting: ws.items.length, approved: ws.approved },
+        junior: { proposals: jr.items.length, applied: jr.items.filter(i => i.status === "applied").length },
+        school: { lessons: school.TRACKS.js.lessons.length }, brains: { open: !!(ai.open && ai.open.on), gemini: ai.gemini !== "off", pc: homeRelay.alive() } }, origin);
+    } catch (e) { return send(res, 200, {}, origin); }
+  }
+  try { if (await school.handle(req, res, url, origin)) return; } catch (e) { console.error("School error:", e.message); if (!res.headersSent) { res.writeHead(500); return res.end(); } return; }
   try { if (await mcp.handle(req, res, url)) return; } catch (e) { console.error("Connector error:", e.message); if (!res.headersSent) { res.writeHead(500); return res.end(); } return; }
   if (req.method === "OPTIONS") { res.writeHead(204, cors(origin)); return res.end(); }
 
@@ -1151,6 +1164,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/teach") p = "/teach.html";
     if (p === "/board") p = "/board.html";
     if (p === "/mywork" || p === "/work") p = "/mywork.html";
+    if (p === "/workshop" || p === "/how") p = "/workshop.html";
     // one page with the two boxes: 🌐 public and 🏛 office (bigdai.tech/office opens it on the office side)
     if (p === "/library" || p === "/my" || p === "/office" || p === "/office.html") p = "/library.html";
     if (p === "/rules" || p === "/child-safety") p = "/rules.html";
