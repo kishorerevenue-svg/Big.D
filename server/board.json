@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01 21:30",
+ "updated": "2026-12-01 22:30",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -296,6 +296,7 @@
   {
    "date": "2026-12-01",
    "items": [
+    "🎨 Program page in a calm style: greeting + search box in the centre (speak or type), cute quick-start boxes, and window sections that slide open like a curtain",
     "💻 Program tab in the bottom bar: write a program by typing (it opens ready to run), My programs, Code School, and your live Programmer room",
     "🏠 Bar: Home · Chats · Program | Talk | Files · Trending · Media; our websites card shows only for you",
     "👨‍💻 Programmer room in the app (Files › Programmer room, owner only): watch every code change, test, server update, junior fix, lesson and report live, newest first, every 30 s",
