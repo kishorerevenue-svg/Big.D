@@ -98,7 +98,9 @@ module.exports = function makeSchool({ learn, SMART_MODEL, h }) {
       "Do NOT write the full solution. Keep it under 120 words. If their code is already correct, praise it and say what to try next.";
     const user = "My code:\n```js\n" + String(b.code || "").slice(0, 4000) + "\n```\nOutput:\n" + String(b.output || "(nothing)").slice(0, 1500) + (b.error ? "\nError: " + String(b.error).slice(0, 400) : "") + (b.question ? "\nMy question: " + String(b.question).slice(0, 400) : "");
     const out = await learn.callClaude({ system, messages: [{ role: "user", content: user }], maxTokens: 900, model: SMART_MODEL });
-    return { ok: true, text: String(out.text || "").trim().slice(0, 3000) };
+    // (the phone shows plain text: no **bold** stars or headings)
+    const text = String(out.text || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,4}\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
+    return { ok: true, text: text.slice(0, 3000) };
   }
   /** /api/school/… for the app (no sign-in; the teacher is rate-limited). */
   async function handle(req, res, url, origin) {

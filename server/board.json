@@ -604,6 +604,12 @@
       "work": "Phase 3 Self-programming 🟢 first version 1 Dec: the junior programmer reads real errors from the server log every night (3:10 AM), writes the smallest fix, tests it on a copy; Claude reviews; your ✅ on the teach page asks Claude to apply. First catch: the teach page 'length' error (fixed). Now also app crashes (from the problem diary; Kotlin fixes get Claude's test build)",
       "who": "Claude builds · Claude reviews · you merge",
       "target": "After launch"
+     },
+     {
+      "n": 17,
+      "work": "🏫 Habit Code School ✅ 1 Dec: JavaScript track, 10 lessons (Telugu/English), automatic checks written and tested by Claude, ▶ run & check on the phone, 🙋 ask the teacher (hints, not answers). Next: HTML/CSS and Python tracks. How it all works: bigdai.tech/workshop",
+      "who": "Claude (principal) · Habit (teacher)",
+      "target": "HTML/CSS: Dec"
      }
     ]
    }
