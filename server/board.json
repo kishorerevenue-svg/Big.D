@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-29 20:05",
+ "updated": "2026-12-01 18:50",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -293,6 +293,23 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-01",
+   "items": [
+    "👨‍💻 Programmer room in the app (Files › Programmer room, owner only): watch every code change, test, server update, junior fix, lesson and report live, newest first, every 30 s",
+    "🗣 Problems told to the pet by voice now go to both your report list and the junior programmer",
+    "🏠 Home: the websites card removed; Files moved right of Talk, Trending to the left",
+    "🟣 Groq open brains think deeply for hard questions while Claude credit is finished (Gemini and the home PC after them; 45-second speed guard)",
+    "📰 Today's facts: date/panchang, weather, news headlines and govt notices answered fresh",
+    "🏠 PC helper (no SSH, no black screens): the home PC's Ollama answers through normal HTTPS",
+    "📝 Problem diary + daily self-test (06:40) + 12-question exam with local facts — the big brains score 12/12",
+    "🔌 Claude connector (bigdai.tech/mcp): Claude checks health, logs, exam and updates the server from any chat; safe rollback if an update fails",
+    "🛠 Workshop (02:30 nightly): turns 👎 and missed questions into lessons for your approval",
+    "👨‍💻 Junior programmer (03:10 nightly): reads errors, proposes a fix, tests it on a copy; Claude reviews, you approve",
+    "🏫 Code School: JavaScript (10), HTML (7), Python (8) lessons with automatic checks and an AI teacher",
+    "🎬 Video looks: festival, health, farm, kids and news styles with bigger fonts"
+   ]
+  },
   {
    "date": "2026-11-29",
    "items": [
