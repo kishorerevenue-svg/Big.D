@@ -59,7 +59,7 @@ class MainActivity : Activity() {
     internal lateinit var ui: Ui
     private lateinit var vault: VaultStore
     private lateinit var content: LinearLayout
-    private lateinit var scroll: ScrollView
+    internal lateinit var scroll: ScrollView
     private lateinit var nav: LinearLayout
     private lateinit var navLeft: LinearLayout
     private lateinit var navRight: LinearLayout
