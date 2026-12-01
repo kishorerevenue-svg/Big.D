@@ -86,7 +86,7 @@ class ProgramPage(private val m: MainActivity) {
 
         // the search box: 🔍 · words · 🎤 · ➤
         val field = android.widget.EditText(m).apply {
-            hint = t("What program do you need?", "మీకు ఏ ప్రోగ్రామ్ కావాలి?"); setText(draft); background = null
+            hint = if (lang == "habit") t("What should change in Habit?", "Habit లో ఏం మారాలి?") else t("What program do you need?", "మీకు ఏ ప్రోగ్రామ్ కావాలి?"); setText(draft); background = null
             textSize = 15f; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); maxLines = 5; setPadding(m.dp(6), m.dp(10), m.dp(6), m.dp(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             addTextChangedListener(object : android.text.TextWatcher {
@@ -107,7 +107,7 @@ class ProgramPage(private val m: MainActivity) {
                 setOnClickListener {
                     val want = field.text.toString().trim()
                     if (want.length < 4) { field.requestFocus(); return@setOnClickListener }
-                    write(want)
+                    if (lang == "habit") change(want) else write(want)
                 }
             }
         addView(LinearLayout(m).apply {
@@ -120,7 +120,9 @@ class ProgramPage(private val m: MainActivity) {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(16) })
         // the language: small thin pills
         val chips = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("auto" to t("Auto", "ఆటో"), "html" to "HTML", "javascript" to "JavaScript", "python" to "Python", "excel" to "Excel").forEach { (k, label) ->
+        // (the owner also gets 🛠 Habit: a change to Habit itself goes to Habit's junior programmer)
+        (listOf("auto" to t("Auto", "ఆటో"), "html" to "HTML", "javascript" to "JavaScript", "python" to "Python", "excel" to "Excel") +
+            (if (store.teamKey.isNotBlank()) listOf("habit" to "🛠 Habit") else emptyList())).forEach { (k, label) ->
             chips.addView(pill(label, lang == k) { lang = k; m.render() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(6) })
         }
         addView(android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(chips) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(10) })
@@ -243,6 +245,26 @@ class ProgramPage(private val m: MainActivity) {
                     override fun onAnimationEnd(a: android.animation.Animator) { body.visibility = View.GONE; lp.height = LinearLayout.LayoutParams.WRAP_CONTENT; body.layoutParams = lp; body.alpha = 1f }
                 })
             }.start()
+        }
+    }
+
+    /** 🛠 A change to Habit itself (owner): the junior programmer studies it now, tests a fix on a copy, Claude reviews, you approve. */
+    private fun change(want: String) {
+        busy = true; m.render()
+        m.io.execute {
+            val r = Net.post(store, "/api/workshop/request", JSONObject().put("text", want), mapOf("X-Admin-Key" to store.teamKey), 30_000)
+            m.runOnUiThread {
+                busy = false
+                if (r.ok) {
+                    draft = ""
+                    db.setKv("set:prog:room", "1"); feedAt = 0
+                    android.app.AlertDialog.Builder(m).setTitle("🛠 " + t("Noted for Habit", "Habit కోసం నోట్ చేశాం"))
+                        .setMessage(t("The junior programmer has started on it now: it finds the code, writes a fix and tests it on a copy. Claude checks it, and nothing changes until you approve. Watch it in the Programmer room.",
+                            "జూనియర్ ప్రోగ్రామర్ ఇప్పుడే మొదలుపెట్టాడు: కోడ్ వెతికి, ఫిక్స్ రాసి, కాపీపై పరీక్షిస్తాడు. Claude చెక్ చేస్తుంది, మీరు ఒప్పుకునే వరకు ఏదీ మారదు. ప్రోగ్రామర్ గదిలో చూడండి."))
+                        .setPositiveButton(t("OK", "సరే"), null).show()
+                } else m.toast(r.error(t("Couldn't send it. Please try again.", "పంపలేకపోయాం. మళ్ళీ ప్రయత్నించండి.")))
+                m.render()
+            }
         }
     }
 
