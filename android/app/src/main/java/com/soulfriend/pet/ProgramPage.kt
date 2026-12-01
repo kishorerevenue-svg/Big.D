@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.widget.TextView
 import android.widget.LinearLayout
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,44 +55,39 @@ class ProgramPage(private val m: MainActivity) {
     private var box: android.widget.EditText? = null
 
     fun build() {
-        // a quiet top (like Claude's): just the name, small
-        m.add(LinearLayout(m).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(Ico.view(m, R.drawable.ic_code, Ui.TEAL_DARK, 18, 34, "", ui.round(Ui.TEAL_SOFT, 17)), LinearLayout.LayoutParams(m.dp(34), m.dp(34)))
-            addView(ui.text(t("Habit Program", "Habit ప్రోగ్రామ్"), 14f, Ui.MUTED).apply { typeface = Fonts.semi(m) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = m.dp(10) })
-        }, 6)
-        m.add(hero(), 34)
-        m.add(cuteBoxes(), 22)
-        m.add(window("mine", "📂", t("My programs", "నా ప్రోగ్రామ్‌లు"), recent(m).size.let { if (it == 0) t("none yet", "ఇంకా లేవు") else "$it" }, true) { body ->
+        // the top: three thin outlined rows (name · ? · arrow); the ? explains only while held
+        m.add(window("mine", "📂", t("My programs", "నా ప్రోగ్రామ్‌లు"), recent(m).size.let { if (it == 0) "" else "$it" },
+            t("Programs Habit wrote for you, typed here or asked by voice. Tap one to open, run, copy or save it.",
+              "Habit మీకు రాసిన ప్రోగ్రామ్‌లు (టైప్ చేసినా, మాటతో అడిగినా). తెరవడానికి, రన్ చేయడానికి, కాపీ/సేవ్ చేయడానికి నొక్కండి.")) { body ->
             val mine = recent(m)
-            if (mine.isEmpty()) body.addView(ui.text(t("Programs Habit writes for you (typed here or asked by voice) stay here.", "Habit మీకు రాసిన ప్రోగ్రామ్‌లు (ఇక్కడ టైప్ చేసినా, మాటతో అడిగినా) ఇక్కడ ఉంటాయి."), 13f, Ui.MUTED))
-            mine.forEachIndexed { i, o -> body.addView(programRow(o), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == 0) 0 else 8) }) }
-        }, 22)
-        m.add(window("school", "🏫", t("Code School", "కోడ్ స్కూల్"), t("25 lessons", "25 పాఠాలు"), false) { body ->
-            body.addView(ui.text(t("HTML (7), JavaScript (10), Python (8). Each lesson has a task that checks itself, and a teacher you can ask.",
-                "HTML (7), JavaScript (10), Python (8). ప్రతి పాఠానికి తనంతట తానే చెక్ అయ్యే టాస్క్, అడగడానికి టీచర్."), 13f, Ui.MUTED))
-            body.addView(ui.button(t("Start learning", "నేర్చుకోవడం మొదలుపెట్టు"), "primary") { SchoolActivity.open(m) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
-        }, 12)
-        if (store.teamKey.isNotBlank()) m.add(window("room", "👨‍💻", t("Programmer room", "ప్రోగ్రామర్ గది"), "● " + t("live", "లైవ్"), false) { body -> roomBody(body) }, 12)
+            if (mine.isEmpty()) body.addView(ui.text("—", 13f, Ui.MUTED))
+            mine.forEachIndexed { i, o -> body.addView(programRow(o), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == 0) 0 else 6) }) }
+        }, 4)
+        m.add(thinRow("🏫", t("Code School", "కోడ్ స్కూల్"), t("25 lessons", "25 పాఠాలు"),
+            t("25 short lessons: HTML (7), JavaScript (10), Python (8). Each task checks itself, and you can ask the teacher.",
+              "25 చిన్న పాఠాలు: HTML (7), JavaScript (10), Python (8). ప్రతి టాస్క్ తనంతట తానే చెక్ అవుతుంది, టీచర్‌ని అడగొచ్చు."), "›") { SchoolActivity.open(m) }, 8)
+        if (store.teamKey.isNotBlank()) m.add(window("room", "👨‍💻", t("Programmer room", "ప్రోగ్రామర్ గది"), "●",
+            t("Only you see this: what the team is building, testing and updating now, newest first.",
+              "మీకు మాత్రమే: టీమ్ ఇప్పుడు ఏం కడుతోంది, పరీక్షిస్తోంది, అప్‌డేట్ చేస్తోంది, కొత్తది ముందు.")) { body -> roomBody(body) }, 8)
+        m.add(hero(), 30)
+        m.add(starters(), 16)
         m.add(View(m), 90)
     }
 
-    // ---------- the centre: greeting + a search-style box (like Google / Claude) ----------
+    // ---------- the centre: greeting + a search-style box ----------
     private fun hero(): View = LinearLayout(m).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-        addView(Ico.view(m, R.drawable.ic_code, Ui.SUN, 30, 64, "", ui.round(Ui.SUN_SOFT, 32)), LinearLayout.LayoutParams(m.dp(64), m.dp(64)))
         val h = java.time.ZonedDateTime.now().hour
         val greet = when (h) { in 4..11 -> t("Good morning", "శుభోదయం"); in 12..15 -> t("Good afternoon", "శుభ మధ్యాహ్నం"); in 16..20 -> t("Good evening", "శుభ సాయంత్రం"); else -> t("Good night", "శుభ రాత్రి") }
         val me = try { if (ChatSync.isSetUp(m)) ChatSync.me(m).optString("name").trim().substringBefore(' ') else "" } catch (e: Exception) { "" }
-        addView(ui.text(greet + (if (me.isNotBlank()) ", $me" else ""), 25f, Ui.INK).apply {
+        addView(ui.text(greet + (if (me.isNotBlank()) ", $me" else ""), 22f, Ui.INK).apply {
             gravity = Gravity.CENTER; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(14) })
-        addView(ui.text(t("What shall we build today?", "ఈరోజు ఏం తయారు చేద్దాం?"), 14.5f, Ui.MUTED).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+        }, LinearLayout.LayoutParams(-1, -2))
 
         // the search box: 🔍 · words · 🎤 · ➤
         val field = android.widget.EditText(m).apply {
-            hint = t("Describe your program…", "మీ ప్రోగ్రామ్ గురించి చెప్పండి…"); setText(draft); background = null
-            textSize = 15.5f; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); maxLines = 5; setPadding(m.dp(6), m.dp(12), m.dp(6), m.dp(12))
+            hint = t("What program do you need?", "మీకు ఏ ప్రోగ్రామ్ కావాలి?"); setText(draft); background = null
+            textSize = 15f; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); maxLines = 5; setPadding(m.dp(6), m.dp(10), m.dp(6), m.dp(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun afterTextChanged(s: android.text.Editable?) { draft = s?.toString().orEmpty() }
@@ -100,94 +96,128 @@ class ProgramPage(private val m: MainActivity) {
             })
         }
         box = field
-        val mic = Ico.view(m, R.drawable.ic_mic, Ui.INK, 20, 40, t("Speak", "మాట్లాడు"), ui.round(Ui.TEAL_SOFT, 20)).apply {
+        val mic = Ico.view(m, R.drawable.ic_mic, Ui.INK, 18, 36, t("Speak", "మాట్లాడు"), ui.round(Ui.TEAL_SOFT, 18)).apply {
             setOnClickListener {
-                background = ui.round(Ui.SUN_SOFT, 20)
-                m.listen(onPartial = { w -> field.setText(w); field.setSelection(field.text.length) }, onDone = { w -> background = ui.round(Ui.TEAL_SOFT, 20); if (!w.isNullOrBlank()) { field.setText(w); field.setSelection(field.text.length) } })
+                background = ui.round(Ui.SUN_SOFT, 18)
+                m.listen(onPartial = { w -> field.setText(w); field.setSelection(field.text.length) }, onDone = { w -> background = ui.round(Ui.TEAL_SOFT, 18); if (!w.isNullOrBlank()) { field.setText(w); field.setSelection(field.text.length) } })
             }
         }
         val send: View = if (busy) android.widget.ProgressBar(m).apply { isIndeterminate = true }
-            else Ico.view(m, R.drawable.ic_send, Ui.ON_TEAL, 20, 40, t("Write it", "రాయి"), ui.round(Ui.TEAL, 20)).apply {
+            else Ico.view(m, R.drawable.ic_send, Ui.ON_TEAL, 18, 36, t("Write it", "రాయి"), ui.round(Ui.TEAL, 18)).apply {
                 setOnClickListener {
                     val want = field.text.toString().trim()
-                    if (want.length < 4) { m.toast(t("Write what the program should do.", "ప్రోగ్రామ్ ఏం చేయాలో రాయండి.")); field.requestFocus(); return@setOnClickListener }
+                    if (want.length < 4) { field.requestFocus(); return@setOnClickListener }
                     write(want)
                 }
             }
         addView(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = ui.round(Ui.FIELD, 30, Ui.LINE); setPadding(m.dp(14), m.dp(4), m.dp(6), m.dp(4)); elevation = m.dp(3).toFloat()
-            addView(Ico.view(m, R.drawable.ic_search, Ui.MUTED, 20, 24, ""), LinearLayout.LayoutParams(m.dp(24), m.dp(24)))
+            background = ui.round(Ui.FIELD, 26, Ui.LINE); setPadding(m.dp(12), m.dp(3), m.dp(5), m.dp(3))
+            addView(Ico.view(m, R.drawable.ic_search, Ui.MUTED, 18, 22, ""), LinearLayout.LayoutParams(m.dp(22), m.dp(22)))
             addView(field, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(mic, LinearLayout.LayoutParams(m.dp(40), m.dp(40)).apply { marginEnd = m.dp(6) })
-            addView(send, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(20) })
-        if (busy) addView(ui.text("⏳ " + t("The deep brain is planning, writing and checking it (up to a minute)…", "లోతైన మెదడు ప్లాన్ చేసి, రాసి, చెక్ చేస్తోంది (ఒక నిమిషం వరకు)…"), 12.5f, Ui.MUTED).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
-        // the language, small, under the box
+            addView(mic, LinearLayout.LayoutParams(m.dp(36), m.dp(36)).apply { marginEnd = m.dp(5) })
+            addView(send, LinearLayout.LayoutParams(m.dp(36), m.dp(36)))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(16) })
+        // the language: small thin pills
         val chips = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("auto" to t("Auto", "ఆటో"), "html" to "HTML", "javascript" to "JavaScript", "python" to "Python", "excel" to "Excel").forEach { (k, label) ->
-            chips.addView(ui.chip(label, lang == k) { lang = k; m.render() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(6) })
+            chips.addView(pill(label, lang == k) { lang = k; m.render() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(6) })
         }
-        addView(android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(chips) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(12) })
+        addView(android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(chips) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(10) })
     }
 
-    // ---------- cute boxes: start a new program in one tap ----------
-    private fun cuteBoxes(): View {
+    /** A thin outlined pill (filled when chosen). */
+    private fun pill(label: String, on: Boolean, onClick: () -> Unit) = ui.text(label, 13f, if (on) Ui.ON_TEAL else Ui.INK).apply {
+        gravity = Gravity.CENTER; setPadding(m.dp(12), m.dp(5), m.dp(12), m.dp(5))
+        background = if (on) ui.round(Ui.TEAL, 16) else ui.round(android.graphics.Color.TRANSPARENT, 16, Ui.LINE)
+        setOnClickListener { onClick() }
+    }
+
+    // ---------- quick starts: thin pills that fill the box with an example ----------
+    private fun starters(): View {
         val ideas = listOf(
-            Triple("✨", t("New", "కొత్తది"), ""),
-            Triple("🧮", t("Calculator", "కాలిక్యులేటర్"), t("A calculator for land area: cents, acres and square yards, both ways", "భూమి విస్తీర్ణం కాలిక్యులేటర్: సెంట్లు, ఎకరాలు, చదరపు గజాలు, రెండు వైపులా")),
-            Triple("📝", t("Form", "ఫారం"), t("A simple form page that collects name, phone and village, and shows a neat summary", "పేరు, ఫోన్, గ్రామం తీసుకుని చక్కని సారాంశం చూపించే చిన్న ఫారం పేజీ")),
-            Triple("🎲", t("Game", "ఆట"), t("A small fun quiz game in Telugu with 5 questions and a score", "5 ప్రశ్నలు, స్కోరుతో తెలుగులో చిన్న క్విజ్ ఆట")),
-            Triple("📊", "Excel", t("An Excel formula that adds up a column only for rows where the village is Pendurthi", "గ్రామం పెందుర్తి అయిన వరుసల్లో మాత్రమే కాలమ్ మొత్తం కలిపే ఎక్సెల్ ఫార్ములా")),
-            Triple("⏱", t("Timer", "టైమర్"), t("A countdown timer page with start, pause and reset buttons", "స్టార్ట్, పాజ్, రీసెట్ బటన్లతో కౌంట్‌డౌన్ టైమర్ పేజీ")))
-        val tints = listOf(0xFFFDE68A, 0xFFBFDBFE, 0xFFBBF7D0, 0xFFFBCFE8, 0xFFDDD6FE, 0xFFFED7AA).map { it.toInt() }
+            "✨ " + t("New", "కొత్తది") to "",
+            "🧮 " + t("Calculator", "కాలిక్యులేటర్") to t("A calculator for land area: cents, acres and square yards, both ways", "భూమి విస్తీర్ణం కాలిక్యులేటర్: సెంట్లు, ఎకరాలు, చదరపు గజాలు, రెండు వైపులా"),
+            "📝 " + t("Form", "ఫారం") to t("A simple form page that collects name, phone and village, and shows a neat summary", "పేరు, ఫోన్, గ్రామం తీసుకుని చక్కని సారాంశం చూపించే చిన్న ఫారం పేజీ"),
+            "🎲 " + t("Game", "ఆట") to t("A small fun quiz game in Telugu with 5 questions and a score", "5 ప్రశ్నలు, స్కోరుతో తెలుగులో చిన్న క్విజ్ ఆట"),
+            "📊 Excel" to t("An Excel formula that adds up a column only for rows where the village is Pendurthi", "గ్రామం పెందుర్తి అయిన వరుసల్లో మాత్రమే కాలమ్ మొత్తం కలిపే ఎక్సెల్ ఫార్ములా"),
+            "⏱ " + t("Timer", "టైమర్") to t("A countdown timer page with start, pause and reset buttons", "స్టార్ట్, పాజ్, రీసెట్ బటన్లతో కౌంట్‌డౌన్ టైమర్ పేజీ"))
         val row = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
-        ideas.forEachIndexed { i, (emoji, label, example) ->
-            row.addView(LinearLayout(m).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                background = ui.round(tints[i], 24); elevation = m.dp(2).toFloat()
-                addView(ui.text(emoji, 26f, 0xFF111827.toInt()).apply { gravity = Gravity.CENTER })
-                addView(ui.text(label, 12.5f, 0xFF1F2937.toInt(), bold = true).apply { gravity = Gravity.CENTER; maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(4) })
-                setOnClickListener {
-                    animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start()
-                    val f = box ?: return@setOnClickListener
-                    f.setText(example); f.setSelection(f.text.length); f.requestFocus()
-                    (m.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(f, 0)
-                    m.scroll.smoothScrollTo(0, 0)
-                }
-            }, LinearLayout.LayoutParams(m.dp(88), m.dp(88)).apply { marginEnd = m.dp(10); topMargin = m.dp(4); bottomMargin = m.dp(6) })
+        ideas.forEach { (label, example) ->
+            row.addView(pill(label, false) {
+                val f = box ?: return@pill
+                f.setText(example); f.setSelection(f.text.length); f.requestFocus()
+                (m.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(f, 0)
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(8) })
         }
-        return android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; addView(row) }
+        return android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     }
 
-    // ---------- a "window": a title bar (● ● ●, name, ⌄ / —) and a body that slides down like a curtain ----------
-    private fun window(key: String, icon: String, title: String, note: String, openFirst: Boolean, fill: (LinearLayout) -> Unit): View = ui.card().apply {
-        val saved = db.kv("set:prog:$key")
-        var open = if (saved.isBlank()) openFirst else saved == "1"
-        val body = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; visibility = if (open) View.VISIBLE else View.GONE }
+    // ---------- thin rows ----------
+    /** The row itself: icon + name (one line), a small note, the tiny ?, and the action mark. */
+    private fun bar(icon: String, title: String, note: String, help: String, mark: TextView): LinearLayout = LinearLayout(m).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = m.dp(44)
+        addView(ui.text("$icon  $title", 14.5f, Ui.INK).apply { typeface = Fonts.semi(m); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (note.isNotBlank()) addView(ui.text(note, 12f, if (note == "●") 0xFF22C55E.toInt() else Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(8) })
+        addView(helpDot(help), LinearLayout.LayoutParams(m.dp(20), m.dp(20)).apply { marginEnd = m.dp(8) })
+        addView(mark, LinearLayout.LayoutParams(m.dp(26), m.dp(26)))
+    }
+
+    private fun mark(s: String) = ui.text(s, 15f, Ui.MUTED, bold = true).apply { gravity = Gravity.CENTER }
+
+    private fun thinRow(icon: String, title: String, note: String, help: String, sign: String, onTap: () -> Unit): View =
+        bar(icon, title, note, help, mark(sign)).apply {
+            background = ui.round(android.graphics.Color.TRANSPARENT, 14, Ui.LINE); setPadding(m.dp(14), m.dp(2), m.dp(10), m.dp(2))
+            setOnClickListener { onTap() }
+        }
+
+    /** The tiny ?: hold it and a little box flashes up with the explanation; let go and it's gone. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun helpDot(help: String): View = ui.text("?", 11f, Ui.MUTED, bold = true).apply {
+        gravity = Gravity.CENTER; background = ui.round(android.graphics.Color.TRANSPARENT, 10, Ui.LINE); includeFontPadding = false
+        contentDescription = help
+        var pop: android.widget.PopupWindow? = null
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    val tip = ui.text(help, 13f, Ui.INK).apply {
+                        setPadding(m.dp(12), m.dp(9), m.dp(12), m.dp(9)); background = ui.round(Ui.SURFACE, 12, Ui.LINE); elevation = m.dp(6).toFloat()
+                        alpha = 0f; scaleX = 0.9f; scaleY = 0.9f
+                    }
+                    pop = android.widget.PopupWindow(tip, m.dp(240), LinearLayout.LayoutParams.WRAP_CONTENT, false).apply {
+                        elevation = m.dp(6).toFloat(); isTouchable = false
+                        showAsDropDown(v, -m.dp(220), m.dp(6))
+                    }
+                    tip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).start()
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { try { pop?.dismiss() } catch (x: Exception) { }; pop = null; true }
+                else -> true
+            }
+        }
+    }
+
+    // ---------- a window: a thin outlined row that slides its body down like a curtain (⌄ open · — minimise) ----------
+    private fun window(key: String, icon: String, title: String, note: String, help: String, fill: (LinearLayout) -> Unit): View = LinearLayout(m).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ui.round(android.graphics.Color.TRANSPARENT, 14, Ui.LINE); setPadding(m.dp(14), m.dp(2), m.dp(10), m.dp(2))
+        var open = db.kv("set:prog:$key") == "1"
+        val body = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; visibility = if (open) View.VISIBLE else View.GONE; setPadding(0, 0, m.dp(4), m.dp(10)) }
         var filled = false
         fun fillOnce() { if (!filled) { filled = true; fill(body) } }
         if (open) fillOnce()
-        val ctl = ui.text(if (open) "—" else "⌄", 18f, Ui.INK, bold = true).apply { gravity = Gravity.CENTER; background = ui.round(Ui.TEAL_SOFT, 16) }
-        val bar = LinearLayout(m).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            listOf(0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840).forEach { c ->
-                addView(View(m).apply { background = ui.round(c.toInt(), 5) }, LinearLayout.LayoutParams(m.dp(10), m.dp(10)).apply { marginEnd = m.dp(5) })
-            }
-            addView(ui.text("$icon  $title", 15.5f, Ui.INK, bold = true).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(8) })
-            addView(ui.text(note, 12.5f, if (key == "room") 0xFF22C55E.toInt() else Ui.MUTED, bold = key == "room"), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(10) })
-            addView(ctl, LinearLayout.LayoutParams(m.dp(32), m.dp(32)))
+        val mk = mark(if (open) "—" else "⌄")
+        addView(bar(icon, title, note, help, mk).apply {
             setOnClickListener {
                 open = !open
                 db.setKv("set:prog:$key", if (open) "1" else "0")
-                ctl.text = if (open) "—" else "⌄"
+                mk.text = if (open) "—" else "⌄"
                 if (open) fillOnce()
                 curtain(body, open)
             }
-        }
-        addView(bar)
-        addView(body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(12) })
+        })
+        addView(body, LinearLayout.LayoutParams(-1, -2))
     }
 
     /** Opens (slides down, fading in) or closes (rolls up) a window's body. */
@@ -242,20 +272,14 @@ class ProgramPage(private val m: MainActivity) {
         }, onError = { err -> busy = false; m.toast(err); m.render() }, local = false)
     }
 
-    // ---------- 📂 my programs ----------
-    private fun programRow(o: JSONObject): View = ui.card().apply {
+    // ---------- 📂 my programs: one thin line each ----------
+    private fun programRow(o: JSONObject): View = LinearLayout(m).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = m.dp(38)
+        background = ui.round(android.graphics.Color.TRANSPARENT, 10, Ui.LINE); setPadding(m.dp(10), 0, m.dp(10), 0)
         val l = o.optString("lang").lowercase()
-        val badge = ui.text(when (l) { "html" -> "</>"; "python", "py" -> "Py"; "javascript", "js" -> "JS"; else -> "{ }" }, 13f, android.graphics.Color.WHITE, bold = true).apply {
-            gravity = Gravity.CENTER; background = ui.round(when (l) { "html" -> 0xFFE34F26.toInt(); "python", "py" -> 0xFF3776AB.toInt(); "javascript", "js" -> 0xFFB8860B.toInt(); else -> Ui.TEAL_DARK }, 12)
-        }
-        addView(LinearLayout(m).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(badge, LinearLayout.LayoutParams(m.dp(42), m.dp(42)))
-            addView(ui.stack(ui.text(o.optString("title").ifBlank { t("Program", "ప్రోగ్రామ్") }, 15f, Ui.INK, bold = true),
-                ui.text(java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(o.optLong("at"))) + " · " + o.optString("lang"), 12.5f, Ui.MUTED)),
-                LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(12) })
-            addView(ui.text("›", 22f, Ui.MUTED, bold = true))
-        })
+        addView(ui.text(when (l) { "html" -> "HTML"; "python", "py" -> "PY"; "javascript", "js" -> "JS"; else -> "{ }" }, 10.5f, Ui.TEAL_DARK, bold = true), LinearLayout.LayoutParams(m.dp(38), -2))
+        addView(ui.text(o.optString("title").ifBlank { t("Program", "ప్రోగ్రామ్") }, 13.5f, Ui.INK).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(ui.text(java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH).format(java.util.Date(o.optLong("at"))) + "  ›", 11.5f, Ui.MUTED))
         setOnClickListener { CodeActivity.open(m, o) }
     }
 
@@ -271,7 +295,6 @@ class ProgramPage(private val m: MainActivity) {
 
     private fun roomBody(body: LinearLayout) {
         loadFeed()
-        body.addView(ui.text(t("What the team is building, testing and updating now (only you see this).", "టీమ్ ఇప్పుడు ఏం కడుతోంది, పరీక్షిస్తోంది, అప్‌డేట్ చేస్తోంది (మీకు మాత్రమే)."), 12.5f, Ui.MUTED))
         val f = feed
         val items = f?.optJSONArray("items")
         when {
