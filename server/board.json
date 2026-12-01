@@ -601,7 +601,7 @@
      },
      {
       "n": 16,
-      "work": "Phase 3 Self-programming: Habit's big open brain writes small code fixes on its own test branch (habit-self/…), the build and the self-test check them, Claude reviews, you tap to merge — never goes live by itself",
+      "work": "Phase 3 Self-programming 🟢 first version 1 Dec: the junior programmer reads real errors from the server log every night (3:10 AM), writes the smallest fix, tests it on a copy; Claude reviews; your ✅ on the teach page asks Claude to apply. First catch: the teach page 'length' error (fixed). Next: app-side errors from the problem diary, and a test build for each fix",
       "who": "Claude builds · Claude reviews · you merge",
       "target": "After launch"
      }
