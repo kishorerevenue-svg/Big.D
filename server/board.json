@@ -595,13 +595,13 @@
      },
      {
       "n": 15,
-      "work": "Phase 2 Programming skill for people: write, explain and fix code in Telugu/English (Files › Code), run small JavaScript safely on the phone",
+      "work": "Phase 2 Programming skill ✅ built 1 Dec: ask the pet for code → it says one line and opens the 💻 code page (copy, share, save to Downloads › Habit AI, ▶ run JavaScript/HTML safely: no internet, no app access); programming questions get the deep brain",
       "who": "Claude",
       "target": "Dec–Jan"
      },
      {
       "n": 16,
-      "work": "Phase 3 Self-programming 🟢 first version 1 Dec: the junior programmer reads real errors from the server log every night (3:10 AM), writes the smallest fix, tests it on a copy; Claude reviews; your ✅ on the teach page asks Claude to apply. First catch: the teach page 'length' error (fixed). Next: app-side errors from the problem diary, and a test build for each fix",
+      "work": "Phase 3 Self-programming 🟢 first version 1 Dec: the junior programmer reads real errors from the server log every night (3:10 AM), writes the smallest fix, tests it on a copy; Claude reviews; your ✅ on the teach page asks Claude to apply. First catch: the teach page 'length' error (fixed). Now also app crashes (from the problem diary; Kotlin fixes get Claude's test build)",
       "who": "Claude builds · Claude reviews · you merge",
       "target": "After launch"
      }
