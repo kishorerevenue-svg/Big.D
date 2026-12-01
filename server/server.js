@@ -33,8 +33,7 @@ const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, lea
 const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
 const homeRelay = require("./homerelay.js")({ dataDir: DATA_DIR, port: Number(process.env.PORT || 3000) });   // 🏠 the PC helper
 ownBrain.setRelay(homeRelay);
-const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });
-const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning   // 🩺 problem diary + 🧪 daily self-test
+const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
@@ -43,6 +42,7 @@ const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain 
 const talkSkills = require("./talkskills.js");
 // Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
 const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
+const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
