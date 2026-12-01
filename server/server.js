@@ -42,6 +42,7 @@ const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain 
 const talkSkills = require("./talkskills.js");
 // Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
 const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
+const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn, health });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const voice = require("./voice.js")({ DATA_DIR });
@@ -156,6 +157,7 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"forget","text":"<the remembered fact to remove>"}  (when they ask you to forget something)
 - {"type":"make_file","format":"docx","title":"<file name>","content":{"blocks":[ ... ]}}  (a Word file: letters, reports, notices, applications, minutes). Blocks, in order: {"right":"Lr.No. ... / Date: ..."}, {"head":"title with a line under it (notices, reports)"}, {"h":"heading"}, {"sub":"subject line of a letter"}, {"ref":"references of a letter"}, {"p":"paragraph; **bold** allowed; \\n for a new line; add \"justify\":false for address blocks"}, {"list":["...","..."],"numbered":true}, {"table":[["Header1","Header2"],["a","b"]]}, {"sign":"Name\\nDesignation\\nOffice"}, {"center":"..."}.
 - {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above).
+- {"type":"report_problem","text":"<the problem in the person's own words: what they did, what went wrong, where in the app>"}  (ONLY when the person reports a problem, bug or something wrong in the Habit app ITSELF and wants it fixed: "this is a bug", "the app is not working when…", "ఈ బటన్ పని చేయడం లేదు", "ఇది సరిగా రావడం లేదు, సరి చేయి". If something is missing (which page, what happened), ask first. In "reply" say it's noted for the Habit team to fix.)
 - {"type":"code","lang":"python" | "javascript" | "html" | "java" | "c" | "cpp" | "sql" | "bash" | "kotlin" | "<other>","title":"<short name>","code":"<the COMPLETE code, correct and runnable, with short comments>","explain":"<how it works and how to run it, in simple words, in the user's language>"}  (PROGRAMMING HELP: whenever your answer contains code (write a program, fix this code, explain this error, a formula for a website, a script), put the code ONLY here, never in "reply". The phone shows it on a code page with Copy, Share, Save and, for JavaScript/HTML, a safe Run button. In "reply" say in one short line what the code does (it is spoken aloud). Prefer JavaScript or HTML when the language doesn't matter, so they can run it on the phone. For errors, explain the cause simply in "explain", then give the fixed code.)
 - {"type":"report_problem","text":"<the problem in their words, with every detail they gave>"}  (ONLY when someone says the Habit APP ITSELF works wrongly and should be fixed: "Habit, there's a problem", "fix yourself", "this button doesn't work", "when I say stop you keep talking", "యాప్‌లో సమస్య ఉంది", "నువ్వు సరిగ్గా పని చేయట్లేదు". It goes to Habit's junior programmer, who tries a fix at night for the owner to approve. NOT for a wrong answer (then just give the right answer) and not for problems with other apps. In "reply" say you've noted it for the workshop.)
 - {"type":"letter","request":"<what document they want, with every detail they already gave>"}  (opens the letter helper in the app, which asks the person each missing detail step by step and then makes a complete Word file. Use this INSTEAD of make_file when they want a letter, application, petition or similar document but have not given the details it needs, such as names, addresses, dates or reasons.)
@@ -647,7 +649,7 @@ const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody,
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
-  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, version: () => gitVersion });
+  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, version: () => gitVersion });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -847,6 +849,11 @@ const server = http.createServer(async (req, res) => {
         else if ((!API_KEY || learn.claudeOut()) && !ownBrain.quick().vision) out.actions = (out.actions || []).filter(a => a.type !== "look");
       }
       out.actions = await makeFileActions(out.actions, req);
+      // 📝 the owner's problem reports go to the list Claude fixes from (other people's are not kept)
+      if ((out.actions || []).some(a => a.type === "report_problem")) {
+        if (ctx.admin || ownerOrTeach(req)) for (const a of out.actions) if (a.type === "report_problem") ownerReports.add(a.text, { version: req.headers["x-app-version"], heard: typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "" });
+        out.actions = out.actions.filter(a => a.type !== "report_problem");
+      }
       if (typeof out.reply === "string") out.reply = learn.noCites(out.reply);   // learned and own-brain answers too
       gemma.mark(out, messages);   // an answer from Habit's own brains: 👍 / 👎 under it on the phone
       if (SAVE_CHATS) { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }
@@ -908,6 +915,10 @@ const server = http.createServer(async (req, res) => {
     if (tries.length >= 10) return send(res, 429, { error: "Too many tries. Wait 10 minutes." });
     if (!teachAllowed(req)) { hits.set(tk, [...tries, Date.now()]); return send(res, 401, { error: "Wrong password." }); }
     try {
+      if (url.pathname === "/api/teach/reports") {
+        if (req.method === "POST") { const b = await readBody(req, 4 * 1024).catch(() => ({})); const r = ownerReports.mark(b.id, b.status); return send(res, r.status || 200, r); }
+        return send(res, 200, ownerReports.list());
+      }
       if (url.pathname === "/api/teach/junior") {
         const doIt = body0(url);
         if (req.method === "POST" && doIt === "run") { const r = await junior.run(); return send(res, 200, Object.assign(r, junior.list())); }

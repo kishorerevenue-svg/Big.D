@@ -14,6 +14,7 @@
 #   mcp-check         is the Claude connector reachable from outside (discovery + /mcp asks for sign-in)
 #   junior            the junior programmer looks at the error log now; shows its fix proposals (patches, tested on a copy)
 #   junior-mark ID:applied|dropped   mark a junior proposal after Claude's review
+#   owner-reports     the problems the owner reported to the pet by talking
 #   selftest          run the daily self-test now (every brain + weather, panchangam, news) and show the problem diary
 #   open-test         do the big open brains (Groq) answer: the model names Groq has, and one short question each
 #   home-link-fix     free port 11435 from an old dead PC link, and make the server drop dead links by itself
@@ -69,6 +70,7 @@ while read -r id job arg; do
       junior)        curl -s -m 280 -X POST -H "X-Teach-Key: $TEACH" "$URL/api/teach/junior?do=run" | head -c 30000 | scrub ;;
       junior-mark)   curl -s -m 20 -X POST -H "X-Teach-Key: $TEACH" -H "Content-Type: application/json" -d "{\"id\":\"${w%%:*}\"}" "$URL/api/teach/junior?do=${w##*:}" ;;
       school-test)   echo "== course"; curl -s -m 20 "$URL/api/school/track?id=js" | head -c 300; echo; echo "== teacher (Telugu, a wrong answer to lesson 5)"; curl -s -m 90 -X POST -H "Content-Type: application/json" -d '{"track":"js","lesson":"js5","code":"function result(marks) {\n  if (marks > 35) return \"Pass\";\n  return \"Fail\";\n}","output":"Pass\nFail\nFail","lang":"te"}' "$URL/api/school/help" ;;
+      owner-reports) curl -s -m 20 -H "X-Teach-Key: $TEACH" "$URL/api/teach/reports" | head -c 20000 | scrub ;;
       selftest)      curl -s -m 150 -X POST -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/health-report" ;;
       exam)          curl -s -m 280 -X POST -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/health-report?exam=1" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const e=JSON.parse(s).exam;for(const r of e.results)console.log(r.brain,r.right+"/"+r.of,r.ms+"ms/q",r.error?"ERROR "+r.error:"",r.wrong.length?"\n   wrong: "+r.wrong.join(" | "):"")}catch(x){console.log(s.slice(0,400))}})' ;;
       disk)          uptime; free -m; df -h / ;;

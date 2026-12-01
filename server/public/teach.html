@@ -237,6 +237,13 @@ summary{cursor:pointer;font-weight:600}
       <div id="vidList"></div>
     </section>
 
+    <section class="card" id="reportsCard">
+      <h2>📝 Your problem reports · మీరు చెప్పిన సమస్యలు</h2>
+      <p class="hint">Tell the pet about any problem in the app, by voice or typing: "Habit, ఇది ఒక సమస్య: …" / "this is a bug: …". Only your reports are kept. Claude reads this list and fixes them; you'll see ✅ when fixed.</p>
+      <p id="repState" class="msg"></p>
+      <div id="repList"></div>
+    </section>
+
     <section class="card" id="juniorCard">
       <h2>👨‍💻 Junior programmer · జూనియర్ ప్రోగ్రామర్</h2>
       <p class="hint">Every night Habit's big open brain reads the server's error log and writes a small code fix for real errors, then tests it on a separate copy (does it apply, does the code check pass). <b>Nothing goes live by itself:</b> Claude reviews each fix; your ✅ asks Claude to apply it (with a test build first).</p>
@@ -573,6 +580,17 @@ async function loadVideos() {
     side.append(t, i, dl, document.createElement("br"), rm);
     row.append(vid, side);
     box.appendChild(row);
+  }
+}
+async function loadReports() {
+  const d = await api("reports");
+  say($("repState"), d.items.length ? d.open + " open · " + (d.items.length - d.open) + " done" : "No reports yet.", true);
+  const box = $("repList"); box.innerHTML = "";
+  for (const r of d.items.slice(0, 20)) {
+    const p = document.createElement("p");
+    p.style.cssText = "border-bottom:1px solid var(--line);padding:6px 0;margin:0";
+    p.textContent = (r.status === "fixed" ? "✅ " : r.status === "dropped" ? "✕ " : "🆕 ") + new Date(r.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + " · " + r.text;
+    box.append(p);
   }
 }
 async function loadJunior() {
@@ -1070,6 +1088,7 @@ async function refresh() {
   loadHome().catch(() => {});
   loadWorkshop().catch(() => {});
   loadJunior().catch(() => {});
+  loadReports().catch(() => {});
   setInterval(() => loadHome().catch(() => {}), 15000);
   $("chWrite").onclick = async () => {
     say($("chState"), "⏳ Claude is writing (about 30 seconds)…", true);
