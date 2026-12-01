@@ -676,7 +676,7 @@ class MainActivity : Activity() {
             action(R.drawable.ic_bank, AppLook.TINT2, t("Govt services", "ప్రభుత్వ సేవలు")) { go("govt") },
             action(R.drawable.ic_pill, AppLook.TINT3, t("Medicine", "మందులు")) { family.focus = "medicine"; go("family") },
             action(R.drawable.ic_media, soft, t("News & Media", "వార్తలు & మీడియా")) { go("feedback") },
-            action(R.drawable.ic_chat, AppLook.TINT2, t("Chats", "చాట్‌లు")) { go("messages") }), 10)
+            action(R.drawable.ic_code, AppLook.TINT2, t("Code School", "కోడ్ స్కూల్")) { SchoolActivity.open(this) }), 10)
 
         val tips = listOfNotNull(
             "Say \"remind me to take medicine every day at 8 am\"",
