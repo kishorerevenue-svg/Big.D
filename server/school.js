@@ -78,13 +78,71 @@ const JS = [
     check: { add: 'console.log(bill(50));\nconsole.log(bill(100));\nconsole.log(bill(150));', expect: ["^100$", "^200$", "^400$"], lastLines: true } },
 ];
 
-const TRACKS = { js: { id: "js", title: ["JavaScript (runs on your phone)", "జావాస్క్రిప్ట్ (మీ ఫోన్‌లోనే నడుస్తుంది)"], lessons: JS } };
+// Track 2: HTML & CSS (web pages). The learner's page is shown live; the check adds a small script that looks at the page
+// (is there a heading, a list, a blue title…) and prints what it found.
+const BLUE = 'const cs=getComputedStyle(document.querySelector("h1")).color,m=cs.match(/\\d+/g);const c=m?m.map(Number):(/blue|navy/i.test(cs)?[0,0,255]:[0,0,0]);';
+const HTML = [
+  { id: "h1", kind: "html", title: ["Your first web page", "మీ మొదటి వెబ్ పేజీ"],
+    explain: ["A web page is made of tags: <h1>…</h1> is a big heading, <p>…</p> is a paragraph. What you write between them shows on the page.",
+      "వెబ్ పేజీ ట్యాగ్‌లతో తయారవుతుంది: <h1>…</h1> పెద్ద శీర్షిక, <p>…</p> ఒక పేరా. వాటి మధ్య రాసింది పేజీలో కనిపిస్తుంది."],
+    example: "<h1>Habit AI</h1>\n<p>A friendly pet that helps everyone.</p>",
+    task: ["Make a page with an <h1> heading with your name and a <p> paragraph about your town.", "మీ పేరుతో <h1> శీర్షిక, మీ ఊరి గురించి ఒక <p> పేరా ఉన్న పేజీ చేయండి."],
+    starter: "<h1></h1>\n<p></p>\n",
+    check: { add: 'const h=document.querySelector("h1"),p=document.querySelector("p");console.log(h&&h.textContent.trim()?"heading ok":"no heading");console.log(p&&p.textContent.trim()?"paragraph ok":"no paragraph");', expect: ["^heading ok$", "^paragraph ok$"], lastLines: true } },
+  { id: "h2", kind: "html", title: ["Lists", "జాబితాలు"],
+    explain: ["<ul> makes a bullet list and each item goes in <li>…</li>. <ol> makes a numbered list.",
+      "<ul> బుల్లెట్ జాబితా చేస్తుంది, ప్రతి అంశం <li>…</li> లో రాయాలి. <ol> అంకెల జాబితా."],
+    example: "<h2>Market list</h2>\n<ol>\n  <li>Rice</li>\n  <li>Dal</li>\n</ol>",
+    task: ["Make a bullet list (<ul>) of at least 3 things you need from the market.", "మార్కెట్‌లో కావలసిన కనీసం 3 వస్తువుల బుల్లెట్ జాబితా (<ul>) చేయండి."],
+    starter: "<ul>\n  <li></li>\n</ul>\n",
+    check: { add: 'const n=[...document.querySelectorAll("ul li")].filter(x=>x.textContent.trim()).length;console.log(n>=3?"list ok":"only "+n+" items");', expect: ["^list ok$"], lastLines: true } },
+  { id: "h3", kind: "html", title: ["Links", "లింక్‌లు"],
+    explain: ["<a href=\"https://…\">text</a> makes a link: the text is what people tap, href is where it goes.",
+      "<a href=\"https://…\">మాట</a> లింక్ చేస్తుంది: మాట మీద నొక్కితే href లో ఉన్న చోటికి వెళ్తుంది."],
+    example: '<p>Check your land records on <a href="https://meebhoomi.ap.gov.in">Meebhoomi</a>.</p>',
+    task: ["Add a link to any website (href starts with https://) with words people can tap.", "ఏదైనా వెబ్‌సైట్‌కి (https:// తో మొదలయ్యే href) లింక్ చేర్చండి, నొక్కే మాటలతో."],
+    starter: '<p>\n  <a href=""></a>\n</p>\n',
+    check: { add: 'const a=document.querySelector("a[href]");console.log(a&&/^https?:\\/\\/\\S+\\.\\S+/.test(a.getAttribute("href"))&&a.textContent.trim()?"link ok":"no proper link");', expect: ["^link ok$"], lastLines: true } },
+  { id: "h4", kind: "html", title: ["Colours with CSS", "CSS తో రంగులు"],
+    explain: ["CSS decides how things look. In <style> write: h1 { color: blue; } body { background: lightyellow; } — the thing, then { what: how; }.",
+      "CSS పేజీ ఎలా కనిపించాలో చెబుతుంది. <style> లో: h1 { color: blue; } body { background: lightyellow; } — ముందు వస్తువు, తర్వాత { ఏమిటి: ఎలా; }."],
+    example: "<style>\n  h1 { color: green; }\n</style>\n<h1>Green title</h1>",
+    task: ["Make the <h1> blue and the page background a light colour (not white).", "<h1> ని నీలం రంగులో, పేజీ బ్యాక్‌గ్రౌండ్‌ని లేత రంగులో (తెలుపు కాదు) చేయండి."],
+    starter: "<style>\n  h1 { }\n  body { }\n</style>\n<h1>My page</h1>\n",
+    check: { add: BLUE + 'console.log(c[2]>120&&c[2]>c[0]+40&&c[2]>c[1]+20?"blue ok":"title not blue");const b=getComputedStyle(document.body).backgroundColor;console.log(b&&!/rgba\(0, 0, 0, 0\)|transparent|rgb\(255, 255, 255\)/.test(b)?"background ok":"background not set");', expect: ["^blue ok$", "^background ok$"], lastLines: true } },
+  { id: "h5", kind: "html", title: ["Forms: boxes and buttons", "ఫారాలు: పెట్టెలు, బటన్లు"],
+    explain: ["<input placeholder=\"Your name\"> is a box to type in; <button>Send</button> is a button. Forms are how pages ask people for details.",
+      "<input placeholder=\"మీ పేరు\"> టైప్ చేసే పెట్టె; <button>పంపు</button> బటన్. పేజీలు వివరాలు అడిగేది ఫారాలతోనే."],
+    example: '<input placeholder="Mobile number">\n<button>Check</button>',
+    task: ["Make a small form: one input with a placeholder, and one button with words on it.", "చిన్న ఫారం చేయండి: placeholder ఉన్న ఒక input, మాటలున్న ఒక button."],
+    starter: "<input>\n<button></button>\n",
+    check: { add: 'const i=document.querySelector("input"),b=document.querySelector("button");console.log(i&&i.getAttribute("placeholder")?"input ok":"input needs a placeholder");console.log(b&&b.textContent.trim()?"button ok":"button needs words");', expect: ["^input ok$", "^button ok$"], lastLines: true } },
+  { id: "h6", kind: "html", title: ["Make it work: a button with JavaScript", "పని చేయించడం: బటన్ + జావాస్క్రిప్ట్"],
+    explain: ["HTML shows things, JavaScript makes them work. onclick=\"…\" runs code when the button is tapped; document.getElementById(\"msg\") finds the element with id=\"msg\".",
+      "HTML చూపిస్తుంది, జావాస్క్రిప్ట్ పని చేయిస్తుంది. బటన్ నొక్కితే onclick=\"…\" లో కోడ్ నడుస్తుంది; document.getElementById(\"msg\") అంటే id=\"msg\" ఉన్న దాన్ని వెతకడం."],
+    example: '<button onclick="document.getElementById(\'t\').textContent = \'Tapped!\'">Tap me</button>\n<p id="t">Not yet</p>',
+    task: ["Make a button with id=\"hi\" that, when tapped, changes the text of <p id=\"msg\"> to Namaste", "id=\"hi\" ఉన్న బటన్ చేయండి: నొక్కితే <p id=\"msg\"> లోని మాట Namaste గా మారాలి."],
+    starter: '<button id="hi">Say hello</button>\n<p id="msg">...</p>\n',
+    check: { add: 'const b=document.getElementById("hi");if(b)b.click();const m=document.getElementById("msg");console.log(m?m.textContent.trim():"no msg");', expect: ["^Namaste!?$"], lastLines: true } },
+  { id: "h7", kind: "html", title: ["Mini project: your visiting card", "చిన్న ప్రాజెక్ట్: మీ విజిటింగ్ కార్డ్"],
+    explain: ["Put it together: a box (<div class=\"card\">) with your name, your work and a phone link (<a href=\"tel:…\">), styled with a border and some space (padding).",
+      "అన్నీ కలిపి: <div class=\"card\"> పెట్టెలో మీ పేరు, పని, ఫోన్ లింక్ (<a href=\"tel:…\">), చుట్టూ బార్డర్, లోపల కొంత ఖాళీ (padding)."],
+    example: '<style>\n  .card { border: 2px solid navy; padding: 12px; border-radius: 10px; }\n</style>\n<div class="card">\n  <h2>Name</h2>\n</div>',
+    task: ["Make a <div class=\"card\"> with a border, an <h1> or <h2> name, a <p> about your work, and a phone link that starts with tel:", "<div class=\"card\"> చేయండి: బార్డర్‌తో, <h1> లేదా <h2> పేరు, మీ పని గురించి <p>, tel: తో మొదలయ్యే ఫోన్ లింక్."],
+    starter: '<style>\n  .card { }\n</style>\n<div class="card">\n</div>\n',
+    check: { add: 'const k=document.querySelector(".card");if(!k){console.log("no card");}else{const st=getComputedStyle(k);console.log(parseFloat(st.borderTopWidth)>0&&st.borderTopStyle!=="none"?"border ok":"card needs a border");console.log(k.querySelector("h1,h2")&&k.querySelector("h1,h2").textContent.trim()?"name ok":"card needs a name");console.log(k.querySelector("p")&&k.querySelector("p").textContent.trim()?"work ok":"card needs a paragraph");console.log([...k.querySelectorAll("a")].some(x=>(x.getAttribute("href")||"").startsWith("tel:"))?"phone ok":"card needs a tel: link");}', expect: ["^border ok$", "^name ok$", "^work ok$", "^phone ok$"], lastLines: true } },
+];
+
+const TRACKS = {
+  js: { id: "js", kind: "js", title: ["JavaScript (runs on your phone)", "జావాస్క్రిప్ట్ (మీ ఫోన్‌లోనే నడుస్తుంది)"], lessons: JS },
+  html: { id: "html", kind: "html", title: ["Web pages: HTML & CSS", "వెబ్ పేజీలు: HTML & CSS"], lessons: HTML },
+};
 
 module.exports = function makeSchool({ learn, SMART_MODEL, h }) {
   /** The course for the app (checks included: the phone runs them). */
   function track(id) {
     const t = TRACKS[id] || TRACKS.js;
-    return { id: t.id, title: t.title, lessons: t.lessons.map(l => ({ ...l, check: { ...l.check } })) };
+    return { id: t.id, kind: t.kind, title: t.title, lessons: t.lessons.map(l => ({ kind: t.kind, ...l, check: { ...l.check } })) };
   }
   /** 🙋 Ask the teacher: a hint for the learner's code, in their language (never the whole answer). */
   async function help(b) {
@@ -96,7 +154,7 @@ module.exports = function makeSchool({ learn, SMART_MODEL, h }) {
       "The learner is on this lesson: \"" + l.title[0] + "\". Task: " + l.task[0] + "\n" +
       "Look at their code and its output. Say what is right first (one line), then the ONE most important mistake and how to think about fixing it, with a tiny hint or a one-line example. " +
       "Do NOT write the full solution. Keep it under 120 words. If their code is already correct, praise it and say what to try next.";
-    const user = "My code:\n```js\n" + String(b.code || "").slice(0, 4000) + "\n```\nOutput:\n" + String(b.output || "(nothing)").slice(0, 1500) + (b.error ? "\nError: " + String(b.error).slice(0, 400) : "") + (b.question ? "\nMy question: " + String(b.question).slice(0, 400) : "");
+    const user = "My code:\n```" + (t.kind || "js") + "\n" + String(b.code || "").slice(0, 4000) + "\n```\nOutput:\n" + String(b.output || "(nothing)").slice(0, 1500) + (b.error ? "\nError: " + String(b.error).slice(0, 400) : "") + (b.question ? "\nMy question: " + String(b.question).slice(0, 400) : "");
     const out = await learn.callClaude({ system, messages: [{ role: "user", content: user }], maxTokens: 900, model: SMART_MODEL });
     // (the phone shows plain text: no **bold** stars or headings)
     const text = String(out.text || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,4}\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
@@ -105,6 +163,7 @@ module.exports = function makeSchool({ learn, SMART_MODEL, h }) {
   /** /api/school/… for the app (no sign-in; the teacher is rate-limited). */
   async function handle(req, res, url, origin) {
     if (!url.pathname.startsWith("/api/school/")) return false;
+    if (req.method === "GET" && url.pathname === "/api/school/tracks") { h.send(res, 200, { tracks: Object.values(TRACKS).map(t => ({ id: t.id, kind: t.kind, title: t.title, lessons: t.lessons.length })) }, origin); return true; }
     if (req.method === "GET" && url.pathname === "/api/school/track") { h.send(res, 200, track(url.searchParams.get("id") || "js"), origin); return true; }
     if (req.method === "POST" && url.pathname === "/api/school/help") {
       if (!h.allowed(h.clientIp(req))) { h.send(res, 429, { error: "The teacher is busy. Try again in a minute." }, origin); return true; }
