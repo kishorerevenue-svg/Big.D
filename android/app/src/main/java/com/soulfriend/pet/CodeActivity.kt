@@ -46,6 +46,7 @@ class CodeActivity : Activity() {
         val data = JSONObject().put("lang", lang).put("title", intent.getStringExtra("title").orEmpty())
             .put("code", intent.getStringExtra("code").orEmpty()).put("explain", intent.getStringExtra("explain").orEmpty())
             .put("te", Store(this).lang == "te")
+        ProgramPage.remember(this, data.optString("title"), lang, data.optString("code"), data.optString("explain"))   // 📂 My programs (Program tab)
         web = WebView(this)
         web.settings.apply {
             javaScriptEnabled = true

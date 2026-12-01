@@ -93,6 +93,7 @@ class MainActivity : Activity() {
     internal val channels by lazy { Channels(this) }
     /** Tasks › 🔥 Trending, like Twitter. */
     internal val trending by lazy { Trending(this) }
+    internal val program by lazy { ProgramPage(this) }
     private var socialPage: SocialPage? = null
     internal val social: SocialPage get() = socialPage ?: SocialPage(this).also { socialPage = it }
     internal val translate by lazy { TranslatePage(this) }
@@ -132,8 +133,9 @@ class MainActivity : Activity() {
         /** The bottom bar: three tabs, the round Talk button, two tabs (the Vault left the bar; old Vault items open from Home). */
         class NavTab(val key: String, val en: String, val te: String, val icon: Int)
         val TABS = listOf(NavTab("home", "Home", "హోమ్", R.drawable.ic_home), NavTab("messages", "Chats", "చాట్‌లు", R.drawable.ic_chat),
-            NavTab("trend", "Trending", "ట్రెండింగ్", R.drawable.ic_fire),
+            NavTab("code", "Program", "ప్రోగ్రామ్", R.drawable.ic_code),
             NavTab("files", "Files", "ఫైల్స్", R.drawable.ic_folder),
+            NavTab("trend", "Trending", "ట్రెండింగ్", R.drawable.ic_fire),
             NavTab("feedback", "Media", "మీడియా", R.drawable.ic_media))
     }
 
@@ -353,6 +355,7 @@ class MainActivity : Activity() {
             "tasks" -> tasksPage()
             "trend" -> { pageHeader("🔥 " + t("Trending", "ట్రెండింగ్"), t("What India is talking about today, and what people say", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, జనాలు ఏమంటున్నారు")); trending.build() }
             "files" -> filesPage()
+            "code" -> program.build()
             "messages" -> messages.build()
             "safety" -> safetyPage()
             "channel" -> channels.page()
@@ -574,6 +577,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(112), dp(112)))
         add(hero, 14)
         if (store.teamKey.isNotBlank()) add(brainsBox(), 10)      // only the owner: which brain is on, speed, room left
+        if (store.teamKey.isNotBlank()) add(sitesBox(), 10)       // only the owner: our websites
         updateCard()?.let { add(it, 12) }
 
         // today: to-dos, reminders, unread chats, and the next reminder
@@ -1575,14 +1579,6 @@ class MainActivity : Activity() {
     private fun filesPage() {
         pageHeader("Files", "Applications, office letters, reports and Excel sheets, made step by step with you")
         letter.build()
-        // 🏫 Code School for everyone; 👨‍💻 Programmer room (watch the team write, test and update Habit) for the owner
-        add(ui.card().apply {
-            put(ui.text(t("Learn & watch programming", "ప్రోగ్రామింగ్ నేర్చుకోండి, చూడండి"), 15f, Ui.INK, bold = true))
-            put(ui.row(
-                ui.button("🏫 " + t("Code School", "కోడ్ స్కూల్")) { SchoolActivity.open(this@MainActivity) },
-                *(if (store.teamKey.isNotBlank()) arrayOf(ui.button("👨‍💻 " + t("Programmer room", "ప్రోగ్రామర్ గది"), "primary") { ProgrammerActivity.open(this@MainActivity) }) else arrayOf())
-            ), 8)
-        }, 12)
 
         // one list: the letters made here (with ✏️ Change), then the other files (made by the pet, Excel lists…)
         val mine = letter.letterFileIds()
