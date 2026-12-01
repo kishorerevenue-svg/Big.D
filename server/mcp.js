@@ -136,7 +136,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async () => health.runExam() },
     { name: "habit_update", description: "Update the Habit server from GitHub now (checks the new code, rolls back if it doesn't answer). The server restarts; ask habit_update_result after about 2 minutes.", inputSchema: { type: "object", properties: {} },
       fn: async () => { const log = path.join(dataDir, "mcp-update.log");
-        const out = fs.openSync(log, "w"); spawn("setsid", ["bash", "-c", `sleep 3; bash "${serverDir}/quick-update.sh"`], { detached: true, stdio: ["ignore", out, out] }).unref();   // (setsid: the update keeps going while the server restarts)
+        // started fully apart from the server (its parent shell exits at once), so the restart can't stop it halfway:
+        // the update finishes its check and goes back to the old code if the new one doesn't answer
+        spawn("bash", ["-c", `setsid bash -c 'sleep 3; bash "${serverDir}/quick-update.sh"' > "${log}" 2>&1 < /dev/null &`], { detached: true, stdio: "ignore" }).unref();
         return "Update started. The server restarts if there are new fixes; ask habit_update_result in about 2 minutes."; } },
     { name: "habit_update_result", description: "What the last update (started from Claude) did.", inputSchema: { type: "object", properties: {} },
       fn: async () => { try { return scrub(fs.readFileSync(path.join(dataDir, "mcp-update.log"), "utf8")).slice(-3000) || "(nothing yet)"; } catch (e) { return "No update was started from Claude yet."; } } },

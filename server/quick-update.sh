@@ -30,7 +30,25 @@ flock -n 9 || exit 0
 cd "$REPO_DIR" || exit 1
 git fetch -q origin main 2>/dev/null || { echo "$(date '+%F %T') fetch failed"; exit 0; }
 old="$(git rev-parse HEAD)"; new="$(git rev-parse origin/main)"
-[ "$old" = "$new" ] && exit 0
+GOOD=/root/.habit-good-commit
+port="$(grep -E '^PORT=' "$SERVER_DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2)"
+answers() { for i in 1 2 3 4 5 6; do sleep 5; curl -sf "http://localhost:${port:-3000}/health" >/dev/null 2>&1 && return 0; done; return 1; }
+if [ "$old" = "$new" ]; then
+  # nothing new: but if the server isn't answering (an update was stopped halfway), go back to the last code that worked
+  if ! curl -sf -m 10 "http://localhost:${port:-3000}/health" >/dev/null 2>&1 && ! answers; then
+    good="$(cat $GOOD 2>/dev/null)"
+    if [ -n "$good" ] && [ "$good" != "$old" ]; then
+      echo "== $(date '+%F %T') ❌ the server isn't answering on ${old:0:7}: going back to ${good:0:7}"
+      echo "$old" > /root/.habit-bad-update
+      git reset -q --hard "$good"; pm2 restart soul-friend --update-env >/dev/null 2>&1
+    else
+      echo "== $(date '+%F %T') ❌ the server isn't answering: restarting it"; pm2 restart soul-friend --update-env >/dev/null 2>&1
+    fi
+  else
+    echo "$old" > $GOOD
+  fi
+  exit 0
+fi
 BAD=/root/.habit-bad-update
 [ "$(cat $BAD 2>/dev/null)" = "$new" ] && exit 0          # this one failed before: wait for Claude's next fix
 echo "== $(date '+%F %T') new fixes: ${old:0:7} -> ${new:0:7}"
@@ -49,13 +67,9 @@ if [ -n "$bad" ]; then echo "⚠️ not taken (a file doesn't check):$bad"; echo
 /bin/bash "$SERVER_DIR/update.sh" >/dev/null 2>&1
 
 # does it answer?
-port="$(grep -E '^PORT=' "$SERVER_DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2)"
-ok=""
-for i in 1 2 3 4 5 6; do
-  sleep 5
-  curl -sf "http://localhost:${port:-3000}/health" >/dev/null 2>&1 && { ok=1; break; }
-done
+ok=""; answers && ok=1
 if [ -n "$ok" ]; then
+  echo "$new" > $GOOD
   echo "✅ updated to ${new:0:7}, server answers"
 else
   echo "❌ server didn't answer after ${new:0:7}: going back to ${old:0:7}"
