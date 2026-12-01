@@ -12,6 +12,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      dry:
+        description: "Dry run: build a test app from main as it is (no fix, nothing reported)"
+        type: boolean
+        default: false
 
 concurrency:
   group: self-build
@@ -41,6 +46,10 @@ jobs:
           echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "stage=$(jq -r '.job.stage // empty' "$RUNNER_TEMP/job.json")" >> "$GITHUB_OUTPUT"
           echo "kind=$(jq -r '.job.kind // empty' "$RUNNER_TEMP/job.json")" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.dry }}" = "true" ]; then
+            jq -n '{job:{id:"dry",stage:"build",kind:"app",file:"(dry run)",diff:"",title:"Dry run of the self-build"}}' > "$RUNNER_TEMP/job.json"; id=dry
+            echo "id=dry" >> "$GITHUB_OUTPUT"; echo "stage=build" >> "$GITHUB_OUTPUT"; echo "kind=app" >> "$GITHUB_OUTPUT"
+          fi
           if [ -n "$id" ]; then echo "::notice title=Work::$(jq -r '.job.stage + " · " + .job.kind + " · " + .job.file' "$RUNNER_TEMP/job.json")"; else echo "Nothing to do."; fi
 
       - uses: actions/checkout@v4
@@ -76,8 +85,10 @@ jobs:
           jq -r .job.diff "$RUNNER_TEMP/job.json" > "$RUNNER_TEMP/fix.diff"
           title=$(jq -r .job.title "$RUNNER_TEMP/job.json")
           git checkout -B "ui-junior-$ID" origin/main
-          git apply --whitespace=nowarn "$RUNNER_TEMP/fix.diff" 2>>"$log" || fail "The fix doesn't fit the newest code any more."
-          git commit -qam "Junior fix $ID: $title" || fail "The fix changes nothing."
+          if [ "$ID" = "dry" ]; then git commit -q --allow-empty -m "Self-build dry run"; else
+            git apply --whitespace=nowarn "$RUNNER_TEMP/fix.diff" 2>>"$log" || fail "The fix doesn't fit the newest code any more."
+            git commit -qam "Junior fix $ID: $title" || fail "The fix changes nothing."
+          fi
           if [ "$KIND" = "server" ]; then
             cd server
             npm ci --omit=dev --no-audit --no-fund >/dev/null 2>>"$log" || fail "Couldn't install the server's parts."
@@ -135,7 +146,7 @@ jobs:
           echo "ok=true" >> "$GITHUB_OUTPUT"
 
       - name: Tell the Habit server
-        if: always() && steps.q.outputs.id != ''
+        if: always() && steps.q.outputs.id != '' && steps.q.outputs.id != 'dry'
         env:
           ID: ${{ steps.q.outputs.id }}
           STAGE: ${{ steps.q.outputs.stage }}
