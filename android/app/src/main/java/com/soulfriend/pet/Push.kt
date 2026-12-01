@@ -99,5 +99,29 @@ class HabitApp : Application() {
     override fun onCreate() {
         super.onCreate()
         try { Push.init(this) } catch (e: Exception) { }
+        catchCrashes()
+    }
+
+    /** 🩺 When the app crashes, it notes only the KIND of crash and where in Habit's code it happened (e.g.
+     *  "NullPointer PetService.kt:1234"), and sends it to the problem diary the next time the app opens, so the junior
+     *  programmer and Claude can fix it. Never what was on the screen, typed or said. */
+    private fun catchCrashes() {
+        val prefs = getSharedPreferences("habit-crash", MODE_PRIVATE)
+        prefs.getString("last", null)?.let { sig ->
+            prefs.edit().remove("last").apply()
+            Trouble.note(this, "crash", sig)
+        }
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                var root: Throwable = e
+                while (root.cause != null && root.cause !== root) root = root.cause!!
+                val frame = (root.stackTrace + e.stackTrace).firstOrNull { it.className.startsWith("com.soulfriend.pet") && it.fileName != null }
+                val name = root.javaClass.simpleName.removeSuffix("Exception").take(22)
+                val sig = name + " " + (frame?.let { "${it.fileName}:${it.lineNumber}" } ?: "?")
+                prefs.edit().putString("last", sig.take(40)).commit()
+            } catch (x: Throwable) { }
+            before?.uncaughtException(t, e)
+        }
     }
 }

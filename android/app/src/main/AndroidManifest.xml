@@ -249,6 +249,11 @@
             </intent-filter>
         </activity>
         <!-- Habit Chat: contact info, group info, broadcast lists, media / links / docs and starred messages (light dialogs, like the chat) -->
+        <!-- 💻 programming help: the code the pet wrote (copy, share, save, run small JavaScript/HTML safely) -->
+        <activity
+            android:name=".CodeActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <activity
             android:name=".ChatInfoActivity"
             android:exported="false"

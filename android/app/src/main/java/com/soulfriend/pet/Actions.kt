@@ -48,6 +48,7 @@ class Actions(private val ctx: Context, private val onCall: ((String, List<Pair<
             "letter" -> openLetterHelper(a.optString("request"))
             "open_page" -> openPage(a.optString("page"))
             "game" -> if (GamesActivity.open(ctx, a.optString("name"))) null else "Open the Habit AI app to play"
+            "code" -> if (CodeActivity.open(ctx, a)) null else "Open the Habit AI app to see the code"
             "play" -> play(a.optString("q"), a.optBoolean("short"))
             "habit_call" -> habitCall(a.optString("contact"), a.optString("alt"), a.optBoolean("video"))
             else -> null
