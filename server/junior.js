@@ -1,0 +1,132 @@
+// 👨‍💻 Habit's junior programmer (Habit Workshop, phase 3, first version).
+// Every night (03:10 IST) and on demand it reads the server's error log, finds real code errors (TypeError, "Cannot read
+// properties…", "… is not a function", with the file and line), shows the big OPEN brain (Groq gpt-oss) the error and
+// the code around it, and asks for the smallest safe fix as a patch. Then it TESTS the patch on a separate copy of the
+// code (never the live one): does it apply cleanly, and does every changed file pass the code check.
+// Nothing goes live from here: a proposal waits for Claude's review and the owner's ✅, and Claude applies it through the
+// normal way (a test build first). Secrets and phone numbers are hidden before anything is sent to the open brain.
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const crypto = require("crypto");
+const { execFile } = require("child_process");
+
+module.exports = function makeJunior({ dataDir, serverDir, learn }) {
+  const FILE = path.join(dataDir, "junior.json");
+  const REPO = path.resolve(serverDir, "..");
+  let st = { items: [], lastRun: "" };
+  try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
+  const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(st)); } catch (e) { } };
+  const sh = (cmd, args, opts = {}) => new Promise(r => execFile(cmd, args, Object.assign({ timeout: 60000, maxBuffer: 8 * 1024 * 1024 }, opts), (e, out, err) => r({ ok: !e, out: String(out || ""), err: String(err || "") })));
+  const scrub = t => String(t || "").replace(/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[\w\-\.]{6,}/g, "[hidden]").replace(/(?<!\d)(\+?91[\s-]?)?[6-9]\d{9}(?!\d)/g, "[phone]");
+  let busy = false;
+
+  // ---------- 1. real code errors from the log ----------
+  const ERR = /(TypeError|ReferenceError|RangeError|SyntaxError|Cannot read propert|Cannot set propert|is not a function|is not defined|is not iterable|Unexpected token)/;
+  const WHERE = /server\/([\w\-]+\.js):(\d+)(?::\d+)?/;
+  function logFiles() {
+    const dir = path.join(process.env.PM2_HOME || path.join(os.homedir(), ".pm2"), "logs");
+    try { return fs.readdirSync(dir).filter(f => /^soul-friend-(error|out)/.test(f)).map(f => path.join(dir, f)); } catch (e) { return []; }
+  }
+  function tail(f, bytes = 400 * 1024) {
+    try { const s = fs.statSync(f), fd = fs.openSync(f, "r"), n = Math.min(bytes, s.size), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, s.size - n); fs.closeSync(fd); return b.toString("utf8"); } catch (e) { return ""; }
+  }
+  function errors() {
+    const found = new Map();
+    for (const f of logFiles()) {
+      const lines = tail(f).split("\n");
+      for (let i = 0; i < lines.length; i++) {
+        if (!ERR.test(lines[i])) continue;
+        let where = null;
+        for (let j = i; j < Math.min(lines.length, i + 8) && !where; j++) { const m = lines[j].match(WHERE); if (m && !/node_modules/.test(lines[j])) where = { file: m[1], line: Number(m[2]) }; }
+        if (!where) continue;
+        const msg = scrub(lines[i].replace(/^\d+\|[\w-]+\s*\|\s*/, "").trim()).slice(0, 300);
+        const sig = where.file + ":" + where.line + " " + msg.replace(/\d+/g, "#").replace(/'[^']*'|"[^"]*"/g, "…").slice(0, 120);
+        const prev = found.get(sig);
+        found.set(sig, { sig, msg, file: where.file, line: where.line, times: (prev ? prev.times : 0) + 1, stack: scrub(lines.slice(i, i + 6).join("\n")).slice(0, 1200) });
+      }
+    }
+    return [...found.values()].sort((a, b) => b.times - a.times);
+  }
+
+  // ---------- 2. the open brain writes a fix ----------
+  function codeAround(file, line, before = 45, after = 35) {
+    const all = fs.readFileSync(path.join(serverDir, file), "utf8").split("\n");
+    const from = Math.max(0, line - 1 - before), to = Math.min(all.length, line - 1 + after);
+    return { from: from + 1, text: all.slice(from, to).map((l, i) => String(from + i + 1).padStart(5) + "| " + l).join("\n") };
+  }
+  async function propose(e) {
+    const c = codeAround(e.file, e.line);
+    const sys = "You are Habit's junior programmer (Node.js). You get an error from the server log and the code around it (with line numbers). " +
+      "Find the real cause and write the SMALLEST safe fix: guard the missing value, fix the wrong name, etc. Don't rewrite or reformat other code, don't add libraries. " +
+      "Reply with JSON only: {\"cause\": \"one or two simple sentences\", \"fix\": \"what you changed, simply\", \"risk\": \"low|medium|high\", " +
+      "\"edits\": [{\"find\": \"exact existing lines copied from the code (without the line numbers)\", \"replace\": \"the new lines\"}]}. " +
+      "Each find must appear exactly once in the file. If you are not sure of the cause, return edits: [] and explain in cause.";
+    const user = "Error (seen " + e.times + " times):\n" + e.stack + "\n\nFile: server/" + e.file + " (lines " + c.from + "…)\n" + c.text;
+    const o = await learn.open.call({ system: sys, messages: [{ role: "user", content: user }], maxTokens: 2500, deep: true });
+    const t = String(o.text || "");
+    const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+    return { cause: String(j.cause || "").slice(0, 600), fix: String(j.fix || "").slice(0, 600), risk: String(j.risk || "?").slice(0, 10),
+      edits: (Array.isArray(j.edits) ? j.edits : []).slice(0, 6).map(x => ({ find: String(x.find || ""), replace: String(x.replace || "") })).filter(x => x.find), model: o.model };
+  }
+
+  // ---------- 3. test it on a separate copy of the code ----------
+  async function test(file, edits) {
+    const src = fs.readFileSync(path.join(serverDir, file), "utf8");
+    let out = src;
+    for (const x of edits) {
+      const n = out.split(x.find).length - 1;
+      if (n !== 1) return { ok: false, why: n ? "a change matches " + n + " places" : "a change doesn't match the code", diff: "" };
+      out = out.replace(x.find, () => x.replace);
+    }
+    if (out === src) return { ok: false, why: "no change", diff: "" };
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "habit-junior-"));
+    try {
+      fs.mkdirSync(path.join(dir, "old")); fs.mkdirSync(path.join(dir, "new"));
+      fs.writeFileSync(path.join(dir, "old", file), src); fs.writeFileSync(path.join(dir, "new", file), out);
+      const chk = await sh(process.execPath, ["--check", path.join(dir, "new", file)]);
+      const d = await sh("git", ["diff", "--no-index", "--no-color", "-U3", "old/" + file, "new/" + file], { cwd: dir });
+      const diff = d.out.split("a/old/").join("a/server/").split("b/new/").join("b/server/").replace(/^diff --git .*\n/, "diff --git a/server/" + file + " b/server/" + file + "\n").slice(0, 12000);
+      return chk.ok ? { ok: true, why: "applies cleanly and passes the code check", diff } : { ok: false, why: "code check failed: " + chk.err.split("\n").slice(0, 4).join(" ").slice(0, 300), diff };
+    } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
+  }
+
+  async function run(max = Number(process.env.JUNIOR_PER_NIGHT || 3)) {
+    if (busy) return { busy: true };
+    if (!learn.open.on()) return { made: 0, why: "the open brains (Groq) are off or resting" };
+    busy = true;
+    let made = 0;
+    try {
+      const todo = errors().filter(e => !st.items.some(i => i.sig === e.sig && (i.status !== "failed" || Date.now() - Date.parse(i.at) < 7 * 86400e3)));
+      for (const e of todo.slice(0, max)) {
+        try {
+          if (!fs.existsSync(path.join(serverDir, e.file))) continue;
+          const p = await propose(e);
+          const t = p.edits.length ? await test(e.file, p.edits) : { ok: false, why: "no fix proposed", diff: "" };
+          st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: e.sig, error: e.msg, file: e.file, line: e.line, times: e.times,
+            cause: p.cause, fix: p.fix, risk: p.risk, by: p.model, tested: t.ok, test: t.why, diff: t.diff, status: t.ok ? "new" : "failed" });
+          made++;
+        } catch (err) { console.error("Junior: couldn't make a fix:", String(err.message || err).slice(0, 120)); }
+      }
+      st.items = st.items.slice(-100); st.lastRun = new Date().toISOString(); save();
+      if (made) console.log("Junior programmer: " + made + " fix proposal(s) for Claude's review");
+      return { made, errorsSeen: todo.length };
+    } finally { busy = false; }
+  }
+  function list() { return { lastRun: st.lastRun, items: st.items.slice(-30).reverse() }; }
+  /** The owner's ✅ (asks Claude to apply it next time) or ✕. */
+  function mark(id, status) {
+    const it = st.items.find(i => i.id === String(id));
+    if (!it || !["approved", "dropped", "applied"].includes(status)) return { status: 404, error: "Not found." };
+    it.status = status; it.done = new Date().toISOString(); save(); return { ok: true };
+  }
+
+  const istDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  let ranDay = st.lastRun ? new Date(Date.parse(st.lastRun) + 5.5 * 3600e3).toISOString().slice(0, 10) : "";
+  setInterval(() => {
+    const ist = new Date(Date.now() + 5.5 * 3600e3);
+    if (ist.getUTCHours() === 3 && ist.getUTCMinutes() >= 10 && ranDay !== istDay()) { ranDay = istDay(); run().catch(() => {}); }
+  }, 60e3).unref();
+
+  return { run, list, mark, errors, test };
+};

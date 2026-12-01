@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, version }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, version }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -130,6 +130,10 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async () => { const l = workshop.list(); return { lastRun: l.lastRun, approved: l.approved, dropped: l.dropped, waiting: l.items.map(i => ({ kind: i.kind, q: scrub(i.q), draft: scrub(i.draft).slice(0, 400), by: i.by })) }; } },
     { name: "habit_workshop_run", description: "Run the workshop now (1-3 minutes): Habit looks at its mistakes and prepares new lessons for the owner's ✅.", inputSchema: { type: "object", properties: {} },
       fn: async () => workshop.run() },
+    { name: "habit_junior", description: "Habit's junior programmer: code-fix proposals it wrote for real errors in the server log (cause, fix, test result, the patch), waiting for Claude's review and the owner's ✅. Nothing is applied by itself.", inputSchema: { type: "object", properties: {} },
+      fn: async () => junior.list() },
+    { name: "habit_junior_run", description: "Ask the junior programmer to look at the error log now and propose fixes (1-3 minutes).", inputSchema: { type: "object", properties: {} },
+      fn: async () => junior.run() },
     { name: "habit_run_selftest", description: "Run the self-test now (about 10-30 s): every brain gets one small question; weather, panchangam and news sources are read once.", inputSchema: { type: "object", properties: {} },
       fn: async () => health.selfTest() },
     { name: "habit_run_exam", description: "Run the subject exam now (1-4 minutes): every brain answers 12 questions (maths, Telugu, science, GK, AP, land records, programming, health); scores and wrong answers.", inputSchema: { type: "object", properties: {} },

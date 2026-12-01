@@ -237,6 +237,14 @@ summary{cursor:pointer;font-weight:600}
       <div id="vidList"></div>
     </section>
 
+    <section class="card" id="juniorCard">
+      <h2>👨‍💻 Junior programmer · జూనియర్ ప్రోగ్రామర్</h2>
+      <p class="hint">Every night Habit's big open brain reads the server's error log and writes a small code fix for real errors, then tests it on a separate copy (does it apply, does the code check pass). <b>Nothing goes live by itself:</b> Claude reviews each fix; your ✅ asks Claude to apply it (with a test build first).</p>
+      <p id="jrState" class="msg"></p>
+      <button id="jrRun" type="button" class="ghost">🔍 Look at errors now</button>
+      <div id="jrList"></div>
+    </section>
+
     <section class="card" id="workshopCard">
       <h2>🛠 Workshop · Habit's own corrections · సొంత సవరణలు</h2>
       <p class="hint">Every night Habit looks at its own mistakes (questions it couldn't answer, answers people marked 👎, wrong exam answers), and a big open brain writes the correct answer. Check each one: <b>✅ Approve</b> (you can fix the words first) makes it a lesson that every brain follows from now on; <b>✕ Drop</b> if it's wrong.</p>
@@ -565,6 +573,29 @@ async function loadVideos() {
     side.append(t, i, dl, document.createElement("br"), rm);
     row.append(vid, side);
     box.appendChild(row);
+  }
+}
+async function loadJunior() {
+  const d = await api("junior");
+  const label = { new: "🧪 tested OK · waiting for Claude's review", failed: "❌ its fix didn't pass the test", approved: "✅ you approved · Claude will apply it", dropped: "✕ dropped", applied: "🚀 applied" };
+  say($("jrState"), d.items.length ? `${d.items.filter(i => i.status === "new").length} waiting · last look ${d.lastRun ? new Date(d.lastRun).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "never"}` : "No proposals yet (no code errors found, or not run yet).", true);
+  const box = $("jrList"); box.innerHTML = "";
+  for (const it of d.items.slice(0, 15)) {
+    const div = document.createElement("div");
+    div.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0";
+    const p = document.createElement("p"); p.style.margin = "0";
+    p.textContent = `${label[it.status] || it.status} · ${it.file}:${it.line} · seen ${it.times}× · risk ${it.risk}`;
+    const c = document.createElement("p"); c.className = "hint"; c.textContent = "Cause: " + it.cause + "  Fix: " + it.fix + "  Test: " + it.test;
+    const pre = document.createElement("pre"); pre.style.cssText = "white-space:pre-wrap;font-size:12px;background:#f5f6fa;padding:8px;border-radius:8px;max-height:220px;overflow:auto"; pre.textContent = it.diff || "(no patch)";
+    div.append(p, c, pre);
+    if (it.status === "new") {
+      const ok = document.createElement("button"); ok.type = "button"; ok.textContent = "✅ Ask Claude to apply";
+      const no = document.createElement("button"); no.type = "button"; no.className = "ghost"; no.textContent = "✕ Drop";
+      ok.onclick = async () => { try { await api("junior?do=approved", { id: it.id }); loadJunior(); } catch (e) { alert(e.message); } };
+      no.onclick = async () => { try { await api("junior?do=dropped", { id: it.id }); loadJunior(); } catch (e) { alert(e.message); } };
+      div.append(ok, no);
+    }
+    box.append(div);
   }
 }
 async function loadWorkshop() {
@@ -1033,6 +1064,7 @@ async function refresh() {
   loadChannels().catch(() => {});
   loadHome().catch(() => {});
   loadWorkshop().catch(() => {});
+  loadJunior().catch(() => {});
   setInterval(() => loadHome().catch(() => {}), 15000);
   $("chWrite").onclick = async () => {
     say($("chState"), "⏳ Claude is writing (about 30 seconds)…", true);
@@ -1121,6 +1153,11 @@ $("homeForget").onclick = async () => {
 $("wsRun").onclick = async () => {
   try { await api("workshop?do=run", {}); say($("wsState"), "⏳ Looking at mistakes… (1–3 minutes, then this list fills)", true); setTimeout(() => loadWorkshop().catch(() => {}), 90000); }
   catch (e) { say($("wsState"), e.message, false); }
+};
+
+$("jrRun").onclick = async () => {
+  say($("jrState"), "⏳ Reading the error log and writing fixes… (1–3 minutes)", true);
+  try { const d = await api("junior?do=run", {}); say($("jrState"), d.why || ("New proposals: " + (d.made || 0)), true); loadJunior(); } catch (e) { say($("jrState"), e.message, false); }
 };
 </script>
 </body>

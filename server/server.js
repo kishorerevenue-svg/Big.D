@@ -42,6 +42,7 @@ const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain 
 const talkSkills = require("./talkskills.js");
 // Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
 const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
+const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
@@ -641,7 +642,7 @@ const tools = require("./tools.js")({ learn, API_KEY, MODEL, DATA_DIR, h: { send
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
-  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, version: () => gitVersion });
+  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, version: () => gitVersion });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -891,6 +892,15 @@ const server = http.createServer(async (req, res) => {
     if (tries.length >= 10) return send(res, 429, { error: "Too many tries. Wait 10 minutes." });
     if (!teachAllowed(req)) { hits.set(tk, [...tries, Date.now()]); return send(res, 401, { error: "Wrong password." }); }
     try {
+      if (url.pathname === "/api/teach/junior") {
+        const doIt = body0(url);
+        if (req.method === "POST" && doIt === "run") { const r = await junior.run(); return send(res, 200, Object.assign(r, junior.list())); }
+        if (req.method === "POST" && (doIt === "approved" || doIt === "dropped" || doIt === "applied")) {
+          const b = await readBody(req, 4 * 1024).catch(() => ({}));
+          const r = junior.mark(b.id, doIt); return send(res, r.status || 200, r);
+        }
+        return send(res, 200, junior.list());
+      }
       if (url.pathname === "/api/teach/workshop") {
         const doIt = body0(url);
         if (req.method === "POST" && doIt === "run") { workshop.run().catch(() => {}); return send(res, 200, { started: true }); }
