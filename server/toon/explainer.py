@@ -22,7 +22,23 @@ STYLES = {
     # motion graphics: deep navy with glowing colours
     "neon": {"bg": (13, 18, 38), "ink": (240, 244, 255), "sub": (170, 182, 210), "card": (26, 34, 66), "line": (48, 60, 104),
              "accent": [(56, 189, 248), (250, 204, 21), (74, 222, 128), (244, 114, 182)], "warn": (248, 113, 113), "hl": (250, 204, 21)},
+    # festivals and devotion: warm cream, maroon ink, marigold garland and rangoli dots
+    "festival": {"bg": (255, 244, 226), "ink": (92, 22, 30), "sub": (128, 64, 40), "card": (255, 251, 242), "line": (238, 196, 140),
+                 "accent": [(234, 88, 12), (190, 24, 93), (202, 138, 4), (21, 128, 61)], "warn": (185, 28, 28), "hl": (251, 191, 36)},
+    # health: clean teal and white, soft plus signs
+    "health": {"bg": (239, 250, 250), "ink": (12, 52, 68), "sub": (64, 100, 114), "card": (255, 255, 255), "line": (196, 230, 234),
+               "accent": [(13, 148, 136), (37, 99, 235), (22, 163, 74), (234, 88, 12)], "warn": (220, 38, 38), "hl": (153, 246, 228)},
+    # farming: light green, hills and a sun
+    "farm": {"bg": (241, 248, 231), "ink": (28, 58, 28), "sub": (78, 100, 66), "card": (255, 255, 248), "line": (205, 226, 188),
+             "accent": [(22, 163, 74), (202, 138, 4), (37, 99, 235), (194, 65, 12)], "warn": (185, 28, 28), "hl": (250, 204, 21)},
+    # children: bright pastels and confetti
+    "kids": {"bg": (255, 247, 252), "ink": (64, 30, 96), "sub": (112, 80, 140), "card": (255, 255, 255), "line": (240, 210, 236),
+             "accent": [(236, 72, 153), (59, 130, 246), (16, 185, 129), (245, 158, 11)], "warn": (239, 68, 68), "hl": (253, 224, 71)},
+    # news and government services: a TV news look (red band, ticker strip)
+    "news": {"bg": (244, 246, 250), "ink": (17, 24, 39), "sub": (75, 85, 99), "card": (255, 255, 255), "line": (218, 224, 232),
+             "accent": [(220, 38, 38), (37, 99, 235), (17, 24, 39), (234, 88, 12)], "warn": (220, 38, 38), "hl": (254, 202, 202)},
 }
+PAD = 24          # the background is a little bigger than the video and drifts slowly (so the picture is never still)
 
 
 def ass_color(rgb, alpha=0):
@@ -135,27 +151,80 @@ def load_puppy():
 
 
 def background(st, style, seed):
-    img = Image.new("RGB", (W, H), st["bg"])
+    BW, BH = W + 2 * PAD, H + 2 * PAD
+    img = Image.new("RGB", (BW, BH), st["bg"])
     d = ImageDraw.Draw(img)
     rnd = random.Random(seed)
+    acc = st["accent"]
+    soft = lambda c, k=0.18: tuple(int(c[i] * k + st["bg"][i] * (1 - k)) for i in range(3))
     if style == "board":
-        for y in range(0, H, 40):            # faint ruled paper
-            d.line([(0, y), (W, y)], fill=(242, 239, 230), width=1)
-        d.rectangle([0, 0, W, 14], fill=st["accent"][0])
-    else:
-        glow = Image.new("RGB", (W, H), (0, 0, 0))
+        for y in range(0, BH, 40):            # faint ruled paper
+            d.line([(0, y), (BW, y)], fill=(242, 239, 230), width=1)
+        d.rectangle([0, 0, BW, PAD + 14], fill=acc[0])
+    elif style == "neon":
+        glow = Image.new("RGB", (BW, BH), (0, 0, 0))
         g = ImageDraw.Draw(glow)
         for _ in range(5):
-            c = rnd.choice(st["accent"])
-            x, y, r = rnd.randint(-100, W + 100), rnd.randint(-100, H + 100), rnd.randint(180, 320)
+            c = rnd.choice(acc)
+            x, y, r = rnd.randint(-100, BW + 100), rnd.randint(-100, BH + 100), rnd.randint(180, 320)
             g.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v * 0.35) for v in c))
         glow = glow.filter(ImageFilter.GaussianBlur(90))
         img = Image.blend(img, glow, 0.55)
         d = ImageDraw.Draw(img)
-        for x in range(0, W, 48):            # a soft grid
-            d.line([(x, 0), (x, H)], fill=(22, 30, 58), width=1)
-        for y in range(0, H, 48):
-            d.line([(0, y), (W, y)], fill=(22, 30, 58), width=1)
+        for x in range(0, BW, 48):            # a soft grid
+            d.line([(x, 0), (x, BH)], fill=(22, 30, 58), width=1)
+        for y in range(0, BH, 48):
+            d.line([(0, y), (BW, y)], fill=(22, 30, 58), width=1)
+    elif style == "festival":
+        # marigold garlands at the top, rangoli dots in the corners, a soft glow in the middle
+        for x in range(-10, BW + 20, 34):
+            for k, c in ((0, acc[0]), (1, acc[2])):
+                d.ellipse([x - 16, PAD + 4 + k * 26, x + 16, PAD + 36 + k * 26], fill=c)
+        for cx, cy in ((PAD + 70, BH - PAD - 120), (BW - PAD - 70, BH - PAD - 120)):
+            for ring in range(4):
+                n = 8 + ring * 6
+                for j in range(n):
+                    a = j * 2 * math.pi / n
+                    rr = 18 + ring * 22
+                    x, y = cx + rr * math.cos(a), cy + rr * math.sin(a)
+                    d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=acc[(ring + j) % 4])
+        glow = Image.new("RGB", (BW, BH), st["bg"])
+        ImageDraw.Draw(glow).ellipse([BW // 2 - 330, 300, BW // 2 + 330, 960], fill=(255, 226, 170))
+        img = Image.blend(img, glow.filter(ImageFilter.GaussianBlur(120)), 0.45)
+        d = ImageDraw.Draw(img)
+        for x in range(-10, BW + 20, 34):     # (the garland again, on top of the glow)
+            for k, c in ((0, acc[0]), (1, acc[2])):
+                d.ellipse([x - 16, PAD + 4 + k * 26, x + 16, PAD + 36 + k * 26], fill=c)
+    elif style == "health":
+        for _ in range(26):                   # soft plus signs
+            x, y, r = rnd.randint(0, BW), rnd.randint(0, BH), rnd.randint(10, 22)
+            c = soft(rnd.choice(acc[:2]), 0.16)
+            d.rectangle([x - r, y - r // 3, x + r, y + r // 3], fill=c)
+            d.rectangle([x - r // 3, y - r, x + r // 3, y + r], fill=c)
+        d.rectangle([0, 0, BW, PAD + 14], fill=acc[0])
+    elif style == "farm":
+        d.ellipse([BW - PAD - 190, PAD + 30, BW - PAD - 30, PAD + 190], fill=(253, 230, 138))       # the sun
+        for k, (c, top) in enumerate(((soft(acc[0], 0.35), BH - 330), (soft(acc[0], 0.55), BH - 230))):
+            pts = [(0, BH)] + [(x, top + 40 * math.sin(x / 140.0 + k * 1.7)) for x in range(0, BW + 20, 20)] + [(BW, BH)]
+            d.polygon(pts, fill=c)                                                                  # rolling fields
+        for x in range(30, BW, 60):          # rows of crops
+            d.line([(x, BH - 150), (x + 18, BH - 40)], fill=soft(acc[0], 0.8), width=3)
+    elif style == "kids":
+        for _ in range(60):                   # confetti
+            x, y = rnd.randint(0, BW), rnd.randint(0, BH)
+            c = soft(rnd.choice(acc), 0.35)
+            if rnd.random() < 0.5:
+                d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=c)
+            else:
+                a = rnd.random() * math.pi
+                d.line([(x - 10 * math.cos(a), y - 10 * math.sin(a)), (x + 10 * math.cos(a), y + 10 * math.sin(a))], fill=c, width=5)
+    elif style == "news":
+        d.rectangle([0, 0, BW, PAD + 118], fill=acc[0])                         # the red band at the top
+        d.rectangle([0, PAD + 118, BW, PAD + 126], fill=acc[2])
+        d.rectangle([0, BH - PAD - 66, BW, BH], fill=acc[2])                     # the ticker strip at the bottom
+        d.rectangle([0, BH - PAD - 66, PAD + 150, BH], fill=acc[0])
+        for x in range(0, BW, 6):            # a faint screen texture
+            d.line([(x, PAD + 126), (x, BH - PAD - 66)], fill=(239, 242, 247), width=1)
     return img
 
 
@@ -246,10 +315,13 @@ def build_ass(plan, scenes, st, path, fontname):
         "[Script Info]", "ScriptType: v4.00+", "PlayResX: %d" % W, "PlayResY: %d" % H, "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        "Style: Big,%s,72,%s,%s,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,5,40,40,40,1" % (fontname, ink, ink),
-        "Style: Mid,%s,50,%s,%s,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,40,1" % (fontname, ink, ink),
-        "Style: Small,%s,32,%s,%s,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,40,40,40,1" % (fontname, sub, sub),
-        "Style: Num,%s,150,%s,%s,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,5,40,40,40,1" % (fontname, ass_color(st["warn"]), ink),
+        "Style: Big,%s,80,%s,%s,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,5,40,40,40,1" % (fontname, ink, ink),
+        "Style: Mid,%s,56,%s,%s,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,40,1" % (fontname, ink, ink),
+        "Style: Small,%s,34,%s,%s,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,40,40,40,1" % (fontname, sub, sub),
+        "Style: Num,%s,170,%s,%s,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,5,40,40,40,1" % (fontname, ass_color(st["warn"]), ink),
+        # the narration captions: white words in a dark rounded box (for people watching without sound)
+        "Style: Cap,%s,34,&H00FFFFFF,&H00FFFFFF,&H55101828,&H55101828,1,0,0,0,100,100,0,0,3,10,0,2,60,60,150,1" % (fontname,),
+        "Style: Tag,%s,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,5,20,20,20,1" % (fontname,),
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
 
@@ -299,17 +371,22 @@ def build_ass(plan, scenes, st, path, fontname):
         # the narration as small captions at the bottom (for people watching without sound)
         say = s.get("say", "")
         if say and k not in ("title", "end"):
-            ev(a + 0.2, b - 0.1, "Small", wrap(say, 44), "\\an2\\pos(330,1250)\\bord0" + fade)
+            ev(a + 0.2, b - 0.1, "Cap", wrap(say, 36), "\\an2" + fade)
     # the series name in the corner, all through
     total = scenes[-1]["start"] + scenes[-1]["dur"] if scenes else 1
     ev(0, total, "Small", esc(plan.get("brand", "Habit Studio · హ్యాబిట్")), "\\an7\\pos(30,36)\\fs24")
+    if plan.get("style") == "news":       # the news look: a label in the red band and in the ticker
+        ev(0, total, "Tag", "HABIT NEWS · హ్యాబిట్ న్యూస్", "\\an4\\pos(30,92)\\fs40")
+        ev(0, total, "Tag", "AI", "\\an5\\pos(75,1247)\\fs28")
+        ev(0, total, "Tag", esc(plan.get("title", ""))[:60], "\\an4\\pos(170,1247)\\fs26")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
 
-def frame(base, st, style, sc, t, faces, mouth_level, blink, pal):
-    """One picture at time t (seconds since the scene started)."""
-    img = base.copy()
+def frame(base, st, style, sc, t, faces, mouth_level, blink, pal, gt=0.0, total=1.0):
+    """One picture at time t (seconds since the scene started; gt since the video started)."""
+    dx = int(PAD + PAD * 0.8 * math.sin(gt * 0.23)); dy = int(PAD + PAD * 0.8 * math.cos(gt * 0.17))
+    img = base.crop((dx, dy, dx + W, dy + H))
     d = ImageDraw.Draw(img)
     k, s = sc["kind"], sc["s"]
     acc = pal[sc["i"] % len(pal)]
@@ -374,6 +451,7 @@ def frame(base, st, style, sc, t, faces, mouth_level, blink, pal):
             big = f.resize((max(1, int(f.width * k2)), max(1, int(f.height * k2))), Image.LANCZOS)
             sh = int(math.sin(t * 55) * 10 * max(0.0, 1 - t / 0.7))
             img.paste(big, (cx - big.width // 2 + sh, cy - big.height // 2), big)
+        d.rectangle([0, H - 8, int(W * min(1.0, gt / max(0.1, total))), H], fill=st["hl"])
         return img
     elif k == "warn":
         shake = math.sin(t * 40) * 6 * max(0.0, 1 - t / 0.6)
@@ -384,12 +462,14 @@ def frame(base, st, style, sc, t, faces, mouth_level, blink, pal):
         d.rounded_rectangle([90, 460, W - 90, 680], radius=30, outline=st["warn"], width=5)
     else:  # end
         icon(d, "heart", W // 2, 430, 100 * pop(t / 0.6), acc, st["ink"], p)
+    # the progress bar along the bottom edge (how much of the video is left), like popular short videos
+    d.rectangle([0, H - 8, int(W * min(1.0, gt / max(0.1, total))), H], fill=st["hl"] if style != "news" else st["accent"][0])
     # the presenter: the Habit puppy in the corner, mouth with the voice, blinking now and then
     if faces:
         mouth = "open" if mouth_level > 0.45 else "half" if mouth_level > 0.15 else "closed"
         f = faces.get((mouth, "blink" if blink else "open")) or faces.get(("closed", "open"))
         bob = int(math.sin(t * 3.2) * 6)
-        img.paste(f, (W - f.width - 14, 46 + bob), f)       # top right, out of the way of the words
+        img.paste(f, (W - f.width - 14, (150 if style == "news" else 46) + bob), f)       # top right, out of the way of the words
     return img
 
 
@@ -483,7 +563,7 @@ def main():
                     sc = x; break
             if fi > blink_until + 60 and rnd.random() < 0.02:
                 blink_until = fi + 3
-            img = frame(base, st, style, sc, t - sc["start"], faces, level[fi] if fi < len(level) else 0, fi <= blink_until, pal)
+            img = frame(base, st, style, sc, t - sc["start"], faces, level[fi] if fi < len(level) else 0, fi <= blink_until, pal, t, total)
             if sc["kind"] == "title" and t - sc["start"] > 1.2 and poster_frame is None:
                 poster_frame = fi
             p.stdin.write(img.tobytes())

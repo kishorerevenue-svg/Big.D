@@ -181,14 +181,17 @@ Reply with only JSON: {"title":"<the video title in Telugu, at most 10 words>","
         scenes.push(n);
       }
       const music = path.join(__dirname, "assets", s.cat === "devotional" ? "music-devotional.m4a" : s.cat === "kids" ? "music-kids.m4a" : s.scenes.some(x => x.kind === "warn") ? "music-serious.m4a" : "music-inspiring.m4a");
-      const plan = { style: s.style, title: s.title, brand: "Habit Studio · హ్యాబిట్", scenes, out: path.join(OUT, id + ".mp4"), poster: path.join(OUT, id + ".jpg"), tmp,
+      // 🎨 the look fits the topic: festivals warm and decorated, health clean teal, farming fields, children confetti,
+      // documents and government services a TV-news look; other topics paper or neon (the writer's choice)
+      const look = { devotional: "festival", health: "health", farming: "farm", kids: "kids" }[s.cat] || (s.icon === "doc" ? "news" : s.style);
+      const plan = { style: look, title: s.title, brand: "Habit Studio · హ్యాబిట్", scenes, out: path.join(OUT, id + ".mp4"), poster: path.join(OUT, id + ".jpg"), tmp,
         fonts: path.join(__dirname, "fonts"), font: "Hind Guntur", ffmpeg: process.env.FFMPEG || "ffmpeg", music: fs.existsSync(music) ? music : "", seed: crypto.randomInt(1, 60000) };
       fs.writeFileSync(path.join(tmp, "plan.json"), JSON.stringify(plan));
       const out = await run("nice", ["-n", "10", PY, SCRIPT, path.join(tmp, "plan.json")], 10 * 60e3);
       let dur = 30;
       try { dur = JSON.parse(String(out).trim().split("\n").pop()).dur; } catch (e) { }
       if (!fs.existsSync(plan.out)) throw new Error("no video came out");
-      return { dur: Math.round(dur), voiced: !!voiced, voiceKind: google ? "google" : voiced ? "free" : "" };
+      return { dur: Math.round(dur), voiced: !!voiced, voiceKind: google ? "google" : voiced ? "free" : "", look };
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
 
@@ -196,15 +199,18 @@ Reply with only JSON: {"title":"<the video title in Telugu, at most 10 words>","
   async function make(topicIn) {
     if (busy) throw new Error("Studio is busy making a video. Try again in a few minutes.");
     busy = true;
-    const pick = topicIn ? { topic: str(topicIn, 120), cat: "facts", icon: "bulb", key: "ask:" + str(topicIn, 60) } : pickTopic();
+    // (a topic the owner typed: its look is guessed from its words)
+    const guess = t => /పండుగ|festival|పూజ|దేవ|గుడి|దీపావళి|సంక్రాంతి|ఉగాది|వినాయక|దసరా|శివరాత్రి/i.test(t) ? "devotional" : /ఆరోగ్య|జ్వర|డాక్టర్|మందు|health|fever|diabet|షుగర్|బీపీ|టీకా/i.test(t) ? "health"
+      : /రైతు|పంట|వ్యవసాయ|farm|crop|మట్టి|ఎరువు/i.test(t) ? "farming" : /పిల్ల|kids|child|చదువు|school|బడి/i.test(t) ? "kids" : "facts";
+    const pick = topicIn ? { topic: str(topicIn, 120), cat: guess(topicIn), icon: /పథకం|scheme|దరఖాస్తు|certificate|పత్రం|రేషన్|ఆధార్|పెన్షన్/i.test(topicIn) ? "doc" : "bulb", key: "ask:" + str(topicIn, 60) } : pickTopic();
     const id = "s" + (db.next++) + "_" + crypto.randomBytes(3).toString("hex");
     const item = { id, topic: pick.topic, cat: pick.cat, status: "making", at: Date.now() };
     db.items.push(item); db.items = db.items.slice(-200); save();
     try {
       const s = await write(pick.topic, pick.icon);
-      s.cat = pick.cat;
+      s.cat = pick.cat; s.icon = pick.icon;
       const r = await render(id, s);
-      Object.assign(item, { title: s.title, lines: s.lines, scenes: s.scenes.length, by: s.by, style: s.style, dur: r.dur, voiced: r.voiced, voiceKind: r.voiceKind, status: "waiting", doneAt: Date.now() });
+      Object.assign(item, { title: s.title, lines: s.lines, scenes: s.scenes.length, by: s.by, style: r.look || s.style, dur: r.dur, voiced: r.voiced, voiceKind: r.voiceKind, status: "waiting", doneAt: Date.now() });
       if (!topicIn) { db.used.push(pick.key); db.used = db.used.slice(-60); }
       lastError = "";
       console.log(`Studio: made ${id} "${s.title}" (${s.by}), waiting for the owner`);
