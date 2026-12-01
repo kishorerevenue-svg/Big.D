@@ -259,8 +259,8 @@ class ProgramPage(private val m: MainActivity) {
                     draft = ""
                     db.setKv("set:prog:room", "1"); feedAt = 0
                     android.app.AlertDialog.Builder(m).setTitle("🛠 " + t("Noted for Habit", "Habit కోసం నోట్ చేశాం"))
-                        .setMessage(t("The junior programmer has started on it now: it finds the code, writes a fix and tests it on a copy. Claude checks it, and nothing changes until you approve. Watch it in the Programmer room.",
-                            "జూనియర్ ప్రోగ్రామర్ ఇప్పుడే మొదలుపెట్టాడు: కోడ్ వెతికి, ఫిక్స్ రాసి, కాపీపై పరీక్షిస్తాడు. Claude చెక్ చేస్తుంది, మీరు ఒప్పుకునే వరకు ఏదీ మారదు. ప్రోగ్రామర్ గదిలో చూడండి."))
+                        .setMessage(t("The junior programmer has started on it: it finds the code, writes a fix and checks it. In a few minutes it shows in the Programmer room: tap ▶ Build test app, install the test app and try it, then 🚀 Release. Nothing changes for anyone until you release.",
+                            "జూనియర్ ప్రోగ్రామర్ మొదలుపెట్టాడు: కోడ్ వెతికి, ఫిక్స్ రాసి, చెక్ చేస్తాడు. కొన్ని నిమిషాల్లో ప్రోగ్రామర్ గదిలో కనిపిస్తుంది: ▶ టెస్ట్ యాప్ నొక్కి, టెస్ట్ యాప్ ఇన్‌స్టాల్ చేసి ప్రయత్నించి, తర్వాత 🚀 విడుదల. మీరు విడుదల చేసే వరకు ఎవరికీ ఏదీ మారదు."))
                         .setPositiveButton(t("OK", "సరే"), null).show()
                 } else m.toast(r.error(t("Couldn't send it. Please try again.", "పంపలేకపోయాం. మళ్ళీ ప్రయత్నించండి.")))
                 m.render()

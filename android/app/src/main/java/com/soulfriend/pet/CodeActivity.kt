@@ -67,6 +67,7 @@ class CodeActivity : Activity() {
                     }
                     "share" -> try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code), "Share code")) } catch (e: Exception) { }
                     "save" -> saveFile(code, data.optString("title"), lang)
+                    "app" -> MiniAppActivity.make(this@CodeActivity, data.optString("title"), lang, code)   // 📲 its own icon on the home screen
                     "close" -> finish()
                 }
                 return true
@@ -111,6 +112,7 @@ pre{margin:0;padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospa
 .bar{display:flex;gap:8px;padding:10px 12px;flex-wrap:wrap}
 .bar button{flex:1;min-width:90px;padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14px}
 .bar .run{background:var(--gold);border-color:var(--gold)}
+.bar .app{background:var(--navy);border-color:var(--navy);color:#fff}
 #out{margin:0 12px 12px;display:none}#out pre{background:#111;color:#b8f5c6;min-height:40px}#out.err pre{color:#ffb4b4}
 iframe{width:100%;height:320px;border:0;background:#fff}
 .note{font-size:12.5px;color:var(--sub);padding:0 14px 12px}
@@ -119,6 +121,7 @@ iframe{width:100%;height:320px;border:0;background:#fff}
 <div class="box" id="exBox"><div class="ex" id="ex"></div></div>
 <div class="box"><div class="lang" id="lg"></div><pre id="code"></pre>
 <div class="bar"><button onclick="go('copy')" id="b1"></button><button onclick="go('share')" id="b2"></button><button onclick="go('save')" id="b3"></button><button class="run" id="run" onclick="run()"></button></div>
+<div class="bar" id="appBar" style="display:none;padding-top:0"><button class="app" onclick="go('app')" id="b4"></button></div>
 <div class="note" id="note"></div></div>
 <div id="out"><pre id="o"></pre></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts"></iframe></div>
 <script>
@@ -131,6 +134,7 @@ document.getElementById("b1").textContent="📋 "+T("Copy","కాపీ"); docu
 document.getElementById("b3").textContent="💾 "+T("Save","సేవ్");
 const canRun=/^(javascript|js|html)$/.test(L);
 const r=document.getElementById("run"); r.textContent="▶ "+T("Run","రన్ చేయి"); if(!canRun) r.style.display="none";
+if(canRun){ document.getElementById("appBar").style.display="flex"; document.getElementById("b4").textContent="📲 "+T("Make it an app (icon on your home screen)","యాప్‌గా చేయి (హోమ్ స్క్రీన్‌పై ఐకాన్)"); }
 document.getElementById("note").textContent=canRun?T("Runs safely on this phone: no internet, no files.","ఈ ఫోన్‌లో సురక్షితంగా నడుస్తుంది: ఇంటర్నెట్, ఫైల్స్ ఉండవు.")
  :T("To run "+(L||"this")+" code, copy or save it and use a computer (or an app like Pydroid for Python).","ఈ కోడ్ నడపాలంటే కాపీ/సేవ్ చేసి కంప్యూటర్‌లో (Python కి Pydroid లాంటి యాప్‌లో) నడపండి.");
 function run(){

@@ -40,10 +40,17 @@ class ProgrammerActivity : Activity() {
         web.settings.apply { javaScriptEnabled = true; blockNetworkLoads = true; allowFileAccess = false; allowContentAccess = false }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
-                when (req.url.toString().removePrefix("habit-action:")) {
-                    "close" -> finish()
-                    "refresh" -> load()
-                    "school" -> SchoolActivity.open(this@ProgrammerActivity)
+                val a = req.url.toString().removePrefix("habit-action:")
+                when {
+                    a == "close" -> finish()
+                    a == "refresh" -> load()
+                    a == "school" -> SchoolActivity.open(this@ProgrammerActivity)
+                    // 📲 the test app (only our own GitHub downloads)
+                    a.startsWith("open:") -> a.removePrefix("open:").takeIf { it.startsWith("https://github.com/kishorerevenue-svg/") }?.let {
+                        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it))) } catch (e: Exception) { }
+                    }
+                    // ▶ build · 🚀 release · 🗑 drop (the self-build loop)
+                    a.startsWith("sb:") -> a.split(":").let { p -> if (p.size == 3) step(p[2], p[1]) }
                 }
                 return true
             }
@@ -69,6 +76,25 @@ class ProgrammerActivity : Activity() {
         runOnUiThread { web.evaluateJavascript("show(" + JSONObject.quote(out) + "," + (store.lang == "te") + ")", null) }
     }
 
+    private fun step(id: String, act: String) {
+        val te = store.lang == "te"
+        val ask = when (act) {
+            "build" -> if (te) "ఈ ఫిక్స్‌తో టెస్ట్ యాప్ తయారు చేయాలా? (మీకు మాత్రమే, ఎవరికీ మారదు)" else "Build a test of this fix? (only for you; nothing changes for anyone)"
+            "release" -> if (te) "అందరికీ విడుదల చేయాలా? టెస్ట్ యాప్‌లో ప్రయత్నించారా?" else "Release this fix to everyone? Did you try it in the test app?"
+            else -> if (te) "ఈ ఫిక్స్ వద్దా?" else "Drop this fix?"
+        }
+        android.app.AlertDialog.Builder(this).setMessage(ask)
+            .setPositiveButton(if (te) "అవును" else "Yes") { _, _ ->
+                thread {
+                    val r = Net.post(store, "/api/selfbuild/act", JSONObject().put("id", id).put("act", act), mapOf("X-Admin-Key" to store.teamKey), 20_000)
+                    runOnUiThread {
+                        android.widget.Toast.makeText(this, if (r.ok) (if (te) "సరే, మొదలైంది" else "OK, started") else r.error("Couldn't do it. Try again."), android.widget.Toast.LENGTH_LONG).show()
+                        load()
+                    }
+                }
+            }.setNegativeButton(if (te) "వద్దు" else "No", null).show()
+    }
+
     override fun onDestroy() { main.removeCallbacksAndMessages(null); try { web.destroy() } catch (e: Exception) { }; super.onDestroy() }
 
     private val PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -87,6 +113,9 @@ header h1{font-size:18px;margin:0;flex:1}header button{background:none;border:0;
 .ev .d{color:#c3cfe2;font-size:13px;margin-top:5px;line-height:1.45}
 pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.45 ui-monospace,monospace;overflow:auto;white-space:pre;margin:6px 0 0;max-height:240px}
 .add{color:#86efac}.del{color:#fca5a5}.err{padding:20px;color:#fca5a5}
+.st{margin-top:6px;font-size:13px;color:var(--gold);font-weight:700}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.acts a{padding:7px 12px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:13px;font-weight:700}
+.acts a.go{background:var(--gold);color:#111;border-color:var(--gold)}
 </style></head><body>
 <header><h1>👨‍💻 Programmer room</h1><button onclick="location.href='habit-action:school'">🏫</button><button onclick="location.href='habit-action:refresh'">⟳</button><button onclick="location.href='habit-action:close'">✕</button></header>
 <div class="top" id="top">⏳</div><div id="list"></div>
@@ -112,6 +141,8 @@ function draw(){
     const d=new Date(e.at), dk=d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});
     if(dk!==day){ day=dk; h+="<div class='day'>"+esc(dk)+"</div>"; }
     h+="<div class='ev'><div class='i'>"+esc(e.icon||"•")+"</div><div class='b'><div class='t'>"+esc(e.title)+"</div><div class='m'>"+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+(e.ref?" · "+esc(e.ref):"")+"</div>"+
+      (e.state?"<div class='st'>"+esc(e.state)+"</div>":"")+
+      (e.acts&&e.acts.length?"<div class='acts'>"+e.acts.map((a,i)=>"<a class='"+(i===0&&!/^🗑/.test(a.label)?"go":"")+"' href='habit-action:"+esc(a.act)+"'>"+esc(a.label)+"</a>").join("")+"</div>":"")+
       (e.detail?"<div class='d'>"+esc(e.detail)+"</div>":"")+(e.diff?"<pre>"+diff(e.diff)+"</pre>":"")+"</div></div>";
   }
   document.getElementById("list").innerHTML=h||"<div class='err' style='color:#93a3bd'>"+T("Nothing here yet.","ఇక్కడ ఇంకా ఏమీ లేదు.")+"</div>";

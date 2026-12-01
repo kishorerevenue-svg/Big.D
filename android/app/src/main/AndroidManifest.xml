@@ -255,6 +255,14 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <!-- 📲 Mini-apps: a program Habit wrote, opened full-screen from its own home-screen icon (its own entry in Recents) -->
+        <activity
+            android:name=".MiniAppActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:documentLaunchMode="intoExisting"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <!-- 👨‍💻 Programmer room (owner): watch the team write, test and update Habit, live -->
         <activity
             android:name=".ProgrammerActivity"
