@@ -80,7 +80,7 @@ jobs:
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/log.txt"; : > "$log"
-          fail() { echo "$1" | tee -a "$log"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          fail() { echo "$1" >> "$log"; cat "$log"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; }
           git config user.name "Habit self-build"; git config user.email "habit-self-build@users.noreply.github.com"
           jq -r .job.diff "$RUNNER_TEMP/job.json" > "$RUNNER_TEMP/fix.diff"
           title=$(jq -r .job.title "$RUNNER_TEMP/job.json")
@@ -89,6 +89,7 @@ jobs:
             git apply --whitespace=nowarn "$RUNNER_TEMP/fix.diff" 2>>"$log" || fail "The fix doesn't fit the newest code any more."
             git commit -qam "Junior fix $ID: $title" || fail "The fix changes nothing."
           fi
+          git push -qf origin "ui-junior-$ID" 2>>"$log" || fail "Couldn't save the branch."
           if [ "$KIND" = "server" ]; then
             cd server
             npm ci --omit=dev --no-audit --no-fund >/dev/null 2>>"$log" || fail "Couldn't install the server's parts."
@@ -120,7 +121,6 @@ jobs:
             # keep only the 3 newest test apps
             gh release list --limit 100 --json tagName,isPrerelease -q '.[] | select(.isPrerelease) | .tagName' | grep '^test-' | tail -n +4 | while read -r old; do gh release delete "$old" --cleanup-tag --yes || true; done
           fi
-          git push -qf origin "ui-junior-$ID" 2>>"$log" || fail "Couldn't save the branch."
           echo "ok=true" >> "$GITHUB_OUTPUT"
 
       - name: Release the fix
