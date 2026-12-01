@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01 18:50",
+ "updated": "2026-12-01 21:30",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -296,9 +296,10 @@
   {
    "date": "2026-12-01",
    "items": [
+    "💻 Program tab in the bottom bar: write a program by typing (it opens ready to run), My programs, Code School, and your live Programmer room",
+    "🏠 Bar: Home · Chats · Program | Talk | Files · Trending · Media; our websites card shows only for you",
     "👨‍💻 Programmer room in the app (Files › Programmer room, owner only): watch every code change, test, server update, junior fix, lesson and report live, newest first, every 30 s",
     "🗣 Problems told to the pet by voice now go to both your report list and the junior programmer",
-    "🏠 Home: the websites card removed; Files moved right of Talk, Trending to the left",
     "🟣 Groq open brains think deeply for hard questions while Claude credit is finished (Gemini and the home PC after them; 45-second speed guard)",
     "📰 Today's facts: date/panchang, weather, news headlines and govt notices answered fresh",
     "🏠 PC helper (no SSH, no black screens): the home PC's Ollama answers through normal HTTPS",
