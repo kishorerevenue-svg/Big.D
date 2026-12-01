@@ -168,7 +168,8 @@ module.exports = function makeFormats({ DATA_DIR, learn, MODEL }) {
       ["Endorsement", /endorse|ఎండార్స్/], ["Certificate", /certif|సర్టిఫికెట్|ధృవ/], ["Application", /applic|petition|దరఖాస్తు/], ["Letter", /letter|లేఖ|lr/]]) if (re.test(s)) return k;
     return "Letter";
   }
-  const view = x => ({ id: x.id, title: x.title, kind: x.kind, chars: x.text.length, at: x.at, start: x.text.slice(0, 160) });
+  // (a file whose text couldn't be read has no text: show it as empty instead of failing the whole list)
+  const view = x => ({ id: x.id, title: x.title, kind: x.kind, chars: (x.text || "").length, at: x.at, start: (x.text || "").slice(0, 160) });
 
   /** Adds an example: a file ({ name, mediaType, data } in base64) or pasted { text }. */
   async function add(body) {

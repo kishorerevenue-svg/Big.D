@@ -13,6 +13,7 @@
 #   exam              the subject exam now: every brain answers 12 questions (maths, Telugu, science, GK, AP, land, programming, health)
 #   mcp-check         is the Claude connector reachable from outside (discovery + /mcp asks for sign-in)
 #   junior            the junior programmer looks at the error log now; shows its fix proposals (patches, tested on a copy)
+#   junior-mark ID:applied|dropped   mark a junior proposal after Claude's review
 #   selftest          run the daily self-test now (every brain + weather, panchangam, news) and show the problem diary
 #   open-test         do the big open brains (Groq) answer: the model names Groq has, and one short question each
 #   home-link-fix     free port 11435 from an old dead PC link, and make the server drop dead links by itself
@@ -53,6 +54,7 @@ while read -r id job arg; do
   case "$id" in \#*) continue;; esac
   id="$(printf '%s' "$id" | tr -cd 'A-Za-z0-9_-' | cut -c1-40)"; [ -z "$id" ] && continue
   n="$(printf '%s' "${arg:-}" | tr -cd '0-9' | cut -c1-4)"; n="${n:-200}"; [ "$n" -gt 2000 ] && n=2000
+  w="$(printf '%s' "${arg:-}" | tr -cd 'a-z0-9:' | cut -c1-40)"      # (a short word argument: letters, numbers, ':')
   f="results/$id.txt"
   {
     echo "Job: $job ${arg:-}   Done: $(date '+%F %T %Z')"
@@ -65,6 +67,7 @@ while read -r id job arg; do
       brains)        curl -s -m 20 -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/brains" ;;
       mcp-check)     echo "== discovery"; curl -s -m 15 https://bigdai.tech/.well-known/oauth-authorization-server | head -c 400; echo; echo "== /mcp without sign-in (should be 401)"; curl -s -m 15 -o /dev/null -w "%{http_code} %header{www-authenticate}\n" -X POST https://bigdai.tech/mcp ;;
       junior)        curl -s -m 280 -X POST -H "X-Teach-Key: $TEACH" "$URL/api/teach/junior?do=run" | head -c 30000 | scrub ;;
+      junior-mark)   curl -s -m 20 -X POST -H "X-Teach-Key: $TEACH" -H "Content-Type: application/json" -d "{\"id\":\"${w%%:*}\"}" "$URL/api/teach/junior?do=${w##*:}" ;;
       selftest)      curl -s -m 150 -X POST -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/health-report" ;;
       exam)          curl -s -m 280 -X POST -H "X-Admin-Key: ${ADMIN:-$TEACH}" "$URL/api/health-report?exam=1" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const e=JSON.parse(s).exam;for(const r of e.results)console.log(r.brain,r.right+"/"+r.of,r.ms+"ms/q",r.error?"ERROR "+r.error:"",r.wrong.length?"\n   wrong: "+r.wrong.join(" | "):"")}catch(x){console.log(s.slice(0,400))}})' ;;
       disk)          uptime; free -m; df -h / ;;
