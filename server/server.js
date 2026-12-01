@@ -634,11 +634,18 @@ const channels = require("./channels.js")({ DATA_DIR, learn, MODEL, social, tren
 // Translate page, and Govt services (official links + answers from official websites only)
 const tools = require("./tools.js")({ learn, API_KEY, MODEL, DATA_DIR, h: { send, readBody, allowed, clientIp } });
 
+// 🔌 the Claude connector (https://bigdai.tech/mcp): the owner's Claude can see how Habit is doing and run the safe actions
+let gitVersion = "";
+try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
+const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
+  adminPassword: () => process.env.ADMIN_PASSWORD || "", h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, version: () => gitVersion });
+
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || "";
   const url = new URL(req.url, "http://x");
 
+  try { if (await mcp.handle(req, res, url)) return; } catch (e) { console.error("Connector error:", e.message); if (!res.headersSent) { res.writeHead(500); return res.end(); } return; }
   if (req.method === "OPTIONS") { res.writeHead(204, cors(origin)); return res.end(); }
 
   // 🏠 the PC helper (see homerelay.js): pairing, "any work for me?", answers; and the local relay the own brain talks to

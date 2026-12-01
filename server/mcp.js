@@ -1,0 +1,187 @@
+// 🔌 The Claude connector for Habit (https://bigdai.tech/mcp): Claude, in any chat, can look at how Habit is doing and do
+// the same few safe actions as the job box. Only the owner can connect: sign-in with the admin password (OAuth, as Claude's
+// connectors expect). Nothing here can see keys, office files, users' private chats or who asked what.
+//  - Read: status, brains, PC helper, self-test + exam + problem diary, recent server log (scrubbed), questions people asked.
+//  - Do:   run the self-test, run the exam, update the server (from GitHub, checked, rolls back), restart.
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { execFile, spawn } = require("child_process");
+
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, version }) {
+  const FILE = path.join(dataDir, "mcp-auth.json");
+  let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
+  try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
+  const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(st), { mode: 0o600 }); } catch (e) { } };
+  const sha = s => crypto.createHash("sha256").update(String(s)).digest("hex");
+  const rand = n => crypto.randomBytes(n).toString("base64url");
+  const codes = new Map();                        // code → { client, redirect, challenge, until }
+  const tries = new Map();                        // ip → { n, at }
+  const BASE = () => String(baseUrl()).replace(/\/+$/, "");
+  const RESOURCE = () => BASE() + "/mcp";
+  // only Claude's own sign-in return addresses
+  const redirectOk = u => { try { const x = new URL(u); return x.protocol === "https:" && /^(claude\.ai|claude\.com|www\.claude\.ai)$/.test(x.hostname); } catch (e) { return false; } };
+  const same = (a, b) => { const x = crypto.createHash("sha256").update(String(a)).digest(), y = crypto.createHash("sha256").update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
+
+  const scrub = t => String(t || "")
+    .replace(/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[\w\-\.]{6,}/g, "[hidden]")
+    .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, "[number hidden]")
+    .replace(/(?<!\d)(\+?91[\s-]?)?[6-9]\d{9}(?!\d)/g, "[phone hidden]");
+
+  // ---------------- OAuth (discovery, client registration, sign-in, tokens) ----------------
+  function json(res, code, obj, extra) { res.writeHead(code, Object.assign({ "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }, extra || {})); res.end(JSON.stringify(obj)); }
+  function form(buf) { const o = {}; for (const [k, v] of new URLSearchParams(buf.toString("utf8"))) o[k] = v; return o; }
+  const page = (msg, q, bad) => `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect Claude to Habit</title>
+<style>body{font-family:system-ui,sans-serif;background:#0f2a4d;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
+form{background:#fff;color:#16213a;border-radius:16px;padding:24px;max-width:360px;width:90%}h1{font-size:20px;margin:0 0 8px}p{font-size:14px;color:#5b6680}
+input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cfd6e4;border-radius:10px;font-size:16px;margin:8px 0}button{width:100%;padding:12px;border:0;border-radius:10px;background:#d9a521;color:#111;font-weight:700;font-size:16px}
+.bad{color:#dc2626;font-weight:600}</style></head><body><form method="post" action="/authorize">
+<h1>🔌 Connect Claude to Habit</h1><p>Claude will be able to see how Habit is doing (status, brains, logs, exam, problems) and run the safe actions (self-test, exam, update, restart). It can't see keys, office files or people's chats.</p>
+${msg ? `<p class="${bad ? "bad" : ""}">${msg}</p>` : ""}<input type="password" name="password" placeholder="Admin password" autocomplete="current-password" required autofocus>
+${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))}">`).join("")}
+<button type="submit">Allow Claude</button></form></body></html>`;
+
+  function issue(client) {
+    const access = rand(32), refresh = rand(32), now = Date.now();
+    st.tokens = st.tokens.filter(t => t.until > now).slice(-40);
+    st.tokens.push({ hash: sha(access), kind: "access", client, until: now + 24 * 3600e3 });
+    st.tokens.push({ hash: sha(refresh), kind: "refresh", client, until: now + 90 * 24 * 3600e3 });
+    save();
+    return { access_token: access, token_type: "Bearer", expires_in: 24 * 3600, refresh_token: refresh, scope: "habit" };
+  }
+  const tokenOk = t => { const hsh = sha(t); return st.tokens.some(x => x.kind === "access" && x.hash === hsh && x.until > Date.now()); };
+
+  async function oauth(req, res, url, raw) {
+    const p = url.pathname;
+    if (p === "/.well-known/oauth-protected-resource" || p === "/.well-known/oauth-protected-resource/mcp")
+      return json(res, 200, { resource: RESOURCE(), authorization_servers: [BASE()], bearer_methods_supported: ["header"], scopes_supported: ["habit"] }), true;
+    if (p === "/.well-known/oauth-authorization-server" || p === "/.well-known/oauth-authorization-server/mcp" || p === "/.well-known/openid-configuration")
+      return json(res, 200, { issuer: BASE(), authorization_endpoint: BASE() + "/authorize", token_endpoint: BASE() + "/token", registration_endpoint: BASE() + "/register",
+        response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: ["none"], scopes_supported: ["habit"] }), true;
+    if (p === "/register" && req.method === "POST") {
+      let b = {}; try { b = JSON.parse(raw.toString("utf8") || "{}"); } catch (e) { return json(res, 400, { error: "invalid_client_metadata" }), true; }
+      const uris = (Array.isArray(b.redirect_uris) ? b.redirect_uris : []).map(String);
+      if (!uris.length || !uris.every(redirectOk)) return json(res, 400, { error: "invalid_redirect_uri", error_description: "Only Claude can connect." }), true;
+      const id = "habit-" + rand(12);
+      const ids = Object.keys(st.clients); if (ids.length > 30) delete st.clients[ids[0]];
+      st.clients[id] = { redirects: uris, name: String(b.client_name || "Claude").slice(0, 60), at: new Date().toISOString() };
+      save();
+      return json(res, 201, { client_id: id, client_name: st.clients[id].name, redirect_uris: uris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }), true;
+    }
+    if (p === "/authorize") {
+      const q = req.method === "POST" ? form(raw) : Object.fromEntries(url.searchParams);
+      const keep = { client_id: q.client_id || "", redirect_uri: q.redirect_uri || "", state: q.state || "", code_challenge: q.code_challenge || "", code_challenge_method: q.code_challenge_method || "", response_type: q.response_type || "code", scope: q.scope || "", resource: q.resource || "" };
+      const c = st.clients[keep.client_id];
+      if (!c || !c.redirects.includes(keep.redirect_uri) || keep.code_challenge_method !== "S256" || !keep.code_challenge) {
+        res.writeHead(400, { "content-type": "text/plain; charset=utf-8" }); res.end("This sign-in link isn't valid. Start again from Claude's connector settings."); return true;
+      }
+      res.setHeader("x-frame-options", "DENY"); res.setHeader("content-security-policy", "frame-ancestors 'none'");
+      if (req.method !== "POST") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(page("", keep)); return true; }
+      const ip = h.clientIp(req), t = tries.get(ip) || { n: 0, at: Date.now() };
+      if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
+      if (t.n >= 5) { res.writeHead(429, { "content-type": "text/html; charset=utf-8" }); res.end(page("Too many tries. Wait 15 minutes.", keep, true)); return true; }
+      const pw = String(adminPassword() || "").trim();
+      if (!pw || !same(String(q.password || "").trim(), pw)) { t.n++; tries.set(ip, t); res.writeHead(401, { "content-type": "text/html; charset=utf-8" }); res.end(page("Wrong password.", keep, true)); return true; }
+      tries.delete(ip);
+      const code = rand(24);
+      codes.set(code, { client: keep.client_id, redirect: keep.redirect_uri, challenge: keep.code_challenge, until: Date.now() + 5 * 60e3 });
+      const back = new URL(keep.redirect_uri); back.searchParams.set("code", code); if (keep.state) back.searchParams.set("state", keep.state);
+      console.log("Connector: Claude was allowed to connect");
+      res.writeHead(302, { location: back.toString() }); res.end(); return true;
+    }
+    if (p === "/token" && req.method === "POST") {
+      const b = /json/.test(String(req.headers["content-type"] || "")) ? (() => { try { return JSON.parse(raw.toString("utf8")); } catch (e) { return {}; } })() : form(raw);
+      if (b.grant_type === "authorization_code") {
+        const c = codes.get(String(b.code || "")); codes.delete(String(b.code || ""));
+        if (!c || c.until < Date.now() || c.client !== b.client_id || c.redirect !== b.redirect_uri) return json(res, 400, { error: "invalid_grant" }), true;
+        const v = crypto.createHash("sha256").update(String(b.code_verifier || "")).digest("base64url");
+        if (v !== c.challenge) return json(res, 400, { error: "invalid_grant", error_description: "PKCE check failed" }), true;
+        return json(res, 200, issue(c.client)), true;
+      }
+      if (b.grant_type === "refresh_token") {
+        const hsh = sha(String(b.refresh_token || "")), i = st.tokens.findIndex(x => x.kind === "refresh" && x.hash === hsh && x.until > Date.now());
+        if (i < 0) return json(res, 400, { error: "invalid_grant" }), true;
+        const client = st.tokens[i].client; st.tokens.splice(i, 1);
+        return json(res, 200, issue(client)), true;
+      }
+      return json(res, 400, { error: "unsupported_grant_type" }), true;
+    }
+    return false;
+  }
+
+  // ---------------- the tools ----------------
+  const run = (cmd, args, ms = 30000) => new Promise(r => execFile(cmd, args, { timeout: ms, maxBuffer: 4 * 1024 * 1024 }, (e, out, err) => r(String(out || "") + String(err || ""))));
+  const TOOLS = [
+    { name: "habit_status", description: "How Habit is doing right now: server, app version, every brain (Claude, Groq open brains, Gemini, PC, server), today's use and limits.", inputSchema: { type: "object", properties: {} },
+      fn: async () => ({ version: version(), uptimeMinutes: Math.round(process.uptime() / 60), brains: await brainsStatus(), learning: answers.stats() }) },
+    { name: "habit_health_report", description: "The daily self-test (brains + weather/news/panchangam sources), the latest subject exam scores per brain, and the problem diary (what went wrong in the app, last 3 days; kinds of problems only).", inputSchema: { type: "object", properties: {} },
+      fn: async () => health.report() },
+    { name: "habit_logs", description: "The last lines of the Habit server log (secrets and phone numbers hidden).", inputSchema: { type: "object", properties: { lines: { type: "integer", minimum: 10, maximum: 400, description: "how many lines (default 120)" } } },
+      fn: async a => scrub(await run("pm2", ["logs", "soul-friend", "--lines", String(Math.max(10, Math.min(400, Number(a.lines) || 120))), "--nostream", "--raw"])) },
+    { name: "habit_pc_brain", description: "The home PC helper: paired, connected, which brains the PC has, working now.", inputSchema: { type: "object", properties: {} },
+      fn: async () => ({ helper: homeRelay.status(), ready: await ownBrain.homeReady(), model: ownBrain.homeModel(), why: ownBrain.homeWhy() }) },
+    { name: "habit_questions", description: "Questions people asked Habit (no names), most-missed first: which ones Habit couldn't answer yet, so the owner can teach lessons.", inputSchema: { type: "object", properties: { onlyMissed: { type: "boolean" } } },
+      fn: async a => { const l = answers.list(); let q = l.questions.map(x => ({ q: scrub(x.q), lang: x.lang, people: x.people, times: x.times, missed: x.missed, found: x.found }));
+        if (a.onlyMissed) q = q.filter(x => x.missed && !x.found); return { questions: q.slice(0, 60), learnedTotal: l.total }; } },
+    { name: "habit_run_selftest", description: "Run the self-test now (about 10-30 s): every brain gets one small question; weather, panchangam and news sources are read once.", inputSchema: { type: "object", properties: {} },
+      fn: async () => health.selfTest() },
+    { name: "habit_run_exam", description: "Run the subject exam now (1-4 minutes): every brain answers 12 questions (maths, Telugu, science, GK, AP, land records, programming, health); scores and wrong answers.", inputSchema: { type: "object", properties: {} },
+      fn: async () => health.runExam() },
+    { name: "habit_update", description: "Update the Habit server from GitHub now (checks the new code, rolls back if it doesn't answer). The server restarts; ask habit_update_result after about 2 minutes.", inputSchema: { type: "object", properties: {} },
+      fn: async () => { const log = path.join(dataDir, "mcp-update.log");
+        const out = fs.openSync(log, "w"); spawn("bash", ["-c", `sleep 3; bash "${serverDir}/quick-update.sh"`], { detached: true, stdio: ["ignore", out, out] }).unref();
+        return "Update started. The server restarts if there are new fixes; ask habit_update_result in about 2 minutes."; } },
+    { name: "habit_update_result", description: "What the last update (started from Claude) did.", inputSchema: { type: "object", properties: {} },
+      fn: async () => { try { return scrub(fs.readFileSync(path.join(dataDir, "mcp-update.log"), "utf8")).slice(-3000) || "(nothing yet)"; } catch (e) { return "No update was started from Claude yet."; } } },
+    { name: "habit_restart", description: "Restart the Habit server (about 10 s without answers).", inputSchema: { type: "object", properties: {} },
+      fn: async () => { spawn("bash", ["-c", "sleep 2; pm2 restart soul-friend --update-env"], { detached: true, stdio: "ignore" }).unref(); return "Restarting in 2 seconds; ask habit_status in about 20 seconds."; } },
+  ];
+
+  async function rpc(m) {
+    const reply = result => ({ jsonrpc: "2.0", id: m.id, result });
+    const fail = (code, message) => ({ jsonrpc: "2.0", id: m.id, error: { code, message } });
+    if (m.method === "initialize") return reply({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } },
+      serverInfo: { name: "habit", title: "Habit AI", version: String(version()) },
+      instructions: "Habit AI's own server (bigdai.tech). Use habit_status first; habit_health_report for problems, exam and self-test; habit_logs for details. Reply to the owner in very simple English." });
+    if (m.method === "ping") return reply({});
+    if (m.method === "tools/list") return reply({ tools: TOOLS.map(({ fn, ...t }) => t) });
+    if (m.method === "tools/call") {
+      const t = TOOLS.find(x => x.name === (m.params && m.params.name));
+      if (!t) return fail(-32602, "unknown tool");
+      try {
+        const out = await t.fn((m.params && m.params.arguments) || {});
+        const text = typeof out === "string" ? out : JSON.stringify(out, null, 1);
+        console.log("Connector: Claude used " + t.name);
+        return reply({ content: [{ type: "text", text: text.slice(0, 60000) }] });
+      } catch (e) { return reply({ content: [{ type: "text", text: "Problem: " + String(e.message || e).slice(0, 300) }], isError: true }); }
+    }
+    if (m.id === undefined || m.id === null) return null;   // notifications
+    return fail(-32601, "method not found");
+  }
+
+  /** Handles /mcp, OAuth and discovery. Returns true when it answered. */
+  async function handle(req, res, url) {
+    const p = url.pathname;
+    const isOauth = p.startsWith("/.well-known/oauth-") || p === "/.well-known/openid-configuration" || p === "/register" || p === "/authorize" || p === "/token";
+    if (!isOauth && p !== "/mcp") return false;
+    if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, DELETE, OPTIONS", "access-control-allow-headers": "authorization, content-type, mcp-protocol-version, mcp-session-id" }); res.end(); return true; }
+    const raw = await new Promise((resolve, reject) => { let n = 0; const c = []; req.on("data", d => { n += d.length; if (n > 256 * 1024) { reject(new Error("too large")); req.destroy(); } else c.push(d); }); req.on("end", () => resolve(Buffer.concat(c))); req.on("error", reject); }).catch(() => null);
+    if (raw === null) { res.writeHead(413); res.end(); return true; }
+    if (isOauth) { if (await oauth(req, res, url, raw)) return true; res.writeHead(404); res.end(); return true; }
+    // /mcp
+    const auth = String(req.headers.authorization || "");
+    const tok = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!tok || !tokenOk(tok)) {
+      res.writeHead(401, { "content-type": "application/json", "www-authenticate": `Bearer resource_metadata="${BASE()}/.well-known/oauth-protected-resource"`, "access-control-allow-origin": "*", "access-control-expose-headers": "www-authenticate" });
+      res.end(JSON.stringify({ error: "invalid_token" })); return true;
+    }
+    if (req.method === "GET") { res.writeHead(405, { allow: "POST" }); res.end(); return true; }      // (no server-to-Claude stream)
+    if (req.method === "DELETE") { res.writeHead(200); res.end(); return true; }
+    let msg; try { msg = JSON.parse(raw.toString("utf8")); } catch (e) { return json(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }), true; }
+    const out = Array.isArray(msg) ? (await Promise.all(msg.map(rpc))).filter(Boolean) : await rpc(msg);
+    if (!out || (Array.isArray(out) && !out.length)) { res.writeHead(202); res.end(); return true; }
+    json(res, 200, out); return true;
+  }
+  return { handle };
+};
