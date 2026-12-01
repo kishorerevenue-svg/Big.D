@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01 22:30",
+ "updated": "2026-12-02 01:30",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -293,6 +293,14 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-02",
+   "items": [
+    "🏗 Self-build loop: a fix (yours or the junior's) → ▶ Build test app (GitHub builds a signed test app by itself) → you install and try it → 🚀 Release → everyone's one-tap update. Server fixes: tested, released, and the server updates itself with rollback",
+    "📲 Make it an app: a program Habit writes becomes a mini-app with its own home-screen icon, full-screen, keeps its own data",
+    "🛠 Habit pill (owner) in the Program page: type a change to Habit itself; the junior starts at once"
+   ]
+  },
   {
    "date": "2026-12-01",
    "items": [
