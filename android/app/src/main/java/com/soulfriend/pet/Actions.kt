@@ -116,6 +116,7 @@ class Actions(private val ctx: Context, private val onCall: ((String, List<Pair<
             else -> page.trim().lowercase()
         }
         if (p == "games") return if (GamesActivity.open(ctx)) null else "Open the Habit AI app"
+        if (p in setOf("school", "code school", "code", "programming", "coding")) return if (SchoolActivity.open(ctx)) null else "Open the Habit AI app"
         if (p == "office") { store.letterMode = "office"; p = "files" }
         else if (p == "files") store.letterMode = "public"
         if (p !in setOf("tasks", "trend", "family", "translate", "files", "vault", "feedback", "govt", "messages", "safety", "home", "pet")) p = "home"
