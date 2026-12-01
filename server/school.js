@@ -133,9 +133,56 @@ const HTML = [
     check: { add: 'const k=document.querySelector(".card");if(!k){console.log("no card");}else{const st=getComputedStyle(k);console.log(parseFloat(st.borderTopWidth)>0&&st.borderTopStyle!=="none"?"border ok":"card needs a border");console.log(k.querySelector("h1,h2")&&k.querySelector("h1,h2").textContent.trim()?"name ok":"card needs a name");console.log(k.querySelector("p")&&k.querySelector("p").textContent.trim()?"work ok":"card needs a paragraph");console.log([...k.querySelectorAll("a")].some(x=>(x.getAttribute("href")||"").startsWith("tel:"))?"phone ok":"card needs a tel: link");}', expect: ["^border ok$", "^name ok$", "^work ok$", "^phone ok$"], lastLines: true } },
 ];
 
+// Track 3: Python (runs on the phone with Skulpt, a small Python engine inside the app; math and random work, no files or internet).
+const PY = [
+  { id: "py1", kind: "py", title: ["Hello, Python: print", "హలో పైథాన్: print"],
+    explain: ["print(...) shows something on the screen. Text goes in quotes. Python is famous for being easy to read.", "print(...) తెరపై చూపిస్తుంది. మాటలు కొటేషన్లలో రాయాలి. పైథాన్ చదవడానికి చాలా సులభం."],
+    example: 'print("Namaste!")\nprint("I am learning Python")',
+    task: ["Print your name on the first line and your favourite food on the second.", "మొదటి లైన్‌లో మీ పేరు, రెండో లైన్‌లో మీకు ఇష్టమైన ఆహారం ప్రింట్ చేయండి."],
+    starter: 'print("My name")\n', check: { add: "", expect: [".+", ".+"], exactLines: true } },
+  { id: "py2", kind: "py", title: ["Variables and f-strings", "వేరియబుల్స్, f-స్ట్రింగ్స్"],
+    explain: ["name = \"Ravi\" keeps a value. f\"{name} is {age}\" puts values inside text (the f before the quote matters).", "name = \"Ravi\" విలువను దాచుకుంటుంది. f\"{name} is {age}\" విలువలను మాటల్లో పెడుతుంది (కొటేషన్ ముందు f ముఖ్యం)."],
+    example: 'name = "Ravi"\nage = 20\nprint(f"{name} is {age} years old")',
+    task: ["Make variables village and houses, then print: Chinnamushidivada has 1200 houses (your own values) using an f-string.", "village, houses వేరియబుల్స్ చేసి f-స్ట్రింగ్‌తో ప్రింట్ చేయండి: Chinnamushidivada has 1200 houses (మీ విలువలతో)."],
+    starter: 'village = ""\nhouses = 0\n', check: { add: "", expect: ["^\\S.* has \\d+ houses$"], exactLines: true } },
+  { id: "py3", kind: "py", title: ["Maths", "లెక్కలు"],
+    explain: ["+ - * / work as usual; // gives the whole part of a division, % the remainder, ** the power: 2 ** 3 is 8.", "+ - * / మామూలుగానే; // భాగహారంలో పూర్ణ భాగం, % శేషం, ** ఘాతం: 2 ** 3 = 8."],
+    example: 'print(17 // 5)\nprint(17 % 5)\nprint(2 ** 10)',
+    task: ["A field is 120 m long and 85 m wide. Print its area in square metres (one number).", "ఒక పొలం 120 మీ. పొడవు, 85 మీ. వెడల్పు. దాని వైశాల్యం చదరపు మీటర్లలో ప్రింట్ చేయండి (ఒక సంఖ్య)."],
+    starter: 'length = 120\nwidth = 85\n', check: { add: "", expect: ["(^|\\D)10200(\\D|$)"], exactLines: true } },
+  { id: "py4", kind: "py", title: ["Functions", "ఫంక్షన్లు"],
+    explain: ["def makes a function: def double(n):, then the next lines are indented (4 spaces) and return gives the answer.", "def తో ఫంక్షన్: def double(n): తర్వాతి లైన్లు లోపలికి (4 స్పేసులు) రాయాలి, return జవాబు ఇస్తుంది."],
+    example: 'def double(n):\n    return n * 2\n\nprint(double(21))',
+    task: ["Write acres_to_cents(acres): 1 acre is 100 cents. acres_to_cents(2.5) gives 250.", "acres_to_cents(acres) రాయండి: 1 ఎకరం = 100 సెంట్లు. acres_to_cents(2.5) = 250."],
+    starter: 'def acres_to_cents(acres):\n    \n', check: { add: "print(acres_to_cents(2.5))\nprint(acres_to_cents(1))\nprint(acres_to_cents(0.4))", expect: ["^250(\\.0)?$", "^100(\\.0)?$", "^40(\\.0)?$"], lastLines: true } },
+  { id: "py5", kind: "py", title: ["Decisions: if / elif / else", "నిర్ణయాలు: if / elif / else"],
+    explain: ["if, elif (else if) and else choose what to do. Each ends with : and its lines are indented.", "if, elif (లేకపోతే ఇది), else ఏం చేయాలో ఎంచుకుంటాయి. ప్రతిదాని చివర : పెట్టి, లోపలి లైన్లు ఇండెంట్ చేయాలి."],
+    example: 'def size(n):\n    if n > 100:\n        return "big"\n    elif n > 10:\n        return "medium"\n    else:\n        return "small"\n\nprint(size(50))',
+    task: ["Write grade(marks): 75 or more gives A, 50 or more gives B, 35 or more gives C, below 35 gives Fail.", "grade(marks) రాయండి: 75 లేదా ఎక్కువ A, 50 లేదా ఎక్కువ B, 35 లేదా ఎక్కువ C, 35 కంటే తక్కువ Fail."],
+    starter: 'def grade(marks):\n    \n', check: { add: "for m in [90, 75, 60, 50, 40, 35, 10]:\n    print(grade(m))", expect: ["^A$", "^A$", "^B$", "^B$", "^C$", "^C$", "^Fail$"], lastLines: true } },
+  { id: "py6", kind: "py", title: ["Loops and lists", "లూప్‌లు, లిస్ట్‌లు"],
+    explain: ["A list keeps values in order: marks = [40, 75, 90]. for m in marks: goes through each one. len(marks) is how many.", "లిస్ట్ విలువలను వరుసగా దాచుతుంది: marks = [40, 75, 90]. for m in marks: ఒక్కొక్కటీ చూస్తుంది. len(marks) ఎన్ని ఉన్నాయో."],
+    example: 'marks = [40, 75, 90]\nfor m in marks:\n    print(m)\nprint(len(marks))',
+    task: ["Write average(nums) that returns the average of the numbers (sum divided by how many).", "average(nums) రాయండి: సంఖ్యల సగటు (మొత్తం ÷ ఎన్ని ఉన్నాయో) తిరిగి ఇవ్వాలి."],
+    starter: 'def average(nums):\n    \n', check: { add: "print(average([10, 20, 30]))\nprint(average([5]))\nprint(average([1, 2]))", expect: ["^20(\\.0)?$", "^5(\\.0)?$", "^1\\.5$"], lastLines: true } },
+  { id: "py7", kind: "py", title: ["Dictionaries", "డిక్షనరీలు"],
+    explain: ["A dictionary keeps values by name: p = {\"name\": \"Ravi\", \"age\": 20}; p[\"name\"] is Ravi. Loop with for k, v in p.items():.", "డిక్షనరీ విలువలను పేర్లతో దాచుతుంది: p = {\"name\": \"Ravi\", \"age\": 20}; p[\"name\"] = Ravi. for k, v in p.items(): తో అన్నీ చూడవచ్చు."],
+    example: 'crops = {"paddy": 3, "sugarcane": 2}\nfor crop, acres in crops.items():\n    print(crop, acres)',
+    task: ["Write total_acres(crops) that adds up all the acres in a dictionary like {\"paddy\": 3, \"cotton\": 1.5}.", "total_acres(crops) రాయండి: {\"paddy\": 3, \"cotton\": 1.5} లాంటి డిక్షనరీలోని ఎకరాలన్నీ కలపాలి."],
+    starter: 'def total_acres(crops):\n    \n', check: { add: "print(total_acres({\"paddy\": 3, \"cotton\": 1.5}))\nprint(total_acres({}))", expect: ["^4\\.5$", "^0(\\.0)?$"], lastLines: true } },
+  { id: "py8", kind: "py", title: ["Mini project: land record summary", "చిన్న ప్రాజెక్ట్: భూమి రికార్డు సారాంశం"],
+    explain: ["Put it together: a list of dictionaries, a loop, if and maths. This is how real programs read records.", "అన్నీ కలిపి: డిక్షనరీల లిస్ట్, లూప్, if, లెక్కలు. అసలు ప్రోగ్రాములు రికార్డులను ఇలానే చదువుతాయి."],
+    example: 'records = [{"sy": "12/1", "acres": 2}, {"sy": "15", "acres": 0.5}]\nfor r in records:\n    print(r["sy"], r["acres"])',
+    task: ["Write summary(records, owner): count the records of that owner and add their acres; return \"<owner>: <count> survey numbers, <acres> acres\".", "summary(records, owner) రాయండి: ఆ యజమాని రికార్డులు ఎన్నో, ఎకరాలు ఎంతో లెక్కించి \"<owner>: <count> survey numbers, <acres> acres\" తిరిగి ఇవ్వాలి."],
+    starter: 'def summary(records, owner):\n    count = 0\n    acres = 0\n    \n    return f"{owner}: {count} survey numbers, {acres} acres"\n',
+    check: { add: 'rs = [{"sy": "12/1", "owner": "Ravi", "acres": 2}, {"sy": "15", "owner": "Sita", "acres": 1}, {"sy": "20/3", "owner": "Ravi", "acres": 0.5}]\nprint(summary(rs, "Ravi"))\nprint(summary(rs, "Sita"))\nprint(summary(rs, "Rama"))',
+      expect: ["^Ravi: 2 survey numbers, 2\\.5 acres$", "^Sita: 1 survey numbers, 1(\\.0)? acres$", "^Rama: 0 survey numbers, 0(\\.0)? acres$"], lastLines: true } },
+];
+
 const TRACKS = {
   js: { id: "js", kind: "js", title: ["JavaScript (runs on your phone)", "జావాస్క్రిప్ట్ (మీ ఫోన్‌లోనే నడుస్తుంది)"], lessons: JS },
   html: { id: "html", kind: "html", title: ["Web pages: HTML & CSS", "వెబ్ పేజీలు: HTML & CSS"], lessons: HTML },
+  py: { id: "py", kind: "py", title: ["Python", "పైథాన్"], lessons: PY },
 };
 
 module.exports = function makeSchool({ learn, SMART_MODEL, h }) {
@@ -154,7 +201,7 @@ module.exports = function makeSchool({ learn, SMART_MODEL, h }) {
       "The learner is on this lesson: \"" + l.title[0] + "\". Task: " + l.task[0] + "\n" +
       "Look at their code and its output. Say what is right first (one line), then the ONE most important mistake and how to think about fixing it, with a tiny hint or a one-line example. " +
       "Do NOT write the full solution. Keep it under 120 words. If their code is already correct, praise it and say what to try next.";
-    const user = "My code:\n```" + (t.kind || "js") + "\n" + String(b.code || "").slice(0, 4000) + "\n```\nOutput:\n" + String(b.output || "(nothing)").slice(0, 1500) + (b.error ? "\nError: " + String(b.error).slice(0, 400) : "") + (b.question ? "\nMy question: " + String(b.question).slice(0, 400) : "");
+    const user = "My code:\n```" + ({ py: "python" }[t.kind] || t.kind || "js") + "\n" + String(b.code || "").slice(0, 4000) + "\n```\nOutput:\n" + String(b.output || "(nothing)").slice(0, 1500) + (b.error ? "\nError: " + String(b.error).slice(0, 400) : "") + (b.question ? "\nMy question: " + String(b.question).slice(0, 400) : "");
     const out = await learn.callClaude({ system, messages: [{ role: "user", content: user }], maxTokens: 900, model: SMART_MODEL });
     // (the phone shows plain text: no **bold** stars or headings)
     const text = String(out.text || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,4}\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
