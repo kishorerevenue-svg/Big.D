@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 
-module.exports = function makeHealthCheck({ dataDir, learn, ownBrain }) {
+module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts }) {
   const FILE = path.join(dataDir, "trouble.json");
   let diary = {};
   try { diary = JSON.parse(fs.readFileSync(FILE, "utf8")) || {}; } catch (e) { diary = {}; }
@@ -102,14 +102,15 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain }) {
     out.ms = Math.round((Date.now() - t0) / Math.max(1, out.of));
     return out;
   }
+  // each brain answers WITH Habit's own knowledge (the owner's lessons + local facts), as people get it in the app
+  const sysFor = q => { const k = localFacts ? localFacts.block(q) : ""; return "Answer briefly and correctly." + (k ? "\n\n" + k : ""); };
   async function exam() {
-    const sys = "Answer briefly and correctly.";
     const brains = [];
     if (learn.open.on()) for (const m of learn.open.models())
-      brains.push(["🟣 " + m.split("/").pop(), q => learn.open.call({ system: sys, messages: [{ role: "user", content: q }], maxTokens: 300, only: m }).then(o => o.text), EXAM]);
-    if (learn.geminiOn()) brains.push(["🔷 Gemini", q => learn.gemini({ system: sys, messages: [{ role: "user", content: q }], maxTokens: 300 }).then(o => o.text), EXAM]);
-    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home"), EXAM]);
-    if (await ownBrain.ready()) brains.push(["🖥 Server brain " + ownBrain.model(), q => ownBrain.askPlain(q, "here", 120000), EXAM.slice(0, 4)]);   // (slow: 4 questions)
+      brains.push(["🟣 " + m.split("/").pop(), q => learn.open.call({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300, only: m }).then(o => o.text), EXAM]);
+    if (learn.geminiOn()) brains.push(["🔷 Gemini", q => learn.gemini({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300 }).then(o => o.text), EXAM]);
+    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 90000, sysFor(q)), EXAM]);
+    if (await ownBrain.ready()) brains.push(["🖥 Server brain " + ownBrain.model(), q => ownBrain.askPlain(q, "here", 120000, sysFor(q)), EXAM.slice(0, 4)]);   // (slow: 4 questions)
     const results = [];
     for (const [name, ask, list] of brains) results.push(await examOne(name, ask, list));   // one brain at a time (gentle on limits)
     console.log("Exam: " + results.map(r => r.brain + " " + r.right + "/" + r.of).join(" · "));

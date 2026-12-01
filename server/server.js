@@ -30,9 +30,10 @@ const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
 // learning answers to common questions, and our own brain (an open model on this server) for when Claude can't answer
 const answers = require("./answers.js")({ DATA_DIR, learn });
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
+const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
 const homeRelay = require("./homerelay.js")({ dataDir: DATA_DIR, port: Number(process.env.PORT || 3000) });   // 🏠 the PC helper
 ownBrain.setRelay(homeRelay);
-const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain });   // 🩺 problem diary + 🧪 daily self-test
+const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
@@ -332,7 +333,8 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       // today's facts (date and panchangam, live weather, prices/scores/results, govt schemes): Gemini has no web search, so it needs these
       let today = "";
       if (!hasImage && ownBrain.todayFacts.ASKS(q)) today = await Promise.race([ownBrain.todayFacts.forQuestion(q, lang === "te").catch(() => ""), new Promise(r => setTimeout(() => r(""), 4500))]);
-      const system = today ? petPrompt(lang, ctx) + "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : petPrompt(lang, ctx);
+      const own = hasImage ? "" : localFacts.block(q);       // 📍 the owner's lessons and local facts, for every brain
+      const system = petPrompt(lang, ctx) + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "");
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
       const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + 45000 });
       ownBrain.claudeWorked();

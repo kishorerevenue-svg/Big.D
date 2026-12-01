@@ -198,6 +198,7 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
     const out = [];
     const mine = ownerLesson(q);
     if (mine) out.push(`Habit's own answer to this question, written by the app owner (give this answer in your own friendly words; no need to say where it came from):\nQ: ${mine.q.slice(0, 300)}\nA: ${mine.a.slice(0, 900)}`);
+    try { const lf = require("./localfacts.js")({}).block(q); if (lf) out.push(lf); } catch (e) { }   // 📍 local facts
     const learned = answers ? answers.lookup(q) : null;
     if (learned) out.push(`A prepared answer to this common question (checked earlier with the internet):\n${learned.answer.slice(0, 1000)}`);
     const info = {};
@@ -396,12 +397,12 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
 
   const homeWhy = () => !homeUrl() ? "PC helper not connected" : (off() ? "own brain is off" : (home.why || ""));
   /** A plain short answer from one of our own brains ("here" = the server, "home" = the PC): for the daily exam. */
-  async function askPlain(question, where, ms = 90000) {
+  async function askPlain(question, where, ms = 90000, system = "Answer briefly and correctly.") {
     const url = where === "home" ? homeUrl() : BASE;
     if (!url) throw Object.assign(new Error("not set"), { status: 503 });
     const r = await fetch(url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify({
       model: where === "home" ? homeModel() : model(), stream: false, keep_alive: "10m",
-      messages: [{ role: "system", content: "Answer briefly and correctly." }, { role: "user", content: question }], options: { num_predict: 120, temperature: 0.2 } }) });
+      messages: [{ role: "system", content: system }, { role: "user", content: question }], options: { num_predict: 120, temperature: 0.2 } }) });
     const j = await r.json();
     if (!r.ok) throw Object.assign(new Error(String(j.error || r.status)), { status: r.status });
     return String((j.message || {}).content || "").trim();
