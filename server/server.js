@@ -45,7 +45,8 @@ const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain,
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn, health });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports });   // 👨‍💻 the Programmer room (owner only)
+const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
@@ -1168,6 +1169,21 @@ const server = http.createServer(async (req, res) => {
       r.started = true;
     }
     return send(res, r.status || 200, r, origin);
+  }
+  // 🏗 the self-build loop: GitHub's self-build workflow (proved by GitHub's signed token) and the owner's buttons
+  if (url.pathname === "/api/selfbuild/queue" && req.method === "GET") {
+    if (!(await selfBuild.fromWorkflow(req))) return send(res, 403, { error: "Only Habit's own build workflow." }, origin);
+    return send(res, 200, selfBuild.next(), origin);
+  }
+  if (url.pathname === "/api/selfbuild/result" && req.method === "POST") {
+    if (!(await selfBuild.fromWorkflow(req))) return send(res, 403, { error: "Only Habit's own build workflow." }, origin);
+    let b; try { b = await readBody(req, 16 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    const r = selfBuild.result(b); return send(res, r.status || 200, r, origin);
+  }
+  if (url.pathname === "/api/selfbuild/act" && req.method === "POST") {
+    if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the app's owner." }, origin);
+    let b; try { b = await readBody(req, 2 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    const r = selfBuild.act(b && b.id, b && b.act); return send(res, r.status || 200, r, origin);
   }
   if (req.method === "GET" && url.pathname === "/api/dev/feed") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Owner only." }, origin);

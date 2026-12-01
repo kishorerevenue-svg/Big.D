@@ -5,11 +5,39 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
   const ICON = { app: "📱", fix: "🩹", board: "📋", server: "🖥", update: "🔄", rollback: "⏪", junior: "👨‍💻", workshop: "🛠", report: "📝", test: "🧪", exam: "📝", diary: "🩺" };
+
+  /** A junior fix with where it is in the self-build loop, and the owner's buttons for the next step. */
+  function juniorItem(i) {
+    const s = selfBuild ? selfBuild.get(i.id) : null, st = s ? s.status : "";
+    const app = selfBuild ? selfBuild.kindOf(i.file) === "app" : /\.kt$/.test(i.file);
+    const name = String(i.file || "").split("/").pop();
+    const acts = [], drop = { label: "🗑 Drop", act: "sb:drop:" + i.id };
+    let state;
+    if (i.status === "dropped" || st === "dropped") state = "🗑 Dropped";
+    else if (st === "released" || (!st && i.status === "applied")) state = "✅ Released" + (app ? " — everyone gets it with the next one-tap update" : " — the server has it");
+    else if (st === "queued-build" || st === "building") state = "⏳ " + (app ? "Building the test app" : "Testing the server fix") + " (starts within 10 minutes, takes about 10)";
+    else if (st === "queued-release" || st === "releasing") state = "⏳ Releasing…";
+    else if (st === "test-ok") {
+      state = app ? "🧪 Test app ready: install it, try it, then release" : "🧪 Passed the code check and the start test";
+      if (app && s.apk) acts.push({ label: "📲 Install test app", act: "open:" + s.apk });
+      acts.push({ label: app ? "🚀 Release to everyone" : "🚀 Put on the server", act: "sb:release:" + i.id }, drop);
+    } else if (st === "test-failed") {
+      state = "❌ Test failed: " + String(s.log || "").split("\n").filter(Boolean).slice(-2).join(" · ").slice(0, 240);
+      acts.push({ label: "↻ Try again", act: "sb:build:" + i.id }, drop);
+    } else if (i.tested && i.diff) {
+      state = "👀 Waiting for you";
+      acts.push({ label: app ? "▶ Build test app" : "▶ Test it", act: "sb:build:" + i.id }, drop);
+    } else state = "✖ The junior's fix didn't pass its first check (" + String(i.test || "").slice(0, 120) + ")";
+    return { at: (s && (s.released || s.built || s.asked)) || i.at, kind: "junior", icon: ICON.junior, id: i.id,
+      title: "Junior fix" + (i.request ? " (your request)" : "") + ": " + String(i.fix || i.cause || "").replace(/\s+/g, " ").slice(0, 120) + " · " + name,
+      detail: (i.request ? "You asked: " + String(i.request).slice(0, 200) + " · " : "") + "Cause: " + i.cause + " · Check: " + i.test,
+      state, acts, diff: String(i.diff || "").slice(0, 3000) };
+  }
 
   async function feed(limit = 80) {
     const ev = [];
@@ -32,7 +60,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
       }
     }
     // 3. the junior programmer, the workshop, the owner's reports
-    try { for (const i of junior.list().items) ev.push({ at: i.at, kind: "junior", icon: ICON.junior, title: `Junior: fix for ${i.file}:${i.line} (${i.status})`, detail: `Cause: ${i.cause} · Fix: ${i.fix} · Test: ${i.test}`, diff: String(i.diff || "").slice(0, 3000) }); } catch (e) { }
+    try { for (const i of junior.list().items) ev.push(juniorItem(i)); } catch (e) { }
     try { const w = workshop.list(); for (const i of w.items) ev.push({ at: i.at, kind: "workshop", icon: ICON.workshop, title: "Workshop: a corrected lesson waits for your ✅", detail: i.q.slice(0, 200) }); } catch (e) { }
     try { for (const r of ownerReports.list().items) ev.push({ at: r.at, kind: "report", icon: ICON.report, title: "Your report (" + r.status + ")", detail: r.text.slice(0, 300) }); } catch (e) { }
     // 4. the daily checks

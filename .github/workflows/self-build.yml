@@ -1,0 +1,152 @@
+name: Self-build
+
+# 🏗 Habit builds its own fixes. Every 10 minutes this asks the Habit server (bigdai.tech) whether the owner tapped
+# "▶ Build test app" or "🚀 Release" on one of the junior programmer's fixes (Programmer room in the app).
+#   Build:   the fix goes on a ui-junior-<id> branch and is checked.
+#            App code: a signed test app, published as a pre-release the owner installs and tries.
+#            Server code: the code check and a start test.
+#   Release: the fix goes into main. App fixes get the normal one-tap release for everyone (Build APK);
+#            server fixes are taken by the server's own update (it goes back by itself if anything fails).
+# The server knows it is really this workflow by GitHub's signed token (OpenID Connect): no passwords.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: self-build
+  cancel-in-progress: false
+
+permissions:
+  contents: write     # the ui-junior branch, the test pre-release, the merge into main
+  actions: write      # start "Build APK" for a released app fix
+  id-token: write     # GitHub's signed token, to prove to the Habit server who is asking
+
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SERVER: https://bigdai.tech
+    steps:
+      - name: Ask the Habit server for work
+        id: q
+        run: |
+          tok=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=bigdai.tech" | jq -r .value)
+          echo "::add-mask::$tok"
+          code=$(curl -s -o "$RUNNER_TEMP/job.json" -w '%{http_code}' -H "Authorization: Bearer $tok" "$SERVER/api/selfbuild/queue")
+          echo "The Habit server answered $code."
+          [ "$code" = "200" ] || echo '{}' > "$RUNNER_TEMP/job.json"
+          id=$(jq -r '.job.id // empty' "$RUNNER_TEMP/job.json")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "stage=$(jq -r '.job.stage // empty' "$RUNNER_TEMP/job.json")" >> "$GITHUB_OUTPUT"
+          echo "kind=$(jq -r '.job.kind // empty' "$RUNNER_TEMP/job.json")" >> "$GITHUB_OUTPUT"
+          if [ -n "$id" ]; then echo "::notice title=Work::$(jq -r '.job.stage + " · " + .job.kind + " · " + .job.file' "$RUNNER_TEMP/job.json")"; else echo "Nothing to do."; fi
+
+      - uses: actions/checkout@v4
+        if: steps.q.outputs.id != ''
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        if: steps.q.outputs.id != '' && steps.q.outputs.stage == 'build' && steps.q.outputs.kind == 'app'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        if: steps.q.outputs.id != '' && steps.q.outputs.stage == 'build' && steps.q.outputs.kind == 'server'
+        with:
+          node-version: "20"
+
+      - name: Build and test the fix
+        id: build
+        if: steps.q.outputs.id != '' && steps.q.outputs.stage == 'build'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ID: ${{ steps.q.outputs.id }}
+          KIND: ${{ steps.q.outputs.kind }}
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/log.txt"; : > "$log"
+          fail() { echo "$1" | tee -a "$log"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          git config user.name "Habit self-build"; git config user.email "habit-self-build@users.noreply.github.com"
+          jq -r .job.diff "$RUNNER_TEMP/job.json" > "$RUNNER_TEMP/fix.diff"
+          title=$(jq -r .job.title "$RUNNER_TEMP/job.json")
+          git checkout -B "ui-junior-$ID" origin/main
+          git apply --whitespace=nowarn "$RUNNER_TEMP/fix.diff" 2>>"$log" || fail "The fix doesn't fit the newest code any more."
+          git commit -qam "Junior fix $ID: $title" || fail "The fix changes nothing."
+          if [ "$KIND" = "server" ]; then
+            cd server
+            npm ci --omit=dev --no-audit --no-fund >/dev/null 2>>"$log" || fail "Couldn't install the server's parts."
+            for f in $(git diff --name-only HEAD~1 -- . | sed 's#^server/##'); do
+              case "$f" in *.js) node --check "$f" 2>>"$log" || fail "Code check failed: $f";; esac
+            done
+            timeout 40 node -e 'process.env.PORT=0;process.on("uncaughtException",e=>{console.log("FAIL",e.message);process.exit(1)});require("./server.js");setTimeout(()=>{console.log("STARTED OK");process.exit(0)},8000)' > "$RUNNER_TEMP/start.txt" 2>&1
+            tail -3 "$RUNNER_TEMP/start.txt" >> "$log"
+            grep -q "STARTED OK" "$RUNNER_TEMP/start.txt" || fail "The server didn't start with this fix."
+            echo "Passed the code check and the start test." >> "$log"
+            cd ..
+          else
+            [ -n "$KEYSTORE_B64" ] || fail "No app stamp (KEYSTORE_BASE64) to sign a test app."
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+            # one more than the newest public app, so it installs over the app on the phone
+            last=$(gh release view --json tagName -q .tagName 2>/dev/null | sed 's/^lite-v1\.0\.//')
+            export VERSION_CODE=$(( ${last:-1} + 1 ))
+            cd android; chmod +x gradlew
+            ./gradlew assembleLiteRelease --no-daemon -q > "$RUNNER_TEMP/gradle.txt" 2>&1 || { grep -E "^e: |error:|FAILED" "$RUNNER_TEMP/gradle.txt" | head -8 >> "$log"; fail "The test app didn't build."; }
+            cd ..
+            apk="$RUNNER_TEMP/Habit-AI-Lite-test-$ID.apk"
+            cp android/app/build/outputs/apk/lite/release/app-lite-release.apk "$apk"
+            gh release delete "test-$ID" --cleanup-tag --yes >/dev/null 2>&1 || true
+            printf 'A TEST app for the owner: %s\nInstall it over Habit AI, try it, then tap Release in the Programmer room.\n' "$title" > "$RUNNER_TEMP/notes.txt"
+            gh release create "test-$ID" "$apk" --prerelease --latest=false --target "ui-junior-$ID" --title "Habit test app ($ID)" --notes-file "$RUNNER_TEMP/notes.txt" 2>>"$log" || fail "Couldn't publish the test app."
+            echo "apk=https://github.com/$GITHUB_REPOSITORY/releases/download/test-$ID/Habit-AI-Lite-test-$ID.apk" >> "$GITHUB_OUTPUT"
+            echo "Test app 1.0.$VERSION_CODE built." >> "$log"
+            # keep only the 3 newest test apps
+            gh release list --limit 100 --json tagName,isPrerelease -q '.[] | select(.isPrerelease) | .tagName' | grep '^test-' | tail -n +4 | while read -r old; do gh release delete "$old" --cleanup-tag --yes || true; done
+          fi
+          git push -qf origin "ui-junior-$ID" 2>>"$log" || fail "Couldn't save the branch."
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Release the fix
+        id: rel
+        if: steps.q.outputs.id != '' && steps.q.outputs.stage == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.q.outputs.id }}
+          KIND: ${{ steps.q.outputs.kind }}
+        run: |
+          log="$RUNNER_TEMP/log.txt"; : > "$log"
+          fail() { echo "$1" | tee -a "$log"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          git config user.name "Habit self-build"; git config user.email "habit-self-build@users.noreply.github.com"
+          title=$(jq -r .job.title "$RUNNER_TEMP/job.json")
+          git fetch -q origin "ui-junior-$ID" 2>>"$log" || fail "The tested fix wasn't found."
+          git checkout -q main && git pull -q --ff-only origin main
+          git merge -q --squash "origin/ui-junior-$ID" 2>>"$log" || fail "The fix doesn't fit the newest code any more."
+          git commit -qm "Junior fix $ID released by the owner: $title" || fail "Nothing to release."
+          git push -q origin main 2>>"$log" || fail "Couldn't put it into main."
+          echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$KIND" = "app" ]; then gh workflow run build-apk.yml --ref main 2>>"$log" || fail "Couldn't start the app release."; echo "The public app is being built." >> "$log"; fi
+          gh release delete "test-$ID" --cleanup-tag --yes >/dev/null 2>&1 || true
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Tell the Habit server
+        if: always() && steps.q.outputs.id != ''
+        env:
+          ID: ${{ steps.q.outputs.id }}
+          STAGE: ${{ steps.q.outputs.stage }}
+          OK: ${{ steps.build.outputs.ok || steps.rel.outputs.ok || 'false' }}
+          APK: ${{ steps.build.outputs.apk }}
+          COMMIT: ${{ steps.rel.outputs.commit }}
+        run: |
+          tok=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=bigdai.tech" | jq -r .value)
+          echo "::add-mask::$tok"
+          log=$(tail -c 1400 "$RUNNER_TEMP/log.txt" 2>/dev/null || echo "The build stopped early: see the self-build run on GitHub.")
+          jq -n --arg id "$ID" --arg stage "$STAGE" --argjson ok "$OK" --arg apk "$APK" --arg commit "$COMMIT" --arg log "$log" --arg branch "ui-junior-$ID" \
+            '{id:$id,stage:$stage,ok:$ok,apk:$apk,commit:$commit,log:$log,branch:$branch}' > "$RUNNER_TEMP/result.json"
+          curl -sf -X POST -H "Authorization: Bearer $tok" -H "content-type: application/json" --data @"$RUNNER_TEMP/result.json" "$SERVER/api/selfbuild/result"
+          echo; echo "Reported: $STAGE ok=$OK"
