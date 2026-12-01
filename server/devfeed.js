@@ -1,0 +1,50 @@
+// 👨‍💻 The Programmer room's feed (owner only): everything the team did, newest first, like watching a programmer work:
+// code written (GitHub commits, with Claude's description), server updates (✅ / rolled back), the junior programmer's fixes,
+// the workshop's lessons, the owner's problem reports, the daily self-test and exam, and app problems from the diary.
+const fs = require("fs");
+const path = require("path");
+const { execFile } = require("child_process");
+
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports }) {
+  const REPO = path.resolve(serverDir, "..");
+  const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
+  const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
+  const ICON = { app: "📱", fix: "🩹", board: "📋", server: "🖥", update: "🔄", rollback: "⏪", junior: "👨‍💻", workshop: "🛠", report: "📝", test: "🧪", exam: "📝", diary: "🩺" };
+
+  async function feed(limit = 80) {
+    const ev = [];
+    // 1. code written (Claude's commits: the first line says what changed)
+    const log = await git(["log", "-60", "--format=%H%x1f%cI%x1f%s%x1f%b%x1e"]);
+    for (const rec of log.split("\x1e").map(x => x.trim()).filter(Boolean)) {
+      const [h, at, subj, body] = rec.split("\x1f");
+      const k = kindOf(subj || "");
+      const detail = String(body || "").split("\n").filter(l => l && !/^(Co-Authored-By|Claude-Session):/.test(l)).join(" ").slice(0, 400);
+      ev.push({ at, kind: k, icon: ICON[k], title: String(subj || "").slice(0, 220), detail, ref: String(h || "").slice(0, 7) });
+    }
+    // 2. server updates (auto-update log: new code taken, checked, rolled back)
+    for (const f of ["/root/quick-update.log"]) {
+      let txt = ""; try { const st = fs.statSync(f); const fd = fs.openSync(f, "r"), n = Math.min(st.size, 60000), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); txt = b.toString("utf8"); } catch (e) { }
+      let cur = null;
+      for (const line of txt.split("\n")) {
+        const m = line.match(/^== (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (.*)$/);
+        if (m) { cur = { at: new Date(m[1].replace(" ", "T") + "Z").toISOString(), kind: /❌|going back/.test(m[2]) ? "rollback" : "update", title: m[2].slice(0, 200), detail: "" }; cur.icon = ICON[cur.kind]; ev.push(cur); continue; }
+        if (cur && /✅|❌|⚠️/.test(line)) { cur.detail = line.trim().slice(0, 200); if (/❌/.test(line)) { cur.kind = "rollback"; cur.icon = ICON.rollback; } }
+      }
+    }
+    // 3. the junior programmer, the workshop, the owner's reports
+    try { for (const i of junior.list().items) ev.push({ at: i.at, kind: "junior", icon: ICON.junior, title: `Junior: fix for ${i.file}:${i.line} (${i.status})`, detail: `Cause: ${i.cause} · Fix: ${i.fix} · Test: ${i.test}`, diff: String(i.diff || "").slice(0, 3000) }); } catch (e) { }
+    try { const w = workshop.list(); for (const i of w.items) ev.push({ at: i.at, kind: "workshop", icon: ICON.workshop, title: "Workshop: a corrected lesson waits for your ✅", detail: i.q.slice(0, 200) }); } catch (e) { }
+    try { for (const r of ownerReports.list().items) ev.push({ at: r.at, kind: "report", icon: ICON.report, title: "Your report (" + r.status + ")", detail: r.text.slice(0, 300) }); } catch (e) { }
+    // 4. the daily checks
+    try {
+      const rep = health.report();
+      if (rep.selfTest) ev.push({ at: rep.selfTest.at, kind: "test", icon: ICON.test, title: "Self-test " + (rep.selfTest.ok ? "✅ all good" : "❌ something is off"), detail: rep.selfTest.parts.map(p => (p.ok ? "✅ " : "❌ ") + p.name).join(" · ") });
+      if (rep.exam) ev.push({ at: rep.exam.at, kind: "exam", icon: ICON.exam, title: "Subject exam", detail: rep.exam.results.map(r => r.brain + " " + r.right + "/" + r.of).join(" · ") });
+      for (const d of rep.trouble || []) if (d.total) ev.push({ at: d.day + "T23:59:00+05:30", kind: "diary", icon: ICON.diary, title: `Problem diary ${d.day}: ${d.total} notes`, detail: d.items.slice(0, 6).join(" · ") });
+    } catch (e) { }
+    ev.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    const v = await git(["log", "-1", "--format=%h %cI"]);
+    return { version: v.trim(), items: ev.slice(0, limit) };
+  }
+  return { feed };
+};
