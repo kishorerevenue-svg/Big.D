@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, version }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, version }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -126,6 +126,10 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
     { name: "habit_questions", description: "Questions people asked Habit (no names), most-missed first: which ones Habit couldn't answer yet, so the owner can teach lessons.", inputSchema: { type: "object", properties: { onlyMissed: { type: "boolean" } } },
       fn: async a => { const l = answers.list(); let q = l.questions.map(x => ({ q: scrub(x.q), lang: x.lang, people: x.people, times: x.times, missed: x.missed, found: x.found }));
         if (a.onlyMissed) q = q.filter(x => x.missed && !x.found); return { questions: q.slice(0, 60), learnedTotal: l.total }; } },
+    { name: "habit_workshop", description: "Habit Workshop (self-tuning): the lessons Habit prepared from its own mistakes (missed questions, 👎 answers, wrong exam answers), waiting for the owner's ✅ on the teach page.", inputSchema: { type: "object", properties: {} },
+      fn: async () => { const l = workshop.list(); return { lastRun: l.lastRun, approved: l.approved, dropped: l.dropped, waiting: l.items.map(i => ({ kind: i.kind, q: scrub(i.q), draft: scrub(i.draft).slice(0, 400), by: i.by })) }; } },
+    { name: "habit_workshop_run", description: "Run the workshop now (1-3 minutes): Habit looks at its mistakes and prepares new lessons for the owner's ✅.", inputSchema: { type: "object", properties: {} },
+      fn: async () => workshop.run() },
     { name: "habit_run_selftest", description: "Run the self-test now (about 10-30 s): every brain gets one small question; weather, panchangam and news sources are read once.", inputSchema: { type: "object", properties: {} },
       fn: async () => health.selfTest() },
     { name: "habit_run_exam", description: "Run the subject exam now (1-4 minutes): every brain answers 12 questions (maths, Telugu, science, GK, AP, land records, programming, health); scores and wrong answers.", inputSchema: { type: "object", properties: {} },

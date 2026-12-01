@@ -96,7 +96,7 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
     const out = { brain: name, right: 0, of: 0, wrong: [], ms: 0, error: "" };
     const t0 = Date.now();
     for (const e of list) {
-      try { const a = await ask(e.q); out.of++; if (passes(e, a)) out.right++; else out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); }
+      try { const a = await ask(e.q); out.of++; if (passes(e, a)) out.right++; else { out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); out.wrongQ = (out.wrongQ || []).concat([{ q: e.q, got: String(a).slice(0, 300) }]); } }
       catch (err) { out.error = String((err.status || "") + " " + (err.message || err)).trim().slice(0, 80); break; }
     }
     out.ms = Math.round((Date.now() - t0) / Math.max(1, out.of));
@@ -128,7 +128,14 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
   function report() {
     const days = Object.keys(diary).sort().slice(-3).reverse();
     return { trouble: days.map(d => ({ day: d, total: Object.values(diary[d]).reduce((a, b) => a + b, 0),
-      items: Object.entries(diary[d]).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => n + "× " + k) })), selfTest: lastTest, exam: lastExam };
+      items: Object.entries(diary[d]).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => n + "× " + k) })), selfTest: lastTest,
+      exam: lastExam && { at: lastExam.at, results: lastExam.results.map(({ wrongQ, ...r }) => r) } };
   }
-  return { note, selfTest, report, runExam };
+  /** The big brains' wrong exam answers (the small server brain's are expected): for the workshop. */
+  function examWrong() {
+    const out = [];
+    for (const r of (lastExam && lastExam.results) || []) if (!/Server brain/.test(r.brain)) for (const w of r.wrongQ || []) if (!out.some(x => x.q === w.q)) out.push(w);
+    return out;
+  }
+  return { note, selfTest, report, runExam, examWrong };
 };

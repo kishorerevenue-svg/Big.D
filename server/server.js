@@ -33,7 +33,8 @@ const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, lea
 const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
 const homeRelay = require("./homerelay.js")({ dataDir: DATA_DIR, port: Number(process.env.PORT || 3000) });   // 🏠 the PC helper
 ownBrain.setRelay(homeRelay);
-const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
+const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });
+const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
@@ -640,7 +641,7 @@ const tools = require("./tools.js")({ learn, API_KEY, MODEL, DATA_DIR, h: { send
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
-  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, version: () => gitVersion });
+  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, version: () => gitVersion });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -890,6 +891,16 @@ const server = http.createServer(async (req, res) => {
     if (tries.length >= 10) return send(res, 429, { error: "Too many tries. Wait 10 minutes." });
     if (!teachAllowed(req)) { hits.set(tk, [...tries, Date.now()]); return send(res, 401, { error: "Wrong password." }); }
     try {
+      if (url.pathname === "/api/teach/workshop") {
+        const doIt = body0(url);
+        if (req.method === "POST" && doIt === "run") { workshop.run().catch(() => {}); return send(res, 200, { started: true }); }
+        if (req.method === "POST" && (doIt === "approve" || doIt === "drop")) {
+          const b = await readBody(req, 16 * 1024).catch(() => ({}));
+          const r = doIt === "approve" ? workshop.approve(b.id, b.text) : workshop.drop(b.id);
+          return send(res, r.status || 200, r);
+        }
+        return send(res, 200, workshop.list());
+      }
       if (url.pathname === "/api/teach/home") {
         if (req.method === "POST" && body0(url) === "pair") return send(res, 200, homeRelay.newCode());
         if (req.method === "POST" && body0(url) === "forget") { homeRelay.forget(); return send(res, 200, homeRelay.status()); }

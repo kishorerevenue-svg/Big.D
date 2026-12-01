@@ -237,6 +237,14 @@ summary{cursor:pointer;font-weight:600}
       <div id="vidList"></div>
     </section>
 
+    <section class="card" id="workshopCard">
+      <h2>🛠 Workshop · Habit's own corrections · సొంత సవరణలు</h2>
+      <p class="hint">Every night Habit looks at its own mistakes (questions it couldn't answer, answers people marked 👎, wrong exam answers), and a big open brain writes the correct answer. Check each one: <b>✅ Approve</b> (you can fix the words first) makes it a lesson that every brain follows from now on; <b>✕ Drop</b> if it's wrong.</p>
+      <p id="wsState" class="msg"></p>
+      <button id="wsRun" type="button" class="ghost">🔄 Look at mistakes now</button>
+      <div id="wsList"></div>
+    </section>
+
     <section class="card" id="homeCard">
       <h2>🏠 Home PC brain · ఇంటి PC మెదడు</h2>
       <p class="hint">Your PC's bigger brain (Ollama, gemma3:4b) helps the app when the PC is on. On the PC: open cmd, run <code>curl -o habit-link.bat https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-link.bat</code> then <code>start habit-link.bat</code>. The first time it asks for a code: press the button below (on that PC) and type the 6 numbers there.</p>
@@ -557,6 +565,25 @@ async function loadVideos() {
     side.append(t, i, dl, document.createElement("br"), rm);
     row.append(vid, side);
     box.appendChild(row);
+  }
+}
+async function loadWorkshop() {
+  const d = await api("workshop");
+  const kind = { missed: "❓ couldn't answer", dislike: "👎 people disliked", exam: "📝 exam mistake" };
+  say($("wsState"), `${d.items.length} waiting for you · ${d.approved} approved · ${d.dropped} dropped${d.lastRun ? " · last check " + new Date(d.lastRun).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""}`, true);
+  const box = $("wsList"); box.innerHTML = "";
+  for (const it of d.items) {
+    const div = document.createElement("div");
+    div.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0";
+    const h = document.createElement("p"); h.style.margin = "0 0 6px"; h.innerHTML = "<b></b> <span class='hint'></span>";
+    h.firstChild.textContent = it.q; h.lastChild.textContent = " · " + (kind[it.kind] || it.kind) + " · by " + String(it.by || "").split("/").pop();
+    const ta = document.createElement("textarea"); ta.rows = 4; ta.value = it.draft; ta.style.width = "100%";
+    const ok = document.createElement("button"); ok.type = "button"; ok.textContent = "✅ Approve";
+    const no = document.createElement("button"); no.type = "button"; no.className = "ghost"; no.textContent = "✕ Drop";
+    ok.onclick = async () => { try { await api("workshop?do=approve", { id: it.id, text: ta.value }); div.remove(); loadWorkshop().catch(() => {}); } catch (e) { alert(e.message); } };
+    no.onclick = async () => { try { await api("workshop?do=drop", { id: it.id }); div.remove(); loadWorkshop().catch(() => {}); } catch (e) { alert(e.message); } };
+    if (it.was) { const w = document.createElement("p"); w.className = "hint"; w.textContent = "Before: " + it.was.slice(0, 200); div.append(h, w, ta, ok, no); } else div.append(h, ta, ok, no);
+    box.append(div);
   }
 }
 async function loadHome() {
@@ -1005,6 +1032,7 @@ async function refresh() {
   loadStudio().catch(() => {});
   loadChannels().catch(() => {});
   loadHome().catch(() => {});
+  loadWorkshop().catch(() => {});
   setInterval(() => loadHome().catch(() => {}), 15000);
   $("chWrite").onclick = async () => {
     say($("chState"), "⏳ Claude is writing (about 30 seconds)…", true);
@@ -1088,6 +1116,11 @@ $("homePair").onclick = async () => {
 $("homeForget").onclick = async () => {
   if (!confirm("Unpair all PCs? Each PC will ask for a new code.")) return;
   try { await api("home?do=forget", {}); $("homeCode").textContent = ""; await loadHome(); } catch (e) { say($("homeState"), e.message, false); }
+};
+
+$("wsRun").onclick = async () => {
+  try { await api("workshop?do=run", {}); say($("wsState"), "⏳ Looking at mistakes… (1–3 minutes, then this list fills)", true); setTimeout(() => loadWorkshop().catch(() => {}), 90000); }
+  catch (e) { say($("wsState"), e.message, false); }
 };
 </script>
 </body>
