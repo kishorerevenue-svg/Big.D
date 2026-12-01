@@ -1,0 +1,149 @@
+package com.soulfriend.pet
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.webkit.WebView
+import android.widget.Toast
+import org.json.JSONObject
+
+/**
+ * 💻 Habit's programming help (Habit Workshop, phase 2): when someone asks for code, the pet says one short line and
+ * this page shows the code: copy, share, save it as a file (Downloads › Habit AI), and RUN small JavaScript or HTML
+ * safely on the phone. Running is sandboxed: no internet, no files, no app data; output and errors are shown below.
+ * Python and other languages can be copied or saved (they need a computer or an app like Pydroid to run).
+ */
+class CodeActivity : Activity() {
+    private lateinit var web: WebView
+
+    companion object {
+        fun open(ctx: Context, a: JSONObject): Boolean = try {
+            ctx.startActivity(Intent(ctx, CodeActivity::class.java)
+                .putExtra("lang", a.optString("lang", "text").take(20))
+                .putExtra("title", a.optString("title", "Code").take(80))
+                .putExtra("code", a.optString("code").take(60_000))
+                .putExtra("explain", a.optString("explain").take(4000))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            true
+        } catch (e: Exception) { false }
+
+        private val EXT = mapOf("python" to "py", "py" to "py", "javascript" to "js", "js" to "js", "html" to "html", "css" to "css", "java" to "java",
+            "kotlin" to "kt", "c" to "c", "cpp" to "cpp", "c++" to "cpp", "sql" to "sql", "bash" to "sh", "shell" to "sh", "json" to "json", "php" to "php")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val lang = intent.getStringExtra("lang").orEmpty().lowercase()
+        val data = JSONObject().put("lang", lang).put("title", intent.getStringExtra("title").orEmpty())
+            .put("code", intent.getStringExtra("code").orEmpty()).put("explain", intent.getStringExtra("explain").orEmpty())
+            .put("te", Store(this).lang == "te")
+        web = WebView(this)
+        web.settings.apply {
+            javaScriptEnabled = true
+            blockNetworkLoads = true                 // the code can't reach the internet
+            allowFileAccess = false; allowContentAccess = false
+            domStorageEnabled = false; databaseEnabled = false
+        }
+        // the buttons ask the app by a link (habit-action:copy …); the app uses its OWN copy of the code. No JavaScript bridge:
+        // the code that runs (in a sandboxed frame) can't reach the app at all.
+        val code = intent.getStringExtra("code").orEmpty()
+        web.webViewClient = object : android.webkit.WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, req: android.webkit.WebResourceRequest): Boolean {
+                if (!req.isForMainFrame) return true
+                when (req.url.toString().removePrefix("habit-action:")) {
+                    "copy" -> {
+                        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("code", code))
+                        Toast.makeText(this@CodeActivity, if (data.optBoolean("te")) "కాపీ అయింది" else "Copied", Toast.LENGTH_SHORT).show()
+                    }
+                    "share" -> try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code), "Share code")) } catch (e: Exception) { }
+                    "save" -> saveFile(code, data.optString("title"), lang)
+                    "close" -> finish()
+                }
+                return true
+            }
+        }
+        web.loadDataWithBaseURL("https://code.habit.local/", page(data), "text/html", "utf-8", null)
+        setContentView(web)
+    }
+
+    private fun saveFile(text: String, title: String, lang: String) {
+        val ext = EXT[lang] ?: "txt"
+        val name = (title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().replace(' ', '_').ifBlank { "habit-code" }).take(40) + "." + ext
+        val te = Store(this).lang == "te"
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val v = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Habit AI")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw Exception("no place")
+                contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+            } else {
+                val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw Exception("no place")
+                java.io.File(dir, name).writeText(text)
+            }
+            Toast.makeText(this, (if (te) "సేవ్ అయింది: Downloads › Habit AI › " else "Saved: Downloads › Habit AI › ") + name, Toast.LENGTH_LONG).show()
+        } catch (e: Exception) { Toast.makeText(this, if (te) "సేవ్ కాలేదు" else "Couldn't save", Toast.LENGTH_SHORT).show() }
+    }
+
+    override fun onDestroy() { try { web.destroy() } catch (e: Exception) { }; super.onDestroy() }
+
+    private fun page(d: JSONObject): String = """<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--navy:#0f2a4d;--gold:#d9a521;--ink:#16213a;--sub:#5b6680;--line:#e3e7f0}
+body{margin:0;font-family:system-ui,"Noto Sans Telugu",sans-serif;background:#f5f6fa;color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;flex:1}header button{background:none;border:0;color:#fff;font-size:22px}
+.box{margin:12px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ex{padding:12px 14px;font-size:15px;line-height:1.5;white-space:pre-wrap}
+.lang{font-size:12px;font-weight:700;color:var(--sub);padding:8px 14px 0;text-transform:uppercase}
+pre{margin:0;padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:auto;background:#0b1220;color:#e6edf6;white-space:pre}
+.bar{display:flex;gap:8px;padding:10px 12px;flex-wrap:wrap}
+.bar button{flex:1;min-width:90px;padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14px}
+.bar .run{background:var(--gold);border-color:var(--gold)}
+#out{margin:0 12px 12px;display:none}#out pre{background:#111;color:#b8f5c6;min-height:40px}#out.err pre{color:#ffb4b4}
+iframe{width:100%;height:320px;border:0;background:#fff}
+.note{font-size:12.5px;color:var(--sub);padding:0 14px 12px}
+</style></head><body>
+<header><h1 id="t"></h1><button onclick="go('close')">✕</button></header>
+<div class="box" id="exBox"><div class="ex" id="ex"></div></div>
+<div class="box"><div class="lang" id="lg"></div><pre id="code"></pre>
+<div class="bar"><button onclick="go('copy')" id="b1"></button><button onclick="go('share')" id="b2"></button><button onclick="go('save')" id="b3"></button><button class="run" id="run" onclick="run()"></button></div>
+<div class="note" id="note"></div></div>
+<div id="out"><pre id="o"></pre></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts"></iframe></div>
+<script>
+const D=${d.toString().replace("</", "<\\/")}; const C=D.code; const go=a=>{location.href="habit-action:"+a;}; const te=D.te; const L=(D.lang||"").toLowerCase();
+const T=(e,t)=>te?t:e;
+document.getElementById("t").textContent="💻 "+(D.title||T("Code","కోడ్"));
+document.getElementById("ex").textContent=D.explain||""; if(!D.explain) document.getElementById("exBox").style.display="none";
+document.getElementById("lg").textContent=L||"code"; document.getElementById("code").textContent=C;
+document.getElementById("b1").textContent="📋 "+T("Copy","కాపీ"); document.getElementById("b2").textContent="📤 "+T("Share","షేర్");
+document.getElementById("b3").textContent="💾 "+T("Save","సేవ్");
+const canRun=/^(javascript|js|html)$/.test(L);
+const r=document.getElementById("run"); r.textContent="▶ "+T("Run","రన్ చేయి"); if(!canRun) r.style.display="none";
+document.getElementById("note").textContent=canRun?T("Runs safely on this phone: no internet, no files.","ఈ ఫోన్‌లో సురక్షితంగా నడుస్తుంది: ఇంటర్నెట్, ఫైల్స్ ఉండవు.")
+ :T("To run "+(L||"this")+" code, copy or save it and use a computer (or an app like Pydroid for Python).","ఈ కోడ్ నడపాలంటే కాపీ/సేవ్ చేసి కంప్యూటర్‌లో (Python కి Pydroid లాంటి యాప్‌లో) నడపండి.");
+function run(){
+  const out=document.getElementById("out"),o=document.getElementById("o"),fb=document.getElementById("frameBox"),f=document.getElementById("f");
+  o.textContent=""; out.className=""; out.style.display="block";
+  if(L==="html"){ fb.style.display="block"; f.srcdoc=C; o.textContent=T("Shown below ↓","కింద చూపించింది ↓"); return; }
+  fb.style.display="none";
+  const wrap="<script>const send=(k,a)=>parent.postMessage({k,t:a.map(x=>{try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ')},'*');"+
+    "console.log=(...a)=>send('log',a);console.error=(...a)=>send('err',a);console.warn=(...a)=>send('log',a);"+
+    "window.onerror=(m,s,l)=>{send('err',['Error: '+m+(l?' (line '+(l-1)+')':'')]);};<\/script><script>\n"+C.replace(/<\/script/gi,"<\\/script")+"\n<\/script><script>parent.postMessage({k:'end'},'*')<\/script>";
+  f.srcdoc=wrap;
+  setTimeout(()=>{ if(!o.textContent) o.textContent=T("(no output: use console.log to show something)","(ఏమీ రాలేదు: చూపించడానికి console.log వాడండి)"); },3000);
+}
+window.addEventListener("message",e=>{const o=document.getElementById("o"),out=document.getElementById("out");
+  if(!e.data||e.data.k==="end")return; if(e.data.k==="err")out.className="err"; o.textContent+=(o.textContent?"\n":"")+e.data.t;});
+</script></body></html>"""
+}
