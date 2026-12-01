@@ -566,7 +566,7 @@
     "items": [
      {
       "n": 11,
-      "work": "Claude: write the big-server plan (what size, which brain models, cost per month, what moves from the PC and the small server)",
+      "work": "✅ Plan written 1 Dec: Hostinger KVM 8 (8 cores, 32 GB RAM, 400 GB) ≈ ₹2,199/month on a 24-month deal (renews ≈ ₹4,399). Runs our own brains all day: habit-gemma / gemma 4b for chat (fast), a 12b brain for deeper answers (slower), a 27b brain only for night work (workshop, lessons). Move: the whole app from KVM 1 (keeps one server). When: after the Play Store launch, when users grow.",
       "who": "Claude",
       "target": "Dec 2026"
      },
