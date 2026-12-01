@@ -580,6 +580,11 @@ async function loadJunior() {
   const label = { new: "🧪 tested OK · waiting for Claude's review", failed: "❌ its fix didn't pass the test", approved: "✅ you approved · Claude will apply it", dropped: "✕ dropped", applied: "🚀 applied" };
   say($("jrState"), d.items.length ? `${d.items.filter(i => i.status === "new").length} waiting · last look ${d.lastRun ? new Date(d.lastRun).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "never"}` : "No proposals yet (no code errors found, or not run yet).", true);
   const box = $("jrList"); box.innerHTML = "";
+  const rs = { new: "⏳ waiting for tonight", proposed: "🧪 fix proposed (below)", "not-found": "🔍 couldn't find where in the code: Claude will look", "use-lessons": "📚 it's about an answer: use 👎 or a lesson", idea: "💡 a new idea: on Claude's list" };
+  if ((d.requests || []).length) {
+    const h = document.createElement("p"); h.innerHTML = "<b>Your problem reports</b>"; box.append(h);
+    for (const r of d.requests.slice(0, 8)) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "• " + r.text.slice(0, 140) + "  → " + (rs[r.status] || r.status); box.append(p); }
+  }
   for (const it of d.items.slice(0, 15)) {
     const div = document.createElement("div");
     div.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0";

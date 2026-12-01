@@ -83,7 +83,7 @@ const PET_SOUNDS = ["tada", "laugh", "wow", "oops", "sad", "applause", "drumroll
 const PET_EMOTIONS = ["happy", "excited", "thinking", "sad", "surprised", "love", "sleepy", "confused",
   "laughing", "angry", "crying", "shy", "cool", "wink", "proud", "scared", "yawning", "dizzy"];
 const ACTION_TYPES = ["reminder", "timer", "alarm", "todo_add", "todo_done", "todo_remove", "note_save",
-  "call", "whatsapp", "open_app", "show_text", "copy_text", "remember", "forget", "make_file", "letter", "look", "speaker", "game", "open_page", "code"];
+  "call", "whatsapp", "open_app", "show_text", "copy_text", "remember", "forget", "make_file", "letter", "look", "speaker", "game", "open_page", "code", "report_problem"];
 
 const PETS = {
   puppy: { name: "puppy", te: "కుక్కపిల్ల", like: "a happy puppy (you may say \"woof\" now and then)" },
@@ -157,6 +157,7 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"make_file","format":"docx","title":"<file name>","content":{"blocks":[ ... ]}}  (a Word file: letters, reports, notices, applications, minutes). Blocks, in order: {"right":"Lr.No. ... / Date: ..."}, {"head":"title with a line under it (notices, reports)"}, {"h":"heading"}, {"sub":"subject line of a letter"}, {"ref":"references of a letter"}, {"p":"paragraph; **bold** allowed; \\n for a new line; add \"justify\":false for address blocks"}, {"list":["...","..."],"numbered":true}, {"table":[["Header1","Header2"],["a","b"]]}, {"sign":"Name\\nDesignation\\nOffice"}, {"center":"..."}.
 - {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above).
 - {"type":"code","lang":"python" | "javascript" | "html" | "java" | "c" | "cpp" | "sql" | "bash" | "kotlin" | "<other>","title":"<short name>","code":"<the COMPLETE code, correct and runnable, with short comments>","explain":"<how it works and how to run it, in simple words, in the user's language>"}  (PROGRAMMING HELP: whenever your answer contains code (write a program, fix this code, explain this error, a formula for a website, a script), put the code ONLY here, never in "reply". The phone shows it on a code page with Copy, Share, Save and, for JavaScript/HTML, a safe Run button. In "reply" say in one short line what the code does (it is spoken aloud). Prefer JavaScript or HTML when the language doesn't matter, so they can run it on the phone. For errors, explain the cause simply in "explain", then give the fixed code.)
+- {"type":"report_problem","text":"<the problem in their words, with every detail they gave>"}  (ONLY when someone says the Habit APP ITSELF works wrongly and should be fixed: "Habit, there's a problem", "fix yourself", "this button doesn't work", "when I say stop you keep talking", "యాప్‌లో సమస్య ఉంది", "నువ్వు సరిగ్గా పని చేయట్లేదు". It goes to Habit's junior programmer, who tries a fix at night for the owner to approve. NOT for a wrong answer (then just give the right answer) and not for problems with other apps. In "reply" say you've noted it for the workshop.)
 - {"type":"letter","request":"<what document they want, with every detail they already gave>"}  (opens the letter helper in the app, which asks the person each missing detail step by step and then makes a complete Word file. Use this INSTEAD of make_file when they want a letter, application, petition or similar document but have not given the details it needs, such as names, addresses, dates or reasons.)
 - {"type":"look","camera":"back" | "front" | "screen"}  (YOUR EYES: you can see through the phone's camera. Use it when they want you to see something and no photo came with their message: "look at this", "is this shirt available online?", "what's written on that board?", "read this", "translate this", "what is this plant?", "how do I look?", "what colour is my shirt?". "back" = something in front of them (boards, signs, products, clothes in a shop, papers, medicines, plants, places); "front" = the person themselves (their face, the clothes they are wearing, how they look); "screen" = something on their phone screen (a message, a post, an app). Then "reply" is only a very short line such as "Okay, let me see! 👀", with no guesses: the phone takes one photo by itself and asks you again with it.)
 File rules: make a file only when the user asks for a file, Word, Excel, document or sheet, and use make_file only when you have the details it needs (otherwise use "letter"). Write the COMPLETE content in the file (not a summary). Government/office letters follow the Indian format: From, To, Lr.No. and Date, Sub:, Ref:, salutation, body paragraphs, signature block; never leave blanks: if details are missing, use the "letter" action instead. Use the user's language (Telugu or English) for the content. PDF is not available yet: make a Word file and say they can save it as PDF from Word. In "reply", just say the file is ready.
@@ -1140,6 +1141,13 @@ const server = http.createServer(async (req, res) => {
     try { body = await readBody(req, 2 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
     health.note(body || {});
     return send(res, 200, { ok: true }, origin);
+  }
+  // 🛠 the owner tells the pet about a problem in the app: it becomes a fix request for the junior programmer
+  if (req.method === "POST" && url.pathname === "/api/workshop/request") {
+    if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the app's owner can ask for code changes." }, origin);
+    let b; try { b = await readBody(req, 8 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    const r = junior.addRequest(b && b.text);
+    return send(res, r.status || 200, r, origin);
   }
   if (url.pathname === "/api/health-report") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Team only." }, origin);

@@ -60,6 +60,46 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     return [...found.values()].sort((a, b) => b.times - a.times);
   }
 
+  // ---------- 1b. the owner's own problem reports ("Habit, there's a problem: …"), from the owner's phone only ----------
+  function addRequest(text) {
+    const t = scrub(String(text || "").trim()).slice(0, 800);
+    if (t.length < 8) return { status: 400, error: "Say what the problem is." };
+    st.requests = (st.requests || []).concat([{ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), text: t, status: "new" }]).slice(-50);
+    save();
+    return { ok: true };
+  }
+  /** Where in our code a problem may be: files and lines where most of the keywords appear. */
+  function findCode(words) {
+    const ws = [...new Set(words.map(w => String(w).toLowerCase()).filter(w => w.length >= 3))].slice(0, 8);
+    if (!ws.length) return null;
+    const dirs = [["server", /\.js$/], ["android/app/src/main/java/com/soulfriend/pet", /\.kt$/]];
+    let best = null;
+    for (const [dir, re] of dirs) {
+      let files = [];
+      try { files = fs.readdirSync(path.join(REPO, dir)).filter(f => re.test(f)); } catch (e) { }
+      for (const f of files) {
+        let lines; try { lines = fs.readFileSync(path.join(REPO, dir, f), "utf8").split("\n"); } catch (e) { continue; }
+        // a window of 40 lines with the most different keywords (and most hits)
+        for (let i = 0; i < lines.length; i += 10) {
+          const chunk = lines.slice(i, i + 40).join("\n").toLowerCase();
+          const kinds = ws.filter(w => chunk.includes(w)).length;
+          if (!kinds) continue;
+          const score = kinds * 10 + ws.reduce((a, w) => a + Math.min(5, chunk.split(w).length - 1), 0);
+          if (!best || score > best.score) best = { file: dir + "/" + f, line: i + 20, score, kinds };
+        }
+      }
+    }
+    return best && best.kinds >= 2 ? best : null;
+  }
+  async function understand(text) {
+    const o = await learn.open.call({ system: "You read a problem report about the Habit AI app (an Android pet app with a Node.js server) from its owner, maybe in Telugu. " +
+      "Reply with JSON only: {\"kind\": \"code\" if the app or server behaves wrongly, \"answer\" if only an answer's content was wrong, \"idea\" if it's a new feature wish, " +
+      "\"summary\": \"the problem in one clear English sentence\", \"keywords\": [4 to 8 English words likely to appear in the code, e.g. function or variable names like stopListening, tts, reminder, alarm]}",
+      messages: [{ role: "user", content: text }], maxTokens: 600 });
+    const j = JSON.parse((String(o.text || "").match(/\{[\s\S]*\}/) || ["{}"])[0]);
+    return { kind: String(j.kind || "code"), summary: String(j.summary || text).slice(0, 300), keywords: Array.isArray(j.keywords) ? j.keywords.map(String).slice(0, 8) : [] };
+  }
+
   // ---------- 2. the open brain writes a fix ----------
   function codeAround(file, line, before = 45, after = 35) {
     const all = fs.readFileSync(path.join(REPO, file), "utf8").split("\n");
@@ -111,6 +151,22 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     busy = true;
     let made = 0;
     try {
+      for (const r of (st.requests || []).filter(x => x.status === "new").slice(0, 2)) {
+        try {
+          const u = await understand(r.text);
+          r.kind = u.kind; r.summary = u.summary;
+          if (u.kind !== "code") { r.status = u.kind === "answer" ? "use-lessons" : "idea"; continue; }
+          const where = findCode(u.keywords);
+          if (!where) { r.status = "not-found"; continue; }
+          const e = { sig: "request " + r.id, msg: "Owner's report: " + u.summary, file: where.file, line: where.line, times: 1, app: /\.kt$/.test(where.file),
+            stack: "The app's owner reports: " + r.text + "\n(In simple words: " + u.summary + ")\nThe code below is where this most likely happens (found by keywords " + u.keywords.join(", ") + "); if it isn't, return edits: [] and say so in cause." };
+          const p = await propose(e);
+          const t = p.edits.length ? await test(e.file, p.edits) : { ok: false, why: "no fix proposed: " + p.cause.slice(0, 120), diff: "" };
+          st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: e.sig, error: e.msg, file: e.file, line: e.line, times: 1, request: r.text,
+            cause: p.cause, fix: p.fix, risk: p.risk, by: p.model, tested: t.ok, test: t.why, diff: t.diff, status: t.ok ? "new" : "failed" });
+          r.status = "proposed"; made++;
+        } catch (err) { r.status = "new"; console.error("Junior: couldn't work on a request:", String(err.message || err).slice(0, 120)); }
+      }
       const todo = errors().filter(e => !st.items.some(i => i.sig === e.sig && (i.status !== "failed" || Date.now() - Date.parse(i.at) < 7 * 86400e3)));
       for (const e of todo.slice(0, max)) {
         try {
@@ -127,7 +183,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
       return { made, errorsSeen: todo.length };
     } finally { busy = false; }
   }
-  function list() { return { lastRun: st.lastRun, items: st.items.slice(-30).reverse() }; }
+  function list() { return { lastRun: st.lastRun, items: st.items.slice(-30).reverse(), requests: (st.requests || []).slice(-20).reverse() }; }
   /** The owner's ✅ (asks Claude to apply it next time) or ✕. */
   function mark(id, status) {
     const it = st.items.find(i => i.id === String(id));
@@ -142,5 +198,5 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     if (ist.getUTCHours() === 3 && ist.getUTCMinutes() >= 10 && ranDay !== istDay()) { ranDay = istDay(); run().catch(() => {}); }
   }, 60e3).unref();
 
-  return { run, list, mark, errors, test };
+  return { run, list, mark, errors, test, addRequest, findCode };
 };
