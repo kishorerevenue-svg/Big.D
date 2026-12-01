@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, version }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, version }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -134,6 +134,10 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async () => junior.list() },
     { name: "habit_junior_run", description: "Ask the junior programmer to look at the error log now and propose fixes (1-3 minutes).", inputSchema: { type: "object", properties: {} },
       fn: async () => junior.run() },
+    { name: "habit_junior_task", description: "Give Habit's junior programmer a task (a fix or a small change, in plain words, naming the page or feature). It finds the code, writes the change and checks it (1-3 minutes); see it with habit_junior.", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+      fn: async a => { const r = junior.addRequest(a.text); if (!r.ok) return r; await junior.run(0); return junior.list(); } },
+    { name: "habit_selfbuild", description: "The self-build loop: each junior fix's build state (queued-build, building, test-ok with the test app link, test-failed with the reason, queued-release, released). With id: start the test build of that fix (app: a signed test app for the owner; server: code check + start test). Releasing is only the owner's button.", inputSchema: { type: "object", properties: { id: { type: "string" } } },
+      fn: async a => a && a.id ? selfBuild.act(a.id, "build") : selfBuild.list() },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
     { name: "habit_owner_report_mark", description: "Mark an owner's problem report as fixed or dropped after Claude handled it.", inputSchema: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["fixed", "dropped", "new"] } }, required: ["id", "status"] },
