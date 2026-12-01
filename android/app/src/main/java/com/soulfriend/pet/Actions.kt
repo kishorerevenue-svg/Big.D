@@ -49,11 +49,32 @@ class Actions(private val ctx: Context, private val onCall: ((String, List<Pair<
             "open_page" -> openPage(a.optString("page"))
             "game" -> if (GamesActivity.open(ctx, a.optString("name"))) null else "Open the Habit AI app to play"
             "code" -> if (CodeActivity.open(ctx, a)) null else "Open the Habit AI app to see the code"
+            "report_problem" -> reportProblem(a.optString("text"))
             "play" -> play(a.optString("q"), a.optBoolean("short"))
             "habit_call" -> habitCall(a.optString("contact"), a.optString("alt"), a.optBoolean("video"))
             else -> null
         }
     } catch (e: Exception) { "Sorry, I couldn't do that on this phone" }
+
+    /** 🛠 "Habit, there's a problem: …" from the owner's phone becomes a fix request for Habit's junior programmer
+     *  (it tries a fix at night; Claude reviews it; the owner approves). Other phones: only a thank-you. */
+    private fun reportProblem(text: String): String? {
+        val te = store.lang == "te"
+        if (text.isBlank()) return null
+        if (store.teamKey.isBlank()) return if (te) "ధన్యవాదాలు! గుర్తు పెట్టుకున్నాను." else "Thank you! I've noted it."
+        val key = store.teamKey; val server = store.server
+        Thread {
+            try {
+                val c = java.net.URL("$server/api/workshop/request").openConnection() as java.net.HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15_000; c.readTimeout = 15_000
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.setRequestProperty("X-Admin-Key", key)
+                c.outputStream.use { it.write(org.json.JSONObject().put("text", text.take(800)).toString().toByteArray(Charsets.UTF_8)) }
+                c.responseCode; c.disconnect()
+            } catch (e: Exception) { }
+        }.start()
+        return if (te) "🛠 సమస్యను జూనియర్ ప్రోగ్రామర్‌కి పంపాను. ఈ రాత్రి సరిచేసే ప్రయత్నం చేస్తుంది; Claude చూసి, మీరు ✅ ఇస్తే పని చేస్తుంది."
+               else "🛠 Sent to the junior programmer. It will try a fix tonight; Claude reviews it and it goes live after your ✅."
+    }
 
     /** Saves a Word/Excel file the server made into Downloads › Habit AI. */
     private fun download(url: String, name: String): String {
