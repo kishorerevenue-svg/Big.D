@@ -86,7 +86,12 @@ class SchoolActivity : Activity() {
                 .also { prefs.edit().putString("tracks", it.toString()).apply() }
         } catch (e: Exception) { prefs.getString("tracks", null)?.let { JSONArray(it) } }
         val start = JSONObject().put("tracks", tracks ?: JSONArray()).put("done", done()).put("code", codes()).put("te", store.lang == "te")
-        runOnUiThread { web.evaluateJavascript("start(" + JSONObject.quote(start.toString()) + ")", null) }
+        // the Python engine (Skulpt, MIT licence, in the app's assets) for the Python course
+        val py = try { assets.open("skulpt/skulpt.min.js").bufferedReader().use { it.readText() } + "\n" + assets.open("skulpt/skulpt-stdlib.js").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
+        runOnUiThread {
+            if (py.isNotEmpty()) web.evaluateJavascript(py, null)
+            web.evaluateJavascript("start(" + JSONObject.quote(start.toString()) + ")", null)
+        }
     }
 
     private fun askTeacher(d: JSONObject) = thread {
@@ -140,18 +145,18 @@ function home(){
   if(!S.tracks.length){ m.innerHTML="<div class='card'>"+T("Couldn't load the courses. Check the internet and open again.","కోర్సులు రాలేదు. ఇంటర్నెట్ చూసి మళ్ళీ తెరవండి.")+"</div>"; return; }
   let h="<div class='card'><h2>🏫 "+T("Learn programming with Habit","హ్యాబిట్‌తో ప్రోగ్రామింగ్ నేర్చుకోండి")+"</h2><p>"+T("Pick a course. Write code, run it, and Habit checks it. Stuck? Ask the teacher.","ఒక కోర్సు ఎంచుకోండి. కోడ్ రాసి నడిపితే హ్యాబిట్ సరిచూస్తుంది. ఇరుక్కుపోతే టీచర్‌ని అడగండి.")+"</p></div>";
   S.tracks.forEach((t,i)=>{ const n=count(t), L=t.lessons.length;
-    h+="<div class='les' onclick='track("+i+")'><div class='n'>"+(t.kind==="html"?"🌐":"⚡")+"</div><div style='flex:1'><b>"+esc(X(t.title))+"</b><div class='bar'><i style='width:"+Math.round(n*100/L)+"%'></i></div><span class='sub'>"+n+" / "+L+" "+T("lessons","పాఠాలు")+"</span></div></div>"; });
+    h+="<div class='les' onclick='track("+i+")'><div class='n'>"+({html:"🌐",py:"🐍"}[t.kind]||"⚡")+"</div><div style='flex:1'><b>"+esc(X(t.title))+"</b><div class='bar'><i style='width:"+Math.round(n*100/L)+"%'></i></div><span class='sub'>"+n+" / "+L+" "+T("lessons","పాఠాలు")+"</span></div></div>"; });
   m.innerHTML=h; window.scrollTo(0,0);
 }
 function track(i){
   trk=i; cur=null; const t=S.tracks[i], L=t.lessons, n=count(t), m=document.getElementById("main");
-  let h="<div class='card'><h2>"+(t.kind==="html"?"🌐 ":"⚡ ")+esc(X(t.title))+"</h2><b>"+n+" / "+L.length+" "+T("lessons done","పాఠాలు పూర్తి")+"</b><div class='bar'><i style='width:"+Math.round(n*100/L.length)+"%'></i></div></div>";
+  let h="<div class='card'><h2>"+(({html:"🌐",py:"🐍"}[t.kind]||"⚡")+" ")+esc(X(t.title))+"</h2><b>"+n+" / "+L.length+" "+T("lessons done","పాఠాలు పూర్తి")+"</b><div class='bar'><i style='width:"+Math.round(n*100/L.length)+"%'></i></div></div>";
   L.forEach((l,k)=>{ const open=k===0||S.done[L[k-1].id]||S.done[l.id];
     h+="<div class='les "+(S.done[l.id]?"done":open?"":"lock")+"' "+(open?"onclick='lesson("+k+")'":"")+"><div class='n'>"+(S.done[l.id]?"✓":(k+1))+"</div><div>"+esc(X(l.title))+(open?"":" 🔒")+"</div></div>"; });
   m.innerHTML=h; window.scrollTo(0,0);
 }
 function lesson(i){
-  const t=S.tracks[trk], l=t.lessons[i]; cur={l,i,html:l.kind==="html"}; const code=S.code[l.id]||l.starter;
+  const t=S.tracks[trk], l=t.lessons[i]; cur={l,i,html:l.kind==="html",py:l.kind==="py"}; const code=S.code[l.id]||l.starter;
   document.getElementById("main").innerHTML=
    "<div class='card'><h2>"+(i+1)+". "+esc(X(l.title))+"</h2><p>"+esc(X(l.explain))+"</p><pre>"+esc(l.example)+"</pre>"+
    "<div class='btns'><button onclick='runEx()'>▶ "+T("Run the example","ఉదాహరణ నడపండి")+"</button></div><div class='out' id='exo' style='display:none'></div>"+
@@ -165,6 +170,7 @@ const CAP="<script>const s=(k,a)=>parent.postMessage({k,t:a.map(x=>{try{return t
   "console.log=(...a)=>s('log',a);console.error=(...a)=>s('err',a);window.onerror=(m)=>{s('err',[String(m)]);};<\/script>";
 const safe=c=>c.replace(/<\/script/gi,"<\\/script");
 function runCode(code, add, html, done){
+  if(cur&&cur.py) return runPy(code+"\n"+(add||""), done);
   outLines=[]; err="";
   const f=document.getElementById("f");
   const w=html ? CAP+code+"<script>\n"+safe(add||"")+"\n<\/script><script>parent.postMessage({k:'end'},'*')<\/script>"
@@ -172,6 +178,24 @@ function runCode(code, add, html, done){
   let fin=false; const end=()=>{ if(fin) return; fin=true; window.removeEventListener("message",on); done(); };
   const on=e=>{ if(!e.data||e.source!==f.contentWindow) return; if(e.data.k==="end") return end(); if(e.data.k==="err") err=e.data.t; else outLines.push(e.data.t); };
   window.addEventListener("message",on); f.srcdoc=w; setTimeout(end,3000);
+}
+// 🐍 Python runs here with Skulpt: only safe maths/text modules can be imported (no files, internet or page access),
+// and a program stops after 4 seconds (so an endless loop can't freeze the phone)
+const PYOK=new Set(["math","random","string","re","collections","itertools","operator","functools","copy","bisect","heapq","keyword","datetime","time","textwrap","fractions","calendar","numbers","abc","types","__future__"]);
+function readPy(f){
+  if(!window.Sk||!Sk.builtinFiles||Sk.builtinFiles.files[f]===undefined) throw "File not found: '"+f+"'";
+  const m=f.match(/^src\/lib\/([^\/.]+)/);
+  if(f.indexOf("src/builtin/")!==0 && !(m&&PYOK.has(m[1]))) throw "Habit's Python can't use that module here";
+  return Sk.builtinFiles.files[f];
+}
+function runPy(code, done){
+  outLines=[]; err="";
+  if(!window.Sk){ err=T("The Python engine didn't load. Close and open the school again.","పైథాన్ ఇంజిన్ లోడ్ కాలేదు. స్కూల్ మూసి మళ్ళీ తెరవండి."); return done(); }
+  let buf="";
+  Sk.configure({output:t=>{buf+=t;}, read:readPy, __future__:Sk.python3, execLimit:4000, inputfun:()=>"", inputfunTakesPrompt:true});
+  Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody("<stdin>",false,code,true))
+    .then(()=>{}, e=>{ err=String(e&&e.toString?e.toString():e).replace(/^TimeLimitError.*/,T("The program ran too long (an endless loop?)","ప్రోగ్రాం చాలాసేపు నడిచింది (ఆగని లూప్?)")); })
+    .then(()=>{ outLines=buf.split("\n").filter(x=>x!==""); done(); });
 }
 function show(id){ const o=document.getElementById(id); o.style.display="block"; o.className="out"+(err?" err":""); o.textContent=outLines.join("\n")+(err?(outLines.length?"\n":"")+"⚠️ "+err:"")||T("(nothing printed)","(ఏమీ ప్రింట్ కాలేదు)"); }
 function runEx(){
