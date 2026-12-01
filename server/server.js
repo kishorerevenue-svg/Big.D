@@ -1161,6 +1161,12 @@ const server = http.createServer(async (req, res) => {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the app's owner can ask for code changes." }, origin);
     let b; try { b = await readBody(req, 8 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
     const r = junior.addRequest(b && b.text);
+    if (r.ok) {
+      try { ownerReports.add(b.text, { version: req.headers["x-app-version"], heard: "(typed in the Program page)" }); } catch (e) { }
+      // the junior programmer starts on it now (only the requests, not the nightly error sweep)
+      setTimeout(() => junior.run(0).catch(e => console.error("Junior (request):", String(e.message || e).slice(0, 120))), 500);
+      r.started = true;
+    }
     return send(res, r.status || 200, r, origin);
   }
   if (req.method === "GET" && url.pathname === "/api/dev/feed") {
