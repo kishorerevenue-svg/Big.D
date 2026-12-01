@@ -42,7 +42,7 @@ const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain 
 const talkSkills = require("./talkskills.js");
 // Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
 const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
-const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn });   // 👨‍💻 the junior programmer (proposals only)
+const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn, health });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
@@ -56,7 +56,8 @@ function pickModel(text, hasImage) {
   if (SMART_MODE === "never") return MODEL;
   const t = String(text || "").toLowerCase();
   const joins = (t.match(/\b(and|then|also)\b|,|మరియు|తర్వాత|ఇంకా|కూడా/g) || []).length;
-  const hard = /\b(why|how (to|do|does|can|should|much|many)|explain|compare|plan|analy[sz]e|calculate|letter|application|petition|essay|summar|translate|draft|report|steps?|word|excel|docx|xlsx|pdf|spreadsheet|sheet|file|table|format)\b|ఫైల్|ఎక్సెల్|వర్డ్|టేబుల్|ఎందుకు|ఎలా చేయ|ఎలా రాయ|వివరించు|లేఖ|దరఖాస్తు|అనువాదం|ప్రణాళిక|లెక్క/.test(t);
+  const hard = /\b(why|how (to|do|does|can|should|much|many)|explain|compare|plan|analy[sz]e|calculate|letter|application|petition|essay|summar|translate|draft|report|steps?|word|excel|docx|xlsx|pdf|spreadsheet|sheet|file|table|format)\b|ఫైల్|ఎక్సెల్|వర్డ్|టేబుల్|ఎందుకు|ఎలా చేయ|ఎలా రాయ|వివరించు|లేఖ|దరఖాస్తు|అనువాదం|ప్రణాళిక|లెక్క/.test(t) ||
+    /\b(code|coding|program|programming|script|function|python|javascript|java|html|css|sql|kotlin|c\+\+|bug|error|exception|compile|algorithm|api|regex)\b|కోడ్|ప్రోగ్రాం|ప్రోగ్రామింగ్/.test(t);   // 💻 programming help gets the deep brain
   return (hasImage || t.length > 220 || joins >= 2 || hard) ? SMART_MODEL : MODEL;
 }
 const SEARCH_RULE = WEB_SEARCH ? "\nYou can search the internet with the web_search tool. Use it for news, prices, weather, results, government schemes and anything recent or that you are not sure about. Do not search for simple chat, translations or tasks." : "";
@@ -82,7 +83,7 @@ const PET_SOUNDS = ["tada", "laugh", "wow", "oops", "sad", "applause", "drumroll
 const PET_EMOTIONS = ["happy", "excited", "thinking", "sad", "surprised", "love", "sleepy", "confused",
   "laughing", "angry", "crying", "shy", "cool", "wink", "proud", "scared", "yawning", "dizzy"];
 const ACTION_TYPES = ["reminder", "timer", "alarm", "todo_add", "todo_done", "todo_remove", "note_save",
-  "call", "whatsapp", "open_app", "show_text", "copy_text", "remember", "forget", "make_file", "letter", "look", "speaker", "game", "open_page"];
+  "call", "whatsapp", "open_app", "show_text", "copy_text", "remember", "forget", "make_file", "letter", "look", "speaker", "game", "open_page", "code"];
 
 const PETS = {
   puppy: { name: "puppy", te: "కుక్కపిల్ల", like: "a happy puppy (you may say \"woof\" now and then)" },
@@ -155,6 +156,7 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"forget","text":"<the remembered fact to remove>"}  (when they ask you to forget something)
 - {"type":"make_file","format":"docx","title":"<file name>","content":{"blocks":[ ... ]}}  (a Word file: letters, reports, notices, applications, minutes). Blocks, in order: {"right":"Lr.No. ... / Date: ..."}, {"head":"title with a line under it (notices, reports)"}, {"h":"heading"}, {"sub":"subject line of a letter"}, {"ref":"references of a letter"}, {"p":"paragraph; **bold** allowed; \\n for a new line; add \"justify\":false for address blocks"}, {"list":["...","..."],"numbered":true}, {"table":[["Header1","Header2"],["a","b"]]}, {"sign":"Name\\nDesignation\\nOffice"}, {"center":"..."}.
 - {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above).
+- {"type":"code","lang":"python" | "javascript" | "html" | "java" | "c" | "cpp" | "sql" | "bash" | "kotlin" | "<other>","title":"<short name>","code":"<the COMPLETE code, correct and runnable, with short comments>","explain":"<how it works and how to run it, in simple words, in the user's language>"}  (PROGRAMMING HELP: whenever your answer contains code (write a program, fix this code, explain this error, a formula for a website, a script), put the code ONLY here, never in "reply". The phone shows it on a code page with Copy, Share, Save and, for JavaScript/HTML, a safe Run button. In "reply" say in one short line what the code does (it is spoken aloud). Prefer JavaScript or HTML when the language doesn't matter, so they can run it on the phone. For errors, explain the cause simply in "explain", then give the fixed code.)
 - {"type":"letter","request":"<what document they want, with every detail they already gave>"}  (opens the letter helper in the app, which asks the person each missing detail step by step and then makes a complete Word file. Use this INSTEAD of make_file when they want a letter, application, petition or similar document but have not given the details it needs, such as names, addresses, dates or reasons.)
 - {"type":"look","camera":"back" | "front" | "screen"}  (YOUR EYES: you can see through the phone's camera. Use it when they want you to see something and no photo came with their message: "look at this", "is this shirt available online?", "what's written on that board?", "read this", "translate this", "what is this plant?", "how do I look?", "what colour is my shirt?". "back" = something in front of them (boards, signs, products, clothes in a shop, papers, medicines, plants, places); "front" = the person themselves (their face, the clothes they are wearing, how they look); "screen" = something on their phone screen (a message, a post, an app). Then "reply" is only a very short line such as "Okay, let me see! 👀", with no guesses: the phone takes one photo by itself and asks you again with it.)
 File rules: make a file only when the user asks for a file, Word, Excel, document or sheet, and use make_file only when you have the details it needs (otherwise use "letter"). Write the COMPLETE content in the file (not a summary). Government/office letters follow the Indian format: From, To, Lr.No. and Date, Sub:, Ref:, salutation, body paragraphs, signature block; never leave blanks: if details are missing, use the "letter" action instead. Use the user's language (Telugu or English) for the content. PDF is not available yet: make a Word file and say they can save it as PDF from Word. In "reply", just say the file is ready.
@@ -268,7 +270,7 @@ function parsePet(text) {
   const sound = PET_SOUNDS.includes(obj && obj.sound) ? obj.sound : "";
   const actions = (obj && Array.isArray(obj.actions) ? obj.actions : [])
     .filter(a => a && ACTION_TYPES.includes(a.type)).slice(0, 6)
-    .map(a => { const o = {}; for (const [k, v] of Object.entries(a)) o[k] = typeof v === "string" ? v.slice(0, 6000) : v; return o; });
+    .map(a => { const o = {}; for (const [k, v] of Object.entries(a)) o[k] = typeof v === "string" ? v.slice(0, a.type === "code" && k === "code" ? 40000 : 6000) : v; return o; });
   return { emotion, reply, actions, ...(sound ? { sound } : {}), everyone: !!(obj && obj.everyone === true) };
 }
 

@@ -11,7 +11,7 @@ const os = require("os");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
 
-module.exports = function makeJunior({ dataDir, serverDir, learn }) {
+module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   const FILE = path.join(dataDir, "junior.json");
   const REPO = path.resolve(serverDir, "..");
   let st = { items: [], lastRun: "" };
@@ -43,26 +43,37 @@ module.exports = function makeJunior({ dataDir, serverDir, learn }) {
         const msg = scrub(lines[i].replace(/^\d+\|[\w-]+\s*\|\s*/, "").trim()).slice(0, 300);
         const sig = where.file + ":" + where.line + " " + msg.replace(/\d+/g, "#").replace(/'[^']*'|"[^"]*"/g, "…").slice(0, 120);
         const prev = found.get(sig);
-        found.set(sig, { sig, msg, file: where.file, line: where.line, times: (prev ? prev.times : 0) + 1, stack: scrub(lines.slice(i, i + 6).join("\n")).slice(0, 1200) });
+        found.set(sig, { sig, msg, file: "server/" + where.file, line: where.line, times: (prev ? prev.times : 0) + 1, stack: scrub(lines.slice(i, i + 6).join("\n")).slice(0, 1200) });
       }
     }
+    // app crashes from the problem diary (kind "crash", code "NullPointer PetService.kt:1234")
+    try {
+      for (const d of (health && health.report().trouble) || []) for (const it of d.items) {
+        const m = it.match(/^(\d+)× crash \| (\w+) ([\w]+\.kt):(\d+) \| ([^|]*)\|/);
+        if (!m) continue;
+        const file = "android/app/src/main/java/com/soulfriend/pet/" + m[3], sig = "app " + m[3] + ":" + m[4] + " " + m[2];
+        const prev = found.get(sig);
+        found.set(sig, { sig, msg: m[2] + "Exception in the app (version " + m[5].trim() + ")", file, line: Number(m[4]), times: (prev ? prev.times : 0) + Number(m[1]),
+          stack: m[2] + "Exception at " + m[3] + ":" + m[4] + " (Android app, version " + m[5].trim() + "; the line may have moved a little in newer code)", app: true });
+      }
+    } catch (e) { }
     return [...found.values()].sort((a, b) => b.times - a.times);
   }
 
   // ---------- 2. the open brain writes a fix ----------
   function codeAround(file, line, before = 45, after = 35) {
-    const all = fs.readFileSync(path.join(serverDir, file), "utf8").split("\n");
+    const all = fs.readFileSync(path.join(REPO, file), "utf8").split("\n");
     const from = Math.max(0, line - 1 - before), to = Math.min(all.length, line - 1 + after);
     return { from: from + 1, text: all.slice(from, to).map((l, i) => String(from + i + 1).padStart(5) + "| " + l).join("\n") };
   }
   async function propose(e) {
     const c = codeAround(e.file, e.line);
-    const sys = "You are Habit's junior programmer (Node.js). You get an error from the server log and the code around it (with line numbers). " +
+    const sys = "You are Habit's junior programmer (" + (e.app ? "Android, Kotlin" : "Node.js") + "). You get an error from the " + (e.app ? "app's crash report" : "server log") + " and the code around it (with line numbers). " +
       "Find the real cause and write the SMALLEST safe fix: guard the missing value, fix the wrong name, etc. Don't rewrite or reformat other code, don't add libraries. " +
       "Reply with JSON only: {\"cause\": \"one or two simple sentences\", \"fix\": \"what you changed, simply\", \"risk\": \"low|medium|high\", " +
       "\"edits\": [{\"find\": \"exact existing lines copied from the code (without the line numbers)\", \"replace\": \"the new lines\"}]}. " +
       "Each find must appear exactly once in the file. If you are not sure of the cause, return edits: [] and explain in cause.";
-    const user = "Error (seen " + e.times + " times):\n" + e.stack + "\n\nFile: server/" + e.file + " (lines " + c.from + "…)\n" + c.text;
+    const user = "Error (seen " + e.times + " times):\n" + e.stack + "\n\nFile: " + e.file + " (lines " + c.from + "…)\n" + c.text;
     const o = await learn.open.call({ system: sys, messages: [{ role: "user", content: user }], maxTokens: 2500, deep: true });
     const t = String(o.text || "");
     const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
@@ -72,7 +83,8 @@ module.exports = function makeJunior({ dataDir, serverDir, learn }) {
 
   // ---------- 3. test it on a separate copy of the code ----------
   async function test(file, edits) {
-    const src = fs.readFileSync(path.join(serverDir, file), "utf8");
+    const src = fs.readFileSync(path.join(REPO, file), "utf8");
+    const base = path.basename(file), kotlin = /\.kt$/.test(file);
     let out = src;
     for (const x of edits) {
       const n = out.split(x.find).length - 1;
@@ -83,10 +95,12 @@ module.exports = function makeJunior({ dataDir, serverDir, learn }) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "habit-junior-"));
     try {
       fs.mkdirSync(path.join(dir, "old")); fs.mkdirSync(path.join(dir, "new"));
-      fs.writeFileSync(path.join(dir, "old", file), src); fs.writeFileSync(path.join(dir, "new", file), out);
-      const chk = await sh(process.execPath, ["--check", path.join(dir, "new", file)]);
-      const d = await sh("git", ["diff", "--no-index", "--no-color", "-U3", "old/" + file, "new/" + file], { cwd: dir });
-      const diff = d.out.split("a/old/").join("a/server/").split("b/new/").join("b/server/").replace(/^diff --git .*\n/, "diff --git a/server/" + file + " b/server/" + file + "\n").slice(0, 12000);
+      fs.writeFileSync(path.join(dir, "old", base), src); fs.writeFileSync(path.join(dir, "new", base), out);
+      const d = await sh("git", ["diff", "--no-index", "--no-color", "-U3", "old/" + base, "new/" + base], { cwd: dir });
+      const diff = d.out.split("a/old/" + base).join("a/" + file).split("b/new/" + base).join("b/" + file).replace(/^diff --git .*\n/, "diff --git a/" + file + " b/" + file + "\n").slice(0, 12000);
+      // (the app's Kotlin can't be built here: it fits the code, and Claude's test build checks the rest)
+      if (kotlin) return { ok: true, build: true, why: "fits the code; needs a test build of the app", diff };
+      const chk = await sh(process.execPath, ["--check", path.join(dir, "new", base)]);
       return chk.ok ? { ok: true, why: "applies cleanly and passes the code check", diff } : { ok: false, why: "code check failed: " + chk.err.split("\n").slice(0, 4).join(" ").slice(0, 300), diff };
     } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
   }
@@ -100,7 +114,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn }) {
       const todo = errors().filter(e => !st.items.some(i => i.sig === e.sig && (i.status !== "failed" || Date.now() - Date.parse(i.at) < 7 * 86400e3)));
       for (const e of todo.slice(0, max)) {
         try {
-          if (!fs.existsSync(path.join(serverDir, e.file))) continue;
+          if (!fs.existsSync(path.join(REPO, e.file))) continue;
           const p = await propose(e);
           const t = p.edits.length ? await test(e.file, p.edits) : { ok: false, why: "no fix proposed", diff: "" };
           st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: e.sig, error: e.msg, file: e.file, line: e.line, times: e.times,
