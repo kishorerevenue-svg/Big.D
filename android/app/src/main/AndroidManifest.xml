@@ -255,6 +255,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <!-- 👨‍💻 Programmer room (owner): watch the team write, test and update Habit, live -->
+        <activity
+            android:name=".ProgrammerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <!-- 💻 programming help: the code the pet wrote (copy, share, save, run small JavaScript/HTML safely) -->
         <activity
             android:name=".CodeActivity"
