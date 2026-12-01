@@ -638,7 +638,7 @@ const tools = require("./tools.js")({ learn, API_KEY, MODEL, DATA_DIR, h: { send
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
-  adminPassword: () => process.env.ADMIN_PASSWORD || "", h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, version: () => gitVersion });
+  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, version: () => gitVersion });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

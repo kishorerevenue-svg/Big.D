@@ -37,7 +37,7 @@ form{background:#fff;color:#16213a;border-radius:16px;padding:24px;max-width:360
 input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cfd6e4;border-radius:10px;font-size:16px;margin:8px 0}button{width:100%;padding:12px;border:0;border-radius:10px;background:#d9a521;color:#111;font-weight:700;font-size:16px}
 .bad{color:#dc2626;font-weight:600}</style></head><body><form method="post" action="/authorize">
 <h1>🔌 Connect Claude to Habit</h1><p>Claude will be able to see how Habit is doing (status, brains, logs, exam, problems) and run the safe actions (self-test, exam, update, restart). It can't see keys, office files or people's chats.</p>
-${msg ? `<p class="${bad ? "bad" : ""}">${msg}</p>` : ""}<input type="password" name="password" placeholder="Admin password" autocomplete="current-password" required autofocus>
+${msg ? `<p class="${bad ? "bad" : ""}">${msg}</p>` : ""}<input type="password" name="password" placeholder="Admin or teach-page password" autocomplete="current-password" required autofocus>
 ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))}">`).join("")}
 <button type="submit">Allow Claude</button></form></body></html>`;
 
@@ -81,8 +81,10 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       const ip = h.clientIp(req), t = tries.get(ip) || { n: 0, at: Date.now() };
       if (Date.now() - t.at > 15 * 60e3) { t.n = 0; t.at = Date.now(); }
       if (t.n >= 5) { res.writeHead(429, { "content-type": "text/html; charset=utf-8" }); res.end(page("Too many tries. Wait 15 minutes.", keep, true)); return true; }
-      const pw = String(adminPassword() || "").trim();
-      if (!pw || !same(String(q.password || "").trim(), pw)) { t.n++; tries.set(ip, t); res.writeHead(401, { "content-type": "text/html; charset=utf-8" }); res.end(page("Wrong password.", keep, true)); return true; }
+      // the admin password, or the teach-page password (the same ones the teach page and the app's Brains card accept)
+      const given = String(q.password || "").trim();
+      const pws = [].concat(adminPassword()).map(x => String(x || "").trim()).filter(Boolean);
+      if (!pws.length || !pws.some(pw => same(given, pw))) { t.n++; tries.set(ip, t); res.writeHead(401, { "content-type": "text/html; charset=utf-8" }); res.end(page("Wrong password.", keep, true)); return true; }
       tries.delete(ip);
       const code = rand(24);
       codes.set(code, { client: keep.client_id, redirect: keep.redirect_uri, challenge: keep.code_challenge, until: Date.now() + 5 * 60e3 });
