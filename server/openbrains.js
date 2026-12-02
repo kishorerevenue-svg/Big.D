@@ -110,6 +110,37 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     if (!text) throw Object.assign(new Error("no answer (" + (c.finish_reason || "empty") + ")"), { status: 502 });
     return { text, model, tokens: Number(u.total_tokens) || need };
   }
+  /** For Junior v3 with REAL tools (the brain's own way of using tools): messages may hold assistant tool_calls and
+   *  role "tool" results. Returns { calls: [{ id, name, args }], text, message (to put back in the conversation), model, tokens }. */
+  async function chatTools({ system, messages, tools, maxTokens = 3000, effort = "medium" }) {
+    const list = MODELS().filter(okModel).filter(m => /gpt-oss/i.test(m)).concat(MODELS().filter(okModel).filter(m => !/gpt-oss/i.test(m)));
+    if (!list.length) throw Object.assign(new Error("the open brains are resting"), { status: 429 });
+    const model = list[0], s = of(model);
+    const need = est(system) + messages.reduce((a, m) => a + est(typeof m.content === "string" ? m.content : "") + est(m.tool_calls ? JSON.stringify(m.tool_calls) : "") + 6, 0) + est(JSON.stringify(tools)) + maxTokens + 1500;
+    if (need > TPM(model) * 0.97) throw Object.assign(new Error("too big for one minute's room (" + need + " of " + TPM(model) + ")"), { status: 413, tooBig: true });
+    for (let i = 0; i < 75 && minuteTokens(model) + need > TPM(model) * 0.92; i++) await new Promise(r => setTimeout(r, 1000));
+    (sent[model] = sent[model] || []).push({ t: Date.now(), n: need });
+    const body = { model, messages: [{ role: "system", content: String(system || "") }].concat(messages), tools, tool_choice: "required",
+      max_completion_tokens: maxTokens + 1500, temperature: 0.2 };
+    if (/gpt-oss/i.test(model)) body.reasoning_effort = effort;
+    s.minute.push(Date.now()); s.reqs++;
+    const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+    learnLimits(model, r);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = String((data.error && data.error.message) || "groq " + r.status);
+      if (r.status === 429) { const wait = Number(r.headers.get && r.headers.get("retry-after")) || 20; s.restUntil = Date.now() + (/per day|TPD|RPD/i.test(msg) ? 3 * 3600e3 : wait * 1000); s.why = "429 " + msg.slice(0, 80); }
+      // (a brain that wrote a broken tool call: Groq says so; the caller asks it again)
+      throw Object.assign(new Error(msg), { status: r.status, badCall: r.status === 400 && /tool|function|json/i.test(msg) });
+    }
+    const u = data.usage || {}; s.tokens += Number(u.total_tokens) || need;
+    const c = (data.choices || [])[0] || {}, m = c.message || {};
+    const calls = (m.tool_calls || []).map(tc => { let args = {}; try { args = JSON.parse((tc.function && tc.function.arguments) || "{}"); } catch (e) { args = { _bad: String((tc.function && tc.function.arguments) || "").slice(0, 200) }; } return { id: tc.id, name: tc.function && tc.function.name, args }; });
+    const message = { role: "assistant", content: m.content || "", tool_calls: (m.tool_calls || []).map(tc => ({ id: tc.id, type: "function", function: { name: tc.function.name, arguments: tc.function.arguments } })) };
+    if (!message.tool_calls.length) delete message.tool_calls;
+    return { calls, text: String(m.content || ""), message, model, tokens: Number(u.total_tokens) || need };
+  }
+
   /** How many tokens one call may use now (the free plan: about 8,000; the paid Developer plan: much more). */
   const room = () => Math.max(...MODELS().map(m => TPM(m)), 8000);
 
@@ -136,5 +167,5 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   function status() {
     return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
-  return { on, call, chat, room, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
+  return { on, call, chat, chatTools, room, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
 };

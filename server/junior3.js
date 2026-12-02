@@ -152,50 +152,61 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
       "Kotlin raw strings (\"\"\"…\"\"\") must not contain the dollar sign. Keep Telugu + English texts where the app has both. Never touch the build robot, keys, or the approval code (they are locked).\n" +
       (appMap ? appMap + "\n" : "") +
       (past.length ? "Lessons from your principal (Claude):\n" + past.map(l => "- " + l.problem.slice(0, 160) + " → real cause: " + l.cause.slice(0, 200) + " → real fix: " + l.fix.slice(0, 200)).join("\n") + "\n" : "");
-    const log = [];                                          // the conversation: the task, then (your step, its result) pairs
-    const taskMsg = "TASK from the app's owner:\n" + String(task).slice(0, 4000);
+    // the tools, in the brain's own tool format (it calls them; we answer with each result)
+    const TOOLS = [
+      ["search", "Find lines in the whole app (server, app Kotlin, manifest, web pages) by words or a regular expression.", { query: { type: "string" } }, ["query"]],
+      ["read", "Read numbered lines of a file (at most " + READ_MAX + " a time).", { file: { type: "string" }, from: { type: "integer" }, to: { type: "integer" } }, ["file"]],
+      ["edit", "Change a file: find must be copied EXACTLY from what you read (whole lines, same spaces, no line numbers) and appear once.", { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" } }, ["file", "find", "replace"]],
+      ["create", "Make a new file (for a new feature).", { file: { type: "string" }, content: { type: "string" } }, ["file", "content"]],
+      ["check", "Check everything changed: server code is code-checked and the server really started; Kotlin is looked over (the build robot compiles it).", {}, []],
+      ["finish", "Finish (only after check passes).", { summary: { type: "string" }, cause: { type: "string" }, fix: { type: "string" }, risk: { type: "string", enum: ["low", "medium", "high"] } }, ["summary", "fix"]],
+      ["give_up", "Stop when it truly can't be done; say why.", { why: { type: "string" } }, ["why"]],
+    ].map(([name, description, properties, required]) => ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } }));
+    const SYS = SYSTEM.replace(/Each turn reply with JSON only:[^\n]*\n/, "Each turn call ONE of your tools (search, read, edit, create, check, finish, give_up).\n");
+    const head = { role: "user", content: "TASK from the app's owner:\n" + String(task).slice(0, 4000) };
+    const log = [];                                          // the conversation after the task: assistant tool calls and their results
     let final = null, fails = 0;
+    // keep within one call's room: older results are shortened first, then the oldest steps are dropped
+    const fit = () => {
+      const budget = CALL_ROOM - est(SYS) - est(head.content) - est(JSON.stringify(TOOLS)) - (big ? 7500 : 3700);
+      const size = () => log.reduce((a, m) => a + est(typeof m.content === "string" ? m.content : "") + est(m.tool_calls ? JSON.stringify(m.tool_calls) : "") + 6, 0);
+      for (let k = 0; k < log.length - 4 && size() > budget; k++) if (log[k].role === "tool" && log[k].content.length > 400) log[k].content = log[k].content.slice(0, 300) + "\n…(older result shortened)";
+      while (log.length > 2 && size() > budget) {                 // drop the oldest step: its call and all its results
+        log.shift(); while (log.length && log[0].role === "tool") log.shift();
+      }
+    };
 
     for (let n = 1; n <= MAX_STEPS && !final; n++) {
-      // keep the conversation within one call's room: older results are shortened first
-      const budget = CALL_ROOM - est(SYSTEM) - est(taskMsg) - 3500;
-      const msgs = [];
-      let used = 0;
-      for (let i = log.length - 1; i >= 0; i--) {
-        const m = log[i]; let c = m.content;
-        const left = budget - used;
-        if (left < 200) break;
-        if (est(c) > left || (i < log.length - 4 && est(c) > 900)) c = c.slice(0, Math.max(150, Math.floor(c.length * Math.min(1, (i < log.length - 4 ? 900 : left) / est(c))))) + "\n…(shortened)";
-        msgs.unshift({ role: m.role, content: c }); used += est(c) + 4;
-      }
-      msgs.unshift({ role: "user", content: taskMsg + (n > 1 ? "\n(Step " + n + " of at most " + MAX_STEPS + ". Earlier steps may be shortened above.)" : "") });
-      // (the conversation must go user, assistant, user…: merge any two of the same side)
-      const merged = [];
-      for (const m of msgs) { if (merged.length && merged[merged.length - 1].role === m.role) merged[merged.length - 1].content += "\n\n" + m.content; else merged.push(Object.assign({}, m)); }
-      if (merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Your next step (JSON)." });
-
+      fit();
+      const msgs = [head].concat(log);
+      if (!log.length || log[log.length - 1].role === "assistant") msgs.push({ role: "user", content: "Your next step: call one tool." });
       let r;
-      try { r = await open.chat({ system: SYSTEM, messages: merged, maxTokens: big ? 6000 : 2200, effort: "medium" }); }
+      try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ".)", messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 1800, effort: big ? "medium" : "low" }); }
       catch (e) {
-        if (e.tooBig && log.length > 2) { log.splice(0, 2); n--; continue; }
-        if (++fails > 3) return { ok: false, why: "the brain couldn't answer (" + String(e.message || "").slice(0, 80) + ")", steps, tokens };
+        if (e.tooBig && log.length > 2) { log.splice(0, 2); while (log.length && log[0].role === "tool") log.shift(); n--; continue; }
+        if (e.badCall && ++fails <= 4) { n--; continue; }                // a broken tool call: just ask again
+        if (++fails > 4) return { ok: false, why: "the brain couldn't answer (" + String(e.message || "").slice(0, 80) + ")", steps, tokens };
         await new Promise(res => setTimeout(res, 20000)); n--; continue;
       }
       tokens += r.tokens;
-      let a; try { a = JSON.parse((String(r.text).match(/\{[\s\S]*\}/) || ["{}"])[0]); } catch (e) { a = {}; }
-      const tool = String(a.tool || ""), args = a.args || {};
-      log.push({ role: "assistant", content: JSON.stringify({ think: a.think, tool, args }).slice(0, big ? 30000 : 6000) });
-      let result;
-      if (tool === "finish") {
-        if (!checked) checked = await checkAll();
-        if (!checked.ok) { result = "Can't finish yet: the check doesn't pass.\n" + checked.report; }
-        else { final = { summary: String(args.summary || "").slice(0, 600), cause: String(args.cause || "").slice(0, 600), fix: String(args.fix || "").slice(0, 600), risk: String(args.risk || "low").slice(0, 10) }; result = "Finished."; }
-      } else if (tool === "give_up") { steps.push("✖ gave up: " + String(args.why || "").slice(0, 200)); return { ok: false, why: "gave up: " + String(args.why || "").slice(0, 300), steps, tokens }; }
-      else if (tools[tool]) { try { result = await tools[tool](args); } catch (e) { result = "That step failed: " + String(e.message || e).slice(0, 200); } }
-      else result = "Unknown tool. Reply with JSON: {\"think\", \"tool\", \"args\"}.";
-      steps.push(n + ". " + (a.think ? String(a.think).slice(0, 120) + " → " : "") + tool + (args.file ? " " + rel(args.file) : args.query ? " \"" + String(args.query).slice(0, 40) + "\"" : "") + (tool === "check" ? " → " + (checked && checked.ok ? "passes" : "fails") : ""));
-      log.push({ role: "user", content: "Result of " + tool + ":\n" + String(result).slice(0, big ? 60000 : 9000) });
-      if (opts.onStep) try { opts.onStep(steps[steps.length - 1]); } catch (e) { }
+      if (!r.calls.length) { log.push({ role: "assistant", content: (r.text || "").slice(0, 2000) || "(no tool)" }); log.push({ role: "user", content: "Call one of your tools." }); continue; }
+      log.push(r.message);
+      for (const c of r.calls) {
+        const tool = String(c.name || ""), args = c.args || {};
+        let result;
+        if (tool === "finish") {
+          if (!checked) checked = await checkAll();
+          if (!checked.ok) result = "Can't finish yet: the check doesn't pass.\n" + checked.report;
+          else { final = { summary: String(args.summary || "").slice(0, 600), cause: String(args.cause || "").slice(0, 600), fix: String(args.fix || "").slice(0, 600), risk: String(args.risk || "low").slice(0, 10) }; result = "Finished."; }
+        } else if (tool === "give_up") { steps.push("✖ gave up: " + String(args.why || "").slice(0, 200)); return { ok: false, why: "gave up: " + String(args.why || "").slice(0, 300), steps, tokens }; }
+        else if (args._bad) result = "Your arguments weren't valid JSON. Call the tool again.";
+        else if (tools[tool]) { try { result = await tools[tool](args); } catch (e) { result = "That step failed: " + String(e.message || e).slice(0, 200); } }
+        else result = "Unknown tool: " + tool;
+        steps.push(n + ". " + (r.text ? String(r.text).replace(/\s+/g, " ").slice(0, 100) + " → " : "") + tool + (args.file ? " " + rel(args.file) : args.query ? " \"" + String(args.query).slice(0, 40) + "\"" : "") + (tool === "check" ? " → " + (checked && checked.ok ? "passes" : "fails") : ""));
+        log.push({ role: "tool", tool_call_id: c.id, content: String(result).slice(0, big ? 60000 : 7000) });
+        if (opts.onStep) try { opts.onStep(steps[steps.length - 1]); } catch (e) { }
+        if (final) break;
+      }
     }
     if (!final) return { ok: false, why: "ran out of steps (" + MAX_STEPS + ")", steps, tokens };
     const d = await diff();
