@@ -17,7 +17,7 @@ module.exports = function makeOwnerReports({ dataDir }) {
     if (t.length < 4) return null;
     const r = { id: crypto.randomBytes(4).toString("hex"), at: new Date().toISOString(), text: t, version: String(extra.version || "").slice(0, 20), heard: String(extra.heard || "").slice(0, 600), status: "new" };
     // 📎 screenshots the owner attached (kept for Claude to look at)
-    const shots = Array.isArray(extra.shots) ? extra.shots.slice(0, 3) : [];
+    const shots = Array.isArray(extra.shots) ? extra.shots.slice(0, 8) : [];
     if (shots.length) {
       try { fs.mkdirSync(SHOTS, { recursive: true }); } catch (e) { }
       let n = 0;

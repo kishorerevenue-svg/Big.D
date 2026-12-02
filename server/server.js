@@ -1161,9 +1161,9 @@ const server = http.createServer(async (req, res) => {
   // 🛠 the owner tells the pet about a problem in the app: it becomes a fix request for the junior programmer
   if (req.method === "POST" && url.pathname === "/api/workshop/request") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the app's owner can ask for code changes." }, origin);
-    let b; try { b = await readBody(req, 6 * 1024 * 1024); } catch (e) { return send(res, 400, { error: "The screenshots are too big." }, origin); }
+    let b; try { b = await readBody(req, 14 * 1024 * 1024); } catch (e) { return send(res, 400, { error: "The pictures are too big." }, origin); }
     // 📎 screenshots: kept for Claude, and described in words for the junior (it reads only text)
-    const shots = (Array.isArray(b && b.shots) ? b.shots : []).filter(x => typeof x === "string" && x.length > 1000 && x.length < 2.8e6).slice(0, 3);
+    const shots = (Array.isArray(b && b.shots) ? b.shots : []).filter(x => typeof x === "string" && x.length > 1000 && x.length < 2.8e6).slice(0, 8);
     let seen = "";
     if (shots.length) {
       try {

@@ -324,8 +324,16 @@ function brainForJunior() {
   };
   b.chatTools = async o => {
     if (b.mode === "gemini") {
-      try { return await learn.gemTools(o); }
-      catch (e) { if (e.status === 429 || e.gemBudget) e.message = "Gemini is resting (" + e.message + ")"; throw e; }
+      // Gemini resting for a while (its minute or its share): the task waits for it (up to 16 minutes) instead of stopping halfway
+      for (let k = 0; ; k++) {
+        try { return await learn.gemTools(o); }
+        catch (e) {
+          const rest = (learn.juniorGem().restingUntil || 0) - Date.now();
+          if (!(e.status === 429 || e.gemBudget) || k >= 2 || learn.juniorGem().used >= learn.juniorGem().daily) { if (e.status === 429 || e.gemBudget) e.message = "Gemini is resting (" + e.message + ")"; throw e; }
+          console.log("Junior: Gemini rests " + Math.round(Math.max(rest, 60000) / 60000) + " min; the task waits");
+          await new Promise(r => setTimeout(r, Math.min(Math.max(rest, 60000), 16 * 60000) + 5000));
+        }
+      }
     }
     return open.chatTools(o);
   };

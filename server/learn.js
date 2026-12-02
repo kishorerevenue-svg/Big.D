@@ -340,7 +340,8 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   // ---------- Gemini for Habit's junior programmer: real tool calls with a BIG room (whole files, many steps) ----------
   // Its own small daily share (JUNIOR_GEM_DAILY calls), counted in Gemini's day total too, and never the last 30% of it,
   // so people's chats always come first. Its bigger model first; the light one when the bigger one says no.
-  const jg = { day: "", used: 0, offUntil: 0, why: "", smartOffUntil: 0 };
+  const jg = { day: "", used: 0, offUntil: 0, why: "", smartOffUntil: 0, minute: [] };
+  const JR_TPM = () => Number(process.env.JUNIOR_GEM_TPM || 180000);           // tokens a minute it lets itself use (Google's free limit is a bit above)
   const JR_DAILY = () => Number(process.env.JUNIOR_GEM_DAILY || 120);
   const JR_MODEL = () => String(process.env.GEMINI_JUNIOR_MODEL || GEM_SMART()).trim();
   function juniorGemOk() {
@@ -353,6 +354,10 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   async function gemTools({ system, messages, tools, maxTokens = 4000, effort = "medium" }) {
     if (!juniorGemOk()) throw Object.assign(new Error("Gemini's share for the junior is used for now"), { status: 429, gemBudget: true });
     for (let i = 0; i < 60; i++) { const now = Date.now(); gem.minute = gem.minute.filter(t => now - t < 60e3); if (gem.minute.length < GEM_RPM() - 2) break; await new Promise(r => setTimeout(r, 1000)); }
+    // pace by tokens too: each step sends the whole conversation again, so a few big steps can pass Google's minute limit
+    const need = open.est(String(system || "")) + open.est(JSON.stringify(messages)) + open.est(JSON.stringify(tools)) + maxTokens;
+    for (let i = 0; i < 95; i++) { const now = Date.now(); jg.minute = jg.minute.filter(x => now - x.t < 60e3); if (jg.minute.reduce((a, x) => a + x.n, 0) + need <= JR_TPM() || !jg.minute.length) break; await new Promise(r => setTimeout(r, 1000)); }
+    const mark = { t: Date.now(), n: need }; jg.minute.push(mark);
     const url = (process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com") + "/v1beta/openai/chat/completions";
     const tryOnce = async (model, extra) => {
       const body = Object.assign({ model, messages: [{ role: "system", content: String(system || "") }].concat(messages), tools, tool_choice: "required", max_tokens: maxTokens + 4000, temperature: 0.2 }, extra);
@@ -365,11 +370,14 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     };
     const smart = Date.now() > jg.smartOffUntil;
     let model = smart ? JR_MODEL() : geminiModel(), data;
+    const tryOnce0 = tryOnce;
+    // a "too much this minute" (429) gets one wait of a minute and a second try before Gemini rests
+    const tryOnceW = async (mdl, extra) => { try { return await tryOnce0(mdl, extra); } catch (e) { if (e.status !== 429 || /per day|daily|PerDay/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 65000)); jg.minute = []; return tryOnce0(mdl, extra); } };
     try {
-      try { data = await tryOnce(model, { reasoning_effort: effort }); }
+      try { data = await tryOnceW(model, { reasoning_effort: effort }); }
       catch (e) {
-        if (e.status === 400 && /reasoning|tool_choice|thinking/i.test(e.message)) data = await tryOnce(model, { tool_choice: "auto" });
-        else if (smart && [403, 404, 429, 500, 503].includes(e.status)) { jg.smartOffUntil = Date.now() + (e.status >= 500 ? 10 * 60e3 : e.status === 429 ? 3600e3 : 6 * 3600e3); jg.why = e.status + " " + e.message.slice(0, 80); model = geminiModel(); data = await tryOnce(model, { reasoning_effort: effort }).catch(e2 => { if (e2.status === 400) return tryOnce(model, { tool_choice: "auto" }); throw e2; }); }
+        if (e.status === 400 && /reasoning|tool_choice|thinking/i.test(e.message)) data = await tryOnceW(model, { tool_choice: "auto" });
+        else if (smart && [403, 404, 429, 500, 503].includes(e.status)) { jg.smartOffUntil = Date.now() + (e.status >= 500 ? 10 * 60e3 : e.status === 429 ? 3600e3 : 6 * 3600e3); jg.why = e.status + " " + e.message.slice(0, 80); model = geminiModel(); data = await tryOnceW(model, { reasoning_effort: effort }).catch(e2 => { if (e2.status === 400) return tryOnce(model, { tool_choice: "auto" }); throw e2; }); }
         else throw e;
       }
     } catch (e) {
@@ -377,6 +385,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       throw Object.assign(e, { badCall: e.status === 400 && /tool|function|json|argument/i.test(e.message) });
     }
     const u = data.usage || {}, c = (data.choices || [])[0] || {}, m = c.message || {};
+    if (Number(u.total_tokens)) mark.n = Number(u.total_tokens);
     const raw = (m.tool_calls || []).map((tc, i) => ({ id: tc.id || ("call_" + Date.now().toString(36) + i), name: tc.function && tc.function.name, arguments: (tc.function && tc.function.arguments) || "{}", extra: tc.extra_content }));   // (Gemini's thinking models need their thought_signature sent back)
     const calls = raw.map(tc => { let args = {}; try { args = typeof tc.arguments === "string" ? JSON.parse(tc.arguments || "{}") : (tc.arguments || {}); } catch (e) { args = { _bad: String(tc.arguments).slice(0, 200) }; } return { id: tc.id, name: tc.name, args }; });
     const message = { role: "assistant", content: m.content || "", tool_calls: raw.map(tc => ({ id: tc.id, type: "function", function: { name: tc.name, arguments: typeof tc.arguments === "string" ? tc.arguments : JSON.stringify(tc.arguments) }, ...(tc.extra ? { extra_content: tc.extra } : {}) })) };
