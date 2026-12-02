@@ -536,7 +536,8 @@ function teachAllowed(req) {
 function cleanMessages(list) {
   if (!Array.isArray(list)) return null;
   const out = list.slice(-12).filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-    .map(m => ({ role: m.role, content: m.content.slice(0, 2000) })).filter(m => m.content.trim());
+    // (the newest message may be long: "change this program" carries the whole program with it)
+    .map((m, i, all) => ({ role: m.role, content: m.content.slice(0, i === all.length - 1 ? 24000 : 2000) })).filter(m => m.content.trim());
   while (out.length && out[0].role !== "user") out.shift();
   if (!out.length || out[out.length - 1].role !== "user") return null;
   return out;
