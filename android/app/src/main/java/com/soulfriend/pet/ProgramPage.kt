@@ -59,7 +59,9 @@ class ProgramPage(private val m: MainActivity) {
     private var asked = ""                       // what you asked (your message, while Habit writes it)
     private val bar: ChatBar by lazy { ChatBar(m) { text -> bar.box.setText(""); asked = text; if (lang == "habit") change(text) else write(text) } }
 
-    fun newChat() { asked = ""; if (!busy) bar.box.setText("") }
+    fun newChat() { asked = ""; if (!busy) bar.box.setText(""); if (lang == "habit") lang = "auto" }
+    /** 🛠 Improve Habit (owner): what you write goes to Habit's junior programmer. */
+    fun habitMode() { lang = "habit" }
 
     private fun bubble(mine: Boolean, fill: LinearLayout.() -> Unit): View = LinearLayout(m).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = if (mine) Gravity.END else Gravity.START
@@ -74,10 +76,12 @@ class ProgramPage(private val m: MainActivity) {
         m.add(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(Ico.view(m, R.drawable.ic_back, Ui.INK, 22, 40, t("Back", "వెనక్కి")) { m.stopListening(); m.work.view = ""; m.render(); m.scrollTop() }, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
-            addView(ui.text("💻 " + t("New program", "కొత్త ప్రోగ్రామ్"), 17f, Ui.INK, bold = true).apply { setPadding(m.dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ui.text(if (lang == "habit") "🛠 " + t("Improve Habit", "Habit ని మెరుగుపరచు") else "💻 " + t("New program", "కొత్త ప్రోగ్రామ్"), 17f, Ui.INK, bold = true).apply { setPadding(m.dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
         }, 0)
         m.add(bubble(false) {
-            addView(ui.text(t("What program do you need? Tell me in Telugu or English. I'll think it through, write it and explain it; then you can run it, copy it or make it an app.",
+            addView(ui.text(if (lang == "habit") t("What should I improve in myself? Say the screen and what's wrong or what you want, e.g. “in the office letter chat, the Prepare button is hidden”. My junior programmer starts at once; you'll see it in the Programmer room, and nothing changes until you release it.",
+                    "నాలో ఏం మెరుగుపరచాలి? ఏ స్క్రీన్, ఏం తప్పు లేదా ఏం కావాలో చెప్పండి, ఉదా: “కార్యాలయ లేఖ చాట్‌లో ప్రిపేర్ బటన్ కనిపించడం లేదు”. నా జూనియర్ ప్రోగ్రామర్ వెంటనే మొదలుపెడతాడు; ప్రోగ్రామర్ గదిలో చూడొచ్చు, మీరు విడుదల చేసే వరకు ఏదీ మారదు.")
+                else t("What program do you need? Tell me in Telugu or English. I'll think it through, write it and explain it; then you can run it, copy it or make it an app.",
                 "మీకు ఏ ప్రోగ్రామ్ కావాలి? తెలుగులో లేదా ఇంగ్లీష్‌లో చెప్పండి. ఆలోచించి రాసి వివరిస్తాను; తర్వాత రన్ చేయొచ్చు, కాపీ చేయొచ్చు లేదా యాప్ చేయొచ్చు."), 14.5f, Ui.INK).apply { setLineSpacing(0f, 1.12f) })
             val langs = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
             (listOf("auto" to t("Auto", "ఆటో"), "html" to "HTML", "javascript" to "JavaScript", "python" to "Python", "excel" to "Excel") +

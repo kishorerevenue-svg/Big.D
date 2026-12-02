@@ -112,7 +112,9 @@ class WorkPage(private val m: MainActivity) {
             "📄 " + t("New letter (public)", "కొత్త లేఖ (ప్రజలు)") to { m.letter.newLetter("public"); view = "letter"; m.render(); m.scrollTop() },
             "🏢 " + t("New office letter", "కొత్త కార్యాలయ లేఖ") to { m.letter.newLetter("office"); view = "letter"; m.render(); m.scrollTop() },
             "💻 " + t("New program", "కొత్త ప్రోగ్రామ్") to { m.program.newChat(); view = "program"; m.render(); m.scrollTop() },
-            "📊 " + t("Excel sheet", "ఎక్సెల్ షీట్") to { m.letter.newLetter("public"); m.letter.start("Excel list", null); view = "letter"; m.render() })
+            "📊 " + t("Excel sheet", "ఎక్సెల్ షీట్") to { m.letter.newLetter("public"); m.letter.start("Excel list", null); view = "letter"; m.render() }) +
+            // (the owner: tell Habit what to improve in itself; its junior programmer starts on it at once)
+            (if (store.teamKey.isNotBlank()) listOf<Pair<String, () -> Unit>>("🛠 " + t("Improve Habit", "Habit ని మెరుగుపరచు") to { m.program.newChat(); m.program.habitMode(); view = "program"; m.render(); m.scrollTop() }) else emptyList())
         val pm = android.widget.PopupMenu(m, anchor)
         items.forEachIndexed { i, (l, _) -> pm.menu.add(0, i, i, l) }
         pm.setOnMenuItemClickListener { it2 -> items.getOrNull(it2.itemId)?.second?.invoke(); true }
