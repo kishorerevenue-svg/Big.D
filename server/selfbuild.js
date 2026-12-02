@@ -87,7 +87,8 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
     if (what === "build") {
       if (!p.tested || !p.diff) return { status: 400, error: "This fix didn't pass its first check, so it can't be built." };
       if (["queued-build", "building", "queued-release", "releasing", "released"].includes(s.status)) return { status: 400, error: "It's already on its way." };
-      Object.assign(s, { status: "queued-build", kind: kindOf(p.file), asked: now(), log: "", apk: "" });
+      // (Junior v3 may change several files: an app build when any of them is the app's)
+      Object.assign(s, { status: "queued-build", kind: (p.files && p.files.length ? (p.files.some(f => /\.kt$|\.xml$/.test(f)) ? "app" : "server") : kindOf(p.file)), asked: now(), log: "", apk: "" });
       try { junior.mark(id, "approved"); } catch (e) { }
     } else if (what === "release") {
       if (s.status !== "test-ok") return { status: 400, error: "Build and test it first." };

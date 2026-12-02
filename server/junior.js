@@ -26,6 +26,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   const sh = (cmd, args, opts = {}) => new Promise(r => execFile(cmd, args, Object.assign({ timeout: 60000, maxBuffer: 8 * 1024 * 1024 }, opts), (e, out, err) => r({ ok: !e, out: String(out || ""), err: String(err || "") })));
   const scrub = t => String(t || "").replace(/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[\w\-\.]{6,}/g, "[hidden]").replace(/(?<!\d)(\+?91[\s-]?)?[6-9]\d{9}(?!\d)/g, "[phone]");
   let busy = false;
+  let j3 = null;                                  // Junior v3 (made when first needed)
 
   // ---------- 1. real code errors from the log ----------
   const ERR = /(TypeError|ReferenceError|RangeError|SyntaxError|Cannot read propert|Cannot set propert|is not a function|is not defined|is not iterable|Unexpected token)/;
@@ -234,6 +235,19 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
           r.kind = u.kind; r.summary = u.summary;
           if (u.kind !== "code") { r.status = u.kind === "answer" ? "use-lessons" : "idea"; continue; }
           // where: a file or function the owner named, else the map's guess, else the keywords
+          // Junior v3: works step by step on the whole app (search, read, edit, check, finish), like Claude
+          if (process.env.JUNIOR_V2 !== "1") {
+            j3 = j3 || require("./junior3.js")({ repo: REPO, open: learn.open, lessonsFor, appMap: APP_MAP });
+            r.status = "working"; r.steps = []; save();
+            const hint = candidates(u, r.text, 3).map(w => w.file.split("/").pop() + ":" + w.line).join(", ");
+            const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); } });
+            st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: "request " + r.id, error: "Owner's request: " + u.summary, file: res.file || "", line: 0, times: 1, request: r.text,
+              cause: res.cause || res.why || "", fix: res.fix || res.summary || "", risk: res.risk || "?", by: "junior v3 (" + (learn.open.paid() ? "full room" : "free room") + ")", tested: !!res.ok, test: res.ok ? res.why : res.why,
+              diff: String(res.diff || "").slice(0, 60000), files: res.files || [], steps: res.steps || [], tokens: res.tokens || 0, status: res.ok ? "new" : "failed", v: 3 });
+            r.status = "proposed"; made++;
+            console.log("Junior v3: " + (res.ok ? "made a change in " + (res.files || []).join(", ") : "couldn't (" + String(res.why || "").slice(0, 80) + ")") + " in " + (res.steps || []).length + " steps, " + res.tokens + " tokens");
+            continue;
+          }
           // Junior v2: try up to 3 likely places; at each, if the fix doesn't fit, read why and try once more
           const places = candidates(u, r.text, 3);
           if (!places.length) { r.status = "not-found"; continue; }

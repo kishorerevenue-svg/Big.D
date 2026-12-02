@@ -10,12 +10,14 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   const BASE = () => String(process.env.GROQ_BASE || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
   const MODELS = () => String(process.env.GROQ_MODELS || "openai/gpt-oss-120b,qwen/qwen3.8-27b").split(",").map(s => s.trim()).filter(Boolean);
   const TPD = () => Number(process.env.GROQ_TPD || 190000), RPD = () => Number(process.env.GROQ_RPD || 950), RPM = () => Number(process.env.GROQ_RPM || 25);
-  const TPM = () => Number(process.env.GROQ_TPM || 8000);
+  const seenTpm = {};                               // per model: the tokens-a-minute Groq itself reports (x-ratelimit-limit-tokens)
+  const TPM = m => Number(process.env.GROQ_TPM || 0) || (m && seenTpm[m]) || Math.max(8000, ...Object.values(seenTpm), 0) || 8000;
+  const paid = m => TPM(m) > 30000;                // (the Developer plan: no daily token cap)
   const st = {};                                   // per model: { day, tokens, reqs, minute: [], restUntil, why }
   const day = () => new Date().toISOString().slice(0, 10);   // (Groq counts in UTC)
   const of = m => { const d = day(); const s = st[m] = st[m] || { day: d, tokens: 0, reqs: 0, minute: [], restUntil: 0, why: "" }; if (s.day !== d) Object.assign(s, { day: d, tokens: 0, reqs: 0 }); return s; };
   const okModel = m => { const s = of(m), now = Date.now(); s.minute = s.minute.filter(t => now - t < 60e3);
-    return now > s.restUntil && s.tokens < TPD() && s.reqs < RPD() && s.minute.length < RPM(); };
+    return now > s.restUntil && (paid(m) || s.tokens < TPD()) && (paid(m) || s.reqs < RPD()) && s.minute.length < (paid(m) ? 500 : RPM()); };
   const on = () => !!key() && MODELS().some(okModel);
 
   // rough token count: English ~3.5 letters a token, Telugu and other scripts ~1 letter a token
@@ -38,19 +40,20 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     const reasoning = /gpt-oss/i.test(model);
     // room: question + answer (+ thinking) must fit in one minute's tokens
     const out = Math.min(Number(maxTokens) || 1500, deep ? 3500 : 2000) + (reasoning ? (deep ? 1500 : 600) : 0);
-    let room = Math.min(TPM(), 8000) - out - 200;
+    let room = Math.min(TPM(model), 8000) - out - 200;     // (normal answers stay small even on the paid plan: they are faster)
     if (squeeze) room = Math.floor(room * 0.6);
     let hist = msgs.slice(squeeze ? -2 : -6);
     const histTok = () => hist.reduce((a, m) => a + est(m.content) + 4, 0);
     while (hist.length > 1 && histTok() > room * 0.45) hist = hist.slice(1);
     hist = hist.map((m, i) => i === hist.length - 1 ? { ...m, content: cut(m.content, Math.floor(room * 0.4)) } : { ...m, content: cut(m.content, 300) });
     const sys = system ? cut(String(system), Math.max(600, room - histTok())) : "";
-    const body = { model, messages: [...(sys ? [{ role: "system", content: sys }] : []), ...hist], max_completion_tokens: Math.max(400, Math.min(out, Math.min(TPM(), 8000) - est(sys) - histTok() - 100)), temperature: 0.6 };
+    const body = { model, messages: [...(sys ? [{ role: "system", content: sys }] : []), ...hist], max_completion_tokens: Math.max(400, Math.min(out, Math.min(TPM(model), 8000) - est(sys) - histTok() - 100)), temperature: 0.6 };
     if (reasoning) body.reasoning_effort = deep ? "medium" : "low";   // (its thinking counts in the 8,000: "high" can leave no room for the answer)
     const s = of(model);
     s.minute.push(Date.now()); s.reqs++;
     const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" },
       body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(3000, Math.min(deep ? 40000 : 25000, opts.deadline ? opts.deadline - Date.now() : 1e9))) });
+    learnLimits(model, r);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const msg = String((data.error && data.error.message) || "groq " + r.status);
@@ -71,6 +74,44 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     if (!text) throw Object.assign(new Error("the open brain gave no answer (" + (c.finish_reason || "empty") + ")"), { status: 502 });
     return { text, sources: [], truncated: c.finish_reason === "length", via: "groq", model };
   }
+
+  function learnLimits(model, r) {
+    try { const t = Number(r.headers.get("x-ratelimit-limit-tokens")); if (t > 0 && t !== seenTpm[model]) { seenTpm[model] = t; console.log("Open brains: " + model + " allows " + t + " tokens a minute" + (t > 30000 ? " (paid plan: the junior gets full room)" : "")); } } catch (e) { }
+  }
+  // tokens sent in the last minute (to wait instead of hitting Groq's limit)
+  const sent = {};
+  function minuteTokens(m) { const now = Date.now(); sent[m] = (sent[m] || []).filter(x => now - x.t < 60e3); return sent[m].reduce((a, x) => a + x.n, 0); }
+
+  /** For the junior programmer (an agent): one call with a long conversation, nothing shortened. The caller keeps it
+   *  within room(); this waits when the minute's tokens would run over. Returns { text, model, tokens }. */
+  async function chat({ system, messages, maxTokens = 3000, effort = "medium" }) {
+    const list = MODELS().filter(okModel);
+    if (!list.length) throw Object.assign(new Error("the open brains are resting"), { status: 429 });
+    const model = list[0], s = of(model);
+    const need = est(system) + messages.reduce((a, m) => a + est(m.content) + 4, 0) + maxTokens + (/gpt-oss/i.test(model) ? 1500 : 0);
+    if (need > TPM(model) * 0.95) throw Object.assign(new Error("too big for one minute's room (" + need + " of " + TPM(model) + ")"), { status: 413, tooBig: true });
+    for (let i = 0; i < 70 && minuteTokens(model) + need > TPM(model) * 0.9; i++) await new Promise(r => setTimeout(r, 1000));
+    (sent[model] = sent[model] || []).push({ t: Date.now(), n: need });
+    const body = { model, messages: [{ role: "system", content: String(system || "") }].concat(messages.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content) }))),
+      max_completion_tokens: maxTokens + (/gpt-oss/i.test(model) ? 1500 : 0), temperature: 0.3 };
+    if (/gpt-oss/i.test(model)) body.reasoning_effort = effort;
+    s.minute.push(Date.now()); s.reqs++;
+    const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+    learnLimits(model, r);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = String((data.error && data.error.message) || "groq " + r.status);
+      if (r.status === 429) { const wait = Number(r.headers.get && r.headers.get("retry-after")) || 20; s.restUntil = Date.now() + (/per day|TPD|RPD/i.test(msg) ? 3 * 3600e3 : wait * 1000); s.why = "429 " + msg.slice(0, 80); }
+      throw Object.assign(new Error(msg), { status: r.status });
+    }
+    const u = data.usage || {}; s.tokens += Number(u.total_tokens) || need;
+    const c = (data.choices || [])[0] || {};
+    const text = String((c.message || {}).content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    if (!text) throw Object.assign(new Error("no answer (" + (c.finish_reason || "empty") + ")"), { status: 502 });
+    return { text, model, tokens: Number(u.total_tokens) || need };
+  }
+  /** How many tokens one call may use now (the free plan: about 8,000; the paid Developer plan: much more). */
+  const room = () => Math.max(...MODELS().map(m => TPM(m)), 8000);
 
   /** The question to the first open brain with room left today. Same result shape as Claude's. Throws if none could answer. */
   async function call(opts) {
@@ -93,7 +134,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   }
 
   function status() {
-    return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: TPD(), used: s.reqs, limit: RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
+    return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
-  return { on, call, status, est, cut, models: MODELS };
+  return { on, call, chat, room, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
 };

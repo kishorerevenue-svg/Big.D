@@ -35,7 +35,8 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     } else state = "✖ The junior's fix didn't pass its first check (" + String(i.test || "").slice(0, 120) + ")";
     return { at: (s && (s.released || s.built || s.asked)) || i.at, kind: "junior", icon: ICON.junior, id: i.id,
       title: "Junior fix" + (i.request ? " (your request)" : "") + ": " + String(i.fix || i.cause || "").replace(/\s+/g, " ").slice(0, 120) + " · " + name,
-      detail: (i.request ? "You asked: " + String(i.request).slice(0, 200) + " · " : "") + "Cause: " + i.cause + " · Check: " + i.test,
+      detail: (i.request ? "You asked: " + String(i.request).slice(0, 200) + " · " : "") + "Cause: " + i.cause + " · Check: " + i.test +
+        (Array.isArray(i.steps) && i.steps.length ? "\n\nHow it worked (" + i.steps.length + " steps" + (i.tokens ? ", " + i.tokens + " tokens" : "") + "):\n" + i.steps.slice(0, 40).join("\n") : ""),
       state, acts, diff: String(i.diff || "").slice(0, 3000) };
   }
 
@@ -63,7 +64,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     try { for (const i of junior.list().items) ev.push(juniorItem(i)); } catch (e) { }
     // your requests to the junior, and what it made of them (so a request never just disappears)
     try { for (const r of junior.list().requests || []) {
-      const st = { "new": "⏳ The junior is working on it", proposed: "✓ The junior wrote a fix: see the junior fix just above it", "not-found": "✖ The junior couldn't find where in the code: waiting for Claude",
+      const st = { working: "⏳ Working now: " + ((r.steps || []).slice(-1)[0] || "starting"), "new": "⏳ The junior is working on it", proposed: "✓ The junior wrote a fix: see the junior fix just above it", "not-found": "✖ The junior couldn't find where in the code: waiting for Claude",
         "use-lessons": "✖ The junior took it as a question, not a change: nothing was changed (waiting for Claude)", idea: "💡 The junior took it as an idea for later (waiting for Claude)" }[r.status] || r.status;
       ev.push({ at: r.at, kind: "report", icon: "📝", title: "Your request: " + String(r.text).split("\n")[0].slice(0, 140), detail: r.summary ? "Understood as: " + r.summary : "", state: st });
     } } catch (e) { }

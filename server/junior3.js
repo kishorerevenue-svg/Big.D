@@ -1,0 +1,207 @@
+// 🧑‍💻 Junior v3: Habit's programmer that works step by step, like Claude does.
+//
+// It gets a task (a fix or a NEW FEATURE), then in a loop it decides one step at a time:
+//   search the whole app · read a file (whole files when the brain has room) · edit · create a file · check · finish
+// It sees the result of every step, so it can look in other files, read the error of a check and try again.
+// Its work is a "staged" copy: nothing touches the real code. At the end its changes become one patch (a diff) that goes
+// the usual way: the build robot makes a test app (or checks a server change), and only the owner's 🚀 Release puts it
+// into Habit. It may not touch the doors that keep that promise (the build robot, keys, the update and approval code).
+//
+// Room: on Groq's free plan a call has about 8,000 tokens (it reads ~120 lines at a time and works slowly);
+// on the paid Developer plan (found by itself from Groq's answers) it reads whole files and works fast.
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { execFile } = require("child_process");
+
+const CODE_DIRS = [["server", /\.js$/], ["android/app/src/main/java/com/soulfriend/pet", /\.kt$/], ["android/app/src/main", /AndroidManifest\.xml$/], ["server/public", /\.html$/]];
+// the doors that keep "nothing reaches people until the owner releases it" (and the secrets): never touched by the junior
+const LOCKED = /(^\.github\/)|(\.env)|(server\/(selfbuild|mcp|junior|junior3|quick-update|set-key|job-runner|report-push)\.(js|sh))|(\.(jks|keystore|pem|key)$)|(google-services\.json)/;
+
+module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
+  const sh = (cmd, args, opts = {}) => new Promise(r => execFile(cmd, args, Object.assign({ timeout: 60000, maxBuffer: 8 * 1024 * 1024 }, opts), (e, out, err) => r({ ok: !e, out: String(out || ""), err: String(err || "") })));
+  const est = t => open.est(t);
+  const rel = f => String(f || "").replace(/\\/g, "/").replace(/^\/+/, "").replace(/^.*?Big\.D\//, "");
+
+  function allowed(file) {
+    const f = rel(file);
+    if (!f || f.includes("..") || LOCKED.test(f)) return false;
+    return CODE_DIRS.some(([d, re]) => f.startsWith(d + "/") && re.test(f) && !f.slice(d.length + 1).includes("/") ) || /^android\/app\/src\/main\/res\/(values|drawable)\/[\w.-]+\.xml$/.test(f);
+  }
+  function listFiles() {
+    const out = [];
+    for (const [d, re] of CODE_DIRS) { try { for (const f of fs.readdirSync(path.join(repo, d))) if (re.test(f)) out.push(d + "/" + f); } catch (e) { } }
+    return out;
+  }
+
+  /** One task: returns { ok, diff, files, summary, cause, fix, risk, steps, why, tokens }. */
+  async function work(task, opts = {}) {
+    const big = open.room() > 30000;                       // the paid plan: whole files, more steps
+    const MAX_STEPS = big ? 40 : 18, READ_MAX = big ? 700 : 110, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
+    const staged = new Map();                                // file → new content (created or changed)
+    const original = new Map();
+    const steps = [];                                        // what the junior did (for the owner to watch)
+    let tokens = 0, checked = null;
+    const cur = f => staged.has(f) ? staged.get(f) : fs.readFileSync(path.join(repo, f), "utf8");
+
+    // ---------- the tools ----------
+    const tools = {
+      search({ query }) {
+        const q = String(query || "").trim(); if (q.length < 2) return "Give a word or a regular expression to search.";
+        let re; try { re = new RegExp(q, "i"); } catch (e) { re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"); }
+        const hits = [];
+        for (const f of listFiles().concat([...staged.keys()].filter(f => !listFiles().includes(f)))) {
+          let lines; try { lines = cur(f).split("\n"); } catch (e) { continue; }
+          for (let i = 0; i < lines.length && hits.length < (big ? 60 : 25); i++) if (re.test(lines[i])) hits.push(f + ":" + (i + 1) + ": " + lines[i].trim().slice(0, 140));
+        }
+        return hits.length ? hits.join("\n") : "Nothing found for " + q;
+      },
+      read({ file, from, to }) {
+        const f = rel(file); if (!allowed(f)) return "Not allowed or not a code file: " + f;
+        let all; try { all = cur(f).split("\n"); } catch (e) { return "No such file: " + f; }
+        const a = Math.max(1, Number(from) || 1), b = Math.min(all.length, Math.max(a, Number(to) || a + READ_MAX - 1), a + READ_MAX - 1);
+        return f + " (" + all.length + " lines) lines " + a + "–" + b + ":\n" + all.slice(a - 1, b).map((l, i) => String(a + i).padStart(5) + "| " + l).join("\n");
+      },
+      edit({ file, find, replace }) {
+        const f = rel(file); if (!allowed(f)) return "Not allowed: " + f + " (the build robot, keys and approval code are locked).";
+        let src; try { src = cur(f); } catch (e) { return "No such file: " + f + " (use create for a new file)."; }
+        const fd = String(find || ""); if (!fd) return "find is empty.";
+        const n = src.split(fd).length - 1;
+        if (n !== 1) {
+          // help: the closest line, so it can copy it exactly next time
+          const first = fd.split("\n").map(x => x.trim()).find(x => x.length > 6) || fd.trim();
+          const near = src.split("\n").map((l, i) => [i + 1, l]).filter(([, l]) => l.includes(first.slice(0, 30))).slice(0, 3).map(([i, l]) => i + "| " + l).join("\n");
+          return (n ? "find matches " + n + " places: make it longer so it is unique." : "find doesn't match the file exactly (copy whole lines, same spaces, no line numbers).") + (near ? "\nClosest lines:\n" + near : "");
+        }
+        if (!original.has(f)) original.set(f, src);
+        const out = src.replace(fd, () => String(replace || ""));
+        staged.set(f, out); checked = null;
+        const at = out.indexOf(String(replace || "")); const line = at >= 0 ? out.slice(0, at).split("\n").length : 1;
+        return "Edited " + f + " around line " + line + ". " + (out.split("\n").length - src.split("\n").length >= 0 ? "+" : "") + (out.split("\n").length - src.split("\n").length) + " lines.";
+      },
+      create({ file, content }) {
+        const f = rel(file); if (!allowed(f)) return "Not allowed here: " + f + " (new files go in server/*.js, the app's Kotlin folder, or server/public/*.html).";
+        if (fs.existsSync(path.join(repo, f)) && !staged.has(f)) return "That file exists: use edit.";
+        if (!original.has(f)) original.set(f, null);
+        staged.set(f, String(content || "")); checked = null;
+        return "Created " + f + " (" + String(content || "").split("\n").length + " lines).";
+      },
+      async check() { checked = await checkAll(); return checked.report; },
+    };
+
+    // ---------- the checks: server code is started for real on a copy; the app's Kotlin is looked over (the robot builds it) ----------
+    async function checkAll() {
+      if (!staged.size) return { ok: false, report: "Nothing changed yet." };
+      const lines = []; let ok = true;
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "habit-junior3-"));
+      try {
+        const js = [...staged.keys()].filter(f => f.startsWith("server/") && f.endsWith(".js"));
+        if (js.length) {
+          await sh("cp", ["-r", path.join(repo, "server"), path.join(dir, "server")]);
+          try { fs.rmSync(path.join(dir, "server", "data"), { recursive: true, force: true }); } catch (e) { }
+          for (const f of [...staged.keys()].filter(f => f.startsWith("server/"))) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), staged.get(f)); }
+          for (const f of js) { const c = await sh(process.execPath, ["--check", path.join(dir, f)]); if (!c.ok) { ok = false; lines.push("✖ " + f + ": " + c.err.split("\n").slice(0, 5).join(" ").slice(0, 400)); } else lines.push("✔ " + f + " passes the code check"); }
+          if (ok) {
+            const t = await sh(process.execPath, ["-e", 'process.env.PORT=0;process.env.DATA_DIR=require("os").tmpdir()+"/hj3data";process.on("uncaughtException",e=>{console.log("FAIL",e.message);process.exit(1)});require("./server.js");setTimeout(()=>{console.log("STARTED OK");process.exit(0)},8000)'], { cwd: path.join(dir, "server"), timeout: 30000 });
+            if (/STARTED OK/.test(t.out)) lines.push("✔ the server starts with these changes");
+            else { ok = false; lines.push("✖ the server does NOT start: " + (t.out + " " + t.err).split("\n").filter(Boolean).slice(-4).join(" ").slice(0, 400)); }
+          }
+        }
+        for (const f of [...staged.keys()].filter(f => f.endsWith(".kt"))) {
+          const c = staged.get(f);
+          const bal = (o, cl) => (c.split(o).length - 1) - (c.split(cl).length - 1);
+          const probs = [];
+          if (bal("{", "}") !== 0) probs.push("{ } don't pair up (" + bal("{", "}") + ")");
+          if (bal("(", ")") !== 0) probs.push("( ) don't pair up (" + bal("(", ")") + ")");
+          if ((c.split('"""').length - 1) % 2) probs.push('a """ raw string isn\'t closed');
+          const imports = (c.match(/^package .*$/m) || []).length ? "" : "no package line";
+          if (imports) probs.push(imports);
+          if (probs.length) { ok = false; lines.push("✖ " + f + ": " + probs.join("; ")); } else lines.push("✔ " + f + " looks well formed (the build robot compiles it for real)");
+        }
+        for (const f of [...staged.keys()].filter(f => f.endsWith(".html") || f.endsWith(".xml"))) lines.push("• " + f + " changed");
+      } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
+      return { ok, report: lines.join("\n") };
+    }
+
+    async function diff() {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "habit-junior3d-"));
+      try {
+        let out = "";
+        for (const [f, txt] of staged) {
+          const a = path.join(dir, "a"), b = path.join(dir, "b"); fs.mkdirSync(a, { recursive: true }); fs.mkdirSync(b, { recursive: true });
+          const name = f.replace(/\//g, "__");
+          const old = original.get(f);
+          if (old !== null && old !== undefined) fs.writeFileSync(path.join(a, name), old);
+          fs.writeFileSync(path.join(b, name), txt);
+          const d = await sh("git", ["diff", "--no-index", "--no-color", "-U3", old === null ? "/dev/null" : "a/" + name, "b/" + name], { cwd: dir });
+          out += d.out.split("a/" + name).join("a/" + f).split("b/" + name).join("b/" + f).replace(/^diff --git .*$/m, "diff --git a/" + f + " b/" + f);
+        }
+        return out;
+      } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
+    }
+
+    // ---------- the loop ----------
+    const past = lessonsFor ? lessonsFor(task, 3) : [];
+    const SYSTEM = "You are Habit's programmer (Habit AI: an Android app in Kotlin + a Node.js server). You work like a careful senior developer, ONE step at a time, on a staged copy of the code. " +
+      "Each turn reply with JSON only: {\"think\": \"one short sentence\", \"tool\": \"search|read|edit|create|check|finish|give_up\", \"args\": {...}}.\n" +
+      "Tools: search {query: words or a regular expression} → matching lines in all files · read {file, from, to} → numbered lines (at most " + READ_MAX + " per read) · " +
+      "edit {file, find, replace} → find must be copied EXACTLY from what you read (whole lines, same spaces, NO line numbers) and appear once · create {file, content} → a new file · " +
+      "check {} → server code: code check + the server really starts; Kotlin: well-formed (the build robot compiles it) · finish {summary, cause, fix, risk: low|medium|high} → only after check passes · give_up {why}.\n" +
+      "How to work: understand the task; SEARCH before you guess (the cause is often in another file than the screen); READ enough to be sure; make the smallest change that does the whole job " +
+      "(for a new feature: everything it needs, following the patterns already in the code); then CHECK; if the check fails, read the error and fix it; then FINISH. " +
+      "Kotlin raw strings (\"\"\"…\"\"\") must not contain the dollar sign. Keep Telugu + English texts where the app has both. Never touch the build robot, keys, or the approval code (they are locked).\n" +
+      (appMap ? appMap + "\n" : "") +
+      (past.length ? "Lessons from your principal (Claude):\n" + past.map(l => "- " + l.problem.slice(0, 160) + " → real cause: " + l.cause.slice(0, 200) + " → real fix: " + l.fix.slice(0, 200)).join("\n") + "\n" : "");
+    const log = [];                                          // the conversation: the task, then (your step, its result) pairs
+    const taskMsg = "TASK from the app's owner:\n" + String(task).slice(0, 4000);
+    let final = null, fails = 0;
+
+    for (let n = 1; n <= MAX_STEPS && !final; n++) {
+      // keep the conversation within one call's room: older results are shortened first
+      const budget = CALL_ROOM - est(SYSTEM) - est(taskMsg) - 3500;
+      const msgs = [];
+      let used = 0;
+      for (let i = log.length - 1; i >= 0; i--) {
+        const m = log[i]; let c = m.content;
+        const left = budget - used;
+        if (left < 200) break;
+        if (est(c) > left || (i < log.length - 4 && est(c) > 900)) c = c.slice(0, Math.max(150, Math.floor(c.length * Math.min(1, (i < log.length - 4 ? 900 : left) / est(c))))) + "\n…(shortened)";
+        msgs.unshift({ role: m.role, content: c }); used += est(c) + 4;
+      }
+      msgs.unshift({ role: "user", content: taskMsg + (n > 1 ? "\n(Step " + n + " of at most " + MAX_STEPS + ". Earlier steps may be shortened above.)" : "") });
+      // (the conversation must go user, assistant, user…: merge any two of the same side)
+      const merged = [];
+      for (const m of msgs) { if (merged.length && merged[merged.length - 1].role === m.role) merged[merged.length - 1].content += "\n\n" + m.content; else merged.push(Object.assign({}, m)); }
+      if (merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Your next step (JSON)." });
+
+      let r;
+      try { r = await open.chat({ system: SYSTEM, messages: merged, maxTokens: big ? 6000 : 2200, effort: "medium" }); }
+      catch (e) {
+        if (e.tooBig && log.length > 2) { log.splice(0, 2); n--; continue; }
+        if (++fails > 3) return { ok: false, why: "the brain couldn't answer (" + String(e.message || "").slice(0, 80) + ")", steps, tokens };
+        await new Promise(res => setTimeout(res, 20000)); n--; continue;
+      }
+      tokens += r.tokens;
+      let a; try { a = JSON.parse((String(r.text).match(/\{[\s\S]*\}/) || ["{}"])[0]); } catch (e) { a = {}; }
+      const tool = String(a.tool || ""), args = a.args || {};
+      log.push({ role: "assistant", content: JSON.stringify({ think: a.think, tool, args }).slice(0, big ? 30000 : 6000) });
+      let result;
+      if (tool === "finish") {
+        if (!checked) checked = await checkAll();
+        if (!checked.ok) { result = "Can't finish yet: the check doesn't pass.\n" + checked.report; }
+        else { final = { summary: String(args.summary || "").slice(0, 600), cause: String(args.cause || "").slice(0, 600), fix: String(args.fix || "").slice(0, 600), risk: String(args.risk || "low").slice(0, 10) }; result = "Finished."; }
+      } else if (tool === "give_up") { steps.push("✖ gave up: " + String(args.why || "").slice(0, 200)); return { ok: false, why: "gave up: " + String(args.why || "").slice(0, 300), steps, tokens }; }
+      else if (tools[tool]) { try { result = await tools[tool](args); } catch (e) { result = "That step failed: " + String(e.message || e).slice(0, 200); } }
+      else result = "Unknown tool. Reply with JSON: {\"think\", \"tool\", \"args\"}.";
+      steps.push(n + ". " + (a.think ? String(a.think).slice(0, 120) + " → " : "") + tool + (args.file ? " " + rel(args.file) : args.query ? " \"" + String(args.query).slice(0, 40) + "\"" : "") + (tool === "check" ? " → " + (checked && checked.ok ? "passes" : "fails") : ""));
+      log.push({ role: "user", content: "Result of " + tool + ":\n" + String(result).slice(0, big ? 60000 : 9000) });
+      if (opts.onStep) try { opts.onStep(steps[steps.length - 1]); } catch (e) { }
+    }
+    if (!final) return { ok: false, why: "ran out of steps (" + MAX_STEPS + ")", steps, tokens };
+    const d = await diff();
+    const files = [...staged.keys()];
+    return { ok: true, diff: d, files, file: files.find(f => f.endsWith(".kt")) || files[0], app: files.some(f => f.startsWith("android/")), ...final, steps, tokens, why: checked ? checked.report.replace(/\n/g, " · ").slice(0, 400) : "" };
+  }
+
+  return { work, allowed };
+};
