@@ -86,6 +86,10 @@ class ProgramPage(private val m: MainActivity) {
     fun openExisting(o: JSONObject) { newChat(); current = o; said.add(false to o) }
     /** 🛠 Improve Habit (owner): what you write goes to Habit's junior programmer. */
     fun habitMode() { lang = "habit" }
+    private var screenCtx = ""                    // where the owner was when they shook the phone (sent with the request)
+    /** 📸 Shake to report: this screen's picture already attached, and where it was. */
+    fun reportScreen(pic: ByteArray?, where: String) { newChat(); lang = "habit"; shots.clear(); pic?.let { shots.add(it) }; screenCtx = where }
+    fun where() = if (lang == "habit") "🛠 Improve Habit chat" else "program chat" + (current?.let { " (" + it.optString("title") + ")" } ?: "")
 
     private fun bubble(mine: Boolean, fill: LinearLayout.() -> Unit): View = LinearLayout(m).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = if (mine) Gravity.END else Gravity.START
@@ -257,13 +261,13 @@ class ProgramPage(private val m: MainActivity) {
     private fun change(want: String) {
         busy = true; m.render()
         m.io.execute {
-            val body = JSONObject().put("text", want)
+            val body = JSONObject().put("text", want).put("screen", screenCtx.ifBlank { "Improve Habit chat (opened from Work › +)" }).put("version", BuildConfig.VERSION_NAME)
             if (shots.isNotEmpty()) body.put("shots", JSONArray().apply { shots.forEach { put(android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP)) } })
             val r = Net.post(store, "/api/workshop/request", body, mapOf("X-Admin-Key" to store.teamKey), 90_000)
             m.runOnUiThread {
                 busy = false
                 if (r.ok) {
-                    draft = ""; shots.clear()
+                    draft = ""; shots.clear(); screenCtx = ""
                     db.setKv("set:win:prog:room", "1"); feedAt = 0
                     android.app.AlertDialog.Builder(m).setTitle("🛠 " + t("Noted for Habit", "Habit కోసం నోట్ చేశాం"))
                         .setMessage(t("The junior programmer has started on it: it finds the code, writes a fix and checks it. In a few minutes it shows in the Programmer room: tap ▶ Build test app, install the test app and try it, then 🚀 Release. Nothing changes for anyone until you release.",

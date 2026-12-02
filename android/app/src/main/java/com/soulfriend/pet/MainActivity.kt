@@ -260,7 +260,45 @@ class MainActivity : Activity() {
         return out.take(4)
     }
 
+    // ---------- 📸 shake to report (the owner): this screen's picture + where it is → 🛠 Improve Habit ----------
+    private var shakeAt = 0L; private var shakeCount = 0; private var shakeQuiet = 0L
+    private val shake = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val g = Math.sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble()) / android.hardware.SensorManager.GRAVITY_EARTH
+            if (g < 2.6) return
+            val now = System.currentTimeMillis()
+            if (now < shakeQuiet) return
+            shakeCount = if (now - shakeAt < 900) shakeCount + 1 else 1
+            shakeAt = now
+            if (shakeCount >= 2) { shakeCount = 0; shakeQuiet = now + 5000; reportThisScreen() }
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+    /** Which screen this is, in words (for the junior programmer). */
+    internal fun whereNow(): String = when (tab) {
+        "files" -> "Work tab" + when (work.view) { "letter" -> " › letter chat (" + letter.where() + ")"; "program" -> " › " + program.where(); else -> " › the list" }
+        "home" -> "Home page"; "messages" -> "Chats tab"; "trend" -> "Trending tab"; "feedback" -> "Media tab"
+        else -> tab + " page"
+    }
+    private fun reportThisScreen() {
+        if (store.teamKey.isBlank() || !resumedNow) return
+        val pic = try {
+            val v = rootFrame; val b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(b))
+            val sc = minOf(1f, 1280f / maxOf(b.width, b.height))
+            val small = if (sc < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * sc).toInt(), (b.height * sc).toInt(), true) else b
+            java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+        } catch (e: Throwable) { null }
+        val where = whereNow() + " · app " + BuildConfig.VERSION_NAME
+        AlertDialog.Builder(this).setTitle("📸 " + t("Report this screen?", "ఈ స్క్రీన్ గురించి చెప్పాలా?"))
+            .setMessage(t("A picture of this screen and where you are ($where) go to 🛠 Improve Habit. You just say what's wrong.",
+                "ఈ స్క్రీన్ ఫోటో, మీరు ఎక్కడ ఉన్నారో ($where) 🛠 Habit ని మెరుగుపరచు కి వెళ్తాయి. ఏం తప్పో మీరు చెప్పండి చాలు."))
+            .setPositiveButton(t("Yes", "అవును")) { _, _ -> program.reportScreen(pic, where); work.view = "program"; go("files") }
+            .setNegativeButton(t("No", "వద్దు"), null).show()
+    }
+
     override fun onResume() {
+        if (store.teamKey.isNotBlank()) try { getSystemService(android.hardware.SensorManager::class.java)?.let { sm -> sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)?.let { a -> sm.registerListener(shake, a, android.hardware.SensorManager.SENSOR_DELAY_UI) } } } catch (e: Exception) { }
         if (!leavingForSystemScreen && tab == "feedback") social.newMix()      // back in the app: Media in a new order
         super.onResume(); resumedNow = true; leavingForSystemScreen = false
         AppLook.refresh(this); if (AppLook.dark != builtDark) { recreate(); return }
@@ -290,6 +328,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        try { getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(shake) } catch (e: Exception) { }
         super.onPause()
         resumedNow = false
         ChatSync.listeners.remove(navRefresh)

@@ -188,6 +188,7 @@ class LetterHelper(private val m: MainActivity) {
         else -> if (papers.isNotEmpty()) "📎 " + papers.size + " " + tt("paper(s) added", "పేపర్లు") else tt("You", "మీరు") + ": " + (pieces.lastOrNull() ?: request).take(60)
     }
     fun isOffice() = office
+    fun where() = (if (office) "office" else "public") + ", step: " + stage + (if (panel.isNotEmpty()) ", ⋮ screen: $panel" else "") + (if (rough != null && stage == "rough") ", rough copy: " + rough?.optString("title") else "")
     /** A new letter conversation (the one in progress is kept only if it's empty). */
     fun newLetter(mode: String) {
         if (active()) reset0()
