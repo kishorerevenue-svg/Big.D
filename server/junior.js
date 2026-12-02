@@ -81,7 +81,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
         let lines; try { lines = fs.readFileSync(path.join(REPO, dir, f), "utf8").split("\n"); } catch (e) { continue; }
         for (const fn of fns) {
           const i = lines.findIndex(l => new RegExp("\\b(?:fun|function)\\s+" + fn + "\\s*\\(|\\b" + fn + "\\s*[:=]\\s*(?:async\\s*)?\\(").test(l));
-          if (i >= 0) return { file: dir + "/" + f, line: Math.min(lines.length, i + 31), score: 999, kinds: 9 };   // the code view starts just above the function
+          if (i >= 0) return { file: dir + "/" + f, line: i + 1, tight: true, score: 999, kinds: 9 };   // the code view starts at the function
         }
       }
     }
@@ -120,8 +120,16 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     const from = Math.max(0, line - 1 - before), to = Math.min(all.length, line - 1 + after);
     return { from: from + 1, text: all.slice(from, to).map((l, i) => String(from + i + 1).padStart(5) + "| " + l).join("\n") };
   }
+  // rough token count (as the open brain counts): English ~3.5 letters a token, Telugu ~1 letter a token
+  const est = t => { let n = 0; for (const ch of String(t || "")) n += ch.charCodeAt(0) < 128 ? 0.29 : 1.0; return Math.ceil(n); };
   async function propose(e) {
-    const c = codeAround(e.file, e.line);
+    // the code view: from the function the owner named, or around the error; made smaller until it fits the
+    // free brain's room whole (else its middle would be cut out, maybe the very line to change)
+    let before = e.tight ? 2 : 45, after = e.tight ? 45 : 35, c = codeAround(e.file, e.line, before, after);
+    while (est(c.text) > 1300 && before + after > 16) {
+      if (e.tight) after -= 4; else { before = Math.max(4, before - 3); after = Math.max(6, after - 2); }
+      c = codeAround(e.file, e.line, before, after);
+    }
     const sys = "You are Habit's junior programmer (" + (e.app ? "Android, Kotlin" : "Node.js") + "). You get an error from the " + (e.app ? "app's crash report" : "server log") + " and the code around it (with line numbers). " +
       "Find the real cause and write the SMALLEST safe fix: guard the missing value, fix the wrong name, etc. Don't rewrite or reformat other code, don't add libraries. " +
       "Reply with JSON only: {\"cause\": \"one or two simple sentences\", \"fix\": \"what you changed, simply\", \"risk\": \"low|medium|high\", " +
@@ -172,7 +180,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
           if (u.kind !== "code") { r.status = u.kind === "answer" ? "use-lessons" : "idea"; continue; }
           const where = findCode(u.keywords, r.text);
           if (!where) { r.status = "not-found"; continue; }
-          const e = { sig: "request " + r.id, msg: "Owner's report: " + u.summary, file: where.file, line: where.line, times: 1, app: /\.kt$/.test(where.file),
+          const e = { sig: "request " + r.id, msg: "Owner's report: " + u.summary, file: where.file, line: where.line, tight: !!where.tight, times: 1, app: /\.kt$/.test(where.file),
             stack: "The app's owner reports: " + r.text + "\n(In simple words: " + u.summary + ")\nThe code below is where this most likely happens (found by keywords " + u.keywords.join(", ") + "); if it isn't, return edits: [] and say so in cause." };
           const p = await propose(e);
           const t = p.edits.length ? await test(e.file, p.edits) : { ok: false, why: "no fix proposed: " + p.cause.slice(0, 120), diff: "" };
