@@ -223,6 +223,7 @@ class MainActivity : Activity() {
     /** Opens a page, a letter request from the pet, or something shared to Habit AI from another app. */
     private fun handleIntent(i: Intent?) {
         if (i == null) return
+        if (i.getBooleanExtra("officeChat", false)) letter.openOffice("")     // (opens the office letter's chat in Work)
         i.getStringExtra("tab")?.let { setTab(it) }
         if (i.getBooleanExtra("mirror", false)) { pendingMirror = true; i.removeExtra("mirror") }
         i.getStringExtra("letter")?.let { tab = "files"; pendingLetter = it; i.removeExtra("letter") }

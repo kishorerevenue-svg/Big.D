@@ -41,7 +41,7 @@ class DemoActivity : Activity() {
             "devices" -> Intent(this, LinkedDevicesActivity::class.java)
             "home", "tasks", "vault", "pet", "translate", "family", "govt" -> Intent(this, MainActivity::class.java).putExtra("tab", intent.getStringExtra("screen"))
             "files" -> { store.letterMode = "public"; Intent(this, MainActivity::class.java).putExtra("tab", "files") }
-            "office" -> { store.letterMode = "office"; Intent(this, MainActivity::class.java).putExtra("tab", "files") }
+            "office" -> { store.letterMode = "office"; Intent(this, MainActivity::class.java).putExtra("tab", "files").putExtra("officeChat", true) }
             "feed" -> Intent(this, MainActivity::class.java).putExtra("tab", "feedback")
             "login" -> Intent(this, LoginActivity::class.java)
             "games" -> Intent(this, GamesActivity::class.java)
