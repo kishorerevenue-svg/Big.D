@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02 13:30",
+ "updated": "2026-12-02 15:30",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -296,6 +296,8 @@
   {
    "date": "2026-12-02",
    "items": [
+    "💼 Work tab: letters, office letters, programs and files in one list like WhatsApp's chats; each one is its own chat with a message bar (📎 · words · 🎤 · ➤)",
+    "❔ App-wide: page and box explanations moved into a tiny ? (hold to read)",
     "✉️ Office letters work when Claude's credit is out (owner's decision): Gemini and Groq help too; no more raw 'No AI' letters",
     "🎤 Voice typing: keeps going through pauses, keeps your last words when you tap stop, no gaps on Android 13+",
     "📚 Library as thin rows (Public library, My files) with ? and ⋮ for adding files",
