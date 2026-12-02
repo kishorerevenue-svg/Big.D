@@ -337,6 +337,53 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     }
     catch (e) { if (!e.gemBudget) gemLimit(e); throw e; }
   }
+  // ---------- Gemini for Habit's junior programmer: real tool calls with a BIG room (whole files, many steps) ----------
+  // Its own small daily share (JUNIOR_GEM_DAILY calls), counted in Gemini's day total too, and never the last 30% of it,
+  // so people's chats always come first. Its bigger model first; the light one when the bigger one says no.
+  const jg = { day: "", used: 0, offUntil: 0, why: "", smartOffUntil: 0 };
+  const JR_DAILY = () => Number(process.env.JUNIOR_GEM_DAILY || 120);
+  const JR_MODEL = () => String(process.env.GEMINI_JUNIOR_MODEL || GEM_SMART()).trim();
+  function juniorGemOk() {
+    if (!geminiKey() || process.env.JUNIOR_GEMINI === "0") return false;
+    const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    if (jg.day !== d) Object.assign(jg, { day: d, used: 0 });
+    if (gem.day !== d) Object.assign(gem, { day: d, used: 0, bulk: 0, strikes: 0 });
+    return Date.now() > jg.offUntil && Date.now() > gem.pausedUntil && jg.used < JR_DAILY() && gem.used < GEM_DAILY() * 0.7;
+  }
+  async function gemTools({ system, messages, tools, maxTokens = 4000, effort = "medium" }) {
+    if (!juniorGemOk()) throw Object.assign(new Error("Gemini's share for the junior is used for now"), { status: 429, gemBudget: true });
+    for (let i = 0; i < 60; i++) { const now = Date.now(); gem.minute = gem.minute.filter(t => now - t < 60e3); if (gem.minute.length < GEM_RPM() - 2) break; await new Promise(r => setTimeout(r, 1000)); }
+    const url = (process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com") + "/v1beta/openai/chat/completions";
+    const tryOnce = async (model, extra) => {
+      const body = Object.assign({ model, messages: [{ role: "system", content: String(system || "") }].concat(messages), tools, tool_choice: "required", max_tokens: maxTokens + 4000, temperature: 0.2 }, extra);
+      gem.minute.push(Date.now()); gem.used++; jg.used++;
+      const r = await fetch(url, { method: "POST", headers: { authorization: "Bearer " + geminiKey(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(180000) });
+      const data = await r.json().catch(() => ({}));
+      const d0 = Array.isArray(data) ? data[0] : data;
+      if (!r.ok) throw Object.assign(new Error(String((d0 && d0.error && d0.error.message) || "gemini " + r.status).slice(0, 300)), { status: r.status });
+      return d0;
+    };
+    const smart = Date.now() > jg.smartOffUntil;
+    let model = smart ? JR_MODEL() : geminiModel(), data;
+    try {
+      try { data = await tryOnce(model, { reasoning_effort: effort }); }
+      catch (e) {
+        if (e.status === 400 && /reasoning|tool_choice|thinking/i.test(e.message)) data = await tryOnce(model, { tool_choice: "auto" });
+        else if (smart && [403, 404, 429].includes(e.status)) { jg.smartOffUntil = Date.now() + (e.status === 429 ? 3600e3 : 6 * 3600e3); jg.why = e.status + " " + e.message.slice(0, 80); model = geminiModel(); data = await tryOnce(model, { reasoning_effort: effort }).catch(e2 => { if (e2.status === 400) return tryOnce(model, { tool_choice: "auto" }); throw e2; }); }
+        else throw e;
+      }
+    } catch (e) {
+      if (e.status === 429) { jg.offUntil = Date.now() + 15 * 60e3; jg.why = "429 " + String(e.message).slice(0, 80); }
+      throw Object.assign(e, { badCall: e.status === 400 && /tool|function|json|argument/i.test(e.message) });
+    }
+    const u = data.usage || {}, c = (data.choices || [])[0] || {}, m = c.message || {};
+    const raw = (m.tool_calls || []).map((tc, i) => ({ id: tc.id || ("call_" + Date.now().toString(36) + i), name: tc.function && tc.function.name, arguments: (tc.function && tc.function.arguments) || "{}" }));
+    const calls = raw.map(tc => { let args = {}; try { args = typeof tc.arguments === "string" ? JSON.parse(tc.arguments || "{}") : (tc.arguments || {}); } catch (e) { args = { _bad: String(tc.arguments).slice(0, 200) }; } return { id: tc.id, name: tc.name, args }; });
+    const message = { role: "assistant", content: m.content || "", tool_calls: raw.map(tc => ({ id: tc.id, type: "function", function: { name: tc.name, arguments: typeof tc.arguments === "string" ? tc.arguments : JSON.stringify(tc.arguments) } })) };
+    if (!message.tool_calls.length) delete message.tool_calls;
+    return { calls, text: String(m.content || ""), message, model, tokens: Number(u.total_tokens) || 0 };
+  }
+
   async function callGeminiNow({ system, messages, maxTokens, search, maxSources, gemModel, deep, deadline }) {
     const contents = [];
     for (const m of messages) {
@@ -535,5 +582,5 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** True when an upload is read without Claude (a text file): fileToText reads it directly. */
   const readsItself = (name, mediaType) => /^text\//.test(mediaType) || /\.(txt|md|csv)$/i.test(name);
 
-  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, gemini: o => callGemini(o), geminiOn: () => !!geminiKey(), accountProblem, fileToText, urlToText };
+  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, gemini: o => callGemini(o), geminiOn: () => !!geminiKey(), gemTools, juniorGemOk, juniorGem: () => ({ used: jg.used, daily: JR_DAILY(), model: Date.now() > jg.smartOffUntil ? JR_MODEL() : geminiModel(), restingUntil: jg.offUntil > Date.now() ? jg.offUntil : 0, why: jg.why }), accountProblem, fileToText, urlToText };
 };

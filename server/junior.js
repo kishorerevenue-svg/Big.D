@@ -16,6 +16,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   const REPO = path.resolve(serverDir, "..");
   let st = { items: [], lastRun: "" };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
+  for (const r of st.requests || []) if (r.status === "working") { r.status = "stopped"; (r.steps = r.steps || []).push("✖ stopped: the server restarted (send it again)"); }
   const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(st)); } catch (e) { } };
   // the principal's lessons that come with the code (server/junior-lessons.json), joined to the ones written at run time
   try {
@@ -26,7 +27,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   const sh = (cmd, args, opts = {}) => new Promise(r => execFile(cmd, args, Object.assign({ timeout: 60000, maxBuffer: 8 * 1024 * 1024 }, opts), (e, out, err) => r({ ok: !e, out: String(out || ""), err: String(err || "") })));
   const scrub = t => String(t || "").replace(/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[\w\-\.]{6,}/g, "[hidden]").replace(/(?<!\d)(\+?91[\s-]?)?[6-9]\d{9}(?!\d)/g, "[phone]");
   let busy = false;
-  let j3 = null;                                  // Junior v3 (made when first needed)
+  let j3 = null, jb = null;                       // Junior v3 and its brain (made when first needed)
 
   // ---------- 1. real code errors from the log ----------
   const ERR = /(TypeError|ReferenceError|RangeError|SyntaxError|Cannot read propert|Cannot set propert|is not a function|is not defined|is not iterable|Unexpected token)/;
@@ -237,12 +238,12 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
           // where: a file or function the owner named, else the map's guess, else the keywords
           // Junior v3: works step by step on the whole app (search, read, edit, check, finish), like Claude
           if (process.env.JUNIOR_V2 !== "1") {
-            j3 = j3 || require("./junior3.js")({ repo: REPO, open: learn.open, lessonsFor, appMap: APP_MAP });
+            jb = jb || brainForJunior(); j3 = j3 || require("./junior3.js")({ repo: REPO, open: jb, lessonsFor, appMap: APP_MAP });
             r.status = "working"; r.steps = []; save();
             const hint = candidates(u, r.text, 3).map(w => w.file.split("/").pop() + ":" + w.line).join(", ");
             const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); } });
             st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: "request " + r.id, error: "Owner's request: " + u.summary, file: res.file || "", line: 0, times: 1, request: r.text,
-              cause: res.cause || res.why || "", fix: res.fix || res.summary || "", risk: res.risk || "?", by: "junior v3 (" + (learn.open.paid() ? "full room" : "free room") + ")", tested: !!res.ok, test: res.ok ? res.why : res.why,
+              cause: res.cause || res.why || "", fix: res.fix || res.summary || "", risk: res.risk || "?", by: "junior v3 (" + jb.label() + ")", tested: !!res.ok, test: res.ok ? res.why : res.why,
               diff: String(res.diff || "").slice(0, 60000), files: res.files || [], steps: res.steps || [], tokens: res.tokens || 0, status: res.ok ? "new" : "failed", v: 3 });
             r.status = "proposed"; made++;
             console.log("Junior v3: " + (res.ok ? "made a change in " + (res.files || []).join(", ") : "couldn't (" + String(res.why || "").slice(0, 80) + ")") + " in " + (res.steps || []).length + " steps, " + res.tokens + " tokens");
@@ -313,6 +314,24 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     return { ok: true, lessons: st.lessons.length };
   }
   /** The lessons that look like this problem (by shared words), best first. */
+// The junior's brain for one task: Gemini's big room (whole files, many steps) while its daily share lasts;
+// otherwise the open brains (Groq: small room on the free plan, big on the paid one). Chosen when a task starts.
+function brainForJunior() {
+  const open = learn.open, b = { mode: "open", est: open.est, cut: open.cut };
+  b.room = () => {
+    if (!open.paid() && learn.juniorGemOk && learn.juniorGemOk()) { b.mode = "gemini"; return Number(process.env.JUNIOR_GEM_ROOM || 120000); }
+    b.mode = "open"; return open.room();
+  };
+  b.chatTools = async o => {
+    if (b.mode === "gemini") {
+      try { return await learn.gemTools(o); }
+      catch (e) { if (e.status === 429 || e.gemBudget) e.message = "Gemini is resting (" + e.message + ")"; throw e; }
+    }
+    return open.chatTools(o);
+  };
+  b.label = () => b.mode === "gemini" ? "gemini (big room)" : (open.paid() ? "open brain (big room)" : "open brain (free room)");
+  return b;
+}
   function lessonsFor(text, n = 2) {
     const w = new Set(words(text));
     return (st.lessons || []).map(l => ({ l, score: words(l.problem + " " + l.cause + " " + l.files).filter(x => w.has(x)).length }))
