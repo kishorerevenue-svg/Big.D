@@ -55,6 +55,46 @@ class ProgramPage(private val m: MainActivity) {
     private val thin by lazy { Thin(m) }
     private var box: android.widget.EditText? = null
 
+    // ================= 💻 a program as a conversation (in Work) =================
+    private var asked = ""                       // what you asked (your message, while Habit writes it)
+    private val bar by lazy { ChatBar(m) { text -> bar.box.setText(""); asked = text; if (lang == "habit") change(text) else write(text) } }
+
+    fun newChat() { asked = ""; if (!busy) bar.box.setText("") }
+
+    private fun bubble(mine: Boolean, fill: LinearLayout.() -> Unit): View = LinearLayout(m).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = if (mine) Gravity.END else Gravity.START
+        addView(LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(m.dp(13), m.dp(10), m.dp(13), m.dp(10))
+            background = ui.round(if (mine) Ui.TEAL_SOFT else Ui.SURFACE, 18, if (mine) android.graphics.Color.TRANSPARENT else Ui.LINE)
+            fill()
+        }, LinearLayout.LayoutParams(if (mine) -2 else -1, -2).apply { if (mine) marginStart = m.dp(44) else marginEnd = m.dp(24) })
+    }
+
+    fun chat() {
+        m.add(LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(Ico.view(m, R.drawable.ic_back, Ui.INK, 22, 40, t("Back", "వెనక్కి")) { m.stopListening(); m.work.view = ""; m.render(); m.scrollTop() }, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
+            addView(ui.text("💻 " + t("New program", "కొత్త ప్రోగ్రామ్"), 17f, Ui.INK, bold = true).apply { setPadding(m.dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, 0)
+        m.add(bubble(false) {
+            addView(ui.text(t("What program do you need? Tell me in Telugu or English. I'll think it through, write it and explain it; then you can run it, copy it or make it an app.",
+                "మీకు ఏ ప్రోగ్రామ్ కావాలి? తెలుగులో లేదా ఇంగ్లీష్‌లో చెప్పండి. ఆలోచించి రాసి వివరిస్తాను; తర్వాత రన్ చేయొచ్చు, కాపీ చేయొచ్చు లేదా యాప్ చేయొచ్చు."), 14.5f, Ui.INK).apply { setLineSpacing(0f, 1.12f) })
+            val langs = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
+            (listOf("auto" to t("Auto", "ఆటో"), "html" to "HTML", "javascript" to "JavaScript", "python" to "Python", "excel" to "Excel") +
+                (if (store.teamKey.isNotBlank()) listOf("habit" to "🛠 Habit") else emptyList())).forEach { (k, label) ->
+                langs.addView(pill(label, lang == k) { lang = k; bar.hint(hintNow()); m.render() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(6) })
+            }
+            addView(android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(langs) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(starters(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+        }, 10)
+        if (asked.isNotBlank()) m.add(bubble(true) { addView(ui.text(asked, 14.5f, Ui.INK).apply { setTextIsSelectable(true) }) }, 10)
+        if (busy) m.add(bubble(false) { addView(ui.text("⏳ " + t("Planning it, writing it and checking it (up to a minute)…", "ప్లాన్ చేసి, రాసి, చెక్ చేస్తోంది (ఒక నిమిషం వరకు)…"), 14f, Ui.MUTED)) }, 10)
+        bar.hint(hintNow())
+        box = bar.box
+        m.setBottomBar(bar.view)
+    }
+    private fun hintNow() = if (lang == "habit") t("What should change in Habit?", "Habit లో ఏం మారాలి?") else t("What program do you need?", "మీకు ఏ ప్రోగ్రామ్ కావాలి?")
+
     fun build() {
         // the top: three thin outlined rows (name · ? · arrow); the ? explains only while held
         m.add(thin.window("prog:mine", "📂", t("My programs", "నా ప్రోగ్రామ్‌లు"), recent(m).size.let { if (it == 0) "" else "$it" },
@@ -192,7 +232,7 @@ class ProgramPage(private val m: MainActivity) {
             val acts = json.optJSONArray("actions") ?: JSONArray()
             val code = (0 until acts.length()).map { acts.optJSONObject(it) }.firstOrNull { it?.optString("type") == "code" && it.optString("code").isNotBlank() }
             if (code != null) {
-                draft = ""
+                draft = ""; asked = ""; m.work.view = ""        // back in Work, the new program is the top row
                 CodeActivity.open(m, code)
             } else {
                 val r = json.optString("reply").ifBlank { t("Habit couldn't write it this time. Please try again.", "ఈసారి రాయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.") }
@@ -219,7 +259,7 @@ class ProgramPage(private val m: MainActivity) {
         feedAt = System.currentTimeMillis()
         m.io.execute {
             val r = Net.get(store, "/api/dev/feed?n=5", mapOf("X-Admin-Key" to store.teamKey))
-            m.runOnUiThread { feed = if (r.ok) r.json else JSONObject().put("error", r.error(t("Couldn't reach the server.", "సర్వర్ అందలేదు."))); if (m.tab == "code") m.render() }
+            m.runOnUiThread { feed = if (r.ok) r.json else JSONObject().put("error", r.error(t("Couldn't reach the server.", "సర్వర్ అందలేదు."))); if (m.tab == "files") m.render() }
         }
     }
 

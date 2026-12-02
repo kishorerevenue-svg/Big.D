@@ -94,6 +94,7 @@ class MainActivity : Activity() {
     /** Tasks › 🔥 Trending, like Twitter. */
     internal val trending by lazy { Trending(this) }
     internal val program by lazy { ProgramPage(this) }
+    internal val work by lazy { WorkPage(this) }
     private var socialPage: SocialPage? = null
     internal val social: SocialPage get() = socialPage ?: SocialPage(this).also { socialPage = it }
     internal val translate by lazy { TranslatePage(this) }
@@ -133,8 +134,7 @@ class MainActivity : Activity() {
         /** The bottom bar: three tabs, the round Talk button, two tabs (the Vault left the bar; old Vault items open from Home). */
         class NavTab(val key: String, val en: String, val te: String, val icon: Int)
         val TABS = listOf(NavTab("home", "Home", "హోమ్", R.drawable.ic_home), NavTab("messages", "Chats", "చాట్‌లు", R.drawable.ic_chat),
-            NavTab("code", "Program", "ప్రోగ్రామ్", R.drawable.ic_code),
-            NavTab("files", "Files", "ఫైల్స్", R.drawable.ic_folder),
+            NavTab("files", "Work", "పని", R.drawable.ic_folder),      // 💼 letters, office letters, programs and files: one list, like WhatsApp's chats
             NavTab("trend", "Trending", "ట్రెండింగ్", R.drawable.ic_fire),
             NavTab("feedback", "Media", "మీడియా", R.drawable.ic_media))
     }
@@ -372,7 +372,7 @@ class MainActivity : Activity() {
             "tasks" -> tasksPage()
             "trend" -> { pageHeader("🔥 " + t("Trending", "ట్రెండింగ్"), t("What India is talking about today, and what people say", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, జనాలు ఏమంటున్నారు")); trending.build() }
             "files" -> filesPage()
-            "code" -> program.build()
+            "code" -> { tab = "files"; work.view = "program"; program.newChat(); work.build() }
             "messages" -> messages.build()
             "safety" -> safetyPage()
             "channel" -> channels.page()
@@ -405,8 +405,10 @@ class MainActivity : Activity() {
             fab.setTextColor(Color.WHITE)
         }
         fab.contentDescription = if (chat) "New chat" else "New post"
-        fab.setOnClickListener { if (tab == "messages") chatPage.plusMenu() else social.startCompose() }
-        fab.visibility = if ((tab == "feedback" && social.showFab) || (chat && ChatSync.isSetUp(this))) View.VISIBLE else View.GONE
+        fab.setOnClickListener { v -> if (tab == "messages") chatPage.plusMenu() else if (tab == "files") work.plus(v) else social.startCompose() }
+        val workList = tab == "files" && work.view == ""
+        if (workList) fab.contentDescription = "New"
+        fab.visibility = if ((tab == "feedback" && social.showFab) || (chat && ChatSync.isSetUp(this)) || workList) View.VISIBLE else View.GONE
         if (tab == "feedback") scroll.post { socialPage?.checkSeen() }
         updateBack()
     }
@@ -439,6 +441,8 @@ class MainActivity : Activity() {
             "messages" -> { if (!chatPage.back()) go("home"); true }
             "safety", "channel" -> { backToUpdates(); true }
             "family" -> { if (!family.back()) go("home"); true }
+            // Work: a ⋮ screen → its chat → the list → Home
+            "files" -> { stopListening(); if (work.view == "letter" && letter.panel.isNotEmpty()) letter.panel = "" else if (work.view.isNotEmpty()) work.view = "" else { go("home"); return true }; render(); scrollTop(); true }
             else -> { go("home"); true }                          // every other page: Back goes to Home first (Back on Home leaves)
         }
     }
@@ -1599,7 +1603,7 @@ class MainActivity : Activity() {
 
     // =================== 4. FILES ===================
     private fun filesPage() {
-        letter.build()       // the letter chat (with ⋮ for your letters & files, old files, the library…)
+        work.build()         // the Work list; a letter or a program opens as its own chat
     }
 
     /** 📂 Your letters & files (opened from the Files page's ⋮). */

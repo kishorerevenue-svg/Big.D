@@ -118,7 +118,7 @@ class LetterHelper(private val m: MainActivity) {
         result = null; error = ""
         if (stage != "start" || rough != null) { pieces.clear(); rough = null; change = ""; editingAt = 0L; questions.clear(); answers.clear() }
         if (req.trim().length >= 3) pieces.add(req.trim())
-        request = ""; stage = "start"; m.render(); m.scrollTop()
+        request = ""; stage = "start"; panel = ""; m.work.view = "letter"; touchedAt = System.currentTimeMillis(); m.render(); m.scrollTop()
         if (store.voiceOn && req.trim().length >= 3) m.speakOut(if (store.lang == "en") "Add all the details in the box, and the papers if any. Then tap Prepare the rough copy."
             else "వివరాలన్నీ బాక్స్‌లో చెప్పండి, పత్రాలు ఉంటే జోడించండి. తర్వాత రఫ్ కాపీ నొక్కండి.")
     }
@@ -171,12 +171,37 @@ class LetterHelper(private val m: MainActivity) {
     // ================= the Files page as a chat (like WhatsApp) =================
     // top: the name, Public | Office, and ⋮ (your letters & files, old files, office details, office space, the library);
     // middle: the conversation (Habit asks, your words and papers on the right); bottom: the message bar (📎 · words · 🎤 · ➤)
-    private var panel = ""                   // a ⋮ screen open over the chat: letters, old, office, space, library
+    internal var panel = ""                  // a ⋮ screen open over the chat: old, office, space, library
+    internal var touchedAt = 0L              // when this conversation last changed (for the Work list)
+
+    // ---------- for the Work list: the letter being made, as one conversation row ----------
+    fun active() = stage != "start" || pieces.isNotEmpty() || papers.isNotEmpty() || request.isNotBlank()
+    fun activeTitle(): String = rough?.optString("title")?.takeIf { it.isNotBlank() && stage == "rough" }
+        ?: officeType.takeIf { office && it.isNotBlank() }
+        ?: pieces.firstOrNull()?.let { it.take(40) }
+        ?: if (office) tt("New office letter", "కొత్త కార్యాలయ లేఖ") else tt("New letter", "కొత్త లేఖ")
+    fun activeLine(): String = when (stage) {
+        "rough" -> tt("Rough copy ready: tell me what to change", "రఫ్ కాపీ సిద్ధం: ఏం మార్చాలో చెప్పండి")
+        "drafting", "making", "planning", "finishing" -> "⏳ " + tt("Writing…", "రాస్తోంది…")
+        "questions" -> tt("A few questions are waiting for you", "కొన్ని ప్రశ్నలు మీ కోసం")
+        "done" -> tt("Ready ✓", "సిద్ధం ✓")
+        else -> if (papers.isNotEmpty()) "📎 " + papers.size + " " + tt("paper(s) added", "పేపర్లు") else tt("You", "మీరు") + ": " + (pieces.lastOrNull() ?: request).take(60)
+    }
+    fun isOffice() = office
+    /** A new letter conversation (the one in progress is kept only if it's empty). */
+    fun newLetter(mode: String) {
+        if (active()) reset0()
+        store.letterMode = mode; panel = ""; error = ""; touchedAt = System.currentTimeMillis()
+    }
 
     private fun topBar() {
         m.add(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(ui.title(if (store.lang == "te") "ఫైల్స్" else "Files"), LinearLayout.LayoutParams(0, -2, 1f))
+            // ← back to the Work list (the letter stays as it is: its row is on top of the list)
+            addView(Ico.view(m, R.drawable.ic_back, Ui.INK, 22, 40, tt("Back", "వెనక్కి")) { m.stopListening(); listeningId = ""; panel = ""; m.work.view = ""; m.render(); m.scrollTop() },
+                LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
+            addView(ui.text(activeTitle(), 17f, Ui.INK, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(m.dp(8), 0, 0, 0) },
+                LinearLayout.LayoutParams(0, -2, 1f))
             addView(ui.text("⋮", 24f, Ui.INK, bold = true).apply {
                 gravity = Gravity.CENTER; contentDescription = "Menu"
                 setOnClickListener { v -> menu(v) }
@@ -198,7 +223,6 @@ class LetterHelper(private val m: MainActivity) {
     /** ⋮ : everything that isn't the conversation. */
     private fun menu(anchor: View) {
         val items = mutableListOf<Pair<String, () -> Unit>>()
-        items += "📂 " + tt("Your letters & files", "మీ లేఖలు & ఫైళ్లు") + " (${store.letters.length()})" to { openPanel("letters") }
         if (office && (store.teamKey.isNotBlank() || store.officeCode.isNotBlank())) items += "🔎 " + tt("Old files", "పాత ఫైళ్లు") to { openPanel("old") }
         if (office) items += "🏢 " + tt("Your office details", "మీ కార్యాలయ వివరాలు") to { openPanel("office") }
         if (office) items += "🏛 " + tt("Office space", "కార్యాలయ స్థలం") to { openPanel("space") }
@@ -368,7 +392,7 @@ class LetterHelper(private val m: MainActivity) {
         val t = (barBox?.text?.toString() ?: "").trim()
         if (barFor == "change") { change = t; if (t.length < 2) { m.toast(tt("Write or speak what to change first.", "ఏం మార్చాలో ముందు చెప్పండి.")); return }; revise(); return }
         if (t.isEmpty()) { if (pieces.isNotEmpty() || papers.isNotEmpty()) draft() else m.toast(tt("Write or speak something first.", "ముందు ఏదైనా రాయండి లేదా మాట్లాడండి.")); return }
-        pieces.add(t); request = ""
+        pieces.add(t); request = ""; touchedAt = System.currentTimeMillis()
         error = ""; m.render(); m.scrollToEnd()
     }
 
@@ -403,7 +427,7 @@ class LetterHelper(private val m: MainActivity) {
     /** Home's Office box: the Office side of the letter helper, with [type] already chosen ("" = let the AI decide). */
     fun openOffice(type: String) {
         m.stopListening(); listeningId = ""
-        store.letterMode = "office"; error = ""; panel = ""
+        store.letterMode = "office"; error = ""; panel = ""; m.work.view = "letter"; touchedAt = System.currentTimeMillis()
         if (stage == "start") officeType = type
     }
 
@@ -1426,15 +1450,15 @@ class LetterHelper(private val m: MainActivity) {
         }, 12)
     }
 
-    private fun changeSaved(e: JSONObject) {
+    internal fun changeSaved(e: JSONObject) {
         m.stopListening(); listeningId = ""
         rough = JSONObject().put("title", e.optString("title")).put("format", e.optString("format", "docx")).put("content", e.optJSONObject("content")).put("lines", e.optJSONArray("lines") ?: JSONArray())
         editingAt = e.optLong("at"); change = ""; error = ""; result = null; docsId = ""
         if (e.optString("mode").isNotBlank()) store.letterMode = e.optString("mode")
-        stage = "rough"; m.render(); m.scrollTop()
+        stage = "rough"; m.work.view = "letter"; m.render(); m.scrollTop()
     }
 
-    private fun removeSaved(e: JSONObject) {
+    internal fun removeSaved(e: JSONObject) {
         AlertDialog.Builder(m).setMessage("Remove \"${e.optString("title")}\"? It is deleted from this phone.")
             .setPositiveButton("Remove") { _, _ ->
                 val old = store.letters; val list = JSONArray()
@@ -1447,7 +1471,7 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     /** Opens (or shares) a saved letter; if its file is gone from Downloads, it is made again from its text. */
-    private fun openSaved(e: JSONObject, share: Boolean) {
+    internal fun openSaved(e: JSONObject, share: Boolean) {
         val xl = e.optString("format") == "xlsx"
         val u = try { e.optLong("file", -1L).takeIf { it >= 0 }?.let { m.getSystemService(DownloadManager::class.java).getUriForDownloadedFile(it) } } catch (x: Exception) { null }
         if (u != null) { send(u, xl, share); return }
@@ -1488,6 +1512,14 @@ class LetterHelper(private val m: MainActivity) {
         val u = uri() ?: run { m.toast("Still downloading… try again in a moment."); return }
         m.leavingForSystemScreen = true
         m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime(xl)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share your letter"))
+    }
+
+    private fun reset0() {
+        m.stopListening(); m.stopTalking()
+        stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
+        pieces.clear(); rough = null; change = ""; editingAt = 0L
+        voiceAll = false; listeningId = ""
+        papers.clear(); docsId = ""; notes = ""; summary = ""; officeType = ""; showNotes = false
     }
 
     private fun reset() {
