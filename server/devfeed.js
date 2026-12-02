@@ -20,7 +20,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     let state;
     if (i.status === "dropped" || st === "dropped") state = "🗑 Dropped";
     else if (st === "released" || (!st && i.status === "applied")) state = "✅ Released" + (app ? " — everyone gets it with the next one-tap update" : " — the server has it");
-    else if (st === "queued-build" || st === "building") state = "⏳ " + (app ? "Building the test app" : "Testing the server fix") + " (starts within 10 minutes, takes about 10)";
+    else if (st === "queued-build" || st === "building") state = "⏳ " + (app ? "Building the test app" : "Testing the server fix") + (selfBuild && selfBuild.canKick() ? " (about 15 minutes)" : " (waits for GitHub's timer: up to a few hours, until the build token is set)");
     else if (st === "queued-release" || st === "releasing") state = "⏳ Releasing…";
     else if (st === "test-ok") {
       state = app ? "🧪 Test app ready: install it, try it, then release" : "🧪 Passed the code check and the start test";

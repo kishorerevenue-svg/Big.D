@@ -99,7 +99,7 @@
   </details>
 
   <details class="job" data-id="token">
-    <summary><span class="num">3</span><span><span class="t">Safety: renew the report token</span><span class="chip now">This week · 5 min</span><br><span class="muted">రిపోర్ట్ టోకెన్ మార్చు</span></span></summary>
+    <summary><span class="num">3</span><span><span class="t">Two GitHub tokens: renew the report token + the build token</span><span class="chip now">Today · 10 min</span><br><span class="muted">రిపోర్ట్ టోకెన్ మార్చు + బిల్డ్ టోకెన్</span></span></summary>
     <div class="body">
       <p class="why">The old token was seen in screenshots and WhatsApp. A new one keeps the hourly reports private.</p>
       <ol>
@@ -112,8 +112,13 @@
           <div class="cmd"><code>bash /root/Big.D/server/set-key.sh REPORT_TOKEN</code><button class="copy">Copy</button></div>
           Paste the token when it asks and press Enter. Then clear the history:
           <div class="cmd"><code>history -c; history -w</code><button class="copy">Copy</button></div></li>
+        <li><span class="where web">🌐</span> <b>The build token</b> (lets your 🏗 Build test app / 🚀 Release buttons start at once): on the same GitHub page, <b>Generate new token</b> again: name <code style="display:inline">habit-build</code>, expiry <b>1 year</b>, Repository access › Only select repositories › <b>Big.D</b>, Permissions › Repository › <b>Actions: Read and write</b> (nothing else) › Generate › Copy.</li>
+        <li><span class="where server">🖥</span> In the server window:
+          <div class="cmd"><code>bash /root/Big.D/server/set-key.sh BUILD_TOKEN</code><button class="copy">Copy</button></div>
+          Paste it when it asks and press Enter, then again:
+          <div class="cmd"><code>history -c; history -w</code><button class="copy">Copy</button></div></li>
       </ol>
-      <div class="ok">Never send the token to anyone, including Claude. Claude will see that the reports keep coming.</div>
+      <div class="ok">Never send either token to anyone, including Claude. Claude will see that the reports keep coming and that the builds start by themselves. The build token can only start Habit's build robot: it can't read or change any code.</div>
       <label class="mark"><input type="checkbox"> Done · అయిపోయింది</label>
     </div>
   </details>

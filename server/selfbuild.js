@@ -58,6 +58,23 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
     } catch (e) { return null; }
   }
 
+  // ---------- "build now": the server starts the workflow at once (GitHub's own timer is unreliable) ----------
+  // needs BUILD_TOKEN once: a GitHub token for Big.D with only "Actions: Read and write" (bash set-key.sh BUILD_TOKEN)
+  function buildToken() {
+    if (process.env.BUILD_TOKEN) return process.env.BUILD_TOKEN.trim();
+    try { const m = fs.readFileSync(path.join(serverDir, ".env"), "utf8").match(/^BUILD_TOKEN=["']?([^"'\s]+)/m); return m ? m[1] : ""; } catch (e) { return ""; }
+  }
+  function kick() {
+    const t = buildToken(); if (!t) return;
+    fetch("https://api.github.com/repos/kishorerevenue-svg/Big.D/actions/workflows/self-build.yml/dispatches", {
+      method: "POST", signal: AbortSignal.timeout(15000),
+      headers: { Authorization: "Bearer " + t, Accept: "application/vnd.github+json", "User-Agent": "habit-server", "content-type": "application/json" },
+      body: JSON.stringify({ ref: "main" }) })
+      .then(r => { if (!r.ok) console.error("Self-build: GitHub said", r.status, "to 'build now'"); })
+      .catch(e => console.error("Self-build: couldn't reach GitHub:", String(e.message || e).slice(0, 100)));
+  }
+  const canKick = () => !!buildToken();
+
   // ---------- the fixes ----------
   const proposal = id => (junior.list().items || []).find(i => i.id === id) || null;
   const kindOf = file => /\.kt$|\.xml$/.test(file || "") ? "app" : "server";
@@ -81,6 +98,7 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
       try { junior.mark(id, "dropped"); } catch (e) { }
     } else return { status: 400, error: "Unknown button." };
     st.items[id] = s; save();
+    if (what !== "drop") kick();
     return { ok: true, status: s.status };
   }
 
@@ -115,10 +133,12 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
       }
     } else return { status: 400, error: "Unknown stage." };
     save();
+    // one job per run: more waiting → start the next run
+    if (Object.values(st.items).some(x => x.status === "queued-build" || x.status === "queued-release")) kick();
     return { ok: true };
   }
 
   const get = id => st.items[id] || null;
   const list = () => Object.values(st.items).sort((a, b) => Date.parse(b.asked || 0) - Date.parse(a.asked || 0)).slice(0, 30);
-  return { fromWorkflow, act, next, result, get, list, kindOf };
+  return { fromWorkflow, act, next, result, get, list, kindOf, canKick };
 };
