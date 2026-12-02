@@ -1,0 +1,35 @@
+name: Habit Desk for Windows
+
+# 🖥 Builds HabitDesk.exe (desk/) on Windows and puts it on the "desk-latest" pre-release, where bigdai.tech/api/desk/download
+# sends people. (A pre-release, so the Habit app's own update check never mistakes it for an app version.)
+on:
+  push:
+    branches: [ "main", "ui-*" ]
+    paths: [ "desk/**", ".github/workflows/desk.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build HabitDesk.exe
+        shell: bash
+        run: |
+          dotnet build desk/HabitDesk.csproj -c Release -o out
+          ls -la out/HabitDesk.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HabitDesk
+          path: out/HabitDesk.exe
+      - name: Publish it (main only)
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view desk-latest >/dev/null 2>&1 || gh release create desk-latest --prerelease --latest=false --title "Habit Desk for Windows" --notes "Habit Desk: see and use this PC from the Habit AI app. Download HabitDesk.exe and run it. Windows may say 'Windows protected your PC': click More info › Run anyway."
+          gh release upload desk-latest out/HabitDesk.exe --clobber
