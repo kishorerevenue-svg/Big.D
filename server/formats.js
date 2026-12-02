@@ -206,7 +206,7 @@ module.exports = function makeFormats({ DATA_DIR, learn, MODEL }) {
       .replace(/\d+/g, "__");
   }
   function pick(docType, request, owner = false) {
-    const all = list();                                   // (others get the owner's old files only blanked: see block)
+    const all = list().filter(x => String(x.text || "").trim().length > 40);   // (an example whose file couldn't be read has no text: it can't be followed)
     if (!all.length) return null;
     const kw = words(docType), rw = new Set(words(request));
     let best = null, bs = 0;
@@ -221,8 +221,8 @@ module.exports = function makeFormats({ DATA_DIR, learn, MODEL }) {
 
   /** The words for the AI: an example to follow for its FORMAT only. */
   function block(x, owner = false) {
-    if (!x) return "";
-    const text = x.from && !owner ? blank(x.text) : x.text;
+    if (!x || !String(x.text || "").trim()) return "";
+    const text = String((x.from && !owner ? blank(x.text) : x.text) || "");
     return `\n\nEXAMPLE FORMAT (${x.from && !owner ? "an office letter" : '"' + x.title + '"'}${x.kind ? ", a " + x.kind : ""}). Follow its format closely: its layout, the order of its parts, its headings, the way it addresses and signs off, its reference/date lines, numbering and tone. Do NOT copy its facts, names, numbers, dates or places: those come only from the matter and the papers.\n<<<\n${text.slice(0, 8000)}\n>>>`;
   }
 

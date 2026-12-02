@@ -106,12 +106,12 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
     [/\b(flood|cyclone|relief|crop loss|enumeration of damage)/i, "Disaster relief"],
   ];
   function guessAbout(f) {
-    const head = (f.title + " \n" + f.text.slice(0, 4000));
+    const head = (f.title + " \n" + String(f.text || "").slice(0, 4000));
     const go = (/\bG\.?\s?O\.?\s*(?:Ms\.?|Rt\.?|MS|RT)?\s*(?:No\.?)?\s*(\d{1,4})\b/i.exec(f.title) || /\bG\.?\s?O\.?\s*(?:Ms\.?|Rt\.?)\s*(?:No\.?)?\s*(\d{1,4})\b/i.exec(head) || [])[1];
     const topic = STAFF_TITLE.test(f.title) ? "Staff / establishment" : (TOPICS.find(([re]) => re.test(f.title)) || TOPICS.find(([re]) => re.test(head)) || [])[1] || "";
     const years = [...head.matchAll(/\b(19[89]\d|20[0-3]\d)\b/g)].map(m => Number(m[1]));
     const year = years.length ? Math.max(...years) : 0;
-    const list = f.text.split(/\n/).filter(l => /\t|\s{2,}/.test(l)).length > 30;
+    const list = String(f.text || "").split(/\n/).filter(l => /\t|\s{2,}/.test(l)).length > 30;
     const parts = [topic, go ? "GO " + go : "", list ? "list" : "", year ? String(year) : ""].filter(Boolean);
     return parts.join(" · ");
   }
@@ -141,7 +141,7 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
         try {
           const j = await ownBrain.writeJson({
             system: "You label old files of an Indian government office (a Tahsildar / revenue office in Andhra Pradesh). Read the start of a file and say in a few words what it is: the subject, the scheme or GO, the kind (letter, list, report, proforma) and the year if seen. English, at most 12 words. No names of people. If unsure, say what you can see.",
-            prompt: `File name: ${f.title}\n\nStart of the file:\n${f.text.slice(0, 1800)}`,
+            prompt: `File name: ${f.title}\n\nStart of the file:\n${String(f.text || "").slice(0, 1800)}`,
             schema: { type: "object", properties: { about: { type: "string" } }, required: ["about"] }, maxTokens: 60, timeoutMs: 120000 });
           const a = str(j && j.about, 120).replace(/^["']|["']$/g, "");
           f.about = a || guessAbout(f); f.aboutBy = "brain"; delete f._guess; saveFile(o, f);
@@ -204,7 +204,7 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
       if (!numRe.every(r => r.test(f.text))) continue;
       const whole = f.text + " " + f.title;
       if (!wordRe.every(r => r.test(whole, (f._skel ??= skelText(whole))))) continue;
-      const lines = f.text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const lines = String(f.text || "").split(/\n+/).map(l => l.trim()).filter(Boolean);
       const list = lines.length >= 40, hd = header(lines);
       let best = lines.filter(all);
       let sy = false;
@@ -235,19 +235,19 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
     if (!q.length) return "";
     const nums = (String(request).match(/\d+(?:\/\w+)?/g) || []);
     const scored = files(officeId).map(f => {
-      const t = new Set(tokens(f.title + " " + f.text.slice(0, 20000)));
+      const t = new Set(tokens(f.title + " " + String(f.text || "").slice(0, 20000)));
       let s = q.filter(w => t.has(w)).length;
       for (const n of nums) if (new RegExp("(?<![\\d/])" + n.replace(/[/]/g, "\\/") + "(?![\\d])").test(f.text)) s += 4;
       return { f, s };
     }).filter(x => x.s >= 4).sort((a, b) => b.s - a.s).slice(0, max);
     if (!scored.length) return "";
     return "\n\nYOUR OFFICE'S EARLIER FILES ABOUT THIS (history of the matter; use only what really belongs to it):\n" +
-      scored.map(({ f }) => `--- ${f.title}${aboutOf(f) ? " (" + aboutOf(f) + ")" : ""} ---\n${f.text.slice(0, 3500)}`).join("\n\n");
+      scored.map(({ f }) => `--- ${f.title}${aboutOf(f) ? " (" + aboutOf(f) + ")" : ""} ---\n${String(f.text || "").slice(0, 3500)}`).join("\n\n");
   }
   /** The closest earlier letter of this kind: the member's own office as it is; else another office that shares, blanked. */
   function example(officeId, docType, request) {
     const kw = tokens(docType), rw = new Set(tokens(request));
-    const score = f => tokens(f.title + " " + f.kind).filter(w => kw.includes(w)).length * 5 + tokens(f.title + " " + f.text.slice(0, 1500)).filter(w => rw.has(w)).length * 0.2;
+    const score = f => tokens(f.title + " " + f.kind).filter(w => kw.includes(w)).length * 5 + tokens(f.title + " " + String(f.text || "").slice(0, 1500)).filter(w => rw.has(w)).length * 0.2;
     const best = list => { let b = null, s = 0; for (const f of list) { const x = score(f); if (x > s) { s = x; b = f; } } return s >= 1 ? b : null; };
     if (officeId) { const own = best(files(officeId)); if (own) return { text: own.text, own: true, kind: own.kind }; }
     const shared = Object.values(offices).filter(o => o.share !== false && o.id !== officeId).flatMap(o => files(o.id));

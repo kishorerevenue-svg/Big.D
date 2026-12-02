@@ -409,9 +409,11 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         try { const out = await open.call(Object.assign({}, o, { deep: hard })); stats.open = (stats.open || 0) + 1; console.log("AI: Claude couldn't answer, the open brain " + out.model + " answered"); return out; }
         catch (e) { console.error("AI: open brain backup failed:", e.status || "", e.message); return null; }
       };
-      if (hard) { const out = await tryOpen(); if (out) return out; }
+      // background work (o.bulk): the open brains first, and only the background share of Gemini, so people's own
+      // questions and letters always find Gemini free
+      if (hard || o.bulk) { const out = await tryOpen(); if (out) return out; }
       if (geminiKey() && !late()) {
-        try { const out = await callGemini(o); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
+        try { const out = await callGemini(o, !!o.bulk); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
         catch (e) { console.error("AI: Gemini backup failed:", e.status || "", e.message); }
       }
       if (!triedOpen) { const out = await tryOpen(); if (out) return out; }

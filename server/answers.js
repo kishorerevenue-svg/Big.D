@@ -203,7 +203,7 @@ Reply only with JSON: {"answer": "...", "skip": false}`;
       if (!canAsk) { preparing = false; return await selfStudy(max); }   // neither: Habit studies by itself
       for (const [k, e] of todo) {
         try {
-          const out = await learn.callClaude({ system: PREP(e.lang), messages: [{ role: "user", content: e.q }], maxTokens: 900, search: true, maxSources: 2 });
+          const out = await learn.callClaude({ system: PREP(e.lang), messages: [{ role: "user", content: e.q }], maxTokens: 900, search: true, maxSources: 2, bulk: true });
           let obj = null;
           try { const t = out.text; obj = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (x) { }
           if (!obj || obj.skip || !String(obj.answer || "").trim()) { e.skip = true; continue; }

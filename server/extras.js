@@ -148,7 +148,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     if (!body._owner && offices) {
       // a member: their own office's closest letter; anyone else: another office's, with names and numbers hidden
       const e = offices.example(body._office ? body._office.office.id : null, str(body.docType, 60), str(body.request, 3000));
-      if (e) return { file: [], text: `EXAMPLE FORMAT (an earlier ${e.kind || "letter"}${e.own ? " of this office" : ""}). Follow its format closely: its layout, the order of its parts, its headings, the way it addresses and signs off, its reference/date lines, numbering and tone. Do NOT copy its facts, names, numbers, dates or places: those come only from the matter and the papers.\n<<<\n${e.text.slice(0, 8000)}\n>>>` };
+      if (e && String(e.text || "").trim()) return { file: [], text: `EXAMPLE FORMAT (an earlier ${e.kind || "letter"}${e.own ? " of this office" : ""}). Follow its format closely: its layout, the order of its parts, its headings, the way it addresses and signs off, its reference/date lines, numbering and tone. Do NOT copy its facts, names, numbers, dates or places: those come only from the matter and the papers.\n<<<\n${String(e.text).slice(0, 8000)}\n>>>` };
     }
     const x = formats ? formats.pick(str(body.docType, 60), str(body.request, 3000), !!body._owner) : null;
     return { file: [], text: x ? formats.block(x, !!body._owner).trim() : "" };
@@ -671,6 +671,17 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         catch (e) {
           if (e.user) { send(res, 400, { error: e.message }, origin); return true; }
           console.error("Letter " + (draft ? "draft" : "change") + ": the AI couldn't (" + (e.status || "") + " " + String(e.message || "").slice(0, 80) + ")");
+          // the papers (photos, PDFs) can only be read by Gemini: when it can't now, write it from the person's words (the open brains)
+          if (draft && (hasPapers || body.docsId) && str(body.request, 8000).length >= 3) {
+            try {
+              const out = await letterDraft(Object.assign({}, body, { docs: [], docsId: "" }));
+              out.docsId = /^[a-f0-9]{24}$/.test(String(body.docsId || "")) ? body.docsId : "";
+              out.say = body.lang === "te" ? "ఫోటో/పేపర్‌ని ఇప్పుడు చదవగల AI లేదు (కొంచెం సేపు విశ్రాంతిలో ఉంది): మీ మాటలతోనే రాశాను. రిఫరెన్స్ నంబర్లు, తేదీలు చూసి సరిచేయండి."
+                : "No AI can read the photo or paper just now (it's resting a little): I wrote it from your words. Please check the reference numbers and dates.";
+              console.log("Letter: written from the words only (the papers couldn't be read now)");
+              send(res, 200, out, origin); return true;
+            } catch (e3) { console.error("Letter: from the words only failed too (" + String(e3.message || "").slice(0, 80) + ")"); }
+          }
           if (await ownReady()) { try { await own(); return true; } catch (e2) { console.error("Letter: our own model couldn't either (" + String(e2.message || "").slice(0, 80) + ")"); } }
           send(res, 503, { error: "The AI is busy just now. Your text is kept: please try again in a few minutes. AI ఇప్పుడు బిజీగా ఉంది, కొన్ని నిమిషాల తర్వాత మళ్లీ ప్రయత్నించండి." }, origin);
         }

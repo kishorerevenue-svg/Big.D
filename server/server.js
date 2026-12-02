@@ -1160,10 +1160,23 @@ const server = http.createServer(async (req, res) => {
   // 🛠 the owner tells the pet about a problem in the app: it becomes a fix request for the junior programmer
   if (req.method === "POST" && url.pathname === "/api/workshop/request") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the app's owner can ask for code changes." }, origin);
-    let b; try { b = await readBody(req, 8 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
-    const r = junior.addRequest(b && b.text);
+    let b; try { b = await readBody(req, 6 * 1024 * 1024); } catch (e) { return send(res, 400, { error: "The screenshots are too big." }, origin); }
+    // 📎 screenshots: kept for Claude, and described in words for the junior (it reads only text)
+    const shots = (Array.isArray(b && b.shots) ? b.shots : []).filter(x => typeof x === "string" && x.length > 1000 && x.length < 2.8e6).slice(0, 3);
+    let seen = "";
+    if (shots.length) {
+      try {
+        const out = await learn.callClaude({ system: "You look at screenshots of the Habit AI Android app (Telugu and English) that its owner sent with a problem report. Describe exactly what each screen shows: which page, the visible texts and buttons, any error message word for word, and what looks wrong. Plain text, short.",
+          messages: [{ role: "user", content: shots.map(d => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } })).concat([{ type: "text", text: "The owner's words: " + String(b.text || "").slice(0, 800) }]) }],
+          maxTokens: 900, search: false });
+        seen = String(out.text || "").trim().slice(0, 1500);
+      } catch (e) { console.error("Owner report: couldn't read the screenshots now (" + String(e.message || "").slice(0, 60) + ")"); }
+    }
+    const words = String((b && b.text) || "") + (seen ? "\n\nWhat the owner's screenshot(s) show: " + seen : "");
+    const r = junior.addRequest(words);
     if (r.ok) {
-      try { ownerReports.add(b.text, { version: req.headers["x-app-version"], heard: "(typed in the Program page)" }); } catch (e) { }
+      try { ownerReports.add(b.text, { version: req.headers["x-app-version"], heard: "(typed in Improve Habit)", shots, seen }); } catch (e) { }
+      if (shots.length) r.shots = shots.length;
       // the junior programmer starts on it now (only the requests, not the nightly error sweep)
       setTimeout(() => junior.run(0).catch(e => console.error("Junior (request):", String(e.message || e).slice(0, 120))), 500);
       r.started = true;

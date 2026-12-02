@@ -144,6 +144,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async a => a && a.id ? selfBuild.act(a.id, "build") : selfBuild.list() },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
+    { name: "habit_owner_report_shots", description: "The screenshots the owner attached to a problem report (📎 in Improve Habit), as pictures.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+      fn: async a => { const s = ownerReports.shots(a.id); return s.length ? { _content: s.map(d => ({ type: "image", data: d, mimeType: "image/jpeg" })) } : "No screenshots for that report."; } },
     { name: "habit_owner_report_mark", description: "Mark an owner's problem report as fixed or dropped after Claude handled it.", inputSchema: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["fixed", "dropped", "new"] } }, required: ["id", "status"] },
       fn: async a => ownerReports.mark(a.id, a.status) },
     { name: "habit_run_selftest", description: "Run the self-test now (about 10-30 s): every brain gets one small question; weather, panchangam and news sources are read once.", inputSchema: { type: "object", properties: {} },
@@ -175,8 +177,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       if (!t) return fail(-32602, "unknown tool");
       try {
         const out = await t.fn((m.params && m.params.arguments) || {});
-        const text = typeof out === "string" ? out : JSON.stringify(out, null, 1);
         console.log("Connector: Claude used " + t.name);
+        if (out && Array.isArray(out._content)) return reply({ content: out._content });      // (pictures)
+        const text = typeof out === "string" ? out : JSON.stringify(out, null, 1);
         return reply({ content: [{ type: "text", text: text.slice(0, 60000) }] });
       } catch (e) { return reply({ content: [{ type: "text", text: "Problem: " + String(e.message || e).slice(0, 300) }], isError: true }); }
     }

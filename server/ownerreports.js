@@ -8,6 +8,7 @@ const crypto = require("crypto");
 
 module.exports = function makeOwnerReports({ dataDir }) {
   const FILE = path.join(dataDir, "owner-reports.json");
+  const SHOTS = path.join(dataDir, "owner-shots");
   let items = [];
   try { items = JSON.parse(fs.readFileSync(FILE, "utf8")) || []; } catch (e) { items = []; }
   const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(items)); } catch (e) { } };
@@ -15,6 +16,15 @@ module.exports = function makeOwnerReports({ dataDir }) {
     const t = String(text || "").trim().slice(0, 1500);
     if (t.length < 4) return null;
     const r = { id: crypto.randomBytes(4).toString("hex"), at: new Date().toISOString(), text: t, version: String(extra.version || "").slice(0, 20), heard: String(extra.heard || "").slice(0, 600), status: "new" };
+    // 📎 screenshots the owner attached (kept for Claude to look at)
+    const shots = Array.isArray(extra.shots) ? extra.shots.slice(0, 3) : [];
+    if (shots.length) {
+      try { fs.mkdirSync(SHOTS, { recursive: true }); } catch (e) { }
+      let n = 0;
+      for (const b64 of shots) { try { const buf = Buffer.from(String(b64), "base64"); if (buf.length > 1000 && buf.length < 3e6) { fs.writeFileSync(path.join(SHOTS, r.id + "-" + n + ".jpg"), buf); n++; } } catch (e) { } }
+      if (n) r.shots = n;
+      if (extra.seen) r.seen = String(extra.seen).slice(0, 1500);
+    }
     items.push(r); items = items.slice(-200); save();
     console.log("Owner report: a new problem was reported (" + r.id + ")");
     return r;
@@ -25,5 +35,13 @@ module.exports = function makeOwnerReports({ dataDir }) {
     if (!r || !["new", "fixed", "dropped"].includes(status)) return { status: 404, error: "Not found." };
     r.status = status; r.done = new Date().toISOString(); save(); return { ok: true };
   }
-  return { add, list, mark };
+  /** The screenshots of a report (for Claude's connector). */
+  function shots(id) {
+    const r = items.find(i => i.id === String(id));
+    if (!r || !r.shots) return [];
+    const out = [];
+    for (let n = 0; n < r.shots; n++) { try { out.push(fs.readFileSync(path.join(SHOTS, r.id + "-" + n + ".jpg")).toString("base64")); } catch (e) { } }
+    return out;
+  }
+  return { add, list, mark, shots };
 };
