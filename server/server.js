@@ -1173,10 +1173,12 @@ const server = http.createServer(async (req, res) => {
         seen = String(out.text || "").trim().slice(0, 1500);
       } catch (e) { console.error("Owner report: couldn't read the screenshots now (" + String(e.message || "").slice(0, 60) + ")"); }
     }
-    const words = String((b && b.text) || "") + (seen ? "\n\nWhat the owner's screenshot(s) show: " + seen : "");
+    const where = String((b && b.screen) || "").replace(/[<>]/g, "").slice(0, 200);
+    const words = String((b && b.text) || "") + (where ? "\n\n(The owner was on this screen of the app: " + where + (b.version ? " · app " + String(b.version).slice(0, 20) : "") + ")" : "") +
+      (seen ? "\n\nWhat the owner's screenshot(s) show: " + seen : "");
     const r = junior.addRequest(words, { change: true });
     if (r.ok) {
-      try { ownerReports.add(b.text, { version: req.headers["x-app-version"], heard: "(typed in Improve Habit)", shots, seen }); } catch (e) { }
+      try { ownerReports.add(b.text, { version: String(b.version || req.headers["x-app-version"] || ""), heard: "(typed in Improve Habit" + (where ? " · on: " + where : "") + ")", shots, seen }); } catch (e) { }
       if (shots.length) r.shots = shots.length;
       // the junior programmer starts on it now (only the requests, not the nightly error sweep)
       setTimeout(() => junior.run(0).catch(e => console.error("Junior (request):", String(e.message || e).slice(0, 120))), 500);
