@@ -149,7 +149,9 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     "program chat and 🛠 Improve Habit chat (its greeting bubble, the language pills Auto/HTML/JavaScript/Python, the quick-start pills New/Calculator/Form) → ProgramPage.kt chat (pills from starters and pill); " +
     "the code screen (Run, Copy, Make it an app) → CodeActivity.kt; mini-apps → MiniAppActivity.kt; Programmer room → ProgrammerActivity.kt; " +
     "Home page → MainActivity.kt homePage; bottom bar tabs → MainActivity.kt TABS/buildNav; page titles and the ? help → MainActivity.kt pageHeader, Ui.kt section/help; " +
-    "the pet talking and listening → PetService.kt; voice typing → MainActivity.kt listen; Library → Library.kt box; server answers → server/server.js askPet.";
+    "the pet talking and listening → PetService.kt; voice typing → MainActivity.kt listen; Library → Library.kt box; server answers → server/server.js askPet; " +
+    "EVERY request the app sends to the server (headers like X-Device, timeouts) → Net.kt post/get (and Brain.kt ask for the pet, ChatSync.kt api for chats); " +
+    "settings saved on the phone → Store.kt; the app's version → BuildConfig.VERSION_NAME; letters on the server → server/extras.js; the junior itself → server/junior.js.";
   async function understand(text) {
     const o = await learn.open.call({ system: "You read a problem report about the Habit AI app (an Android pet app with a Node.js server) from its owner, maybe in Telugu. " +
       "Reply with JSON only: {\"kind\": \"code\" if the app or server behaves wrongly, \"answer\" if only an answer's content was wrong, \"idea\" if it's a new feature wish, " +
@@ -245,6 +247,13 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
               try { p = await propose(e); } catch (x) { p = { cause: "the brain couldn't answer (" + String(x.message || "").slice(0, 60) + ")", fix: "", risk: "?", edits: [], model: "" }; }
               t = p.edits.length ? await test(e.file, p.edits) : { ok: false, why: "no fix proposed: " + p.cause.slice(0, 120), diff: "" };
               tries.push(where.file.split("/").pop() + ":" + where.line + " → " + (t.ok ? "fits" : t.why.slice(0, 60)));
+              // "not here, it belongs in Net.kt (post)": follow its own hint, once
+              if (!p.edits.length && places.length < 5) {
+                const hf = (String(p.cause + " " + p.fix).match(/\b([A-Z]\w+\.kt|[a-z]\w*\.js)\b/) || [])[1];
+                const hfn = (String(p.cause + " " + p.fix).match(/\b([a-z]\w{2,})\s*\(\)/) || [])[1];
+                const w2 = hf ? findCode(u.keywords, hf + (hfn ? " " + hfn + "()" : "")) : null;
+                if (w2 && !places.some(o => o.file === w2.file && Math.abs(o.line - w2.line) < 30)) places.push(w2);
+              }
               if (t.ok || !p.edits.length) break;            // fits, or "not here": next place
               why = t.why;
             }
