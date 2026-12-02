@@ -147,7 +147,8 @@ class WorkPage(private val m: MainActivity) {
         ProgramPage.recent(m).forEach { o ->
             out += Row("program", "💻", VIOLET_BG, VIOLET_INK, o.optString("title").ifBlank { t("Program", "ప్రోగ్రామ్") },
                 o.optString("lang").uppercase(Locale.ENGLISH).ifBlank { "CODE" } + " · " + t("tap to run, copy or make it an app", "రన్, కాపీ లేదా యాప్ చేయడానికి నొక్కండి"),
-                o.optLong("at"), open = { CodeActivity.open(m, o) })
+                o.optLong("at"), open = { m.program.openExisting(o); view = "program"; m.render(); m.scrollToEnd() },
+                more = { CodeActivity.open(m, o) })
         }
         // other files (made by the pet: Excel lists…)
         val mine = L.letterFileIds()

@@ -40,7 +40,8 @@ class ProgramPage(private val m: MainActivity) {
                     .put("explain", explain.take(1500)).put("at", System.currentTimeMillis()))
                 for (i in 0 until old.length()) {
                     val o = old.getJSONObject(i)
-                    if (o.optString("code") != code && out.length() < 12) out.put(o)
+                    // (a changed program replaces its older copy: same name, one conversation)
+                    if (o.optString("code") != code && (title.isBlank() || o.optString("title") != title.take(80)) && out.length() < 12) out.put(o)
                 }
                 p.edit().putString("recent", out.toString()).apply()
             } catch (e: Exception) { }
@@ -76,7 +77,13 @@ class ProgramPage(private val m: MainActivity) {
         }
     }
 
-    fun newChat() { asked = ""; if (!busy) bar.box.setText(""); if (lang == "habit") lang = "auto" }
+    // the program this chat is about (after the first answer, or opened from Work): your next message changes it
+    private var current: JSONObject? = null
+    private val said = mutableListOf<Pair<Boolean, Any>>()          // the chat: (true, your words) · (false, a program that came back)
+
+    fun newChat() { asked = ""; current = null; said.clear(); if (!busy) bar.box.setText(""); if (lang == "habit") lang = "auto" }
+    /** A program from the Work list, as its chat: tell Habit what to change in it. */
+    fun openExisting(o: JSONObject) { newChat(); current = o; said.add(false to o) }
     /** 🛠 Improve Habit (owner): what you write goes to Habit's junior programmer. */
     fun habitMode() { lang = "habit" }
 
@@ -125,7 +132,16 @@ class ProgramPage(private val m: MainActivity) {
             })
             addView(ui.text("📎 " + shots.size + " " + t("screenshot(s): they go with your words", "స్క్రీన్‌షాట్(లు): మీ మాటలతో వెళ్తాయి"), 11.5f, Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(4) })
         }, 10)
-        if (asked.isNotBlank()) m.add(bubble(true) { addView(ui.text(asked, 14.5f, Ui.INK).apply { setTextIsSelectable(true) }) }, 10)
+        for ((mine, x) in said) {
+            if (mine) m.add(bubble(true) { addView(ui.text(x as String, 14.5f, Ui.INK).apply { setTextIsSelectable(true) }) }, 10)
+            else { val o = x as JSONObject; m.add(bubble(false) {
+                addView(ui.text("✅ " + o.optString("title").ifBlank { t("Program", "ప్రోగ్రామ్") } + " · " + o.optString("lang").uppercase(), 14.5f, Ui.INK, bold = true))
+                o.optString("explain").takeIf { it.isNotBlank() }?.let { addView(ui.text(it.take(300), 13f, Ui.MUTED).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) }) }
+                addView(ui.button("▶ " + t("Open · run · make it an app", "తెరువు · రన్ · యాప్ చేయి"), "primary") { CodeActivity.open(m, o) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+                if (o === current) addView(ui.text(t("Tell me below what to change in it.", "ఇందులో ఏం మార్చాలో కింద చెప్పండి."), 12.5f, Ui.TEAL_DARK), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+            }, 10) }
+        }
+        if (asked.isNotBlank() && busy) m.add(bubble(true) { addView(ui.text(asked, 14.5f, Ui.INK).apply { setTextIsSelectable(true) }) }, 10)
         if (busy) m.add(bubble(false) { addView(ui.text("⏳ " + t("Planning it, writing it and checking it (up to a minute)…", "ప్లాన్ చేసి, రాసి, చెక్ చేస్తోంది (ఒక నిమిషం వరకు)…"), 14f, Ui.MUTED)) }, 10)
         bar.hint(hintNow())
         bar.showClip(lang == "habit")
@@ -266,14 +282,22 @@ class ProgramPage(private val m: MainActivity) {
             "excel" -> " Give the Excel formula(s), and say which cell each goes in."
             else -> " Choose the best language; when it fits, prefer one HTML page that runs on the phone."
         }
-        val ask = "Write a program for me (use the \"code\" action, think it through step by step, keep it correct and simple, " +
+        val cur = current
+        val ask = if (cur != null && cur.optString("code").isNotBlank())
+            "Change this program (use the \"code\" action and give back the WHOLE new program, not just the changed part; keep everything that works; " +
+            "change only what I ask; keep the same language (" + cur.optString("lang", "html") + "); a short explanation in my language of what you changed).\n" +
+            "The program now:\n```\n" + cur.optString("code").take(20000) + "\n```\nWhat to change: $want"
+        else "Write a program for me (use the \"code\" action, think it through step by step, keep it correct and simple, " +
             "with short comments and a short explanation in my language).$how\nWhat it should do: $want"
         Brain(store).ask(ask, onReply = { json ->
             busy = false
             val acts = json.optJSONArray("actions") ?: JSONArray()
             val code = (0 until acts.length()).map { acts.optJSONObject(it) }.firstOrNull { it?.optString("type") == "code" && it.optString("code").isNotBlank() }
             if (code != null) {
-                draft = ""; asked = ""; m.work.view = ""        // back in Work, the new program is the top row
+                draft = ""; said.add(true to asked); asked = ""
+                // (a change keeps the program's name, so it stays one conversation in Work)
+                if (cur != null && cur.optString("title").isNotBlank()) code.put("title", cur.optString("title"))
+                current = code; said.add(false to code)
                 CodeActivity.open(m, code)
             } else {
                 val r = json.optString("reply").ifBlank { t("Habit couldn't write it this time. Please try again.", "ఈసారి రాయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.") }
