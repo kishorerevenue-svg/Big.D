@@ -655,7 +655,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         const draft = p.endsWith("draft");
         const hasPapers = Array.isArray(body.docs) && body.docs.length > 0;
         if (draft && str(body.request, 8000).length < 3 && !hasPapers) { send(res, 400, { error: "Write the matter first (or add the papers)." }, origin); return true; }
-        const claudeOk = !!API_KEY && !learn.claudeOut();
+        const claudeOk = !!API_KEY && learn.canWrite();       // Claude, or (when its credit is out) Gemini or the open brains
         const own = async () => send(res, 200, draft ? await ownDraft(body) : await ownRevise(body), origin);
         if (!claudeOk) {
           // Claude can't now (no credit, no key): Habit's own model writes it, free
@@ -685,7 +685,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         // papers (an earlier letter, a report…) can only be read by the AI: then it always tries the AI (and its backups),
         // and never makes a letter without them
         const withDocs = hasPapers || /^[a-f0-9]{24}$/.test(String(body.docsId || "")) || str(body.notes, 50).length > 0;
-        let why = !plan && str(body.skill, 60) && !withDocs ? "own" : !API_KEY ? "nokey" : learn.claudeOut() && !withDocs ? "resting" : "";
+        let why = !plan && str(body.skill, 60) && !withDocs ? "own" : !API_KEY ? "nokey" : !learn.canWrite() && !withDocs ? "resting" : "";
         if (!why && !withDocs) { const lim = dailyCheck(req, "msg"); if (lim) { if (!skills) { send(res, 429, { error: lim }, origin); return true; } why = "limit"; } }
         if (why && !skills) { send(res, 500, { error: "Server has no API key yet." }, origin); return true; }
         const own = async w => {

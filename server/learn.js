@@ -393,7 +393,8 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         catch (e) { console.error("AI: backup model " + b + " failed too:", e.status || "", e.message); }
       }
     }
-    if (!o.private && (isBusy(first) || accountProblem(first))) {      // (never for private things)
+    // (the owner, 2 Dec 2026: office letters and papers may use every brain too, so Habit never stops working)
+    if (isBusy(first) || accountProblem(first)) {
       // hard questions: the big open brain thinks deeply first; normal ones: Gemini first, the open brain when Gemini rests
       const hard = !!SMART_MODEL && o.model === SMART_MODEL;
       let triedOpen = false;
@@ -403,6 +404,8 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       const tryOpen = async () => {
         triedOpen = true;
         if (!open.on() || late()) return null;
+        // the open brains read text only: papers (pictures, PDFs) go to Gemini, never to a brain that can't see them
+        if ((o.messages || []).some(m => Array.isArray(m.content) && m.content.some(b => b && b.type && b.type !== "text"))) return null;
         try { const out = await open.call(Object.assign({}, o, { deep: hard })); stats.open = (stats.open || 0) + 1; console.log("AI: Claude couldn't answer, the open brain " + out.model + " answered"); return out; }
         catch (e) { console.error("AI: open brain backup failed:", e.status || "", e.message); return null; }
       };
