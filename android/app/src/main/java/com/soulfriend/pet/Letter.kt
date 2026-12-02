@@ -118,7 +118,7 @@ class LetterHelper(private val m: MainActivity) {
         result = null; error = ""
         if (stage != "start" || rough != null) { pieces.clear(); rough = null; change = ""; editingAt = 0L; questions.clear(); answers.clear() }
         if (req.trim().length >= 3) pieces.add(req.trim())
-        request = ""; stage = "start"; m.render(); m.scrollTop()
+        request = ""; stage = "start"; panel = ""; m.work.view = "letter"; touchedAt = System.currentTimeMillis(); m.render(); m.scrollTop()
         if (store.voiceOn && req.trim().length >= 3) m.speakOut(if (store.lang == "en") "Add all the details in the box, and the papers if any. Then tap Prepare the rough copy."
             else "వివరాలన్నీ బాక్స్‌లో చెప్పండి, పత్రాలు ఉంటే జోడించండి. తర్వాత రఫ్ కాపీ నొక్కండి.")
     }
@@ -154,16 +154,246 @@ class LetterHelper(private val m: MainActivity) {
     fun build() {
         showing = this
         fields.clear(); micButtons.clear()
+        topBar()
+        if (panel.isNotEmpty()) { buildPanel(); return }
         when (stage) {
             "planning" -> m.add(busy(if (papers.isNotEmpty()) "📄 Reading your papers and planning the questions… (up to a minute)" else "🐾 Thinking about what your letter needs…"), 12)
             "making" -> m.add(busy("✍️ Writing your letter… this can take up to a minute."), 12)
             "drafting" -> m.add(busy(if (papers.isNotEmpty() || docsId.isNotBlank()) "📄 Reading your papers and writing the rough copy… (up to a minute)" else "✍️ Writing the rough copy… (up to a minute; when Habit's own brain writes it, 2–4 minutes)"), 12)
             "finishing" -> m.add(busy("📄 Making the final Word file…"), 12)
-            "rough" -> buildRough()
+            "rough" -> { buildRough(); composer("change") }
             "questions" -> buildQuestions()
             "done" -> buildDone()
-            else -> buildStart()
+            else -> { buildChat(); composer("request") }
         }
+    }
+
+    // ================= the Files page as a chat (like WhatsApp) =================
+    // top: the name, Public | Office, and ⋮ (your letters & files, old files, office details, office space, the library);
+    // middle: the conversation (Habit asks, your words and papers on the right); bottom: the message bar (📎 · words · 🎤 · ➤)
+    internal var panel = ""                  // a ⋮ screen open over the chat: old, office, space, library
+    internal var touchedAt = 0L              // when this conversation last changed (for the Work list)
+
+    // ---------- for the Work list: the letter being made, as one conversation row ----------
+    fun active() = stage != "start" || pieces.isNotEmpty() || papers.isNotEmpty() || request.isNotBlank()
+    fun activeTitle(): String = rough?.optString("title")?.takeIf { it.isNotBlank() && stage == "rough" }
+        ?: officeType.takeIf { office && it.isNotBlank() }
+        ?: pieces.firstOrNull()?.let { it.take(40) }
+        ?: if (office) tt("New office letter", "కొత్త కార్యాలయ లేఖ") else tt("New letter", "కొత్త లేఖ")
+    fun activeLine(): String = when (stage) {
+        "rough" -> tt("Rough copy ready: tell me what to change", "రఫ్ కాపీ సిద్ధం: ఏం మార్చాలో చెప్పండి")
+        "drafting", "making", "planning", "finishing" -> "⏳ " + tt("Writing…", "రాస్తోంది…")
+        "questions" -> tt("A few questions are waiting for you", "కొన్ని ప్రశ్నలు మీ కోసం")
+        "done" -> tt("Ready ✓", "సిద్ధం ✓")
+        else -> if (papers.isNotEmpty()) "📎 " + papers.size + " " + tt("paper(s) added", "పేపర్లు") else tt("You", "మీరు") + ": " + (pieces.lastOrNull() ?: request).take(60)
+    }
+    fun isOffice() = office
+    /** A new letter conversation (the one in progress is kept only if it's empty). */
+    fun newLetter(mode: String) {
+        if (active()) reset0()
+        store.letterMode = mode; panel = ""; error = ""; touchedAt = System.currentTimeMillis()
+    }
+
+    private fun topBar() {
+        m.add(LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            // ← back to the Work list (the letter stays as it is: its row is on top of the list)
+            addView(Ico.view(m, R.drawable.ic_back, Ui.INK, 22, 40, tt("Back", "వెనక్కి")) { m.stopListening(); listeningId = ""; panel = ""; m.work.view = ""; m.render(); m.scrollTop() },
+                LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
+            addView(ui.text(activeTitle(), 17f, Ui.INK, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(m.dp(8), 0, 0, 0) },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ui.text("⋮", 24f, Ui.INK, bold = true).apply {
+                gravity = Gravity.CENTER; contentDescription = "Menu"
+                setOnClickListener { v -> menu(v) }
+            }, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
+        }, 0)
+        if (panel.isEmpty() && stage == "start") m.add(LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(modePill("🙋 " + tt("Public", "ప్రజలు"), !office) { setMode("public") }, LinearLayout.LayoutParams(-2, -2))
+            addView(modePill("🏢 " + tt("Office", "కార్యాలయం"), office) { setMode("office") }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = m.dp(8) })
+        }, 8)
+    }
+    private fun tt(en: String, te: String) = if (store.lang == "te") te else en
+    private fun modePill(label: String, on: Boolean, onClick: () -> Unit) = ui.text(label, 13.5f, if (on) Ui.ON_TEAL else Ui.INK, bold = on).apply {
+        gravity = Gravity.CENTER; setPadding(m.dp(14), m.dp(6), m.dp(14), m.dp(6))
+        background = if (on) ui.round(Ui.TEAL, 18) else ui.round(Color.TRANSPARENT, 18, Ui.LINE)
+        setOnClickListener { onClick() }
+    }
+
+    /** ⋮ : everything that isn't the conversation. */
+    private fun menu(anchor: View) {
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        if (office && (store.teamKey.isNotBlank() || store.officeCode.isNotBlank())) items += "🔎 " + tt("Old files", "పాత ఫైళ్లు") to { openPanel("old") }
+        if (office) items += "🏢 " + tt("Your office details", "మీ కార్యాలయ వివరాలు") to { openPanel("office") }
+        if (office) items += "🏛 " + tt("Office space", "కార్యాలయ స్థలం") to { openPanel("space") }
+        items += "📚 " + tt("Library (what Habit learns from)", "గ్రంథాలయం (Habit నేర్చుకునేది)") to { openPanel("library") }
+        items += "🌐 " + tt("Letter language", "లేఖ భాష") + ": " + (when (letterLang) { "en" -> "English"; "te" -> "తెలుగు"; else -> "Auto" }) to {
+            letterLang = when (letterLang) { "" -> "en"; "en" -> "te"; else -> "" }; store.letterLang = letterLang; m.render()
+        }
+        if (stage != "start" || pieces.isNotEmpty() || papers.isNotEmpty()) items += "↺ " + tt("Start over", "మళ్ళీ మొదలు") to { reset() }
+        val pm = android.widget.PopupMenu(m, anchor)
+        items.forEachIndexed { i, (label, _) -> pm.menu.add(0, i, i, label) }
+        pm.setOnMenuItemClickListener { it2 -> items.getOrNull(it2.itemId)?.second?.invoke(); true }
+        pm.show()
+    }
+    private fun openPanel(p: String) { m.stopListening(); listeningId = ""; panel = p; m.render(); m.scrollTop() }
+
+    private fun buildPanel() {
+        m.add(LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text("← " + tt("Back to the chat", "చాట్‌కి వెనక్కి"), 14f, Ui.TEAL_DARK, bold = true).apply {
+                setPadding(0, m.dp(6), m.dp(12), m.dp(6)); setOnClickListener { panel = ""; m.render(); m.scrollToEnd() }
+            })
+        }, 6)
+        when (panel) {
+            "letters" -> m.filesList()
+            "old" -> oldFilesBox()
+            "office" -> officeCard()
+            "space" -> officeSpaceBox()
+            "library" -> m.library.box()
+        }
+    }
+
+    // ---------- the conversation ----------
+    /** A chat bubble: Habit's on the left (full width), yours on the right (as wide as your words). */
+    private fun bubble(mine: Boolean, color: Int = if (mine) Ui.TEAL_SOFT else Ui.SURFACE, full: Boolean = false, fill: LinearLayout.() -> Unit): View = LinearLayout(m).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = if (mine) Gravity.END else Gravity.START
+        addView(LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(m.dp(13), m.dp(10), m.dp(13), m.dp(10))
+            background = ui.round(color, 18, if (mine) Color.TRANSPARENT else Ui.LINE)
+            fill()
+        }, LinearLayout.LayoutParams(if (full || !mine) -1 else -2, -2).apply { if (mine) marginStart = m.dp(44) else marginEnd = m.dp(24) })
+    }
+    private fun habitSays(text: String, color: Int = Ui.INK, more: (LinearLayout.() -> Unit)? = null) =
+        m.add(bubble(false) { addView(ui.text(text, 14.5f, color).apply { setLineSpacing(0f, 1.12f) }); more?.invoke(this) }, 10)
+
+    private fun buildChat() {
+        // Habit opens the conversation
+        val privacy = tt("Papers you add are read by AI (Claude, or Gemini when Claude can't) only to write this document, and kept on the Habit server until it is made (at most 6 hours). Follow your office's rules on using AI tools.",
+            "మీరు చేర్చే పేపర్లను ఈ లేఖ రాయడానికి మాత్రమే AI (Claude, లేదా Gemini) చదువుతుంది; లేఖ తయారయ్యే వరకు (గరిష్ఠం 6 గంటలు) మాత్రమే సర్వర్‌లో ఉంటాయి.")
+        if (office) habitSays(tt("What shall I prepare? Tell me the matter, or attach the petition or the earlier letter with 📎. I'll read it first.",
+                "ఏం తయారు చేయాలి? విషయం చెప్పండి, లేదా పిటిషన్ / పాత లేఖను 📎 తో జత చేయండి. ముందు అది చదువుతాను.")) {
+            addView(android.widget.HorizontalScrollView(m).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(LinearLayout(m).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    OFFICE_TYPES.sortedByDescending { it.second == officeType }.forEachIndexed { i, (icon, name) ->
+                        addView(modePill("$icon $name", officeType == name) { officeType = if (officeType == name) "" else name; m.render() },
+                            LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
+                    }
+                })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(ui.help(privacy), LinearLayout.LayoutParams(m.dp(22), m.dp(22)).apply { topMargin = m.dp(8) })
+        } else habitSays(tt("What do you need? Write or speak it below, e.g. “Leave letter for 2 days, 18-11 to 19-11, for my sister's marriage”.",
+                "మీకు ఏం కావాలి? కింద రాయండి లేదా మాట్లాడండి, ఉదా: “18-11 నుంచి 19-11 వరకు 2 రోజుల సెలవు లేఖ, చెల్లెలి పెళ్లి కోసం”.")) {
+            addView(android.widget.HorizontalScrollView(m).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(LinearLayout(m).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    listOf("Leave letter", "Application", "Complaint letter", "Request letter", "Bank letter", "Excel list").forEachIndexed { i, idea ->
+                        addView(modePill(idea, false) { request = (idea + ": " + request).trim().trimEnd(':'); m.render(); fields["request"]?.let { b -> b.requestFocus(); b.setSelection(b.text.length) } },
+                            LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
+                    }
+                })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(ui.help(privacy), LinearLayout.LayoutParams(m.dp(22), m.dp(22)).apply { topMargin = m.dp(8) })
+        }
+        // what you sent: your words and your papers
+        pieces.forEachIndexed { i, piece ->
+            m.add(bubble(true) {
+                addView(ui.text(piece, 14.5f, Ui.INK).apply { setLineSpacing(0f, 1.12f); setTextIsSelectable(true) })
+                addView(ui.text("✕ " + tt("remove", "తీసేయి"), 11.5f, Ui.MUTED).apply { gravity = Gravity.END; setOnClickListener { pieces.removeAt(i); m.render() } },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+            }, 8)
+        }
+        papers.forEachIndexed { i, p -> m.add(bubble(true, full = true) { addView(paperRow(p, i)) }, 8) }
+        loadExample()
+        example?.let { ex -> m.add(bubble(true, Ui.SUN_SOFT, full = true) {
+            addView(ui.text("📑 " + tt("Format to follow", "అనుసరించాల్సిన నమూనా") + ": " + ex.name, 13.5f, Ui.INK, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
+            addView(ui.text("✕ " + tt("remove", "తీసేయి"), 11.5f, Ui.MUTED).apply { gravity = Gravity.END; setOnClickListener { setExample(null); m.render() } },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+        }, 8) }
+        if (addingPaper) habitSays("⏳ " + tt("Getting the paper ready…", "పేపర్ సిద్ధం చేస్తున్నాను…"), Ui.MUTED)
+        // Habit answers: ready to prepare
+        if (pieces.isNotEmpty() || papers.isNotEmpty()) habitSays(tt("Got it ✓ Add more, or I'll prepare the rough copy now.", "అర్థమైంది ✓ ఇంకా చేర్చండి, లేదా ఇప్పుడే రఫ్ కాపీ తయారు చేస్తాను.")) {
+            addView(ui.button("✨ " + tt("Prepare the rough copy", "రఫ్ కాపీ తయారు చేయి"), "primary") { draft() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+        }
+        if (error.isNotBlank()) habitSays("⚠️ $error", Ui.DANGER)
+    }
+
+    // ---------- the message bar (stays in place while you type) ----------
+    private var bar: LinearLayout? = null
+    private var barBox: EditText? = null
+    private var barMic: TextView? = null
+    private var barClip: TextView? = null
+    private var barFor = ""                  // what the bar writes now: "request" (the matter) or "change" (a change to the rough copy)
+
+    private fun composer(forId: String) {
+        val box = barBox ?: EditText(m).apply {
+            background = null; textSize = 15f; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); maxLines = 5
+            setPadding(m.dp(6), m.dp(10), m.dp(6), m.dp(10))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            onText { t -> if (barFor == "change") change = t else request = t }
+        }.also { barBox = it }
+        barFor = forId
+        val want = if (forId == "change") change else request
+        if (box.text.toString() != want) { box.setText(want); box.setSelection(box.text.length) }     // (cleared after sending, or filled by a quick idea)
+        box.hint = if (forId == "change") tt("What to change? e.g. “line 5: the date is 12-11-2026”", "ఏం మార్చాలి? ఉదా: “5వ లైన్: తేదీ 12-11-2026”")
+            else tt("Write or speak the matter…", "విషయం రాయండి లేదా మాట్లాడండి…")
+        fields[forId] = box
+        val mic = barMic ?: ui.text("🎤", 18f, Ui.INK).apply {
+            gravity = Gravity.CENTER; contentDescription = "Speak"
+            setOnClickListener {
+                if (listeningId == barFor) { m.stopListening(); listeningId = ""; m.render(); return@setOnClickListener }
+                if (voiceAll) stopVoiceAll()
+                listenInto(barFor, barBox!!, append = true, continuous = true) { }
+                refreshBar()
+            }
+        }.also { barMic = it }
+        val clip = barClip ?: ui.text("📎", 18f, Ui.INK).apply {
+            gravity = Gravity.CENTER; contentDescription = "Attach"
+            setOnClickListener { v ->
+                val pm = android.widget.PopupMenu(m, v)
+                val acts = listOf<Pair<String, () -> Unit>>("📷 " + tt("Camera", "కెమెరా") to { camera() }, "🖼️ " + tt("Photos", "ఫోటోలు") to { pickPhotos() },
+                    "📄 " + tt("PDF / document", "PDF / పత్రం") to { pickPdf() }, "📑 " + tt("Example format to follow", "అనుసరించాల్సిన నమూనా") to { forExample = true; pickPdf() })
+                acts.forEachIndexed { i, (l, _) -> pm.menu.add(0, i, i, l) }
+                pm.setOnMenuItemClickListener { it2 -> acts.getOrNull(it2.itemId)?.second?.invoke(); true }
+                pm.show()
+            }
+        }.also { barClip = it }
+        val b = bar ?: LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM
+            setPadding(m.dp(12), m.dp(6), m.dp(12), m.dp(6))
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = ui.round(Ui.FIELD, 26, Ui.LINE); setPadding(m.dp(6), m.dp(2), m.dp(4), m.dp(2)); elevation = m.dp(4).toFloat()
+                addView(clip, LinearLayout.LayoutParams(m.dp(38), m.dp(42)))
+                addView(box, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(mic, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ui.text("➤", 20f, Ui.ON_TEAL, bold = true).apply {
+                gravity = Gravity.CENTER; background = ui.round(Ui.TEAL, 24); elevation = m.dp(4).toFloat(); contentDescription = "Send"
+                setOnClickListener { send() }
+            }, LinearLayout.LayoutParams(m.dp(48), m.dp(48)).apply { marginStart = m.dp(8) })
+        }.also { bar = it }
+        refreshBar()
+        m.setBottomBar(b)
+    }
+
+    private fun refreshBar() {
+        val on = listeningId.isNotEmpty() && listeningId == barFor
+        barMic?.let { it.text = if (on) "⏹" else "🎤"; it.background = if (on) ui.round(Ui.DANGER_SOFT, 20) else null }
+        barClip?.visibility = if (barFor == "change") View.GONE else View.VISIBLE
+    }
+
+    /** ➤ : the matter goes into the chat (as your message); a change goes to the rough copy. */
+    private fun send() {
+        m.stopListening(); listeningId = ""
+        val t = (barBox?.text?.toString() ?: "").trim()
+        if (barFor == "change") { change = t; if (t.length < 2) { m.toast(tt("Write or speak what to change first.", "ఏం మార్చాలో ముందు చెప్పండి.")); return }; revise(); return }
+        if (t.isEmpty()) { if (pieces.isNotEmpty() || papers.isNotEmpty()) draft() else m.toast(tt("Write or speak something first.", "ముందు ఏదైనా రాయండి లేదా మాట్లాడండి.")); return }
+        pieces.add(t); request = ""; touchedAt = System.currentTimeMillis()
+        error = ""; m.render(); m.scrollToEnd()
     }
 
     private fun busy(text: String) = ui.card(Ui.TEAL_SOFT).apply {
@@ -197,7 +427,7 @@ class LetterHelper(private val m: MainActivity) {
     /** Home's Office box: the Office side of the letter helper, with [type] already chosen ("" = let the AI decide). */
     fun openOffice(type: String) {
         m.stopListening(); listeningId = ""
-        store.letterMode = "office"; error = ""
+        store.letterMode = "office"; error = ""; panel = ""; m.work.view = "letter"; touchedAt = System.currentTimeMillis()
         if (stage == "start") officeType = type
     }
 
@@ -921,7 +1151,7 @@ class LetterHelper(private val m: MainActivity) {
         fun join(s: String) = if (before.isEmpty()) s else "$before $s"
         listeningId = id
         micButtons[id]?.let { it.text = "● Listening… tap to stop"; it.background = ui.round(Ui.DANGER_SOFT, 24); it.setTextColor(Ui.DANGER) }
-        input.background = ui.round(Ui.TEAL_SOFT, 14, Ui.TEAL)
+        if (input !== barBox) input.background = ui.round(Ui.TEAL_SOFT, 14, Ui.TEAL)
         m.listen(lang = voiceLang(), onPartial = { p -> (fields[id] ?: input).let { it.setText(join(p)); it.setSelection(it.text.length) } }, onDone = { heard ->
             if (listeningId != id) return@listen
             listeningId = ""
@@ -1114,7 +1344,7 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     private fun buildRough() {
-        val r = rough ?: run { stage = "start"; buildStart(); return }
+        val r = rough ?: run { stage = "start"; buildChat(); return }
         val lines = r.optJSONArray("lines") ?: JSONArray()
         m.add(ui.card(Ui.SUN_SOFT).apply {
             addView(ui.text("📝 Rough copy · రఫ్ కాపీ", 19f, Ui.INK, bold = true))
@@ -1129,17 +1359,8 @@ class LetterHelper(private val m: MainActivity) {
                 }, if (i == 0) 0 else 6)
             }
         }, 10)
-        m.add(ui.section("✏️ What to change? · ఏమి మార్చాలి?",
-            "Say or write it with the line number. e.g. \"line 5: the date is 12-11-2026\", \"after line 9 add that the survey was stopped\", \"10వ లైన్ తీసేయి\"").apply {
-            val box = ui.input("Your change…", change, multi = true)
-            box.minLines = 3
-            box.onText { change = it }
-            fields["change"] = box
-            put(box, 8)
-            put(ui.row(mic("change", box, append = true)), 8)
-            if (error.isNotBlank()) put(ui.text("⚠️ $error", 13.5f, Ui.DANGER), 10)
-            put(ui.button("✏️ Make this change · మార్చు", "primary") { revise() }, 12)
-        }, 12)
+        // ✏️ the change is written or spoken in the message bar below (with the line number)
+        if (error.isNotBlank()) m.add(ui.text("⚠️ $error", 13.5f, Ui.DANGER), 10)
         m.add(ui.button("✅ Final copy: make the Word file · ఫైనల్ కాపీ", "sun") { finalCopy() }, 14)
         m.add(ui.button("← Add more to the matter and write it again", "ghost") { stage = "start"; m.render(); m.scrollTop() }, 8)
         m.add(ui.button("↺ Start over", "ghost") { reset() }, 6)
@@ -1229,15 +1450,15 @@ class LetterHelper(private val m: MainActivity) {
         }, 12)
     }
 
-    private fun changeSaved(e: JSONObject) {
+    internal fun changeSaved(e: JSONObject) {
         m.stopListening(); listeningId = ""
         rough = JSONObject().put("title", e.optString("title")).put("format", e.optString("format", "docx")).put("content", e.optJSONObject("content")).put("lines", e.optJSONArray("lines") ?: JSONArray())
         editingAt = e.optLong("at"); change = ""; error = ""; result = null; docsId = ""
         if (e.optString("mode").isNotBlank()) store.letterMode = e.optString("mode")
-        stage = "rough"; m.render(); m.scrollTop()
+        stage = "rough"; m.work.view = "letter"; m.render(); m.scrollTop()
     }
 
-    private fun removeSaved(e: JSONObject) {
+    internal fun removeSaved(e: JSONObject) {
         AlertDialog.Builder(m).setMessage("Remove \"${e.optString("title")}\"? It is deleted from this phone.")
             .setPositiveButton("Remove") { _, _ ->
                 val old = store.letters; val list = JSONArray()
@@ -1250,7 +1471,7 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     /** Opens (or shares) a saved letter; if its file is gone from Downloads, it is made again from its text. */
-    private fun openSaved(e: JSONObject, share: Boolean) {
+    internal fun openSaved(e: JSONObject, share: Boolean) {
         val xl = e.optString("format") == "xlsx"
         val u = try { e.optLong("file", -1L).takeIf { it >= 0 }?.let { m.getSystemService(DownloadManager::class.java).getUriForDownloadedFile(it) } } catch (x: Exception) { null }
         if (u != null) { send(u, xl, share); return }
@@ -1293,9 +1514,17 @@ class LetterHelper(private val m: MainActivity) {
         m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime(xl)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share your letter"))
     }
 
+    private fun reset0() {
+        m.stopListening(); m.stopTalking()
+        stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
+        pieces.clear(); rough = null; change = ""; editingAt = 0L
+        voiceAll = false; listeningId = ""
+        papers.clear(); docsId = ""; notes = ""; summary = ""; officeType = ""; showNotes = false
+    }
+
     private fun reset() {
         m.stopListening(); m.stopTalking()
-        stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear()
+        stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
         pieces.clear(); rough = null; change = ""; editingAt = 0L
         voiceAll = false; listeningId = ""
         papers.clear(); docsId = ""; notes = ""; summary = ""; officeType = ""; showNotes = false

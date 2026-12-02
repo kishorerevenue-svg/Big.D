@@ -94,6 +94,7 @@ class MainActivity : Activity() {
     /** Tasks › 🔥 Trending, like Twitter. */
     internal val trending by lazy { Trending(this) }
     internal val program by lazy { ProgramPage(this) }
+    internal val work by lazy { WorkPage(this) }
     private var socialPage: SocialPage? = null
     internal val social: SocialPage get() = socialPage ?: SocialPage(this).also { socialPage = it }
     internal val translate by lazy { TranslatePage(this) }
@@ -133,8 +134,7 @@ class MainActivity : Activity() {
         /** The bottom bar: three tabs, the round Talk button, two tabs (the Vault left the bar; old Vault items open from Home). */
         class NavTab(val key: String, val en: String, val te: String, val icon: Int)
         val TABS = listOf(NavTab("home", "Home", "హోమ్", R.drawable.ic_home), NavTab("messages", "Chats", "చాట్‌లు", R.drawable.ic_chat),
-            NavTab("code", "Program", "ప్రోగ్రామ్", R.drawable.ic_code),
-            NavTab("files", "Files", "ఫైల్స్", R.drawable.ic_folder),
+            NavTab("files", "Work", "పని", R.drawable.ic_folder),      // 💼 letters, office letters, programs and files: one list, like WhatsApp's chats
             NavTab("trend", "Trending", "ట్రెండింగ్", R.drawable.ic_fire),
             NavTab("feedback", "Media", "మీడియా", R.drawable.ic_media))
     }
@@ -223,6 +223,7 @@ class MainActivity : Activity() {
     /** Opens a page, a letter request from the pet, or something shared to Habit AI from another app. */
     private fun handleIntent(i: Intent?) {
         if (i == null) return
+        if (i.getBooleanExtra("officeChat", false)) letter.openOffice("")     // (opens the office letter's chat in Work)
         i.getStringExtra("tab")?.let { setTab(it) }
         if (i.getBooleanExtra("mirror", false)) { pendingMirror = true; i.removeExtra("mirror") }
         i.getStringExtra("letter")?.let { tab = "files"; pendingLetter = it; i.removeExtra("letter") }
@@ -323,6 +324,22 @@ class MainActivity : Activity() {
     }
     internal fun scrollTop() { scroll.post { scroll.scrollTo(0, 0) } }
     /** A bar fixed at the top of the page while the page scrolls under it (Habit Chat while chats are picked), or none. */
+    // a bar fixed at the bottom of the page (the Files page's message bar, like WhatsApp). The page sets it on every
+    // render; the same bar stays in place (so typing and the keyboard aren't interrupted)
+    private var bottomBar: View? = null
+    private var wantBottom: View? = null
+    internal fun setBottomBar(v: View?) { wantBottom = v }
+    private fun applyBottomBar() {
+        val v = wantBottom
+        if (v !== bottomBar) {
+            bottomBar?.let { bodyFrame.removeView(it) }
+            bottomBar = v
+            if (v != null) { (v.parent as? android.view.ViewGroup)?.removeView(v); bodyFrame.addView(v, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(38) }) }
+        }
+        content.setPadding(dp(16), dp(12), dp(16), if (v != null) dp(170) else dp(28))
+    }
+    internal fun scrollToEnd() { scroll.post { scroll.fullScroll(View.FOCUS_DOWN) } }
+
     internal fun setTopBar(v: View?) {
         topBar?.let { bodyFrame.removeView(it) }
         topBar = v
@@ -345,8 +362,9 @@ class MainActivity : Activity() {
         val keepY = if (renderedTab == tab) scroll.scrollY else 0
         if (renderedTab == "messages" && tab != "messages") chatPage.leave()
         setTopBar(null)
+        wantBottom = null
         content.removeAllViews()
-        if (!store.onboarded) { nav.visibility = View.GONE; talkFab.visibility = View.GONE; fab.visibility = View.GONE; secure(false); renderSetup(); renderedTab = ""; updateBack(); return }
+        if (!store.onboarded) { nav.visibility = View.GONE; talkFab.visibility = View.GONE; fab.visibility = View.GONE; secure(false); renderSetup(); applyBottomBar(); renderedTab = ""; updateBack(); return }
         nav.visibility = View.VISIBLE; talkFab.visibility = View.VISIBLE
         buildNav()
         secure(tab == "vault")
@@ -355,7 +373,7 @@ class MainActivity : Activity() {
             "tasks" -> tasksPage()
             "trend" -> { pageHeader("🔥 " + t("Trending", "ట్రెండింగ్"), t("What India is talking about today, and what people say", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, జనాలు ఏమంటున్నారు")); trending.build() }
             "files" -> filesPage()
-            "code" -> program.build()
+            "code" -> { tab = "files"; work.view = "program"; program.newChat(); work.build() }
             "messages" -> messages.build()
             "safety" -> safetyPage()
             "channel" -> channels.page()
@@ -366,6 +384,7 @@ class MainActivity : Activity() {
             "govt" -> govt.build()
             else -> homePage()
         }
+        applyBottomBar()
         renderedTab = tab
         if (keepY > 0) scroll.post { scroll.scrollTo(0, keepY) }
         val chat = tab == "messages"
@@ -387,8 +406,10 @@ class MainActivity : Activity() {
             fab.setTextColor(Color.WHITE)
         }
         fab.contentDescription = if (chat) "New chat" else "New post"
-        fab.setOnClickListener { if (tab == "messages") chatPage.plusMenu() else social.startCompose() }
-        fab.visibility = if ((tab == "feedback" && social.showFab) || (chat && ChatSync.isSetUp(this))) View.VISIBLE else View.GONE
+        fab.setOnClickListener { v -> if (tab == "messages") chatPage.plusMenu() else if (tab == "files") work.plus(v) else social.startCompose() }
+        val workList = tab == "files" && work.view == ""
+        if (workList) fab.contentDescription = "New"
+        fab.visibility = if ((tab == "feedback" && social.showFab) || (chat && ChatSync.isSetUp(this)) || workList) View.VISIBLE else View.GONE
         if (tab == "feedback") scroll.post { socialPage?.checkSeen() }
         updateBack()
     }
@@ -421,6 +442,8 @@ class MainActivity : Activity() {
             "messages" -> { if (!chatPage.back()) go("home"); true }
             "safety", "channel" -> { backToUpdates(); true }
             "family" -> { if (!family.back()) go("home"); true }
+            // Work: a ⋮ screen → its chat → the list → Home
+            "files" -> { stopListening(); if (work.view == "letter" && letter.panel.isNotEmpty()) letter.panel = "" else if (work.view.isNotEmpty()) work.view = "" else { go("home"); return true }; render(); scrollTop(); true }
             else -> { go("home"); true }                          // every other page: Back goes to Home first (Back on Home leaves)
         }
     }
@@ -511,9 +534,13 @@ class MainActivity : Activity() {
             addView(Ico.view(this@MainActivity, R.drawable.ic_back, Ui.INK, 22, 42, if (store.lang == "te") "హోమ్‌కి" else "Back to Home", ui.round(Ui.SURFACE, 21, Ui.LINE)) { go("home") },
                 LinearLayout.LayoutParams(dp(42), dp(42)))
             addView(ui.title(title).apply { setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (sub.isNotBlank()) addView(ui.help(sub), LinearLayout.LayoutParams(dp(24), dp(24)))
         }, 4)
-        else add(ui.title(title), 4)
-        add(ui.text(sub, 14f, Ui.MUTED), 4)
+        else add(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.title(title), LinearLayout.LayoutParams(0, -2, 1f))
+            if (sub.isNotBlank()) addView(ui.help(sub), LinearLayout.LayoutParams(dp(24), dp(24)))
+        }, 4)
     }
 
     // =================== 1. HOME ===================
@@ -1577,8 +1604,11 @@ class MainActivity : Activity() {
 
     // =================== 4. FILES ===================
     private fun filesPage() {
-        pageHeader("Files", "Applications, office letters, reports and Excel sheets, made step by step with you")
-        letter.build()
+        work.build()         // the Work list; a letter or a program opens as its own chat
+    }
+
+    /** 📂 Your letters & files (opened from the Files page's ⋮). */
+    internal fun filesList() {
 
         // one list: the letters made here (with ✏️ Change), then the other files (made by the pet, Excel lists…)
         val mine = letter.letterFileIds()

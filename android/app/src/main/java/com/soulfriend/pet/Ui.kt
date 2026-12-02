@@ -82,9 +82,47 @@ class Ui(private val ctx: Context) {
         background = round(color, 20, if (color == SURFACE) LINE else null)
     }
 
+    /** A box with its name; the explanation (if any) sits in a tiny ? beside the name (hold it to read). */
     fun section(title: String, subtitle: String? = null): LinearLayout = card().apply {
-        addView(text(title, 17f, INK, bold = true))
-        if (subtitle != null) put(text(subtitle, 13f, MUTED), 4)
+        if (subtitle.isNullOrBlank()) addView(text(title, 17f, INK, bold = true))
+        else addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(text(title, 17f, INK, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(help(subtitle), LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(8) })
+        })
+    }
+
+    /** The tiny ?: hold it and a little box flashes up with the explanation; let go and it's gone. A tap shows it for 3 seconds. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    fun help(explain: String): View = text("?", 11f, MUTED, bold = true).apply {
+        gravity = Gravity.CENTER; background = round(Color.TRANSPARENT, 11, LINE); includeFontPadding = false
+        contentDescription = explain
+        var pop: android.widget.PopupWindow? = null
+        fun hide() { try { pop?.dismiss() } catch (x: Exception) { }; pop = null }
+        fun show(v: View) {
+            hide()
+            val tip = text(explain, 13f, INK).apply {
+                setPadding(dp(12), dp(9), dp(12), dp(9)); background = round(SURFACE, 12, LINE); elevation = dp(6).toFloat()
+                alpha = 0f; scaleX = 0.9f; scaleY = 0.9f
+            }
+            pop = android.widget.PopupWindow(tip, dp(250), LinearLayout.LayoutParams.WRAP_CONTENT, false).apply {
+                elevation = dp(6).toFloat(); isTouchable = false
+                showAsDropDown(v, -dp(228), dp(6))
+            }
+            tip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).start()
+        }
+        var downAt = 0L
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { downAt = e.eventTime; show(v); v.parent?.requestDisallowInterceptTouchEvent(true); true }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (e.eventTime - downAt < 250) { val p0 = pop; v.postDelayed({ if (pop === p0) hide() }, 3000) } else hide()   // a quick tap: show it a little while
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> { hide(); true }
+                else -> true
+            }
+        }
     }
 
     fun row(vararg views: View, gap: Int = 8) = LinearLayout(ctx).apply {

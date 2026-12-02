@@ -44,32 +44,7 @@ class Thin(private val m: MainActivity) {
             setOnClickListener { onTap() }
         }
 
-    /** The tiny ?: hold it and a little box flashes up with the explanation; let go and it's gone. */
-    @android.annotation.SuppressLint("ClickableViewAccessibility")
-    fun helpDot(help: String): View = ui.text("?", 11f, Ui.MUTED, bold = true).apply {
-        gravity = Gravity.CENTER; background = ui.round(android.graphics.Color.TRANSPARENT, 10, Ui.LINE); includeFontPadding = false
-        contentDescription = help
-        var pop: android.widget.PopupWindow? = null
-        setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    val tip = ui.text(help, 13f, Ui.INK).apply {
-                        setPadding(m.dp(12), m.dp(9), m.dp(12), m.dp(9)); background = ui.round(Ui.SURFACE, 12, Ui.LINE); elevation = m.dp(6).toFloat()
-                        alpha = 0f; scaleX = 0.9f; scaleY = 0.9f
-                    }
-                    pop = android.widget.PopupWindow(tip, m.dp(240), LinearLayout.LayoutParams.WRAP_CONTENT, false).apply {
-                        elevation = m.dp(6).toFloat(); isTouchable = false
-                        showAsDropDown(v, -m.dp(220), m.dp(6))
-                    }
-                    tip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).start()
-                    v.parent?.requestDisallowInterceptTouchEvent(true)
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { try { pop?.dismiss() } catch (x: Exception) { }; pop = null; true }
-                else -> true
-            }
-        }
-    }
+    fun helpDot(help: String): View = ui.help(help)
 
     // ---------- a window: a thin outlined row that slides its body down like a curtain (⌄ open · — minimise) ----------
     fun window(key: String, icon: String, title: String, note: String, help: String, menu: List<Pair<String, () -> Unit>> = emptyList(), fill: (LinearLayout) -> Unit): View = LinearLayout(m).apply {
