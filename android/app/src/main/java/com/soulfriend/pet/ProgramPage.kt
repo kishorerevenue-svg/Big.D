@@ -57,7 +57,7 @@ class ProgramPage(private val m: MainActivity) {
 
     // ================= 💻 a program as a conversation (in Work) =================
     private var asked = ""                       // what you asked (your message, while Habit writes it)
-    private val bar by lazy { ChatBar(m) { text -> bar.box.setText(""); asked = text; if (lang == "habit") change(text) else write(text) } }
+    private val bar: ChatBar by lazy { ChatBar(m) { text -> bar.box.setText(""); asked = text; if (lang == "habit") change(text) else write(text) } }
 
     fun newChat() { asked = ""; if (!busy) bar.box.setText("") }
 
