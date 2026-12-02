@@ -336,7 +336,6 @@ class MainActivity : Activity() {
             bottomBar = v
             if (v != null) { (v.parent as? android.view.ViewGroup)?.removeView(v); bodyFrame.addView(v, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(38) }) }
         }
-        content.setPadding(dp(16), dp(12), dp(16), if (v != null) dp(170) else dp(28))
     }
     internal fun scrollToEnd() { scroll.post { scroll.fullScroll(View.FOCUS_DOWN) } }
 
@@ -391,7 +390,8 @@ class MainActivity : Activity() {
         if (chat) ChatTheme.refresh(this)
         // Habit Chat's rows reach closer to the screen's edges (it lines up its own top part)
         // (room at the bottom so the end of a page isn't under the round Talk button)
-        content.setPadding(if (chat) dp(8) else dp(16), dp(12), if (chat) dp(8) else dp(16), dp(48))
+        // (a page with a message bar at the bottom: room for the bar too, so the last button never hides behind it)
+        content.setPadding(if (chat) dp(8) else dp(16), dp(12), if (chat) dp(8) else dp(16), if (bottomBar != null) dp(190) else dp(48))
         updateNav()
         scroll.setBackgroundColor(if (chat) ChatTheme.BG else Color.TRANSPARENT)
         rootFrame.setBackgroundColor(if (chat) ChatTheme.BG else Ui.BG)
