@@ -37,11 +37,12 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
   /** One task: returns { ok, diff, files, summary, cause, fix, risk, steps, why, tokens }. */
   async function work(task, opts = {}) {
     const big = open.room() > 30000;                       // the paid plan: whole files, more steps
-    const MAX_STEPS = big ? 40 : 18, READ_MAX = big ? 700 : 110, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
+    const MAX_STEPS = big ? 40 : 30, READ_MAX = big ? 700 : 70, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
     let tokens = 0, checked = null;
+    const notes = [], journal = [], done = new Map();          // its working memory: survives when old results are dropped for room
     const cur = f => staged.has(f) ? staged.get(f) : fs.readFileSync(path.join(repo, f), "utf8");
 
     // ---------- the tools ----------
@@ -85,6 +86,33 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
         if (!original.has(f)) original.set(f, null);
         staged.set(f, String(content || "")); checked = null;
         return "Created " + f + " (" + String(content || "").split("\n").length + " lines).";
+      },
+      outline({ file }) {
+        const f = rel(file); if (!allowed(f)) return "Not allowed or not a code file: " + f;
+        let all; try { all = cur(f).split("\n"); } catch (e) { return "No such file: " + f; }
+        const re = /^\s*((private |internal |override |public |open |data |inner |suspend |async |export )*(fun |class |object |interface |function |const \w+ = (async )?(\(|function)|app\.(get|post|put|delete)\(|router\.|\w+\s*\([^)]*\)\s*\{\s*$)|\/\/ -{3,})/;
+        const out = all.map((l, i) => [i + 1, l]).filter(([, l]) => re.test(l)).map(([i, l]) => String(i).padStart(5) + "| " + l.trim().slice(0, 110));
+        return f + " (" + all.length + " lines), its parts:\n" + (out.slice(0, big ? 300 : 70).join("\n") || "(no functions found: read it)");
+      },
+      replace_lines({ file, from, to, content }) {
+        const f = rel(file); if (!allowed(f)) return "Not allowed: " + f + " (the build robot, keys and approval code are locked).";
+        let src; try { src = cur(f); } catch (e) { return "No such file: " + f; }
+        const all = src.split("\n"), a = Number(from), b = Number(to);
+        if (!(a >= 1 && b >= a - 1 && b <= all.length)) return "from/to must be line numbers inside the file (1–" + all.length + "); to = from-1 inserts before line from.";
+        if (b - a > 60) return "Replace at most 60 lines at once.";
+        if (!original.has(f)) original.set(f, src);
+        const add = String(content == null ? "" : content).replace(/\n$/, "");
+        const rows = add === "" ? [] : add.split("\n");
+        all.splice(a - 1, b - a + 1, ...rows);
+        staged.set(f, all.join("\n")); checked = null;
+        const s0 = Math.max(1, a - 3), s1 = Math.min(all.length, a + rows.length + 2);
+        return "Done. " + f + " lines " + s0 + "–" + s1 + " now (check they're right; the line numbers BELOW line " + b + " moved by " + (rows.length - (b - a + 1)) + "):\n" + all.slice(s0 - 1, s1).map((l, i) => String(s0 + i).padStart(5) + "| " + l).join("\n");
+      },
+      note({ text }) {
+        const t = String(text || "").trim(); if (!t) return "Write something to keep.";
+        notes.push(t.slice(0, big ? 3000 : 900));
+        while (notes.length > 1 && est(notes.join("\n")) > (big ? 6000 : 1100)) notes.shift();
+        return "Kept in your notebook (" + notes.length + " notes). It stays in front of you every step.";
       },
       async check() { checked = await checkAll(); return checked.report; },
     };
@@ -134,7 +162,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
           if (old !== null && old !== undefined) fs.writeFileSync(path.join(a, name), old);
           fs.writeFileSync(path.join(b, name), txt);
           const d = await sh("git", ["diff", "--no-index", "--no-color", "-U3", old === null ? "/dev/null" : "a/" + name, "b/" + name], { cwd: dir });
-          out += d.out.split("a/" + name).join("a/" + f).split("b/" + name).join("b/" + f).replace(/^diff --git .*$/m, "diff --git a/" + f + " b/" + f);
+          out += d.out.split("a/" + name).join("a/" + f).split("b/" + name).join("b/" + f).replace(/^diff --git .*$/m, "diff --git a/" + f + " b/" + f).replace(/^--- a\/a\//m, "--- a/").replace(/^\+\+\+ b\/b\//m, "+++ b/");
         }
         return out;
       } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
@@ -157,18 +185,24 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
       ["search", "Find lines in the whole app (server, app Kotlin, manifest, web pages) by words or a regular expression.", { query: { type: "string" } }, ["query"]],
       ["read", "Read numbered lines of a file (at most " + READ_MAX + " a time).", { file: { type: "string" }, from: { type: "integer" }, to: { type: "integer" } }, ["file"]],
       ["edit", "Change a file: find must be copied EXACTLY from what you read (whole lines, same spaces, no line numbers) and appear once.", { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" } }, ["file", "find", "replace"]],
+      ["outline", "List a file's functions/classes with their line numbers (cheap: do this before reading a big file).", { file: { type: "string" } }, ["file"]],
+      ["replace_lines", "Replace lines from..to of a file with new content (to = from-1 inserts before line from). Use the line numbers you read; at most 60 lines.", { file: { type: "string" }, from: { type: "integer" }, to: { type: "integer" }, content: { type: "string" } }, ["file", "from", "to", "content"]],
+      ["note", "Keep something in your notebook: the exact lines you plan to change (with line numbers), what you found, your plan. Old tool results get dropped for room; the notebook stays.", { text: { type: "string" } }, ["text"]],
       ["create", "Make a new file (for a new feature).", { file: { type: "string" }, content: { type: "string" } }, ["file", "content"]],
       ["check", "Check everything changed: server code is code-checked and the server really started; Kotlin is looked over (the build robot compiles it).", {}, []],
       ["finish", "Finish (only after check passes).", { summary: { type: "string" }, cause: { type: "string" }, fix: { type: "string" }, risk: { type: "string", enum: ["low", "medium", "high"] } }, ["summary", "fix"]],
       ["give_up", "Stop when it truly can't be done; say why.", { why: { type: "string" } }, ["why"]],
     ].map(([name, description, properties, required]) => ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } }));
-    const SYS = SYSTEM.replace(/Each turn reply with JSON only:[^\n]*\n/, "Each turn call ONE of your tools (search, read, edit, create, check, finish, give_up).\n");
-    const head = { role: "user", content: "TASK from the app's owner:\n" + String(task).slice(0, 4000) };
+    const SYS = SYSTEM.replace(/Each turn reply with JSON only:[^\n]*\n/, "Each turn call ONE tool. Your room is small: older tool results are DROPPED, so after reading something important call note with the exact lines (and line numbers) you will need. Use outline before reading a big file. To change code, edit (exact text) or replace_lines (line numbers).\n").replace(/Tools: search[^\n]*\n/, "");
+    const TASK = "TASK from the app's owner:\n" + String(task).slice(0, 4000);
+    const head = { role: "user", content: TASK };
+    const remake = () => { head.content = TASK + (notes.length ? "\n\nYOUR NOTEBOOK:\n" + notes.map((x, i) => "(" + (i + 1) + ") " + x).join("\n") : "") + (journal.length ? "\n\nWHAT YOU DID SO FAR (results may be dropped):\n" + journal.slice(-30).join("\n") : "") + (staged.size ? "\nFiles changed so far: " + [...staged.keys()].join(", ") : ""); };
     const log = [];                                          // the conversation after the task: assistant tool calls and their results
     let final = null, fails = 0;
     // keep within one call's room: older results are shortened first, then the oldest steps are dropped
     const fit = () => {
-      const budget = CALL_ROOM - est(SYS) - est(head.content) - est(JSON.stringify(TOOLS)) - (big ? 7500 : 3700);
+      remake();
+      const budget = CALL_ROOM - est(SYS) - est(head.content) - est(JSON.stringify(TOOLS)) - (big ? 7500 : 2300);
       const size = () => log.reduce((a, m) => a + est(typeof m.content === "string" ? m.content : "") + est(m.tool_calls ? JSON.stringify(m.tool_calls) : "") + 6, 0);
       for (let k = 0; k < log.length - 4 && size() > budget; k++) if (log[k].role === "tool" && log[k].content.length > 400) log[k].content = log[k].content.slice(0, 300) + "\n…(older result shortened)";
       while (log.length > 2 && size() > budget) {                 // drop the oldest step: its call and all its results
@@ -181,7 +215,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
       const msgs = [head].concat(log);
       if (!log.length || log[log.length - 1].role === "assistant") msgs.push({ role: "user", content: "Your next step: call one tool." });
       let r;
-      try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ".)", messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 1800, effort: big ? "medium" : "low" }); }
+      try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ".)", messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); }
       catch (e) {
         if (e.tooBig && log.length > 2) { log.splice(0, 2); while (log.length && log[0].role === "tool") log.shift(); n--; continue; }
         if (e.badCall && ++fails <= 4) { n--; continue; }                // a broken tool call: just ask again
@@ -200,10 +234,18 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
           else { final = { summary: String(args.summary || "").slice(0, 600), cause: String(args.cause || "").slice(0, 600), fix: String(args.fix || "").slice(0, 600), risk: String(args.risk || "low").slice(0, 10) }; result = "Finished."; }
         } else if (tool === "give_up") { steps.push("✖ gave up: " + String(args.why || "").slice(0, 200)); return { ok: false, why: "gave up: " + String(args.why || "").slice(0, 300), steps, tokens }; }
         else if (args._bad) result = "Your arguments weren't valid JSON. Call the tool again.";
-        else if (tools[tool]) { try { result = await tools[tool](args); } catch (e) { result = "That step failed: " + String(e.message || e).slice(0, 200); } }
+        else if (tools[tool]) {
+          const key = tool + JSON.stringify(args);
+          const seen = /^(search|read|outline)$/.test(tool) ? done.get(key) : null;
+          if (seen && seen.times >= 2) result = "You did exactly this " + (seen.times) + " times already (step " + seen.step + "). Stop repeating: use your notebook, then change the code with edit or replace_lines.";
+          else { try { result = await tools[tool](args); } catch (e) { result = "That step failed: " + String(e.message || e).slice(0, 200); }
+            if (seen) { seen.times++; result = "(You did this before, at step " + seen.step + ". This time call note with what you need from it.)\n" + result; }
+            else if (/^(search|read|outline)$/.test(tool)) done.set(key, { step: n, times: 1 }); }
+        }
         else result = "Unknown tool: " + tool;
         steps.push(n + ". " + (r.text ? String(r.text).replace(/\s+/g, " ").slice(0, 100) + " → " : "") + tool + (args.file ? " " + rel(args.file) : args.query ? " \"" + String(args.query).slice(0, 40) + "\"" : "") + (tool === "check" ? " → " + (checked && checked.ok ? "passes" : "fails") : ""));
         log.push({ role: "tool", tool_call_id: c.id, content: String(result).slice(0, big ? 60000 : 7000) });
+        journal.push(n + ". " + tool + (args.file ? " " + rel(args.file).split("/").pop() : "") + (args.from ? " " + args.from + "–" + (args.to || "") : "") + (args.query ? " \"" + String(args.query).slice(0, 40) + "\"" : "") + " → " + String(result).split("\n")[0].replace(/^[\w./-]+\/(\w+\.\w+)/, "$1").slice(0, 80));
         if (opts.onStep) try { opts.onStep(steps[steps.length - 1]); } catch (e) { }
         if (final) break;
       }

@@ -116,12 +116,12 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     const list = MODELS().filter(okModel).filter(m => /gpt-oss/i.test(m)).concat(MODELS().filter(okModel).filter(m => !/gpt-oss/i.test(m)));
     if (!list.length) throw Object.assign(new Error("the open brains are resting"), { status: 429 });
     const model = list[0], s = of(model);
-    const need = est(system) + messages.reduce((a, m) => a + est(typeof m.content === "string" ? m.content : "") + est(m.tool_calls ? JSON.stringify(m.tool_calls) : "") + 6, 0) + est(JSON.stringify(tools)) + maxTokens + 1500;
+    const need = est(system) + messages.reduce((a, m) => a + est(typeof m.content === "string" ? m.content : "") + est(m.tool_calls ? JSON.stringify(m.tool_calls) : "") + 6, 0) + est(JSON.stringify(tools)) + maxTokens + (effort === "low" ? 700 : 1500);
     if (need > TPM(model) * 0.97) throw Object.assign(new Error("too big for one minute's room (" + need + " of " + TPM(model) + ")"), { status: 413, tooBig: true });
     for (let i = 0; i < 75 && minuteTokens(model) + need > TPM(model) * 0.92; i++) await new Promise(r => setTimeout(r, 1000));
     (sent[model] = sent[model] || []).push({ t: Date.now(), n: need });
     const body = { model, messages: [{ role: "system", content: String(system || "") }].concat(messages), tools, tool_choice: "required",
-      max_completion_tokens: maxTokens + 1500, temperature: 0.2 };
+      max_completion_tokens: maxTokens + (effort === "low" ? 700 : 1500), temperature: 0.2 };
     if (/gpt-oss/i.test(model)) body.reasoning_effort = effort;
     s.minute.push(Date.now()); s.reqs++;
     const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
