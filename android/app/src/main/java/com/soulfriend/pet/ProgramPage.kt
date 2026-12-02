@@ -107,9 +107,11 @@ class ProgramPage(private val m: MainActivity) {
                     "నాలో ఏం మెరుగుపరచాలి? ఏ స్క్రీన్, ఏం తప్పు లేదా ఏం కావాలో చెప్పండి, ఉదా: “కార్యాలయ లేఖ చాట్‌లో ప్రిపేర్ బటన్ కనిపించడం లేదు”. నా జూనియర్ ప్రోగ్రామర్ వెంటనే మొదలుపెడతాడు; ప్రోగ్రామర్ గదిలో చూడొచ్చు, మీరు విడుదల చేసే వరకు ఏదీ మారదు.")
                 else t("What program do you need? Tell me in Telugu or English. I'll think it through, write it and explain it; then you can run it, copy it or make it an app.",
                 "మీకు ఏ ప్రోగ్రామ్ కావాలి? తెలుగులో లేదా ఇంగ్లీష్‌లో చెప్పండి. ఆలోచించి రాసి వివరిస్తాను; తర్వాత రన్ చేయొచ్చు, కాపీ చేయొచ్చు లేదా యాప్ చేయొచ్చు."), 14.5f, Ui.INK).apply { setLineSpacing(0f, 1.12f) })
+            // (🛠 Improve Habit is about Habit itself: no language or quick-start pills there, only a hint to attach a screenshot)
+            if (lang == "habit") { addView(ui.text("📎 " + t("Tip: attach a screenshot of the screen you mean: then I understand it at once.", "చిట్కా: మీరు చెప్పే స్క్రీన్ స్క్రీన్‌షాట్‌ను 📎 తో జత చేయండి: వెంటనే అర్థమవుతుంది."), 12.5f, Ui.TEAL_DARK),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) }); return@bubble }
             val langs = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
-            (listOf("auto" to t("Auto", "ఆటో"), "html" to "HTML", "javascript" to "JavaScript", "python" to "Python", "excel" to "Excel") +
-                (if (store.teamKey.isNotBlank()) listOf("habit" to "🛠 Habit") else emptyList())).forEach { (k, label) ->
+            listOf("auto" to t("Auto", "ఆటో"), "html" to "HTML", "javascript" to "JavaScript", "python" to "Python", "excel" to "Excel").forEach { (k, label) ->
                 langs.addView(pill(label, lang == k) { lang = k; bar.hint(hintNow()); m.render() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(6) })
             }
             addView(android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(langs) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
