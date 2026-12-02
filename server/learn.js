@@ -377,9 +377,9 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       throw Object.assign(e, { badCall: e.status === 400 && /tool|function|json|argument/i.test(e.message) });
     }
     const u = data.usage || {}, c = (data.choices || [])[0] || {}, m = c.message || {};
-    const raw = (m.tool_calls || []).map((tc, i) => ({ id: tc.id || ("call_" + Date.now().toString(36) + i), name: tc.function && tc.function.name, arguments: (tc.function && tc.function.arguments) || "{}" }));
+    const raw = (m.tool_calls || []).map((tc, i) => ({ id: tc.id || ("call_" + Date.now().toString(36) + i), name: tc.function && tc.function.name, arguments: (tc.function && tc.function.arguments) || "{}", extra: tc.extra_content }));   // (Gemini's thinking models need their thought_signature sent back)
     const calls = raw.map(tc => { let args = {}; try { args = typeof tc.arguments === "string" ? JSON.parse(tc.arguments || "{}") : (tc.arguments || {}); } catch (e) { args = { _bad: String(tc.arguments).slice(0, 200) }; } return { id: tc.id, name: tc.name, args }; });
-    const message = { role: "assistant", content: m.content || "", tool_calls: raw.map(tc => ({ id: tc.id, type: "function", function: { name: tc.name, arguments: typeof tc.arguments === "string" ? tc.arguments : JSON.stringify(tc.arguments) } })) };
+    const message = { role: "assistant", content: m.content || "", tool_calls: raw.map(tc => ({ id: tc.id, type: "function", function: { name: tc.name, arguments: typeof tc.arguments === "string" ? tc.arguments : JSON.stringify(tc.arguments) }, ...(tc.extra ? { extra_content: tc.extra } : {}) })) };
     if (!message.tool_calls.length) delete message.tool_calls;
     return { calls, text: String(m.content || ""), message, model, tokens: Number(u.total_tokens) || 0 };
   }
