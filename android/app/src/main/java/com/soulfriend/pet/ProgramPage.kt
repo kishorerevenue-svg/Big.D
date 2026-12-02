@@ -60,20 +60,36 @@ class ProgramPage(private val m: MainActivity) {
     private var asked = ""                       // what you asked (your message, while Habit writes it)
     private val bar: ChatBar by lazy { ChatBar(m, onAttach = { pickShots() }) { text -> bar.box.setText(""); asked = text; if (lang == "habit") change(text) else write(text) } }
 
-    // 📎 screenshots of the problem (Improve Habit): up to 3, sent with your words
+    // 📎 screenshots or a screen video of the problem (Improve Habit): up to 8 pictures (a video gives up to 6 from along it), sent with your words
     private val shots = mutableListOf<ByteArray>()
+    private val MAX_SHOTS = 8
     private fun pickShots() {
-        val left = 3 - shots.size
-        if (left <= 0) { m.toast(t("Up to 3 screenshots.", "3 స్క్రీన్‌షాట్లు వరకు.")); return }
+        val left = MAX_SHOTS - shots.size
+        if (left <= 0) { m.toast(t("Up to $MAX_SHOTS pictures.", "$MAX_SHOTS చిత్రాల వరకు.")); return }
         m.leavingForSystemScreen = true
-        val i = if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply { if (left > 1) putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, left) }
-            else android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE).putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, left > 1)
-        try { m.startActivityForResult(i, MainActivity.REQ_HABIT_SHOTS) } catch (e: Exception) { m.leavingForSystemScreen = false; m.toast(t("Couldn't open your photos.", "ఫోటోలు తెరవలేకపోయాను.")) }
+        // (no type: the phone's picker shows photos AND videos)
+        val i = if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply { if (left > 1) putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, minOf(left, 3)) }
+            else android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("*/*").putExtra(android.content.Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, left > 1)
+        try { m.startActivityForResult(i, MainActivity.REQ_HABIT_SHOTS) } catch (e: Exception) { m.leavingForSystemScreen = false; m.toast(t("Couldn't open your photos and videos.", "ఫోటోలు, వీడియోలు తెరవలేకపోయాను.")) }
     }
     fun onShots(list: List<android.net.Uri>) {
+        m.toast(t("Getting them ready…", "సిద్ధం చేస్తోంది…"))
         m.io.execute {
-            val made = list.take(3 - shots.size).mapNotNull { u -> Images.prepare(m, u, 1280) }
-            m.runOnUiThread { shots.addAll(made); if (made.size < list.size) m.toast(t("Couldn't open some of them.", "కొన్ని తెరవలేకపోయాను.")); m.render(); m.scrollToEnd() }
+            val made = ArrayList<ByteArray>(); var bad = 0; var videos = 0
+            for (u in list) {
+                val left = MAX_SHOTS - shots.size - made.size
+                if (left <= 0) break
+                val video = (m.contentResolver.getType(u) ?: "").startsWith("video/")
+                if (video) { val f = Images.videoFrames(m, u, minOf(6, left)); if (f.isEmpty()) bad++ else { made.addAll(f); videos++ } }
+                else Images.prepare(m, u, 1280)?.let { made.add(it) } ?: bad++
+            }
+            m.runOnUiThread {
+                shots.addAll(made)
+                if (bad > 0) m.toast(t("Couldn't open some of them.", "కొన్ని తెరవలేకపోయాను."))
+                else if (videos > 0) m.toast(t("🎬 Pictures taken from your video.", "🎬 మీ వీడియో నుంచి చిత్రాలు తీశాను."))
+                m.render(); m.scrollToEnd()
+            }
         }
     }
 
@@ -136,10 +152,11 @@ class ProgramPage(private val m: MainActivity) {
                     }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
                 }
             })
-            addView(ui.text("📎 " + shots.size + " " + t("screenshot(s): they go with your words", "స్క్రీన్‌షాట్(లు): మీ మాటలతో వెళ్తాయి"), 11.5f, Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(4) })
+            addView(ui.text("📎 " + shots.size + " " + t("picture(s): they go with your words", "చిత్రం(లు): మీ మాటలతో వెళ్తాయి"), 11.5f, Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(4) })
         }, 10)
         for ((mine, x) in said) {
             if (mine) m.add(bubble(true) { addView(ui.text(x as String, 14.5f, Ui.INK).apply { setTextIsSelectable(true) }) }, 10)
+            else if (x is String) m.add(bubble(false) { addView(ui.text(x, 14f, Ui.INK).apply { setLineSpacing(0f, 1.12f); setTextIsSelectable(true) }) }, 10)   // Habit's words (Improve Habit)
             else { val o = x as JSONObject; m.add(bubble(false) {
                 addView(ui.text("✅ " + o.optString("title").ifBlank { t("Program", "ప్రోగ్రామ్") } + " · " + o.optString("lang").uppercase(), 14.5f, Ui.INK, bold = true))
                 o.optString("explain").takeIf { it.isNotBlank() }?.let { addView(ui.text(it.take(300), 13f, Ui.MUTED).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) }) }
@@ -263,18 +280,23 @@ class ProgramPage(private val m: MainActivity) {
         m.io.execute {
             val body = JSONObject().put("text", want).put("screen", screenCtx.ifBlank { "Improve Habit chat (opened from Work › +)" }).put("version", BuildConfig.VERSION_NAME)
             if (shots.isNotEmpty()) body.put("shots", JSONArray().apply { shots.forEach { put(android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP)) } })
-            val r = Net.post(store, "/api/workshop/request", body, mapOf("X-Admin-Key" to store.teamKey), 90_000)
+            val r = Net.post(store, "/api/workshop/request", body, mapOf("X-Admin-Key" to store.teamKey), 150_000)
             m.runOnUiThread {
                 busy = false
+                // (the chat keeps your message and Habit's answer: nothing disappears)
+                val n = shots.size
                 if (r.ok) {
-                    draft = ""; shots.clear(); screenCtx = ""
+                    said.add(true to (want + if (n > 0) "\n📎 " + n + " " + t("picture(s)", "చిత్రం(లు)") else ""))
+                    said.add(false to ("✅ " + t("Got it. My junior programmer has started on it now: it finds the code, writes the change and checks it (5–15 minutes). It shows in 👨‍💻 Programmer room: when it's ready, tap ▶ Build test app, try the test app, then 🚀 Release. Nothing changes for anyone until you release it.",
+                        "అందింది. నా జూనియర్ ప్రోగ్రామర్ ఇప్పుడే మొదలుపెట్టాడు: కోడ్ వెతికి, మార్పు రాసి, చెక్ చేస్తాడు (5–15 నిమిషాలు). 👨‍💻 ప్రోగ్రామర్ గదిలో కనిపిస్తుంది: సిద్ధమైనప్పుడు ▶ టెస్ట్ యాప్ నొక్కి, ప్రయత్నించి, తర్వాత 🚀 విడుదల. మీరు విడుదల చేసే వరకు ఎవరికీ ఏదీ మారదు.")))
+                    asked = ""; draft = ""; shots.clear(); screenCtx = ""
                     db.setKv("set:win:prog:room", "1"); feedAt = 0
-                    android.app.AlertDialog.Builder(m).setTitle("🛠 " + t("Noted for Habit", "Habit కోసం నోట్ చేశాం"))
-                        .setMessage(t("The junior programmer has started on it: it finds the code, writes a fix and checks it. In a few minutes it shows in the Programmer room: tap ▶ Build test app, install the test app and try it, then 🚀 Release. Nothing changes for anyone until you release.",
-                            "జూనియర్ ప్రోగ్రామర్ మొదలుపెట్టాడు: కోడ్ వెతికి, ఫిక్స్ రాసి, చెక్ చేస్తాడు. కొన్ని నిమిషాల్లో ప్రోగ్రామర్ గదిలో కనిపిస్తుంది: ▶ టెస్ట్ యాప్ నొక్కి, టెస్ట్ యాప్ ఇన్‌స్టాల్ చేసి ప్రయత్నించి, తర్వాత 🚀 విడుదల. మీరు విడుదల చేసే వరకు ఎవరికీ ఏదీ మారదు."))
-                        .setPositiveButton(t("OK", "సరే"), null).show()
-                } else m.toast(r.error(t("Couldn't send it. Please try again.", "పంపలేకపోయాం. మళ్ళీ ప్రయత్నించండి.")))
-                m.render()
+                } else {
+                    // not sent: your words come back into the box and the pictures stay, to send again
+                    bar.box.setText(want); bar.box.setSelection(bar.box.text.length); asked = ""
+                    said.add(false to ("⚠️ " + r.error(t("Couldn't send it.", "పంపలేకపోయాం.")) + " " + t("Your words are back in the box: tap ➤ again.", "మీ మాటలు మళ్ళీ బాక్స్‌లో ఉన్నాయి: ➤ మళ్ళీ నొక్కండి.")))
+                }
+                m.render(); m.scrollToEnd()
             }
         }
     }

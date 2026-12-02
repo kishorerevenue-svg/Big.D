@@ -1267,13 +1267,15 @@ class LetterHelper(private val m: MainActivity) {
         val xl = r.optString("format") == "xlsx"
         if (r.optBoolean("own")) ownNote(true)
         m.add(ui.card(Ui.TEAL_SOFT).apply {
-            addView(ui.text("✅ Your ${if (xl) "Excel file" else "letter"} is ready!", 19f, Ui.TEAL_DARK, bold = true))
-            put(ui.text("$name · saved in Downloads › Habit AI", 13f, Ui.MUTED), 4)
-            put(ui.row(ui.button("Open", "primary") { open(xl) }, ui.button("Share") { share(xl) }), 12)
+            addView(ui.text("✅ " + (if (xl) tt("Your Excel file is ready", "మీ ఎక్సెల్ ఫైల్ సిద్ధం") else tt("Final letter ready", "ఫైనల్ లేఖ సిద్ధం")), 18f, Ui.TEAL_DARK, bold = true))
+            put(ui.text(name + " · " + tt("also saved in Downloads › Habit AI and in your letters", "Downloads › Habit AI లో, మీ లేఖల్లో కూడా సేవ్ అయింది"), 12.5f, Ui.MUTED), 4)
+            put(ui.row(ui.button("📄 " + tt("Open in Word", "Word లో తెరువు"), "primary") { open(xl) }, ui.button("📤 " + tt("Share", "షేర్")) { share(xl) }), 12)
         }, 12)
+        // the finished letter itself, like a printed page (no line numbers)
         val preview = r.optString("preview")
-        if (preview.isNotBlank()) m.add(ui.section("Preview").apply {
-            put(ui.text(preview, 14.5f, Ui.INK).apply { setTextIsSelectable(true); setPadding(m.dp(12), m.dp(12), m.dp(12), m.dp(12)); background = ui.round(Ui.FIELD, 12, Ui.LINE) }, 10)
+        if (preview.isNotBlank()) m.add(ui.text(preview, 14.5f, 0xFF1E1E1E.toInt()).apply {
+            setTextIsSelectable(true); setLineSpacing(0f, 1.15f)
+            setPadding(m.dp(18), m.dp(20), m.dp(18), m.dp(24)); background = ui.round(android.graphics.Color.WHITE, 6, Ui.LINE)
         }, 12)
         if (rough != null) m.add(ui.button("✏️ Change this letter · ఈ లేఖ మార్చు", "primary") { stage = "rough"; result = null; m.render(); m.scrollTop() }, 12)
         else m.add(ui.button("✏️ Change my answers and make it again") { stage = "questions"; result = null; m.render(); m.scrollTop() }, 12)
@@ -1403,12 +1405,9 @@ class LetterHelper(private val m: MainActivity) {
                 result = JSONObject(x.json.toString()).put("preview", (0 until lines.length()).joinToString("\n") { lines.optString(it) })
                 fileId = Actions(m) { _, _ -> }.downloadFile(x.json.optString("url"), x.json.optString("name", "Letter.docx")) ?: -1L
                 keepLetter(r, x.json)
-                // back to the page: the form is ready for a new letter, and this one is on top of "Your letters & files"
+                // the finished letter, here on this page (also saved in Downloads and in your letters); ✏️ Change or ➕ New letter from here
                 justMade = editingAt
-                pieces.clear(); request = ""; papers.clear(); docsId = ""; rough = null; change = ""; editingAt = 0L; result = null
-                stage = "start"; m.render()
-                m.toast(if (r.optString("format") == "xlsx") "✅ Excel file ready · saved in Downloads" else "✅ Letter ready · saved in Downloads")
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ lettersView?.let { m.scrollToView(it) } }, 120)
+                stage = "done"; touchedAt = System.currentTimeMillis(); m.render(); m.scrollTop()
             }
         }
     }
