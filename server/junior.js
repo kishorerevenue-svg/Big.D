@@ -69,14 +69,28 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     return { ok: true };
   }
   /** Where in our code a problem may be: files and lines where most of the keywords appear. */
-  function findCode(words) {
+  function findCode(words, text = "") {
+    const dirs = [["server", /\.js$/], ["android/app/src/main/java/com/soulfriend/pet", /\.kt$/]];
+    // when the owner names a file and/or a function ("ProgramPage.kt, the starters() list"), look exactly there
+    const named = [...new Set((String(text).match(/[\w-]+\.(?:kt|js)\b/g) || []).map(f => f.toLowerCase()))];
+    const fns = [...new Set((String(text).match(/\b[A-Za-z_]\w{2,}(?=\s*\(\))/g) || []))];
+    const pick = f => !named.length || named.includes(f.toLowerCase());
+    if (fns.length) for (const [dir, re] of dirs) {
+      let files = []; try { files = fs.readdirSync(path.join(REPO, dir)).filter(f => re.test(f) && pick(f)); } catch (e) { }
+      for (const f of files) {
+        let lines; try { lines = fs.readFileSync(path.join(REPO, dir, f), "utf8").split("\n"); } catch (e) { continue; }
+        for (const fn of fns) {
+          const i = lines.findIndex(l => new RegExp("\\b(?:fun|function)\\s+" + fn + "\\s*\\(|\\b" + fn + "\\s*[:=]\\s*(?:async\\s*)?\\(").test(l));
+          if (i >= 0) return { file: dir + "/" + f, line: Math.min(lines.length, i + 31), score: 999, kinds: 9 };   // the code view starts just above the function
+        }
+      }
+    }
     const ws = [...new Set(words.map(w => String(w).toLowerCase()).filter(w => w.length >= 3))].slice(0, 8);
     if (!ws.length) return null;
-    const dirs = [["server", /\.js$/], ["android/app/src/main/java/com/soulfriend/pet", /\.kt$/]];
     let best = null;
     for (const [dir, re] of dirs) {
       let files = [];
-      try { files = fs.readdirSync(path.join(REPO, dir)).filter(f => re.test(f)); } catch (e) { }
+      try { files = fs.readdirSync(path.join(REPO, dir)).filter(f => re.test(f) && pick(f)); } catch (e) { }
       for (const f of files) {
         let lines; try { lines = fs.readFileSync(path.join(REPO, dir, f), "utf8").split("\n"); } catch (e) { continue; }
         // a window of 40 lines with the most different keywords (and most hits)
@@ -89,7 +103,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
         }
       }
     }
-    return best && best.kinds >= 2 ? best : null;
+    return best && (best.kinds >= 2 || named.length) ? best : null;   // a file the owner named needs only one keyword
   }
   async function understand(text) {
     const o = await learn.open.call({ system: "You read a problem report about the Habit AI app (an Android pet app with a Node.js server) from its owner, maybe in Telugu. " +
@@ -156,7 +170,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
           const u = await understand(r.text);
           r.kind = u.kind; r.summary = u.summary;
           if (u.kind !== "code") { r.status = u.kind === "answer" ? "use-lessons" : "idea"; continue; }
-          const where = findCode(u.keywords);
+          const where = findCode(u.keywords, r.text);
           if (!where) { r.status = "not-found"; continue; }
           const e = { sig: "request " + r.id, msg: "Owner's report: " + u.summary, file: where.file, line: where.line, times: 1, app: /\.kt$/.test(where.file),
             stack: "The app's owner reports: " + r.text + "\n(In simple words: " + u.summary + ")\nThe code below is where this most likely happens (found by keywords " + u.keywords.join(", ") + "); if it isn't, return edits: [] and say so in cause." };
