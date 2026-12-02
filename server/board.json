@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02 15:30",
+ "updated": "2026-12-02 21:15",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -296,6 +296,9 @@
   {
    "date": "2026-12-02",
    "items": [
+    "📸 Shake to report (owner): shake on any screen; its picture, the screen name and the app version go to Improve Habit",
+    "🧑‍💻 Junior v2: a map of the app, up to 3 places tried, retries when a fix doesn't fit, follows its own hints; its first fix found by itself (app version header in Net.kt)",
+    "🎓 Junior notebook: 4 lessons from Claude so far",
     "💼 Work tab: letters, office letters, programs and files in one list like WhatsApp's chats; each one is its own chat with a message bar (📎 · words · 🎤 · ➤)",
     "❔ App-wide: page and box explanations moved into a tiny ? (hold to read)",
     "✉️ Office letters work when Claude's credit is out (owner's decision): Gemini and Groq help too; no more raw 'No AI' letters",
