@@ -1,0 +1,18 @@
+[
+ {
+  "id": "c-0001",
+  "at": "2026-12-02T10:20:00.000Z",
+  "problem": "Work page letter chat: the Prepare the rough copy button in Habit's last bubble was hidden behind the message bar at the bottom and the page could not scroll to it.",
+  "cause": "Not in Letter.kt. MainActivity.render() set the page's bottom space twice: applyBottomBar() gave room for the bar, then a later line content.setPadding(..., dp(48)) for every page reset it, so the room for the bar was lost.",
+  "fix": "Look at every place that sets the same thing (search the whole app for content.setPadding). Keep one: the later setPadding now uses dp(190) when a bottom bar is shown (bottomBar != null), and the earlier one was removed.",
+  "files": "android/app/src/main/java/com/soulfriend/pet/MainActivity.kt (render, applyBottomBar)"
+ },
+ {
+  "id": "c-0002",
+  "at": "2026-12-02T10:21:00.000Z",
+  "problem": "A request named a function (starters() in ProgramPage.kt) but the code view didn't show the line to change, so no fix could be made.",
+  "cause": "The code view was too long for the free brain (Telugu text counts many tokens) and its middle was cut out, and before that it didn't start at the named function.",
+  "fix": "When the owner names a file or a function, read from that function; keep the code view small enough to be seen whole. Write the new line in the same style as the lines around it.",
+  "files": "server/junior.js (findCode, propose)"
+ }
+]

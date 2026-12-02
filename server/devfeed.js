@@ -61,6 +61,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     }
     // 3. the junior programmer, the workshop, the owner's reports
     try { for (const i of junior.list().items) ev.push(juniorItem(i)); } catch (e) { }
+    try { for (const l of junior.list().lessons || []) ev.push({ at: l.at, kind: "junior", icon: "🎓", title: "Lesson from Claude for the junior: " + l.problem.slice(0, 110), detail: "Real cause: " + l.cause + " · Real fix: " + l.fix + (l.files ? " · Files: " + l.files : "") }); } catch (e) { }
     try { const w = workshop.list(); for (const i of w.items) ev.push({ at: i.at, kind: "workshop", icon: ICON.workshop, title: "Workshop: a corrected lesson waits for your ✅", detail: i.q.slice(0, 200) }); } catch (e) { }
     try { for (const r of ownerReports.list().items) ev.push({ at: r.at, kind: "report", icon: ICON.report, title: "Your report (" + r.status + ")", detail: r.text.slice(0, 300) }); } catch (e) { }
     // 4. the daily checks

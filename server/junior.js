@@ -17,6 +17,12 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   let st = { items: [], lastRun: "" };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
   const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(st)); } catch (e) { } };
+  // the principal's lessons that come with the code (server/junior-lessons.json), joined to the ones written at run time
+  try {
+    const kept = JSON.parse(fs.readFileSync(path.join(serverDir, "junior-lessons.json"), "utf8"));
+    st.lessons = st.lessons || [];
+    for (const l of kept) if (l && l.id && !st.lessons.some(x => x.id === l.id)) st.lessons.push(l);
+  } catch (e) { }
   const sh = (cmd, args, opts = {}) => new Promise(r => execFile(cmd, args, Object.assign({ timeout: 60000, maxBuffer: 8 * 1024 * 1024 }, opts), (e, out, err) => r({ ok: !e, out: String(out || ""), err: String(err || "") })));
   const scrub = t => String(t || "").replace(/(sk-ant-|AIza|AQ\.|hf_|ghp_|github_pat_|gsk_)[\w\-\.]{6,}/g, "[hidden]").replace(/(?<!\d)(\+?91[\s-]?)?[6-9]\d{9}(?!\d)/g, "[phone]");
   let busy = false;
@@ -135,8 +141,11 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
       "Reply with JSON only: {\"cause\": \"one or two simple sentences\", \"fix\": \"what you changed, simply\", \"risk\": \"low|medium|high\", " +
       "\"edits\": [{\"find\": \"exact existing lines copied from the code (without the line numbers)\", \"replace\": \"the new lines\"}]}. " +
       "Each find must appear exactly once in the file. If you are not sure of the cause, return edits: [] and explain in cause.";
+    const past = lessonsFor(e.msg + " " + e.stack + " " + e.file)
+    const lessons = past.length ? "\n\nLessons from your principal (Claude) on similar problems you couldn't fix before. The real cause was often in another place than the screen showed:\n" +
+      past.map(l => "- Problem: " + l.problem.slice(0, 200) + " | Real cause: " + l.cause.slice(0, 220) + " | Real fix: " + l.fix.slice(0, 220) + (l.files ? " | Files: " + l.files : "")).join("\n") : "";
     const user = "Error (seen " + e.times + " times):\n" + e.stack + "\n\nFile: " + e.file + " (lines " + c.from + "…)\n" + c.text;
-    const o = await learn.open.call({ system: sys, messages: [{ role: "user", content: user }], maxTokens: 2500, deep: true });
+    const o = await learn.open.call({ system: sys + lessons, messages: [{ role: "user", content: user }], maxTokens: 2500, deep: true });
     const t = String(o.text || "");
     const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
     return { cause: String(j.cause || "").slice(0, 600), fix: String(j.fix || "").slice(0, 600), risk: String(j.risk || "?").slice(0, 10),
@@ -205,7 +214,35 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
       return { made, errorsSeen: todo.length };
     } finally { busy = false; }
   }
-  function list() { return { lastRun: st.lastRun, items: st.items.slice(-30).reverse(), requests: (st.requests || []).slice(-20).reverse() }; }
+  function list() { return { lastRun: st.lastRun, items: st.items.slice(-30).reverse(), requests: (st.requests || []).slice(-20).reverse(), lessons: (st.lessons || []).slice(-10).reverse(),
+    forReview: st.items.filter(i => !i.reviewed && (i.status === "failed" || i.status === "new")).length }; }
+
+  // ---------- 🎓 the notebook: when the junior couldn't, the principal (Claude) writes down the real cause and fix ----------
+  const words = t => [...new Set(String(t || "").toLowerCase().match(/[a-z][a-z0-9_]{3,}/g) || [])].filter(w => !/^(that|this|with|from|have|when|then|there|their|which|after|before|into|could|would|should|page|app|habit)$/.test(w));
+  function addLesson(b) {
+    const it = b.id ? st.items.find(i => i.id === String(b.id)) : null;
+    const problem = String(b.problem || (it && (it.request || it.error)) || "").slice(0, 400);
+    const cause = String(b.cause || "").slice(0, 500), fix = String(b.fix || "").slice(0, 500);
+    if (problem.length < 8 || cause.length < 8 || fix.length < 8) return { status: 400, error: "Give the problem, the real cause and the real fix." };
+    st.lessons = st.lessons || [];
+    st.lessons.push({ id: crypto.randomBytes(4).toString("hex"), at: new Date().toISOString(), problem, cause, fix, files: String(b.files || "").slice(0, 200), item: it ? it.id : "" });
+    st.lessons = st.lessons.slice(-60);
+    if (it) { it.reviewed = true; it.status = it.status === "failed" ? "fixed-by-claude" : it.status; it.done = new Date().toISOString(); }
+    save();
+    return { ok: true, lessons: st.lessons.length };
+  }
+  /** The lessons that look like this problem (by shared words), best first. */
+  function lessonsFor(text, n = 2) {
+    const w = new Set(words(text));
+    return (st.lessons || []).map(l => ({ l, score: words(l.problem + " " + l.cause + " " + l.files).filter(x => w.has(x)).length }))
+      .filter(x => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.l);
+  }
+  /** Marks a fix as looked at by the principal (with an optional note). */
+  function review(id, note) {
+    const it = st.items.find(i => i.id === String(id));
+    if (!it) return { status: 404, error: "Not found." };
+    it.reviewed = true; if (note) it.review = String(note).slice(0, 400); save(); return { ok: true };
+  }
   /** The owner's ✅ (asks Claude to apply it next time) or ✕. */
   function mark(id, status) {
     const it = st.items.find(i => i.id === String(id));
@@ -220,5 +257,5 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     if (ist.getUTCHours() === 3 && ist.getUTCMinutes() >= 10 && ranDay !== istDay()) { ranDay = istDay(); run().catch(() => {}); }
   }, 60e3).unref();
 
-  return { run, list, mark, errors, test, addRequest, findCode };
+  return { run, list, mark, errors, test, addRequest, findCode, addLesson, lessonsFor, review };
 };
