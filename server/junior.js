@@ -112,6 +112,36 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     }
     return best && (best.kinds >= 2 || named.length) ? best : null;   // a file the owner named needs only one keyword
   }
+  /** Junior v2: up to [n] likely places for a request (what the owner named, then the map's guess, then the keyword search), each different. */
+  function candidates(u, text, n = 3) {
+    const out = [], add = w => { if (w && !out.some(o => o.file === w.file && Math.abs(o.line - w.line) < 30)) out.push(w); };
+    if (/\.(kt|js)\b|\w\(\)/.test(text)) add(findCode(u.keywords, text));
+    if (u.func) add(findCode(u.keywords, (u.file ? u.file.split("/").pop() + " " : "") + u.func + "()"));
+    if (u.file) add(findCode(u.keywords, u.file.split("/").pop()));
+    add(findCode(u.keywords, text));
+    // and the best keyword spots in OTHER files (the cause is often somewhere else than the screen)
+    const seen = new Set(out.map(o => o.file));
+    const ws = [...new Set(u.keywords.map(w => String(w).toLowerCase()).filter(w => w.length >= 3))].slice(0, 8);
+    const spots = [];
+    for (const [dir, re] of [["server", /\.js$/], ["android/app/src/main/java/com/soulfriend/pet", /\.kt$/]]) {
+      let files = []; try { files = fs.readdirSync(path.join(REPO, dir)).filter(f => re.test(f)); } catch (e) { }
+      for (const f of files) {
+        if (seen.has(dir + "/" + f)) continue;
+        let lines; try { lines = fs.readFileSync(path.join(REPO, dir, f), "utf8").split("\n"); } catch (e) { continue; }
+        let best = null;
+        for (let i = 0; i < lines.length; i += 10) {
+          const chunk = lines.slice(i, i + 40).join("\n").toLowerCase();
+          const kinds = ws.filter(w => chunk.includes(w)).length;
+          if (kinds >= 2 && (!best || kinds > best.kinds)) best = { file: dir + "/" + f, line: i + 20, kinds };
+        }
+        if (best) spots.push(best);
+      }
+    }
+    spots.sort((a, b) => b.kinds - a.kinds).forEach(add);
+    return out.slice(0, n);
+  }
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+
   // the map of the app, so the junior knows which file and function draws each screen
   const APP_MAP = "MAP OF THE APP (screen → file, function): Work list (letters, programs, files in rows; + and ⋮ menus) → Work.kt build/rows/rowView/plus/menu; " +
     "the message bar at the bottom of chats (📎, words, 🎤, ➤) → Work.kt class ChatBar, and for letters Letter.kt composer; " +
@@ -156,7 +186,8 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     const past = lessonsFor(e.msg + " " + e.stack + " " + e.file)
     const lessons = past.length ? "\n\nLessons from your principal (Claude) on similar problems you couldn't fix before. The real cause was often in another place than the screen showed:\n" +
       past.map(l => "- Problem: " + l.problem.slice(0, 200) + " | Real cause: " + l.cause.slice(0, 220) + " | Real fix: " + l.fix.slice(0, 220) + (l.files ? " | Files: " + l.files : "")).join("\n") : "";
-    const user = "Error (seen " + e.times + " times):\n" + e.stack + "\n\nFile: " + e.file + " (lines " + c.from + "…)\n" + c.text;
+    const user = "Error (seen " + e.times + " times):\n" + e.stack + "\n\nFile: " + e.file + " (lines " + c.from + "…)\n" + c.text +
+      (e.retry ? "\n\nYOUR LAST TRY FAILED: " + e.retry + ". Copy each \"find\" EXACTLY from the code above (whole lines, same spaces, without the line numbers), and make it appear only once." : "");
     const o = await learn.open.call({ system: sys + lessons, messages: [{ role: "user", content: user }], maxTokens: 2500, deep: true });
     const t = String(o.text || "");
     const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
@@ -201,13 +232,25 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
           r.kind = u.kind; r.summary = u.summary;
           if (u.kind !== "code") { r.status = u.kind === "answer" ? "use-lessons" : "idea"; continue; }
           // where: a file or function the owner named, else the map's guess, else the keywords
-          const where = findCode(u.keywords, r.text) && /\.(kt|js)\b|\w\(\)/.test(r.text) ? findCode(u.keywords, r.text)
-            : (u.func ? findCode(u.keywords, (u.file ? u.file.split("/").pop() + " " : "") + u.func + "()") : null) || findCode(u.keywords, u.file ? u.file.split("/").pop() : "") || findCode(u.keywords, r.text);
-          if (!where) { r.status = "not-found"; continue; }
-          const e = { sig: "request " + r.id, msg: "Owner's report: " + u.summary, file: where.file, line: where.line, tight: !!where.tight, times: 1, app: /\.kt$/.test(where.file),
-            stack: "The app's owner reports: " + r.text + "\n(In simple words: " + u.summary + ")\nThe code below is where this most likely happens (found by keywords " + u.keywords.join(", ") + "); if it isn't, return edits: [] and say so in cause." };
-          const p = await propose(e);
-          const t = p.edits.length ? await test(e.file, p.edits) : { ok: false, why: "no fix proposed: " + p.cause.slice(0, 120), diff: "" };
+          // Junior v2: try up to 3 likely places; at each, if the fix doesn't fit, read why and try once more
+          const places = candidates(u, r.text, 3);
+          if (!places.length) { r.status = "not-found"; continue; }
+          let e = null, p = null, t = null, tries = [];
+          for (const where of places) {
+            let why = "";
+            for (let attempt = 0; attempt < 2; attempt++) {
+              if (tries.length) await pause(15000);         // (the free brain's room per minute)
+              e = { sig: "request " + r.id, msg: "Owner's report: " + u.summary, file: where.file, line: where.line, tight: !!where.tight, times: 1, app: /\.kt$/.test(where.file), retry: why,
+                stack: "The app's owner reports: " + r.text + "\n(In simple words: " + u.summary + ")\nThe code below is ONE place where this may happen (place " + (places.indexOf(where) + 1) + " of " + places.length + ", found by the map and the keywords " + u.keywords.join(", ") + "); if the change doesn't belong here, return edits: [] and say in cause where it belongs." };
+              try { p = await propose(e); } catch (x) { p = { cause: "the brain couldn't answer (" + String(x.message || "").slice(0, 60) + ")", fix: "", risk: "?", edits: [], model: "" }; }
+              t = p.edits.length ? await test(e.file, p.edits) : { ok: false, why: "no fix proposed: " + p.cause.slice(0, 120), diff: "" };
+              tries.push(where.file.split("/").pop() + ":" + where.line + " → " + (t.ok ? "fits" : t.why.slice(0, 60)));
+              if (t.ok || !p.edits.length) break;            // fits, or "not here": next place
+              why = t.why;
+            }
+            if (t.ok) break;
+          }
+          if (!t.ok) t.why = "tried " + tries.length + "×: " + tries.join(" · ").slice(0, 300);
           st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: e.sig, error: e.msg, file: e.file, line: e.line, times: 1, request: r.text,
             cause: p.cause, fix: p.fix, risk: p.risk, by: p.model, tested: t.ok, test: t.why, diff: t.diff, status: t.ok ? "new" : "failed" });
           r.status = "proposed"; made++;
