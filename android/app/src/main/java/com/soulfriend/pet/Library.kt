@@ -78,47 +78,44 @@ class LibraryHelper(private val m: MainActivity) {
         }
     }
 
-    // ---------- the page ----------
+    // ---------- the page: two thin rows (like the Program page) ----------
+    private val thin by lazy { Thin(m) }
+
     fun box() {
         sync()
-        m.add(ui.section(t("📚 Library · గ్రంథాలయం", "📚 గ్రంథాలయం · Library"),
-            t("🌐 Public: GOs, circulars, notices, scheme details for everyone (like Wikipedia); the pet answers from them. 📁 Mine: your own files, only for you.",
-                "🌐 పబ్లిక్: అందరి కోసం GOలు, సర్క్యులర్లు, నోటీసులు, పథకాల వివరాలు (వికీపీడియా లాగా); పెట్ వాటి నుంచి జవాబు చెబుతుంది. 📁 నావి: మీ సొంత ఫైళ్లు, మీకే.")).apply {
-            if (busy.isNotBlank()) put(ui.text("⏳ $busy", 13.5f, Ui.TEAL, bold = true), 8)
+        if (busy.isNotBlank()) m.add(ui.text("⏳ $busy", 13.5f, Ui.TEAL, bold = true), 10)
 
-            // 🌐 the public library
-            put(ui.text(t("🌐 Public library", "🌐 పబ్లిక్ గ్రంథాలయం"), 15f, Ui.INK, bold = true), 12)
-            val q = ui.input(t("Find: GO 30, pension rules, e-crop…", "వెతకండి: GO 30, పెన్షన్ నియమాలు, ఈ-క్రాప్…"), pubQ).apply {
+        // 🌐 public library: what Habit learns from (GOs, circulars, notices, scheme details), for everyone
+        m.add(thin.window("lib:public", "🌐", t("Public library", "పబ్లిక్ గ్రంథాలయం"), "",
+            t("What Habit learns from: GOs, circulars, notices and scheme details, for everyone. The pet answers from them, and opening one shows its full text. Files with Aadhaar, PAN, phone or bank numbers wait for the owner first.",
+              "Habit నేర్చుకునే సమాచారం: GOలు, సర్క్యులర్లు, నోటీసులు, పథకాల వివరాలు, అందరి కోసం. పెట్ వాటి నుంచి జవాబు చెబుతుంది; తెరిస్తే పూర్తి పాఠం కనిపిస్తుంది. ఆధార్, పాన్, ఫోన్, బ్యాంక్ నంబర్లు ఉన్నవి ముందు ఓనర్ చూస్తారు."),
+            listOf(t("➕ Add a file", "➕ ఫైల్ చేర్చు") to { pick("public") })) { body ->
+            val q = ui.input(t("Find: GO 30, pension rules…", "వెతకండి: GO 30, పెన్షన్ నియమాలు…"), pubQ).apply {
                 setSingleLine(true); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             }
             fun go() { pubQ = q.text.toString().trim(); search() }
             q.setOnEditorActionListener { _, _, _ -> go(); true }
-            put(LinearLayout(m).apply {
+            body.addView(LinearLayout(m).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 addView(q, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(ui.button("🔎", "primary") { go() }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = m.dp(8) })
-            }, 6)
+            })
             pubFound?.let { f ->
-                if (f.length() == 0) put(ui.text(t("Nothing found.", "ఏమీ దొరకలేదు."), 13f, Ui.MUTED), 6)
-                for (i in 0 until minOf(f.length(), 15)) f.optJSONObject(i)?.let { o -> put(itemRow(o, false), 6) }
+                if (f.length() == 0) body.addView(ui.text(t("Nothing found.", "ఏమీ దొరకలేదు."), 13f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+                for (i in 0 until minOf(f.length(), 15)) f.optJSONObject(i)?.let { o -> body.addView(itemRow(o, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) }) }
             }
-            put(ui.button(t("➕ Add to the public library", "➕ పబ్లిక్ గ్రంథాలయంలో చేర్చు")) { pick("public") }, 8)
-            put(ui.text(t("Only things right for everyone. Files with Aadhaar, PAN, phone or bank numbers wait for the owner. Only the text is kept.",
-                "అందరికీ పనికొచ్చేవి మాత్రమే. ఆధార్, పాన్, ఫోన్ లేదా బ్యాంక్ నంబర్లు ఉన్న ఫైళ్లు ఓనర్ చూసే వరకు ఆగుతాయి. టెక్స్ట్ మాత్రమే ఉంచుతాం."), 12f, Ui.MUTED), 4)
+        }, 4)
 
-            // 📁 my files
-            put(ui.text(t("📁 My files", "📁 నా ఫైళ్లు"), 15f, Ui.INK, bold = true), 18)
-            val a = myList()
-            if (a.length() == 0) put(ui.text(t("None yet. Add a file, or share one to \"Give to Habit\" from any app. Then ask the pet: \"what does my land paper say?\"",
-                "ఇంకా లేవు. ఫైల్ చేర్చండి, లేదా ఏ యాప్ నుంచైనా Share › \"Give to Habit\". తర్వాత పెట్‌ని అడగండి: \"నా భూమి పేపర్‌లో ఏముంది?\""), 12.5f, Ui.MUTED), 6)
-            for (i in a.length() - 1 downTo 0) a.optJSONObject(i)?.let { o -> put(itemRow(o, true), 6) }
-            put(ui.row(ui.button(t("➕ Add my file", "➕ నా ఫైల్ చేర్చు"), "primary") { pick("my") },
-                ui.button(t("🌐 On the web", "🌐 వెబ్‌లో")) {
-                    try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(store.server + "/library#my"))) } catch (e: Exception) { }
-                }), 8)
-            put(ui.text(t("Your files: only you (and your pet) can read them; the owner sees just the titles to stop misuse.",
-                "మీ ఫైళ్లు: మీరు (మీ పెట్) మాత్రమే చదవగలరు; దుర్వినియోగం ఆపడానికి ఓనర్‌కి పేర్లు మాత్రమే కనిపిస్తాయి."), 12f, Ui.MUTED), 4)
-        }, 12)
+        // 📁 my files: only for me (and my pet)
+        val a = myList()
+        m.add(thin.window("lib:my", "📁", t("My files", "నా ఫైళ్లు"), if (a.length() == 0) "" else "${a.length()}",
+            t("Your own files, only for you and your pet: ask \"what does my land paper say?\". From any app: Share › Give to Habit. The owner sees only the names, to stop misuse.",
+              "మీ సొంత ఫైళ్లు, మీకు మరియు మీ పెట్‌కి మాత్రమే: \"నా భూమి పేపర్‌లో ఏముంది?\" అని అడగండి. ఏ యాప్ నుంచైనా: Share › Give to Habit. దుర్వినియోగం ఆపడానికి ఓనర్‌కి పేర్లు మాత్రమే."),
+            listOf(t("➕ Add my file", "➕ నా ఫైల్ చేర్చు") to { pick("my") },
+                t("🌐 Open on the web", "🌐 వెబ్‌లో తెరువు") to { try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(store.server + "/library#my"))) } catch (e: Exception) { } })) { body ->
+            if (a.length() == 0) body.addView(ui.text("—", 13f, Ui.MUTED))
+            for (i in a.length() - 1 downTo 0) a.optJSONObject(i)?.let { o -> body.addView(itemRow(o, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == a.length() - 1) 0 else 6) }) }
+        }, 8)
     }
 
     private fun itemRow(o: JSONObject, my: Boolean) = LinearLayout(m).apply {

@@ -2074,6 +2074,7 @@ class MainActivity : Activity() {
         var text = ""        // the words heard so far (continuous mode adds each part)
         var quiet = 0        // restarts in a row with no words
         var errors = 0       // problems in a row (network, a busy voice service…)
+        var partial = ""     // the words of the part still being heard (kept when you tap stop mid-sentence)
     }
     private var voice: VoiceSession? = null
     private fun joinWords(a: String, b: String) = if (a.isBlank()) b.trim() else if (b.isBlank()) a else a.trimEnd() + " " + b.trim()
@@ -2111,25 +2112,38 @@ class MainActivity : Activity() {
                 if (voice !== s) return
                 when (error) {
                     // nothing heard: in continuous mode just listen again (a few times)
+                    // (continuous: keep listening through thinking pauses, up to about a minute of silence, until you tap stop)
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        if (s.continuous && ++s.quiet < 4) againVoice(s, 120) else finishVoice(s)
+                        if (s.continuous && ++s.quiet < 10) againVoice(s, 40) else finishVoice(s)
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
                         if (++s.errors <= 2) againVoice(s, 700) else { toast("Voice typing needs internet. Check your connection and tap 🎤 again."); finishVoice(s) }
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { toast("Allow the microphone for Habit AI, then tap 🎤 again."); finishVoice(s) }
                     // the voice service was busy or disconnected: start it again
-                    else -> if (++s.errors <= 3) againVoice(s, 450) else { toast("Voice typing stopped. Tap 🎤 to go on."); finishVoice(s) }
+                    else -> if (++s.errors <= 6) againVoice(s, 250) else { toast("Voice typing stopped. Tap 🎤 to go on."); finishVoice(s) }
                 }
             }
             override fun onPartialResults(partial: Bundle?) {
                 if (voice !== s) return
-                partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { if (it.isNotBlank()) s.onPartial(joinWords(s.text, it)) }
+                partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { if (it.isNotBlank()) { s.errors = 0; s.quiet = 0; s.partial = it; s.onPartial(joinWords(s.text, it)) } }
+            }
+            // Android 13+: one long session cut into parts at your pauses, so no words are lost while it restarts
+            override fun onSegmentResults(segmentResults: Bundle) {
+                if (voice !== s) return
+                val t = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                s.partial = ""
+                if (t.isNotBlank()) { s.text = joinWords(s.text, t); s.quiet = 0; s.errors = 0; s.onPartial(s.text) }
+            }
+            override fun onEndOfSegmentedSession() {
+                if (voice !== s) return
+                if (s.continuous) againVoice(s, 40) else finishVoice(s)
             }
             override fun onResults(results: Bundle?) {
                 if (voice !== s) return
-                val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().ifBlank { s.partial }
+                s.partial = ""
                 if (t.isNotBlank()) { s.text = joinWords(s.text, t); s.quiet = 0; s.errors = 0; s.onPartial(s.text) }
                 else s.quiet++
-                if (s.continuous && s.quiet < 4) againVoice(s, 120) else finishVoice(s)
+                if (s.continuous && s.quiet < 10) againVoice(s, 40) else finishVoice(s)
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
@@ -2143,6 +2157,9 @@ class MainActivity : Activity() {
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5000L)
+        // Android 13+: one session of up to 10 minutes, cut into parts at your pauses (phones that can't simply ignore this)
+        if (s.continuous && Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10 * 60_000L)
         try { r.startListening(i) } catch (e: Exception) { if (++s.errors <= 2) againVoice(s, 500) else finishVoice(s) }
     }
 
@@ -2152,6 +2169,7 @@ class MainActivity : Activity() {
         if (voice !== s) return
         voice = null
         try { rec?.cancel() } catch (e: Exception) { }
+        if (s.partial.isNotBlank()) { s.text = joinWords(s.text, s.partial); s.partial = "" }   // the words you were still saying
         s.onDone(s.text.ifBlank { null })
     }
 

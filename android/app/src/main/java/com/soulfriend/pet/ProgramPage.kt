@@ -52,21 +52,22 @@ class ProgramPage(private val m: MainActivity) {
     }
 
     private val db get() = ChatDb.get(m)
+    private val thin by lazy { Thin(m) }
     private var box: android.widget.EditText? = null
 
     fun build() {
         // the top: three thin outlined rows (name · ? · arrow); the ? explains only while held
-        m.add(window("mine", "📂", t("My programs", "నా ప్రోగ్రామ్‌లు"), recent(m).size.let { if (it == 0) "" else "$it" },
+        m.add(thin.window("prog:mine", "📂", t("My programs", "నా ప్రోగ్రామ్‌లు"), recent(m).size.let { if (it == 0) "" else "$it" },
             t("Programs Habit wrote for you, typed here or asked by voice. Tap one to open, run, copy or save it.",
               "Habit మీకు రాసిన ప్రోగ్రామ్‌లు (టైప్ చేసినా, మాటతో అడిగినా). తెరవడానికి, రన్ చేయడానికి, కాపీ/సేవ్ చేయడానికి నొక్కండి.")) { body ->
             val mine = recent(m)
             if (mine.isEmpty()) body.addView(ui.text("—", 13f, Ui.MUTED))
             mine.forEachIndexed { i, o -> body.addView(programRow(o), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == 0) 0 else 6) }) }
         }, 4)
-        m.add(thinRow("🏫", t("Code School", "కోడ్ స్కూల్"), t("25 lessons", "25 పాఠాలు"),
+        m.add(thin.row("🏫", t("Code School", "కోడ్ స్కూల్"), t("25 lessons", "25 పాఠాలు"),
             t("25 short lessons: HTML (7), JavaScript (10), Python (8). Each task checks itself, and you can ask the teacher.",
               "25 చిన్న పాఠాలు: HTML (7), JavaScript (10), Python (8). ప్రతి టాస్క్ తనంతట తానే చెక్ అవుతుంది, టీచర్‌ని అడగొచ్చు."), "›") { SchoolActivity.open(m) }, 8)
-        if (store.teamKey.isNotBlank()) m.add(window("room", "👨‍💻", t("Programmer room", "ప్రోగ్రామర్ గది"), "●",
+        if (store.teamKey.isNotBlank()) m.add(thin.window("prog:room", "👨‍💻", t("Programmer room", "ప్రోగ్రామర్ గది"), "●",
             t("Only you see this: what the team is building, testing and updating now, newest first.",
               "మీకు మాత్రమే: టీమ్ ఇప్పుడు ఏం కడుతోంది, పరీక్షిస్తోంది, అప్‌డేట్ చేస్తోంది, కొత్తది ముందు.")) { body -> roomBody(body) }, 8)
         m.add(hero(), 30)
@@ -155,99 +156,6 @@ class ProgramPage(private val m: MainActivity) {
         return android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     }
 
-    // ---------- thin rows ----------
-    /** The row itself: icon + name (one line), a small note, the tiny ?, and the action mark. */
-    private fun bar(icon: String, title: String, note: String, help: String, mark: TextView): LinearLayout = LinearLayout(m).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = m.dp(44)
-        addView(ui.text("$icon  $title", 14.5f, Ui.INK).apply { typeface = Fonts.semi(m); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (note.isNotBlank()) addView(ui.text(note, 12f, if (note == "●") 0xFF22C55E.toInt() else Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(8) })
-        addView(helpDot(help), LinearLayout.LayoutParams(m.dp(20), m.dp(20)).apply { marginEnd = m.dp(8) })
-        addView(mark, LinearLayout.LayoutParams(m.dp(26), m.dp(26)))
-    }
-
-    private fun mark(s: String) = ui.text(s, 15f, Ui.MUTED, bold = true).apply { gravity = Gravity.CENTER }
-
-    private fun thinRow(icon: String, title: String, note: String, help: String, sign: String, onTap: () -> Unit): View =
-        bar(icon, title, note, help, mark(sign)).apply {
-            background = ui.round(android.graphics.Color.TRANSPARENT, 14, Ui.LINE); setPadding(m.dp(14), m.dp(2), m.dp(10), m.dp(2))
-            setOnClickListener { onTap() }
-        }
-
-    /** The tiny ?: hold it and a little box flashes up with the explanation; let go and it's gone. */
-    @android.annotation.SuppressLint("ClickableViewAccessibility")
-    private fun helpDot(help: String): View = ui.text("?", 11f, Ui.MUTED, bold = true).apply {
-        gravity = Gravity.CENTER; background = ui.round(android.graphics.Color.TRANSPARENT, 10, Ui.LINE); includeFontPadding = false
-        contentDescription = help
-        var pop: android.widget.PopupWindow? = null
-        setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    val tip = ui.text(help, 13f, Ui.INK).apply {
-                        setPadding(m.dp(12), m.dp(9), m.dp(12), m.dp(9)); background = ui.round(Ui.SURFACE, 12, Ui.LINE); elevation = m.dp(6).toFloat()
-                        alpha = 0f; scaleX = 0.9f; scaleY = 0.9f
-                    }
-                    pop = android.widget.PopupWindow(tip, m.dp(240), LinearLayout.LayoutParams.WRAP_CONTENT, false).apply {
-                        elevation = m.dp(6).toFloat(); isTouchable = false
-                        showAsDropDown(v, -m.dp(220), m.dp(6))
-                    }
-                    tip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).start()
-                    v.parent?.requestDisallowInterceptTouchEvent(true)
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { try { pop?.dismiss() } catch (x: Exception) { }; pop = null; true }
-                else -> true
-            }
-        }
-    }
-
-    // ---------- a window: a thin outlined row that slides its body down like a curtain (⌄ open · — minimise) ----------
-    private fun window(key: String, icon: String, title: String, note: String, help: String, fill: (LinearLayout) -> Unit): View = LinearLayout(m).apply {
-        orientation = LinearLayout.VERTICAL
-        background = ui.round(android.graphics.Color.TRANSPARENT, 14, Ui.LINE); setPadding(m.dp(14), m.dp(2), m.dp(10), m.dp(2))
-        var open = db.kv("set:prog:$key") == "1"
-        val body = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; visibility = if (open) View.VISIBLE else View.GONE; setPadding(0, 0, m.dp(4), m.dp(10)) }
-        var filled = false
-        fun fillOnce() { if (!filled) { filled = true; fill(body) } }
-        if (open) fillOnce()
-        val mk = mark(if (open) "—" else "⌄")
-        addView(bar(icon, title, note, help, mk).apply {
-            setOnClickListener {
-                open = !open
-                db.setKv("set:prog:$key", if (open) "1" else "0")
-                mk.text = if (open) "—" else "⌄"
-                if (open) fillOnce()
-                curtain(body, open)
-            }
-        })
-        addView(body, LinearLayout.LayoutParams(-1, -2))
-    }
-
-    /** Opens (slides down, fading in) or closes (rolls up) a window's body. */
-    private fun curtain(body: View, open: Boolean) {
-        val lp = body.layoutParams
-        if (open) {
-            val parent = body.parent as View
-            body.measure(View.MeasureSpec.makeMeasureSpec(parent.width - parent.paddingLeft - parent.paddingRight, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-            val target = body.measuredHeight
-            lp.height = 0; body.layoutParams = lp; body.visibility = View.VISIBLE; body.alpha = 0f
-            android.animation.ValueAnimator.ofInt(0, target).apply {
-                duration = 420; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
-                addUpdateListener { a -> lp.height = a.animatedValue as Int; body.alpha = a.animatedFraction; body.translationY = -m.dp(14) * (1 - a.animatedFraction); body.layoutParams = lp }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(a: android.animation.Animator) { lp.height = LinearLayout.LayoutParams.WRAP_CONTENT; body.layoutParams = lp; body.alpha = 1f; body.translationY = 0f }
-                })
-            }.start()
-        } else {
-            android.animation.ValueAnimator.ofInt(body.height, 0).apply {
-                duration = 280; interpolator = android.view.animation.AccelerateInterpolator()
-                addUpdateListener { a -> lp.height = a.animatedValue as Int; body.alpha = 1 - a.animatedFraction; body.layoutParams = lp }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(a: android.animation.Animator) { body.visibility = View.GONE; lp.height = LinearLayout.LayoutParams.WRAP_CONTENT; body.layoutParams = lp; body.alpha = 1f }
-                })
-            }.start()
-        }
-    }
-
     /** 🛠 A change to Habit itself (owner): the junior programmer studies it now, tests a fix on a copy, Claude reviews, you approve. */
     private fun change(want: String) {
         busy = true; m.render()
@@ -257,7 +165,7 @@ class ProgramPage(private val m: MainActivity) {
                 busy = false
                 if (r.ok) {
                     draft = ""
-                    db.setKv("set:prog:room", "1"); feedAt = 0
+                    db.setKv("set:win:prog:room", "1"); feedAt = 0
                     android.app.AlertDialog.Builder(m).setTitle("🛠 " + t("Noted for Habit", "Habit కోసం నోట్ చేశాం"))
                         .setMessage(t("The junior programmer has started on it: it finds the code, writes a fix and checks it. In a few minutes it shows in the Programmer room: tap ▶ Build test app, install the test app and try it, then 🚀 Release. Nothing changes for anyone until you release.",
                             "జూనియర్ ప్రోగ్రామర్ మొదలుపెట్టాడు: కోడ్ వెతికి, ఫిక్స్ రాసి, చెక్ చేస్తాడు. కొన్ని నిమిషాల్లో ప్రోగ్రామర్ గదిలో కనిపిస్తుంది: ▶ టెస్ట్ యాప్ నొక్కి, టెస్ట్ యాప్ ఇన్‌స్టాల్ చేసి ప్రయత్నించి, తర్వాత 🚀 విడుదల. మీరు విడుదల చేసే వరకు ఎవరికీ ఏదీ మారదు."))
