@@ -1349,6 +1349,8 @@ class LetterHelper(private val m: MainActivity) {
         m.add(ui.card(Ui.SUN_SOFT).apply {
             addView(ui.text("📝 Rough copy · రఫ్ కాపీ", 19f, Ui.INK, bold = true))
             put(ui.text(r.optString("title", "Letter") + " · the line numbers are only here, not in the final letter", 13f, Ui.MUTED), 4)
+            // Habit's note on how it was written (e.g. "the photo couldn't be read now: written from your words")
+            r.optString("say").takeIf { it.isNotBlank() }?.let { put(ui.text("ℹ️ $it", 13f, Ui.TEAL_DARK, bold = true), 8) }
         }, 12)
         m.add(ui.card().apply {
             for (i in 0 until lines.length()) {

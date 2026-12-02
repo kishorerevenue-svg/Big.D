@@ -57,7 +57,24 @@ class ProgramPage(private val m: MainActivity) {
 
     // ================= 💻 a program as a conversation (in Work) =================
     private var asked = ""                       // what you asked (your message, while Habit writes it)
-    private val bar: ChatBar by lazy { ChatBar(m) { text -> bar.box.setText(""); asked = text; if (lang == "habit") change(text) else write(text) } }
+    private val bar: ChatBar by lazy { ChatBar(m, onAttach = { pickShots() }) { text -> bar.box.setText(""); asked = text; if (lang == "habit") change(text) else write(text) } }
+
+    // 📎 screenshots of the problem (Improve Habit): up to 3, sent with your words
+    private val shots = mutableListOf<ByteArray>()
+    private fun pickShots() {
+        val left = 3 - shots.size
+        if (left <= 0) { m.toast(t("Up to 3 screenshots.", "3 స్క్రీన్‌షాట్లు వరకు.")); return }
+        m.leavingForSystemScreen = true
+        val i = if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply { if (left > 1) putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, left) }
+            else android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE).putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, left > 1)
+        try { m.startActivityForResult(i, MainActivity.REQ_HABIT_SHOTS) } catch (e: Exception) { m.leavingForSystemScreen = false; m.toast(t("Couldn't open your photos.", "ఫోటోలు తెరవలేకపోయాను.")) }
+    }
+    fun onShots(list: List<android.net.Uri>) {
+        m.io.execute {
+            val made = list.take(3 - shots.size).mapNotNull { u -> Images.prepare(m, u, 1280) }
+            m.runOnUiThread { shots.addAll(made); if (made.size < list.size) m.toast(t("Couldn't open some of them.", "కొన్ని తెరవలేకపోయాను.")); m.render(); m.scrollToEnd() }
+        }
+    }
 
     fun newChat() { asked = ""; if (!busy) bar.box.setText(""); if (lang == "habit") lang = "auto" }
     /** 🛠 Improve Habit (owner): what you write goes to Habit's junior programmer. */
@@ -91,9 +108,27 @@ class ProgramPage(private val m: MainActivity) {
             addView(android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(langs) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             addView(starters(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
         }, 10)
+        if (lang == "habit" && shots.isNotEmpty()) m.add(bubble(true) {
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                shots.forEachIndexed { i, b ->
+                    addView(android.widget.FrameLayout(m).apply {
+                        addView(android.widget.ImageView(m).apply {
+                            setImageBitmap(android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }))
+                            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; background = ui.round(Ui.LINE, 10); clipToOutline = true
+                        }, android.widget.FrameLayout.LayoutParams(m.dp(64), m.dp(110)))
+                        addView(ui.text("✕", 12f, android.graphics.Color.WHITE, bold = true).apply {
+                            gravity = Gravity.CENTER; background = ui.round(0xAA000000.toInt(), 11); setOnClickListener { shots.removeAt(i); m.render() }
+                        }, android.widget.FrameLayout.LayoutParams(m.dp(22), m.dp(22), Gravity.TOP or Gravity.END))
+                    }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
+                }
+            })
+            addView(ui.text("📎 " + shots.size + " " + t("screenshot(s): they go with your words", "స్క్రీన్‌షాట్(లు): మీ మాటలతో వెళ్తాయి"), 11.5f, Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(4) })
+        }, 10)
         if (asked.isNotBlank()) m.add(bubble(true) { addView(ui.text(asked, 14.5f, Ui.INK).apply { setTextIsSelectable(true) }) }, 10)
         if (busy) m.add(bubble(false) { addView(ui.text("⏳ " + t("Planning it, writing it and checking it (up to a minute)…", "ప్లాన్ చేసి, రాసి, చెక్ చేస్తోంది (ఒక నిమిషం వరకు)…"), 14f, Ui.MUTED)) }, 10)
         bar.hint(hintNow())
+        bar.showClip(lang == "habit")
         box = bar.box
         m.setBottomBar(bar.view)
     }
@@ -204,11 +239,13 @@ class ProgramPage(private val m: MainActivity) {
     private fun change(want: String) {
         busy = true; m.render()
         m.io.execute {
-            val r = Net.post(store, "/api/workshop/request", JSONObject().put("text", want), mapOf("X-Admin-Key" to store.teamKey), 30_000)
+            val body = JSONObject().put("text", want)
+            if (shots.isNotEmpty()) body.put("shots", JSONArray().apply { shots.forEach { put(android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP)) } })
+            val r = Net.post(store, "/api/workshop/request", body, mapOf("X-Admin-Key" to store.teamKey), 90_000)
             m.runOnUiThread {
                 busy = false
                 if (r.ok) {
-                    draft = ""
+                    draft = ""; shots.clear()
                     db.setKv("set:win:prog:room", "1"); feedAt = 0
                     android.app.AlertDialog.Builder(m).setTitle("🛠 " + t("Noted for Habit", "Habit కోసం నోట్ చేశాం"))
                         .setMessage(t("The junior programmer has started on it: it finds the code, writes a fix and checks it. In a few minutes it shows in the Programmer room: tap ▶ Build test app, install the test app and try it, then 🚀 Release. Nothing changes for anyone until you release.",

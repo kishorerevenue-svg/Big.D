@@ -111,6 +111,7 @@ class MainActivity : Activity() {
         const val REQ_CONTACT = 4407
         const val REQ_LETTER_CAMERA = 4408
         const val REQ_LETTER_PHOTOS = 4409
+        const val REQ_HABIT_SHOTS = 4471          // 🛠 Improve Habit: screenshots of the problem
         const val REQ_LETTER_PDF = 4410
         const val REQ_MSG_CAMERA = 4411
         const val REQ_MSG_PHOTO = 4412
@@ -2358,6 +2359,13 @@ class MainActivity : Activity() {
                 data.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { list.add(it) } }
                 if (list.isEmpty()) data.data?.let { list.add(it) }
                 if (list.isNotEmpty()) letter.onPhotos(list)
+            }
+            REQ_HABIT_SHOTS -> {
+                if (resultCode != RESULT_OK || data == null) return
+                val list = ArrayList<Uri>()
+                data.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { list.add(it) } }
+                if (list.isEmpty()) data.data?.let { list.add(it) }
+                if (list.isNotEmpty()) program.onShots(list)
             }
             REQ_SOCIAL_PHOTO -> {
                 if (resultCode != RESULT_OK || data == null) return

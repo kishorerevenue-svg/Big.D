@@ -221,7 +221,7 @@ class WorkPage(private val m: MainActivity) {
 }
 
 /** A message bar like WhatsApp's: words · 🎤 · ➤ (stays the same view between renders, so typing isn't interrupted). */
-class ChatBar(private val m: MainActivity, private val onSend: (String) -> Unit) {
+class ChatBar(private val m: MainActivity, private val onAttach: ((View) -> Unit)? = null, private val onSend: (String) -> Unit) {
     private val ui get() = m.ui
     val box: EditText = EditText(m).apply {
         background = null; textSize = 15f; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); maxLines = 5
@@ -240,12 +240,19 @@ class ChatBar(private val m: MainActivity, private val onSend: (String) -> Unit)
                 onDone = { w -> listening = false; look(); if (!w.isNullOrBlank()) { box.setText(join(w)); box.setSelection(box.text.length) } }, continuous = true)
         }
     }
+    /** 📎 (shown when the page lets you attach something) */
+    private val clip: TextView = ui.text("📎", 18f, Ui.INK).apply {
+        gravity = Gravity.CENTER; contentDescription = "Attach"; visibility = View.GONE
+        setOnClickListener { v -> onAttach?.invoke(v) }
+    }
+    fun showClip(on: Boolean) { clip.visibility = if (on && onAttach != null) View.VISIBLE else View.GONE }
     val view: LinearLayout = LinearLayout(m).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM
         setPadding(m.dp(12), m.dp(6), m.dp(12), m.dp(6))
         addView(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = ui.round(Ui.FIELD, 26, Ui.LINE); setPadding(m.dp(4), m.dp(2), m.dp(4), m.dp(2)); elevation = m.dp(4).toFloat()
+            addView(clip, LinearLayout.LayoutParams(m.dp(38), m.dp(42)))
             addView(box, LinearLayout.LayoutParams(0, -2, 1f))
             addView(mic, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
         }, LinearLayout.LayoutParams(0, -2, 1f))
