@@ -646,6 +646,7 @@ const tools = require("./tools.js")({ learn, API_KEY, MODEL, DATA_DIR, h: { send
 
 // 🏫 Habit Code School (the course, and "ask the teacher")
 const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody, allowed, clientIp } });
+const desk = require("./desk.js")({ dataDir: DATA_DIR, social, h: { send, readBody, allowed, clientIp } });   // 🖥 Habit Desk: a PC's screen on the phone
 // 🔌 the Claude connector (https://bigdai.tech/mcp): the owner's Claude can see how Habit is doing and run the safe actions
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
@@ -667,6 +668,7 @@ const server = http.createServer(async (req, res) => {
         school: { lessons: school.TRACKS.js.lessons.length }, brains: { open: !!(ai.open && ai.open.on), gemini: ai.gemini !== "off", pc: homeRelay.alive() } }, origin);
     } catch (e) { return send(res, 200, {}, origin); }
   }
+  try { if (await desk.handle(req, res, url, origin)) return; } catch (e) { console.error("Desk error:", e.message); if (!res.headersSent) { res.writeHead(500); return res.end(); } return; }
   try { if (await school.handle(req, res, url, origin)) return; } catch (e) { console.error("School error:", e.message); if (!res.headersSent) { res.writeHead(500); return res.end(); } return; }
   try { if (await mcp.handle(req, res, url)) return; } catch (e) { console.error("Connector error:", e.message); if (!res.headersSent) { res.writeHead(500); return res.end(); } return; }
   if (req.method === "OPTIONS") { res.writeHead(204, cors(origin)); return res.end(); }
