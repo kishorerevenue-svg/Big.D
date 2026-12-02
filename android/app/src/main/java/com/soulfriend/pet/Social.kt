@@ -87,6 +87,25 @@ object Images {
         return if (k < 0.8f) Bitmap.createScaledBitmap(raw, maxOf(1, (raw.width * k).toInt()), maxOf(1, (raw.height * k).toInt()), true) else raw
     }
 
+    /** 🎬 A screen video, as a few pictures from along it (for a problem report): up to [n] frames, each at most [maxPx] px, as JPEG. */
+    fun videoFrames(ctx: Context, uri: Uri, n: Int = 6, maxPx: Int = 1280): List<ByteArray> {
+        if (n <= 0) return emptyList()
+        val mr = android.media.MediaMetadataRetriever()
+        try {
+            mr.setDataSource(ctx, uri)
+            val ms = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val times = if (ms <= 0L) listOf(0L) else (0 until n).map { i -> ms * (2 * i + 1) / (2 * n) }
+            val out = ArrayList<ByteArray>()
+            for (t in times) {
+                var bmp = mr.getFrameAtTime(t * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
+                val k = maxPx.toFloat() / maxOf(bmp.width, bmp.height)
+                if (k < 1f) bmp = Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * k).toInt()), maxOf(1, (bmp.height * k).toInt()), true)
+                val o = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 78, o); out.add(o.toByteArray())
+            }
+            return out
+        } catch (e: Throwable) { return emptyList() } finally { try { mr.release() } catch (e: Throwable) { } }
+    }
+
     /** Makes a photo ready to upload: at most [maxPx] (1280) px, the right way up, saved again as JPEG (this also removes hidden details such as the place it was taken). */
     fun prepare(ctx: Context, uri: Uri, maxPx: Int = 1280): ByteArray? {
         try {
