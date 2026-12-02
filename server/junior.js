@@ -67,10 +67,11 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   }
 
   // ---------- 1b. the owner's own problem reports ("Habit, there's a problem: …"), from the owner's phone only ----------
-  function addRequest(text) {
-    const t = scrub(String(text || "").trim()).slice(0, 800);
+  /** A request from the owner. [change]: it came from 🛠 Improve Habit, so it is a change to the app by definition (never "just a question"). */
+  function addRequest(text, opts = {}) {
+    const t = scrub(String(text || "").trim()).slice(0, 2400);
     if (t.length < 8) return { status: 400, error: "Say what the problem is." };
-    st.requests = (st.requests || []).concat([{ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), text: t, status: "new" }]).slice(-50);
+    st.requests = (st.requests || []).concat([{ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), text: t, status: "new", change: !!opts.change }]).slice(-50);
     save();
     return { ok: true };
   }
@@ -86,7 +87,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
       for (const f of files) {
         let lines; try { lines = fs.readFileSync(path.join(REPO, dir, f), "utf8").split("\n"); } catch (e) { continue; }
         for (const fn of fns) {
-          const i = lines.findIndex(l => new RegExp("\\b(?:fun|function)\\s+" + fn + "\\s*\\(|\\b" + fn + "\\s*[:=]\\s*(?:async\\s*)?\\(").test(l));
+          const i = lines.findIndex(l => new RegExp("\\b(?:fun|function)\\s+" + fn + "\\s*\\(|\\b(?:const|let|var|val)\\s+" + fn + "\\s*=\\s*(?:async\\s*)?(?:\\(|function|\\w+\\s*=>)").test(l));
           if (i >= 0) return { file: dir + "/" + f, line: i + 1, tight: true, score: 999, kinds: 9 };   // the code view starts at the function
         }
       }
@@ -111,13 +112,24 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     }
     return best && (best.kinds >= 2 || named.length) ? best : null;   // a file the owner named needs only one keyword
   }
+  // the map of the app, so the junior knows which file and function draws each screen
+  const APP_MAP = "MAP OF THE APP (screen → file, function): Work list (letters, programs, files in rows; + and ⋮ menus) → Work.kt build/rows/rowView/plus/menu; " +
+    "the message bar at the bottom of chats (📎, words, 🎤, ➤) → Work.kt class ChatBar, and for letters Letter.kt composer; " +
+    "letter chat (Public/Office pills, Habit's bubbles, Prepare the rough copy) → Letter.kt buildChat/topBar/menu; rough copy and changes → Letter.kt buildRough/revise; " +
+    "program chat and 🛠 Improve Habit chat (its greeting bubble, the language pills Auto/HTML/JavaScript/Python, the quick-start pills New/Calculator/Form) → ProgramPage.kt chat (pills from starters and pill); " +
+    "the code screen (Run, Copy, Make it an app) → CodeActivity.kt; mini-apps → MiniAppActivity.kt; Programmer room → ProgrammerActivity.kt; " +
+    "Home page → MainActivity.kt homePage; bottom bar tabs → MainActivity.kt TABS/buildNav; page titles and the ? help → MainActivity.kt pageHeader, Ui.kt section/help; " +
+    "the pet talking and listening → PetService.kt; voice typing → MainActivity.kt listen; Library → Library.kt box; server answers → server/server.js askPet.";
   async function understand(text) {
     const o = await learn.open.call({ system: "You read a problem report about the Habit AI app (an Android pet app with a Node.js server) from its owner, maybe in Telugu. " +
       "Reply with JSON only: {\"kind\": \"code\" if the app or server behaves wrongly, \"answer\" if only an answer's content was wrong, \"idea\" if it's a new feature wish, " +
-      "\"summary\": \"the problem in one clear English sentence\", \"keywords\": [4 to 8 English words likely to appear in the code, e.g. function or variable names like stopListening, tts, reminder, alarm]}",
+      "\"summary\": \"the problem in one clear English sentence\", \"keywords\": [4 to 8 English words likely to appear in the code, e.g. function or variable names like stopListening, tts, reminder, alarm], " +
+      "\"file\": \"the most likely file from the map below\", \"function\": \"the most likely function from the map, or empty\"}. " +
+      "Anything about what a screen shows (a button, pills, labels, an icon missing or in the wrong place, layout, words on the screen) is \"code\". " + APP_MAP,
       messages: [{ role: "user", content: text }], maxTokens: 600 });
     const j = JSON.parse((String(o.text || "").match(/\{[\s\S]*\}/) || ["{}"])[0]);
-    return { kind: String(j.kind || "code"), summary: String(j.summary || text).slice(0, 300), keywords: Array.isArray(j.keywords) ? j.keywords.map(String).slice(0, 8) : [] };
+    return { kind: String(j.kind || "code"), summary: String(j.summary || text).slice(0, 300), keywords: Array.isArray(j.keywords) ? j.keywords.map(String).slice(0, 8) : [],
+      file: String(j.file || "").replace(/[^\w.\/-]/g, "").slice(0, 80), func: String(j.function || "").replace(/[^\w]/g, "").slice(0, 40) };
   }
 
   // ---------- 2. the open brain writes a fix ----------
@@ -185,9 +197,12 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
       for (const r of (st.requests || []).filter(x => x.status === "new").slice(0, 2)) {
         try {
           const u = await understand(r.text);
+          if (r.change) u.kind = "code";          // (from 🛠 Improve Habit: always a change to the app)
           r.kind = u.kind; r.summary = u.summary;
           if (u.kind !== "code") { r.status = u.kind === "answer" ? "use-lessons" : "idea"; continue; }
-          const where = findCode(u.keywords, r.text);
+          // where: a file or function the owner named, else the map's guess, else the keywords
+          const where = findCode(u.keywords, r.text) && /\.(kt|js)\b|\w\(\)/.test(r.text) ? findCode(u.keywords, r.text)
+            : (u.func ? findCode(u.keywords, (u.file ? u.file.split("/").pop() + " " : "") + u.func + "()") : null) || findCode(u.keywords, u.file ? u.file.split("/").pop() : "") || findCode(u.keywords, r.text);
           if (!where) { r.status = "not-found"; continue; }
           const e = { sig: "request " + r.id, msg: "Owner's report: " + u.summary, file: where.file, line: where.line, tight: !!where.tight, times: 1, app: /\.kt$/.test(where.file),
             stack: "The app's owner reports: " + r.text + "\n(In simple words: " + u.summary + ")\nThe code below is where this most likely happens (found by keywords " + u.keywords.join(", ") + "); if it isn't, return edits: [] and say so in cause." };

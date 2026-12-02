@@ -1174,7 +1174,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { console.error("Owner report: couldn't read the screenshots now (" + String(e.message || "").slice(0, 60) + ")"); }
     }
     const words = String((b && b.text) || "") + (seen ? "\n\nWhat the owner's screenshot(s) show: " + seen : "");
-    const r = junior.addRequest(words);
+    const r = junior.addRequest(words, { change: true });
     if (r.ok) {
       try { ownerReports.add(b.text, { version: req.headers["x-app-version"], heard: "(typed in Improve Habit)", shots, seen }); } catch (e) { }
       if (shots.length) r.shots = shots.length;

@@ -61,6 +61,12 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     }
     // 3. the junior programmer, the workshop, the owner's reports
     try { for (const i of junior.list().items) ev.push(juniorItem(i)); } catch (e) { }
+    // your requests to the junior, and what it made of them (so a request never just disappears)
+    try { for (const r of junior.list().requests || []) {
+      const st = { "new": "⏳ The junior is working on it", proposed: "✓ The junior wrote a fix: see the junior fix just above it", "not-found": "✖ The junior couldn't find where in the code: waiting for Claude",
+        "use-lessons": "✖ The junior took it as a question, not a change: nothing was changed (waiting for Claude)", idea: "💡 The junior took it as an idea for later (waiting for Claude)" }[r.status] || r.status;
+      ev.push({ at: r.at, kind: "report", icon: "📝", title: "Your request: " + String(r.text).split("\n")[0].slice(0, 140), detail: r.summary ? "Understood as: " + r.summary : "", state: st });
+    } } catch (e) { }
     try { for (const l of junior.list().lessons || []) ev.push({ at: l.at, kind: "junior", icon: "🎓", title: "Lesson from Claude for the junior: " + l.problem.slice(0, 110), detail: "Real cause: " + l.cause + " · Real fix: " + l.fix + (l.files ? " · Files: " + l.files : "") }); } catch (e) { }
     try { const w = workshop.list(); for (const i of w.items) ev.push({ at: i.at, kind: "workshop", icon: ICON.workshop, title: "Workshop: a corrected lesson waits for your ✅", detail: i.q.slice(0, 200) }); } catch (e) { }
     try { for (const r of ownerReports.list().items) ev.push({ at: r.at, kind: "report", icon: ICON.report, title: "Your report (" + r.status + ")", detail: r.text.slice(0, 300) }); } catch (e) { }
