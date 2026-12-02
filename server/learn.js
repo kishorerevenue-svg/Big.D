@@ -369,7 +369,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       try { data = await tryOnce(model, { reasoning_effort: effort }); }
       catch (e) {
         if (e.status === 400 && /reasoning|tool_choice|thinking/i.test(e.message)) data = await tryOnce(model, { tool_choice: "auto" });
-        else if (smart && [403, 404, 429].includes(e.status)) { jg.smartOffUntil = Date.now() + (e.status === 429 ? 3600e3 : 6 * 3600e3); jg.why = e.status + " " + e.message.slice(0, 80); model = geminiModel(); data = await tryOnce(model, { reasoning_effort: effort }).catch(e2 => { if (e2.status === 400) return tryOnce(model, { tool_choice: "auto" }); throw e2; }); }
+        else if (smart && [403, 404, 429, 500, 503].includes(e.status)) { jg.smartOffUntil = Date.now() + (e.status >= 500 ? 10 * 60e3 : e.status === 429 ? 3600e3 : 6 * 3600e3); jg.why = e.status + " " + e.message.slice(0, 80); model = geminiModel(); data = await tryOnce(model, { reasoning_effort: effort }).catch(e2 => { if (e2.status === 400) return tryOnce(model, { tool_choice: "auto" }); throw e2; }); }
         else throw e;
       }
     } catch (e) {

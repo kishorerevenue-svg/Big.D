@@ -220,7 +220,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
         if (e.tooBig && log.length > 2) { log.splice(0, 2); while (log.length && log[0].role === "tool") log.shift(); n--; continue; }
         if (e.badCall && ++fails <= 4) { n--; continue; }                // a broken tool call: just ask again
         if (++fails > 4) return { ok: false, why: "the brain couldn't answer (" + String(e.message || "").slice(0, 80) + ")", steps, tokens };
-        await new Promise(res => setTimeout(res, 20000)); n--; continue;
+        await new Promise(res => setTimeout(res, e.status >= 500 ? 45000 : 20000)); n--; continue;
       }
       tokens += r.tokens;
       if (!r.calls.length) { log.push({ role: "assistant", content: (r.text || "").slice(0, 2000) || "(no tool)" }); log.push({ role: "user", content: "Call one of your tools." }); continue; }
