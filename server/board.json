@@ -1,7 +1,32 @@
 {
- "updated": "2026-12-02 21:15",
+ "updated": "2026-12-02 22:20",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
+  {
+   "id": "c-junior-feat",
+   "who": "claude",
+   "prio": "now",
+   "title": "Junior v3: test it on several new features (not only repairs), review each, build test apps",
+   "why": "The owner wants Habit to build features itself, strongly.",
+   "steps": [
+    "Give it a feature task",
+    "Watch its steps",
+    "Review its code; teach a lesson when it is wrong",
+    "Build the test app; the owner tries it and presses 🚀 Release"
+   ]
+  },
+  {
+   "id": "c-studio-numpy",
+   "who": "claude",
+   "prio": "soon",
+   "title": "Studio videos: the server log said 'No module named numpy'",
+   "why": "Studio videos can't be made until it's installed and checked.",
+   "steps": [
+    "Check the Studio script's needs",
+    "Install them on the server through the update",
+    "Make one test video"
+   ]
+  },
   {
    "id": "t-token",
    "who": "you",
@@ -296,6 +321,7 @@
   {
    "date": "2026-12-02",
    "items": [
+    "🧠 Junior v3: works like a real programmer with tools (search, outline, read, edit, note, check, finish) on a safe copy; Gemini's big room when its daily share lasts, Groq as backup; a notebook so it doesn't forget; its first NEW FEATURE written by itself (counts on the Work pills), reviewed by Claude",
     "📸 Shake to report (owner): shake on any screen; its picture, the screen name and the app version go to Improve Habit",
     "🧑‍💻 Junior v2: a map of the app, up to 3 places tried, retries when a fix doesn't fit, follows its own hints; its first fix found by itself (app version header in Net.kt)",
     "🎓 Junior notebook: 4 lessons from Claude so far",
