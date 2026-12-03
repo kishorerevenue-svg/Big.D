@@ -122,7 +122,21 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
     const s = st.items[String(b && b.id || "")];
     if (!s) return { status: 404, error: "Unknown job." };
     const ok = !!b.ok, log = String(b.log || "").slice(-1500);
-    if (b.stage === "build") Object.assign(s, { status: ok ? "test-ok" : "test-failed", log, apk: ok ? String(b.apk || "").slice(0, 300) : "", branch: String(b.branch || "").slice(0, 80), built: now() });
+    if (b.stage === "build") {
+      Object.assign(s, { status: ok ? "test-ok" : "test-failed", log, apk: ok ? String(b.apk || "").slice(0, 300) : "", branch: String(b.branch || "").slice(0, 80), built: now() });
+      const v = (log.match(/Test app (\d+\.\d+\.\d+) built/) || [])[1]; if (ok && v) s.version = v;
+      // 🔁 the real build on GitHub failed: the junior reads the robot's error and makes the change again (twice at most)
+      if (!ok && (s.retries || 0) < 2) {
+        const p = proposal(s.id) || {};
+        s.retries = (s.retries || 0) + 1; s.note = "the junior is fixing the build error (try " + s.retries + " of 2)";
+        try {
+          const r = junior.addRequest(String(p.request || p.error || p.fix || "").slice(0, 1200) +
+            "\n\nIMPORTANT: your earlier change for this (fix " + s.id + ") did NOT pass the real build on GitHub. The build robot said:\n" + log.slice(-1100) +
+            "\n\nMake the change again so that it builds: fix exactly what the error says (a missing import, a wrong name, a wrong type...).", { change: true });
+          if (r && r.ok) setTimeout(() => junior.run(0).catch(() => { }), 500);
+        } catch (e) { }
+      }
+    }
     else if (b.stage === "release") {
       Object.assign(s, { status: ok ? "released" : "test-ok", log, commit: String(b.commit || "").slice(0, 40), released: ok ? now() : s.released });
       if (ok) {
@@ -138,6 +152,25 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
     if (Object.values(st.items).some(x => x.status === "queued-build" || x.status === "queued-release")) kick();
     return { ok: true };
   }
+
+  // 🔁 a new app update for everyone makes a waiting test app older than the phone's app (Android won't install it):
+  // such test apps are built again by themselves on top of the new update. Checked every 30 minutes.
+  async function rebuildStale() {
+    try {
+      const r = await fetch("https://api.github.com/repos/kishorerevenue-svg/Big.D/releases/latest", { headers: { "user-agent": "habit-ai" }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) return;
+      const tag = String((await r.json()).tag_name || ""), live = (tag.match(/(\d+)\.(\d+)\.(\d+)/) || []).slice(1).map(Number);
+      if (live.length !== 3) return;
+      const older = v => { const a = String(v || "").split(".").map(Number); if (a.length !== 3) return false; for (let i = 0; i < 3; i++) if (a[i] !== live[i]) return a[i] < live[i]; return true; };
+      let n = 0;
+      for (const s of Object.values(st.items)) { const ver = s.version || (String(s.log || "").match(/Test app (\d+\.\d+\.\d+) built/) || [])[1];
+        if (s.status === "test-ok" && s.kind === "app" && ver && older(ver) && Date.now() - Date.parse(s.built || 0) < 7 * 86400e3) {
+        Object.assign(s, { status: "queued-build", asked: now(), note: "built again on top of update " + tag.replace(/^lite-v/, "") }); n++;
+      } }
+      if (n) { save(); console.log("Self-build: " + n + " test app(s) built again on top of the new update"); kick(); }
+    } catch (e) { }
+  }
+  setTimeout(() => rebuildStale(), 60e3); setInterval(() => rebuildStale(), 30 * 60e3).unref();
 
   const get = id => st.items[id] || null;
   const list = () => Object.values(st.items).sort((a, b) => Date.parse(b.asked || 0) - Date.parse(a.asked || 0)).slice(0, 30);
