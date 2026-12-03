@@ -60,6 +60,10 @@ case "$name" in
   ANTHROPIC_API_KEY) code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://api.anthropic.com/v1/models -H "x-api-key: $value" -H 'anthropic-version: 2023-06-01')" ;;
   GEMINI_API_KEY)    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://generativelanguage.googleapis.com/v1beta/models -H "x-goog-api-key: $value")" ;;
   HF_TOKEN)          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://huggingface.co/api/whoami-v2 -H "Authorization: Bearer $value")" ;;
+  BUILD_TOKEN)
+    case "$value" in github_pat_*|ghp_*) echo "Looks like a GitHub token (${#value} letters long) ✓" ;; *) echo "This doesn't look like a GitHub token: it should start with github_pat_ (it is ${#value} letters long)." ;; esac
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://api.github.com/repos/kishorerevenue-svg/Big.D/actions/workflows -H "Authorization: Bearer $value" -H 'User-Agent: habit-set-key')"
+    [ "$code" = "404" ] && { echo "NOT SAVED: GitHub accepts the token but it can't see Big.D. When you make it, pick Only select repositories → Big.D."; exit 1; } ;;
 esac
 case "$code" in
   skip) ;;
