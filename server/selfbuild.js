@@ -70,7 +70,7 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
       method: "POST", signal: AbortSignal.timeout(15000),
       headers: { Authorization: "Bearer " + t, Accept: "application/vnd.github+json", "User-Agent": "habit-server", "content-type": "application/json" },
       body: JSON.stringify({ ref: "main" }) })
-      .then(r => { if (!r.ok) console.error("Self-build: GitHub said", r.status, "to 'build now'"); })
+      .then(r => { if (!r.ok) console.error("Self-build: GitHub said", r.status, "to 'build now'"); else console.log("Self-build: the build robot was started at once"); })
       .catch(e => console.error("Self-build: couldn't reach GitHub:", String(e.message || e).slice(0, 100)));
   }
   const canKick = () => !!buildToken();
@@ -167,7 +167,9 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
         if (s.status === "test-ok" && s.kind === "app" && ver && older(ver) && Date.now() - Date.parse(s.built || 0) < 7 * 86400e3) {
         Object.assign(s, { status: "queued-build", asked: now(), note: "built again on top of update " + tag.replace(/^lite-v/, "") }); n++;
       } }
-      if (n) { save(); console.log("Self-build: " + n + " test app(s) built again on top of the new update"); kick(); }
+      if (n) { save(); console.log("Self-build: " + n + " test app(s) built again on top of the new update"); }
+      // anything waiting (also from before a restart) → start the robot now
+      if (Object.values(st.items).some(x => x.status === "queued-build" || x.status === "queued-release")) kick();
     } catch (e) { }
   }
   setTimeout(() => rebuildStale(), 60e3); setInterval(() => rebuildStale(), 30 * 60e3).unref();
