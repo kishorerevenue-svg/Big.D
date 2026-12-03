@@ -31,8 +31,10 @@ class ProgramPage(private val m: MainActivity) {
     companion object {
         private const val PREFS = "programs"
         /** Keeps a program Habit wrote (called by the code screen), newest first, 12 at most. */
+        /** Plain text (a note or an answer shown on the code screen) is not a program: it isn't kept in the list. */
+        fun isProgram(lang: String) = lang.trim().lowercase() !in setOf("", "text", "txt", "plain", "plaintext", "markdown", "md")
         fun remember(ctx: Context, title: String, lang: String, code: String, explain: String) {
-            if (code.isBlank()) return
+            if (code.isBlank() || !isProgram(lang)) return
             try {
                 val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val old = JSONArray(p.getString("recent", "[]"))
@@ -48,7 +50,7 @@ class ProgramPage(private val m: MainActivity) {
         }
         fun recent(ctx: Context): List<JSONObject> = try {
             val a = JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("recent", "[]"))
-            (0 until a.length()).map { a.getJSONObject(it) }
+            (0 until a.length()).map { a.getJSONObject(it) }.filter { isProgram(it.optString("lang")) }
         } catch (e: Exception) { emptyList() }
     }
 
