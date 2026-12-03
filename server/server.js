@@ -429,7 +429,8 @@ function loadEnv(file) {
   try {
     for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
       const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-      if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+      // keys and tokens: the .env file (where set-key.sh saves them) wins over an old copy the process manager kept
+      if (m && (!(m[1] in process.env) || /(_KEY|_TOKEN|_SECRET)$/.test(m[1]))) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
     }
   } catch (e) { /* no .env file: use real environment variables */ }
 }

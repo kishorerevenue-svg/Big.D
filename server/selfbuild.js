@@ -61,8 +61,9 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
   // ---------- "build now": the server starts the workflow at once (GitHub's own timer is unreliable) ----------
   // needs BUILD_TOKEN once: a GitHub token for Big.D with only "Actions: Read and write" (bash set-key.sh BUILD_TOKEN)
   function buildToken() {
-    if (process.env.BUILD_TOKEN) return process.env.BUILD_TOKEN.trim();
-    try { const m = fs.readFileSync(path.join(serverDir, ".env"), "utf8").match(/^BUILD_TOKEN=["']?([^"'\s]+)/m); return m ? m[1] : ""; } catch (e) { return ""; }
+    // the file first: set-key.sh saves the newest token there
+    try { const m = fs.readFileSync(path.join(serverDir, ".env"), "utf8").match(/^BUILD_TOKEN=["']?([^"'\s]+)/m); if (m) return m[1]; } catch (e) { }
+    return String(process.env.BUILD_TOKEN || "").trim();
   }
   function kick() {
     const t = buildToken(); if (!t) return;
