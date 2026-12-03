@@ -115,6 +115,7 @@ pre{margin:0;padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospa
 .bar .app{background:var(--navy);border-color:var(--navy);color:#fff}
 #out{margin:0 12px 12px;display:none}#out pre{background:#111;color:#b8f5c6;min-height:40px}#out.err pre{color:#ffb4b4}
 iframe{width:100%;height:320px;border:0;background:#fff}
+textarea{box-sizing:border-box;width:calc(100% - 28px);margin:6px 14px 12px;font:14px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:8px}
 .note{font-size:12.5px;color:var(--sub);padding:0 14px 12px}
 </style></head><body>
 <header><h1 id="t"></h1><button onclick="go('close')">✕</button></header>
@@ -123,6 +124,7 @@ iframe{width:100%;height:320px;border:0;background:#fff}
 <div class="bar"><button onclick="go('copy')" id="b1"></button><button onclick="go('share')" id="b2"></button><button onclick="go('save')" id="b3"></button><button class="run" id="run" onclick="run()"></button></div>
 <div class="bar" id="appBar" style="display:none;padding-top:0"><button class="app" onclick="go('app')" id="b4"></button></div>
 <div class="note" id="note"></div></div>
+<div class="box" id="inBox" style="display:none"><div class="lang" id="inL"></div><textarea id="inp" rows="3"></textarea></div>
 <div id="out"><pre id="o"></pre></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts"></iframe></div>
 <script>
 const D=${d.toString().replace("</", "<\\/")}; const C=D.code; const go=a=>{location.href="habit-action:"+a;}; const te=D.te; const L=(D.lang||"").toLowerCase();
@@ -135,6 +137,10 @@ document.getElementById("b3").textContent="💾 "+T("Save","సేవ్");
 const canRun=/^(javascript|js|html)$/.test(L);
 const r=document.getElementById("run"); r.textContent="▶ "+T("Run","రన్ చేయి"); if(!canRun) r.style.display="none";
 if(canRun){ document.getElementById("appBar").style.display="flex"; document.getElementById("b4").textContent="📲 "+T("Make it an app (icon on your home screen)","యాప్‌గా చేయి (హోమ్ స్క్రీన్‌పై ఐకాన్)"); }
+// a program that asks questions (prompt / readline): its answers are typed here first, one per line
+const asks=/prompt\s*\(|readline|rl\.question|process\.stdin/.test(C);
+if(canRun && L!=="html" && asks){ document.getElementById("inBox").style.display="block";
+  document.getElementById("inL").textContent=T("Answers for its questions (one per line), then ▶ Run","దాని ప్రశ్నలకు జవాబులు (ఒక్కో లైన్‌లో ఒకటి), తర్వాత ▶ రన్"); }
 document.getElementById("note").textContent=canRun?T("Runs safely on this phone: no internet, no files.","ఈ ఫోన్‌లో సురక్షితంగా నడుస్తుంది: ఇంటర్నెట్, ఫైల్స్ ఉండవు.")
  :T("To run "+(L||"this")+" code, copy or save it and use a computer (or an app like Pydroid for Python).","ఈ కోడ్ నడపాలంటే కాపీ/సేవ్ చేసి కంప్యూటర్‌లో (Python కి Pydroid లాంటి యాప్‌లో) నడపండి.");
 function run(){
@@ -142,13 +148,27 @@ function run(){
   o.textContent=""; out.className=""; out.style.display="block";
   if(L==="html"){ fb.style.display="block"; f.srcdoc=C; o.textContent=T("Shown below ↓","కింద చూపించింది ↓"); return; }
   fb.style.display="none";
-  const wrap="<script>const send=(k,a)=>parent.postMessage({k,t:a.map(x=>{try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ')},'*');"+
-    "console.log=(...a)=>send('log',a);console.error=(...a)=>send('err',a);console.warn=(...a)=>send('log',a);"+
-    "window.onerror=(m,s,l)=>{send('err',['Error: '+m+(l?' (line '+(l-1)+')':'')]);};<\/script><script>\n"+C.replace(/<\/script/gi,"<\\/script")+"\n<\/script><script>parent.postMessage({k:'end'},'*')<\/script>";
+  const ins=JSON.stringify((document.getElementById("inp").value||"").split("\n")).replace(/</g,"\\u003c");
+  // alert / confirm / prompt and a small readline + process work on the phone too; what the program draws on the page is shown below
+  const shim="let IN_i=0;const IN_a="+ins+";const IN_next=()=>IN_i<IN_a.length?IN_a[IN_i++]:'';"+
+    "window.alert=m=>send('log',['🔔 '+m]);window.confirm=m=>{send('log',['❓ '+m+' → OK']);return true;};"+
+    "window.prompt=(m,d)=>{let v=IN_next();if(v===''&&d!=null)v=String(d);send('log',['⌨️ '+(m||'')+' '+v]);return v;};"+
+    "var process={argv:[],env:{},exit:()=>{},stdout:{write:x=>send('log',[String(x)])},stdin:{on:()=>{}}};"+
+    "var require=n=>{if(n==='readline'||n==='node:readline')return{createInterface:()=>{const h={};const rl={"+
+      "question:(q,cb)=>{const v=IN_next();send('log',[q+v]);setTimeout(()=>cb(v),0);},"+
+      "on:(e,cb)=>{h[e]=cb;if(e==='line')setTimeout(()=>{while(IN_i<IN_a.length)cb(IN_a[IN_i++]);if(h.close){const c=h.close;h.close=null;c();}},0);return rl;},"+
+      "close:()=>{if(h.close){const c=h.close;h.close=null;c();}},prompt:()=>{},setPrompt:()=>{}};return rl;}};"+
+      "throw new Error(T0+n);};";
+  const T0=JSON.stringify(T("This runs on the phone like a web page; this part needs a computer with Node.js: ","ఇది ఫోన్‌లో వెబ్ పేజీలా నడుస్తుంది; ఈ భాగానికి Node.js ఉన్న కంప్యూటర్ కావాలి: "));
+  const wrap="<body><script>const T0="+T0+";const send=(k,a)=>parent.postMessage({k,t:a.map(x=>{try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ')},'*');"+
+    "console.log=(...a)=>send('log',a);console.info=console.log;console.error=(...a)=>send('err',a);console.warn=(...a)=>send('log',a);"+
+    "window.onerror=(m,s,l)=>{send('err',['Error: '+m+(l?' (line '+(l-1)+')':'')]);};"+shim+"<\/script><script>\n"+C.replace(/<\/script/gi,"<\\/script")+"\n<\/script>"+
+    "<script>const DOMN=()=>[...document.body.children].filter(e=>e.tagName!=='SCRIPT').length+(document.body.innerText||'').trim().length;"+
+    "parent.postMessage({k:'end',n:DOMN()},'*');setTimeout(()=>parent.postMessage({k:'end',n:DOMN()},'*'),1500)<\/script></body>";
   f.srcdoc=wrap;
-  setTimeout(()=>{ if(!o.textContent) o.textContent=T("(no output: use console.log to show something)","(ఏమీ రాలేదు: చూపించడానికి console.log వాడండి)"); },3000);
+  setTimeout(()=>{ if(!o.textContent && fb.style.display==="none") o.textContent=T("(no output: use console.log to show something)","(ఏమీ రాలేదు: చూపించడానికి console.log వాడండి)"); },3000);
 }
 window.addEventListener("message",e=>{const o=document.getElementById("o"),out=document.getElementById("out");
-  if(!e.data||e.data.k==="end")return; if(e.data.k==="err")out.className="err"; o.textContent+=(o.textContent?"\n":"")+e.data.t;});
+  if(!e.data)return; if(e.data.k==="end"){ if(e.data.n>0) document.getElementById("frameBox").style.display="block"; return; } if(e.data.k==="err")out.className="err"; o.textContent+=(o.textContent?"\n":"")+e.data.t;});
 </script></body></html>"""
 }
