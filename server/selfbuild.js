@@ -156,9 +156,15 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
   // 🔁 a new app update for everyone makes a waiting test app older than the phone's app (Android won't install it):
   // such test apps are built again by themselves on top of the new update. Checked every 30 minutes.
   async function rebuildStale() {
+    try { await checkStale(); } catch (e) { }
+    // anything waiting (also from before a restart) → start the robot now
+    if (Object.values(st.items).some(x => x.status === "queued-build" || x.status === "queued-release")) kick();
+  }
+  async function checkStale() {
     try {
-      const r = await fetch("https://api.github.com/repos/kishorerevenue-svg/Big.D/releases/latest", { headers: { "user-agent": "habit-ai" }, signal: AbortSignal.timeout(15000) });
-      if (!r.ok) return;
+      const t = buildToken();
+      const r = await fetch("https://api.github.com/repos/kishorerevenue-svg/Big.D/releases/latest", { headers: Object.assign({ "user-agent": "habit-ai" }, t ? { Authorization: "Bearer " + t } : {}), signal: AbortSignal.timeout(15000) });
+      if (!r.ok) { console.error("Self-build: couldn't read the latest update from GitHub (" + r.status + ")"); return; }
       const tag = String((await r.json()).tag_name || ""), live = (tag.match(/(\d+)\.(\d+)\.(\d+)/) || []).slice(1).map(Number);
       if (live.length !== 3) return;
       const older = v => { const a = String(v || "").split(".").map(Number); if (a.length !== 3) return false; for (let i = 0; i < 3; i++) if (a[i] !== live[i]) return a[i] < live[i]; return true; };
@@ -168,8 +174,6 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
         Object.assign(s, { status: "queued-build", asked: now(), note: "built again on top of update " + tag.replace(/^lite-v/, "") }); n++;
       } }
       if (n) { save(); console.log("Self-build: " + n + " test app(s) built again on top of the new update"); }
-      // anything waiting (also from before a restart) → start the robot now
-      if (Object.values(st.items).some(x => x.status === "queued-build" || x.status === "queued-release")) kick();
     } catch (e) { }
   }
   setTimeout(() => rebuildStale(), 60e3); setInterval(() => rebuildStale(), 30 * 60e3).unref();
