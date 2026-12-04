@@ -117,6 +117,9 @@ Reply with JSON only:
     st.lastNight = day; save(); run("night").catch(() => { });
   }, 5 * 60e3).unref();
 
+  // the very first round: a few minutes after the lab is installed (then every night)
+  if (!st.lastRun && process.env.LAB !== "0" && !process.env.PORT_TEST) setTimeout(() => run("first round").catch(() => { }), 4 * 60e3).unref();
+
   /** The journal for the owner and the principal: newest first. */
   function report(n = 7) { sync(); return { running, lastRun: st.lastRun || "", goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
   return { run, report, observe };
