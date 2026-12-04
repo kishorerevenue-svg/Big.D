@@ -41,7 +41,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
-    let tokens = 0, checked = null, reviews = 0, planned = false, lastReview = null;
+    let tokens = 0, checked = null, reviews = 0, planned = false, lastReview = null, firstProblems = [];
     const notes = [], journal = [], done = new Map();          // its working memory: survives when old results are dropped for room
     const cur = f => staged.has(f) ? staged.get(f) : fs.readFileSync(path.join(repo, f), "utf8");
 
@@ -184,7 +184,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       "ROUND 4, REVIEW: when you finish, a senior reviewer (another brain) reads your change. If it finds problems you get them back: fix them (or write in a note why a point is wrong), check again and finish again.\n" +
       "Kotlin raw strings (\"\"\"…\"\"\") must not contain the dollar sign. Keep Telugu + English texts where the app has both. Never touch the build robot, keys, or the approval code (they are locked).\n" +
       (appMap ? appMap + "\n" : "") +
-      (past.length ? "Lessons from your principal (Claude):\n" + past.map(l => "- " + l.problem.slice(0, 160) + " → real cause: " + l.cause.slice(0, 200) + " → real fix: " + l.fix.slice(0, 200)).join("\n") + "\n" : "");
+      (past.length ? "Lessons (from your principal Claude, and ones you learned yourself):\n" + past.map(l => "- " + l.problem.slice(0, 160) + " → real cause: " + l.cause.slice(0, 200) + " → real fix: " + l.fix.slice(0, 200)).join("\n") + "\n" : "");
     // the tools, in the brain's own tool format (it calls them; we answer with each result)
     const TOOLS = [
       ["search", "Find lines in the whole app (server, app Kotlin, manifest, web pages) by words or a regular expression.", { query: { type: "string" } }, ["query"]],
@@ -244,6 +244,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
               if (rv) { lastReview = rv; steps.push("🧐 senior review " + reviews + ": " + (rv.ok ? "OK" : (rv.problems || []).length + " problem(s)")); if (opts.onStep) try { opts.onStep(steps[steps.length - 1]); } catch (e) { } }
             }
             if (rv && !rv.ok && (rv.problems || []).length) {
+              if (!firstProblems.length) firstProblems = rv.problems.slice(0, 4);
               result = "Not finished yet: a senior reviewer read your change and found:\n" + rv.problems.slice(0, 6).map((x, i) => (i + 1) + ". " + String(x).slice(0, 400)).join("\n") +
                 "\nFix them (or, if a point is wrong, write in a note why), check again, then finish again.";
               checked = null;
@@ -278,7 +279,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     if (!final) return { ok: false, why: "ran out of steps (" + MAX_STEPS + ")", steps, tokens };
     const d = await diff();
     const files = [...staged.keys()];
-    return { ok: true, diff: d, files, file: files.find(f => f.endsWith(".kt")) || files[0], app: files.some(f => f.startsWith("android/")), ...final, steps, tokens, why: checked ? checked.report.replace(/\n/g, " · ").slice(0, 400) : "" };
+    return { ok: true, learned: final && /^OK/.test(final.review || "") ? firstProblems : [], diff: d, files, file: files.find(f => f.endsWith(".kt")) || files[0], app: files.some(f => f.startsWith("android/")), ...final, steps, tokens, why: checked ? checked.report.replace(/\n/g, " · ").slice(0, 400) : "" };
   }
 
   return { work, allowed };

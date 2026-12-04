@@ -245,6 +245,18 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
             st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: "request " + r.id, error: "Owner's request: " + u.summary, file: res.file || "", line: 0, times: 1, request: r.text,
               cause: res.cause || res.why || "", fix: res.fix || res.summary || "", risk: res.risk || "?", by: "junior v3 (" + jb.label() + ")", tested: !!res.ok, test: res.ok ? res.why : res.why,
               diff: String(res.diff || "").slice(0, 60000), files: res.files || [], steps: res.steps || [], tokens: res.tokens || 0, status: res.ok ? "new" : "failed", v: 3, senior: res.review || "" });
+            // 🎓 learning by itself: a mistake the senior review caught (and the junior fixed), or a GitHub build that failed
+            // (and the junior fixed), becomes its OWN lesson, marked self-learned, for the principal to look over
+            if (res.ok) try {
+              const built = /did NOT pass the real build on GitHub/.test(r.text);
+              if ((res.learned || []).length || built) selfLesson({
+                problem: String(res.summary || u.summary || r.text).slice(0, 300),
+                cause: built ? "My first change did not build on GitHub: " + (String(r.text).split("The build robot said:")[1] || "").trim().slice(0, 380)
+                  : "My first change had: " + res.learned.join(" · ").slice(0, 420),
+                fix: "What fixed it: " + String(res.fix || res.summary || "").slice(0, 420),
+                files: (res.files || []).map(f => f.split("/").pop()).join(", ")
+              });
+            } catch (e) { }
             r.status = "proposed"; made++;
             console.log("Junior v3: " + (res.ok ? "made a change in " + (res.files || []).join(", ") : "couldn't (" + String(res.why || "").slice(0, 80) + ")") + " in " + (res.steps || []).length + " steps, " + res.tokens + " tokens");
             continue;
@@ -301,6 +313,15 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
 
   // ---------- 🎓 the notebook: when the junior couldn't, the principal (Claude) writes down the real cause and fix ----------
   const words = t => [...new Set(String(t || "").toLowerCase().match(/[a-z][a-z0-9_]{3,}/g) || [])].filter(w => !/^(that|this|with|from|have|when|then|there|their|which|after|before|into|could|would|should|page|app|habit)$/.test(w));
+  function selfLesson(b) {
+    st.lessons = st.lessons || [];
+    const key = (String(b.cause) + String(b.fix)).slice(0, 200);
+    if (st.lessons.some(l => (String(l.cause) + String(l.fix)).slice(0, 200) === key)) return;
+    st.lessons.push({ id: crypto.randomBytes(4).toString("hex"), at: new Date().toISOString(), problem: "(self-learned) " + b.problem, cause: b.cause, fix: b.fix, files: String(b.files || "").slice(0, 200), item: "", by: "self" });
+    st.lessons = st.lessons.slice(-60);
+    save();
+    console.log("Junior: learned a lesson by itself (" + String(b.cause).slice(0, 80) + ")");
+  }
   function addLesson(b) {
     const it = b.id ? st.items.find(i => i.id === String(b.id)) : null;
     const problem = String(b.problem || (it && (it.request || it.error)) || "").slice(0, 400);
