@@ -369,6 +369,8 @@ function brainForJunior() {
         try { return await learn.gemTools(o); }
         catch (e) {
           const rest = (learn.juniorGem().restingUntil || 0) - Date.now();
+          // Google "too busy" (500/503): it passes in minutes, so wait (1, 2, 3, 4, 5 minutes) instead of losing the work so far
+          if ((e.status === 500 || e.status === 503) && k < 5) { console.log("Junior: Gemini is busy; the task waits " + (k + 1) + " min"); await new Promise(r => setTimeout(r, (k + 1) * 60000)); continue; }
           if (!(e.status === 429 || e.gemBudget) || k >= 2 || learn.juniorGem().used >= learn.juniorGem().daily) { if (e.status === 429 || e.gemBudget) e.message = "Gemini is resting (" + e.message + ")"; throw e; }
           console.log("Junior: Gemini rests " + Math.round(Math.max(rest, 60000) / 60000) + " min; the task waits");
           await new Promise(r => setTimeout(r, Math.min(Math.max(rest, 60000), 16 * 60000) + 5000));
