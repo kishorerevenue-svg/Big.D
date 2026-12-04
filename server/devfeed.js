@@ -36,6 +36,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     return { at: (s && (s.released || s.built || s.asked)) || i.at, kind: "junior", icon: ICON.junior, id: i.id,
       title: "Junior fix" + (i.request ? " (your request)" : "") + ": " + String(i.fix || i.cause || "").replace(/\s+/g, " ").slice(0, 120) + " · " + name,
       detail: (i.request ? "You asked: " + String(i.request).slice(0, 200) + " · " : "") + "Cause: " + i.cause + " · Check: " + i.test +
+        (i.senior ? "\n\n🧐 Senior review: " + i.senior : "") +
         (Array.isArray(i.steps) && i.steps.length ? "\n\nHow it worked (" + i.steps.length + " steps" + (i.tokens ? ", " + i.tokens + " tokens" : "") + "):\n" + i.steps.slice(0, 40).join("\n") : ""),
       state, acts, diff: String(i.diff || "").slice(0, 3000) };
   }

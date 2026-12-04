@@ -18,7 +18,7 @@ const CODE_DIRS = [["server", /\.js$/], ["android/app/src/main/java/com/soulfrie
 // the doors that keep "nothing reaches people until the owner releases it" (and the secrets): never touched by the junior
 const LOCKED = /(^\.github\/)|(\.env)|(server\/(selfbuild|mcp|junior|junior3|quick-update|set-key|job-runner|report-push)\.(js|sh))|(\.(jks|keystore|pem|key)$)|(google-services\.json)/;
 
-module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
+module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }) {
   const sh = (cmd, args, opts = {}) => new Promise(r => execFile(cmd, args, Object.assign({ timeout: 60000, maxBuffer: 8 * 1024 * 1024 }, opts), (e, out, err) => r({ ok: !e, out: String(out || ""), err: String(err || "") })));
   const est = t => open.est(t);
   const rel = f => String(f || "").replace(/\\/g, "/").replace(/^\/+/, "").replace(/^.*?Big\.D\//, "");
@@ -41,7 +41,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
-    let tokens = 0, checked = null;
+    let tokens = 0, checked = null, reviews = 0, planned = false, lastReview = null;
     const notes = [], journal = [], done = new Map();          // its working memory: survives when old results are dropped for room
     const cur = f => staged.has(f) ? staged.get(f) : fs.readFileSync(path.join(repo, f), "utf8");
 
@@ -177,6 +177,11 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
       "check {} → server code: code check + the server really starts; Kotlin: well-formed (the build robot compiles it) · finish {summary, cause, fix, risk: low|medium|high} → only after check passes · give_up {why}.\n" +
       "How to work: understand the task; SEARCH before you guess (the cause is often in another file than the screen); READ enough to be sure; make the smallest change that does the whole job " +
       "(for a new feature: everything it needs, following the patterns already in the code); then CHECK; if the check fails, read the error and fix it; then FINISH. " +
+      "THINK IN ROUNDS, like a senior developer: " +
+      "ROUND 1, PLAN: after you have looked around (search/outline/read), and BEFORE your first change, call note with your plan: (a) what the owner really wants, in one line; (b) where it lives (files, functions, line numbers); (c) what could break (other screens using the same code, typing in boxes, Telugu text, an empty list, a small phone, the server restarting); (d) how you will check it. " +
+      "ROUND 2, DO: make the change, following the patterns already in the code. " +
+      "ROUND 3, LOOK AGAIN: read your changed lines once more and imagine using the screen step by step (open it, type, tap, go back, rotate, nothing in the list, Telugu on). Fix anything wrong, then check. " +
+      "ROUND 4, REVIEW: when you finish, a senior reviewer (another brain) reads your change. If it finds problems you get them back: fix them (or write in a note why a point is wrong), check again and finish again.\n" +
       "Kotlin raw strings (\"\"\"…\"\"\") must not contain the dollar sign. Keep Telugu + English texts where the app has both. Never touch the build robot, keys, or the approval code (they are locked).\n" +
       (appMap ? appMap + "\n" : "") +
       (past.length ? "Lessons from your principal (Claude):\n" + past.map(l => "- " + l.problem.slice(0, 160) + " → real cause: " + l.cause.slice(0, 200) + " → real fix: " + l.fix.slice(0, 200)).join("\n") + "\n" : "");
@@ -231,9 +236,29 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap }) {
         if (tool === "finish") {
           if (!checked) checked = await checkAll();
           if (!checked.ok) result = "Can't finish yet: the check doesn't pass.\n" + checked.report;
-          else { final = { summary: String(args.summary || "").slice(0, 600), cause: String(args.cause || "").slice(0, 600), fix: String(args.fix || "").slice(0, 600), risk: String(args.risk || "low").slice(0, 10) }; result = "Finished."; }
+          else {
+            let rv = null;
+            if (review && reviews < 2) {
+              reviews++;
+              try { rv = await review({ task: String(task).slice(0, 3000), diff: (await diff()).slice(0, big ? 40000 : 12000), summary: String(args.summary || "").slice(0, 600), notes: notes.join("\n").slice(0, 3000) }); } catch (e) { rv = null; }
+              if (rv) { lastReview = rv; steps.push("🧐 senior review " + reviews + ": " + (rv.ok ? "OK" : (rv.problems || []).length + " problem(s)")); if (opts.onStep) try { opts.onStep(steps[steps.length - 1]); } catch (e) { } }
+            }
+            if (rv && !rv.ok && (rv.problems || []).length) {
+              result = "Not finished yet: a senior reviewer read your change and found:\n" + rv.problems.slice(0, 6).map((x, i) => (i + 1) + ". " + String(x).slice(0, 400)).join("\n") +
+                "\nFix them (or, if a point is wrong, write in a note why), check again, then finish again.";
+              checked = null;
+            } else {
+              final = { summary: String(args.summary || "").slice(0, 600), cause: String(args.cause || "").slice(0, 600), fix: String(args.fix || "").slice(0, 600), risk: String(args.risk || "low").slice(0, 10),
+                review: lastReview ? (lastReview.ok ? "OK" : "still open: " + (lastReview.problems || []).join(" · ").slice(0, 400)) + (lastReview.by ? " (" + lastReview.by + ")" : "") : "" };
+              result = "Finished.";
+            }
+          }
         } else if (tool === "give_up") { steps.push("✖ gave up: " + String(args.why || "").slice(0, 200)); return { ok: false, why: "gave up: " + String(args.why || "").slice(0, 300), steps, tokens }; }
         else if (args._bad) result = "Your arguments weren't valid JSON. Call the tool again.";
+        else if (/^(edit|replace_lines|create)$/.test(tool) && !planned && notes.length === 0) {
+          planned = true;          // one reminder only
+          result = "Plan first (ROUND 1): call note with your plan (what the owner wants, where, what could break, how you will check). Then make this change again.";
+        }
         else if (tools[tool]) {
           const key = tool + JSON.stringify(args);
           const seen = /^(search|read|outline)$/.test(tool) ? done.get(key) : null;

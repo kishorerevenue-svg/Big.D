@@ -238,13 +238,13 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
           // where: a file or function the owner named, else the map's guess, else the keywords
           // Junior v3: works step by step on the whole app (search, read, edit, check, finish), like Claude
           if (process.env.JUNIOR_V2 !== "1") {
-            jb = jb || brainForJunior(); j3 = j3 || require("./junior3.js")({ repo: REPO, open: jb, lessonsFor, appMap: APP_MAP });
+            jb = jb || brainForJunior(); j3 = j3 || require("./junior3.js")({ repo: REPO, open: jb, lessonsFor, appMap: APP_MAP, review: seniorReview });
             r.status = "working"; r.steps = []; save();
             const hint = candidates(u, r.text, 3).map(w => w.file.split("/").pop() + ":" + w.line).join(", ");
             const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); } });
             st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: "request " + r.id, error: "Owner's request: " + u.summary, file: res.file || "", line: 0, times: 1, request: r.text,
               cause: res.cause || res.why || "", fix: res.fix || res.summary || "", risk: res.risk || "?", by: "junior v3 (" + jb.label() + ")", tested: !!res.ok, test: res.ok ? res.why : res.why,
-              diff: String(res.diff || "").slice(0, 60000), files: res.files || [], steps: res.steps || [], tokens: res.tokens || 0, status: res.ok ? "new" : "failed", v: 3 });
+              diff: String(res.diff || "").slice(0, 60000), files: res.files || [], steps: res.steps || [], tokens: res.tokens || 0, status: res.ok ? "new" : "failed", v: 3, senior: res.review || "" });
             r.status = "proposed"; made++;
             console.log("Junior v3: " + (res.ok ? "made a change in " + (res.files || []).join(", ") : "couldn't (" + String(res.why || "").slice(0, 80) + ")") + " in " + (res.steps || []).length + " steps, " + res.tokens + " tokens");
             continue;
@@ -316,6 +316,24 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   /** The lessons that look like this problem (by shared words), best first. */
 // The junior's brain for one task: Gemini's big room (whole files, many steps) while its daily share lasts;
 // otherwise the open brains (Groq: small room on the free plan, big on the paid one). Chosen when a task starts.
+// 🧐 The senior review: ANOTHER brain reads the junior's change before it is finished (deep thinking, text only:
+// the big open brain thinks it through when Claude rests, so the junior's Gemini work gets a second opinion).
+async function seniorReview({ task, diff, summary, notes }) {
+  if (!diff || !diff.trim()) return null;
+  const lessons = lessonsFor ? lessonsFor(task, 3) : [];
+  const system = "You are a strict senior developer reviewing a junior's change to Habit AI (an Android app in Kotlin + a Node.js server). Think it through step by step, then answer.\n" +
+    "Check: 1) does it do EVERYTHING the owner asked (not half)? 2) will it work when a person really uses the screen: typing in a box (re-building a view resets the text and cursor), tapping, going back, an empty list, Telugu text, a small phone? " +
+    "3) will it compile / run (wrong names, missing imports, types; in Kotlin raw strings no dollar sign)? 4) does it break something else that uses the same code? 5) does it break a lesson below?\n" +
+    "Only real problems that would hurt the owner or the users: no style wishes, no 'could also add'. If it is good, say ok.\n" +
+    (lessons.length ? "Lessons the junior must follow:\n" + lessons.map(l => "- " + String(l.cause).slice(0, 220) + " → " + String(l.fix).slice(0, 220)).join("\n") + "\n" : "") +
+    "Reply with JSON only: {\"ok\": true|false, \"problems\": [\"each real problem in one or two plain sentences, with the file and what to do\"]}";
+  const ask = "THE OWNER ASKED:\n" + task + "\n\nTHE JUNIOR'S PLAN AND NOTES:\n" + (notes || "(none)") + "\n\nTHE JUNIOR SAYS IT DID:\n" + summary + "\n\nTHE CHANGE (git diff):\n" + diff;
+  const r = await learn.callClaude({ private: true, system, maxTokens: 3000, search: false, model: process.env.SMART_MODEL || "claude-sonnet-5-5", messages: [{ role: "user", content: ask }] });
+  const t = String((r && r.text) || ""); let j = null;
+  try { j = JSON.parse((t.match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { }
+  if (!j || typeof j.ok !== "boolean") return null;
+  return { ok: j.ok || !(Array.isArray(j.problems) && j.problems.length), problems: (Array.isArray(j.problems) ? j.problems : []).map(x => String(x)).filter(Boolean).slice(0, 6), by: (r && r.model) || "" };
+}
 function brainForJunior() {
   const open = learn.open, b = { mode: "open", est: open.est, cut: open.cut };
   b.room = () => {

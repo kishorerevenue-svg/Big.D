@@ -15,7 +15,38 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   let items = [];   // [{id,title,source,added,chars}]
   let chunks = [];  // [{id,title,text,tokens:Set}]
 
-  const tokenize = s => (String(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).filter(t => t.length > 1);
+  const baseTokens = s => (String(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).filter(t => t.length > 1);
+  // 🔗 the bilingual concept map (concepts.json): Telugu, Telugu in English letters and English words for the same thing
+  // also give one shared "§concept" word, so a Telugu question finds an English rule and the other way round
+  const CONCEPTS = (() => {
+    try {
+      const c = JSON.parse(fs.readFileSync(path.join(__dirname, "concepts.json"), "utf8")).concepts || {};
+      const exact = new Map(), te = [], phrases = [];
+      for (const [k, words] of Object.entries(c)) for (const w0 of words) {
+        const w = String(w0).toLowerCase().trim(); if (!w) continue;
+        if (/\s/.test(w)) phrases.push([w, k]); else if (/[\u0C00-\u0C7F]/.test(w)) te.push([w, k]); else exact.set(w, k);
+      }
+      return { exact, te, phrases, memo: new Map() };
+    } catch (e) { return null; }
+  })();
+  function conceptsOf(t) {
+    const C = CONCEPTS; let got = C.memo.get(t); if (got) return got;
+    got = [];
+    const k = C.exact.get(t) || (t.length > 3 && C.exact.get(t.replace(/(es|s)$/, "")));
+    if (k) got.push(k);
+    if (/[\u0C00-\u0C7F]/.test(t)) for (const [w, k2] of C.te) if (t.startsWith(w) && !got.includes(k2)) got.push(k2);
+    if (C.memo.size < 50000) C.memo.set(t, got);
+    return got;
+  }
+  const tokenize = s => {
+    const toks = baseTokens(s);
+    if (!CONCEPTS) return toks;
+    const extra = new Set();
+    for (const t of toks) for (const k of conceptsOf(t)) extra.add("§" + k);
+    const low = String(s).toLowerCase();
+    for (const [ph, k] of CONCEPTS.phrases) if (low.includes(ph)) extra.add("§" + k);
+    return toks.concat([...extra]);
+  };
   /** A web answer written inside JSON can carry Claude's citation marks as plain text (<cite index="10-1">…</cite>,
    *  also as <cite index=\"10-1\"> or <\/cite> inside the JSON): they are never shown or read aloud. */
   const noCites = s => String(s == null ? "" : s).replace(/<\\?\/?\s*cite\b[^>]*>/gi, "");
