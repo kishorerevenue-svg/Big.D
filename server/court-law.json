@@ -1,0 +1,35 @@
+{
+ "note": "Habit's checked list for court instructions. The writer may cite ONLY these (any other citation is taken out and flagged). Add an entry only after checking it in the law report. Every entry: id, cite (exactly as written in instructions), point (what it holds, in one line), use (when it fits).",
+ "law": [
+  { "id": "hinchlal", "cite": "Hinch Lal Tiwari v. Kamala Devi, (2001) 6 SCC 496",
+    "point": "Ponds, tanks and other water bodies must be protected for the community; they cannot be allotted or allowed to be used for private purposes.",
+    "use": "the land is a water body: vagu, kunta, cheruvu, tank, pond, canal, nala, drain" },
+  { "id": "jagpal", "cite": "Jagpal Singh v. State of Punjab, (2011) 11 SCC 396",
+    "point": "Village common lands (ponds, grazing and community lands) must be protected; encroachments must be removed and cannot be regularised.",
+    "use": "Government / community / poramboke land under encroachment or claimed by a private person" },
+  { "id": "susetha", "cite": "Susetha v. State of Tamil Nadu, (2006) 6 SCC 543",
+    "point": "Water bodies are to be preserved; the State has a duty to protect them.",
+    "use": "the land is a water body (second supporting judgment)" },
+  { "id": "manisubrat", "cite": "Mani Subrat Jain v. State of Haryana, (1977) 1 SCC 486",
+    "point": "A writ of mandamus lies only to enforce a legal right; where the petitioner has no legal right there is no corresponding duty to enforce.",
+    "use": "the petitioner asks for a mandamus (to assign, alienate, regularise, issue patta) without any legal right to it" },
+  { "id": "whirlpool", "cite": "Whirlpool Corporation v. Registrar of Trade Marks, (1998) 8 SCC 1",
+    "point": "Where an effective alternative remedy exists, the High Court normally does not entertain a writ petition (except for fundamental rights, natural justice or lack of jurisdiction).",
+    "use": "an appeal or revision lies before the RDO / Joint Collector / Collector (or a statutory authority) and was not used" },
+  { "id": "kdsharma", "cite": "K.D. Sharma v. Steel Authority of India Ltd., (2008) 12 SCC 481",
+    "point": "A petitioner who suppresses material facts is not entitled to any relief in writ jurisdiction.",
+    "use": "the petitioner hid a material fact: an earlier order, an earlier case, the land's classification, an eviction notice" },
+  { "id": "nandlal", "cite": "State of M.P. v. Nandlal Jaiswal, (1986) 4 SCC 566",
+    "point": "Unexplained delay and laches disentitle a petitioner to discretionary relief under Article 226.",
+    "use": "the petitioner approached the Court years after the cause arose, without explaining the delay" },
+  { "id": "roshina", "cite": "Roshina T v. Abdul Azeez K.T., (2019) 2 SCC 329",
+    "point": "Disputed questions of fact, title and possession cannot be decided in writ proceedings; the remedy is a civil suit.",
+    "use": "the petitioner's claim depends on disputed title or possession" }
+ ],
+ "statutes": [
+  { "id": "encroach", "cite": "A.P. Land Encroachment Act, 1905", "use": "eviction of unauthorised occupation of Government land" },
+  { "id": "s22a", "cite": "Section 22-A of the Registration Act, 1908 (Prohibited Properties)", "use": "the land is in the 22-A prohibited properties list" },
+  { "id": "walta", "cite": "A.P. Water, Land and Trees Act, 2002", "use": "water bodies, their protection" },
+  { "id": "bso", "cite": "the Board Standing Orders and the assignment rules (objectionable poramboke cannot be assigned)", "use": "objectionable poramboke: vagu, kunta, cheruvu, roads, burial grounds, etc." }
+ ]
+}

@@ -52,12 +52,17 @@ module.exports = function makeFiles({ DATA_DIR }) {
       else if (Array.isArray(b.table) && b.table.length) {
         const rows = b.table.slice(0, 200).filter(Array.isArray);
         const cols = Math.max(...rows.map(r => r.length)) || 1;
+        // column widths in percent (b.widths), turned into page units: Word and LibreOffice both keep them
+        const wsum = Array.isArray(b.widths) && b.widths.length === cols ? b.widths.reduce((a, x) => a + (Number(x) > 0 ? Number(x) : 0), 0) : 0;
+        const dxa = wsum > 0 ? b.widths.map(x => Math.round((Number(x) > 0 ? Number(x) : 0) / wsum * 9638)) : null;
         children.push(new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+          width: dxa ? { size: 9638, type: WidthType.DXA } : { size: 100, type: WidthType.PERCENTAGE },
+          ...(dxa ? { columnWidths: dxa, layout: docx.TableLayoutType ? docx.TableLayoutType.FIXED : undefined } : {}),
           rows: rows.map((r, ri) => new TableRow({
             tableHeader: ri === 0,
             children: Array.from({ length: cols }, (_, ci) => new TableCell({
-              children: [new Paragraph({ children: runs(r[ci], { bold: ri === 0, size: 22 }) })],
+              ...(dxa ? { width: { size: dxa[ci], type: WidthType.DXA } } : {}),
+              children: String(r[ci] == null ? "" : r[ci]).split("\n").map(line => new Paragraph({ children: runs(line, { bold: ri === 0 || (ci === 1 && !!b.boldCol2), size: 22 }), alignment: ci === 2 && ri > 0 ? AlignmentType.JUSTIFIED : AlignmentType.LEFT, spacing: { after: 40 } })),
               shading: ri === 0 ? { fill: "E3E7F8" } : undefined
             }))
           }))
