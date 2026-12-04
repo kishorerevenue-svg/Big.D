@@ -794,15 +794,20 @@ def modelfile_blocks(text):
 
 def llama_quantize():
     """llama.cpp's llama-quantize: the one Unsloth built, or built here (a few minutes). "" if it can't be had."""
-    for g in glob.glob(os.path.join(BIG, "**", "llama-quantize"), recursive=True) + [shutil.which("llama-quantize") or ""]:
-        if g and os.access(g, os.X_OK):
+    # Unsloth builds llama.cpp in its own folder (~/.unsloth/llama.cpp) when it makes the GGUF: use that one first
+    places = [os.path.join(BIG, "**", "llama-quantize"), os.path.expanduser("~/.unsloth/**/llama-quantize"), "/root/.unsloth/**/llama-quantize", "/kaggle/working/**/llama-quantize"]
+    for g in [x for p in places for x in glob.glob(p, recursive=True)] + [shutil.which("llama-quantize") or ""]:
+        if g and os.path.isfile(g) and os.access(g, os.X_OK):
             return g
     src = os.path.join(BIG, "llama.cpp")
     if not os.path.isdir(src):
         sh(f"git clone --depth 1 https://github.com/ggml-org/llama.cpp {src}", check=False, quiet=True)
-    sh(f"cmake -S {src} -B {src}/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF >/dev/null && cmake --build {src}/build --target llama-quantize -j 4 >/dev/null", check=False, quiet=True)
+    r = sh(f"cmake -S {src} -B {src}/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF >/dev/null && cmake --build {src}/build --target llama-quantize -j 4 >/dev/null", check=False, quiet=True)
     g = os.path.join(src, "build", "bin", "llama-quantize")
-    return g if os.access(g, os.X_OK) else ""
+    if not os.access(g, os.X_OK):
+        say("⚠️ llama-quantize couldn't be built: " + ((r.stderr or "") + (r.stdout or "")).strip()[-400:])
+        return ""
+    return g
 
 
 def ollama_model(cfg, trained):
@@ -848,7 +853,10 @@ def ollama_model(cfg, trained):
         q = llama_quantize()
         q4 = os.path.join(d, "habit-gemma-q4.gguf")
         again = "" if kind == "f16" else "--allow-requantize "
-        if q and sh(f"{q} {again}{src} {q4} Q4_K_M", check=False, quiet=True).returncode == 0:
+        rq = sh(f"{q} {again}{src} {q4} Q4_K_M", check=False, quiet=True) if q else None
+        if rq is not None and rq.returncode != 0:
+            say("⚠️ llama-quantize: " + ((rq.stderr or "") + (rq.stdout or "")).strip()[-400:])
+        if rq is not None and rq.returncode == 0:
             for bl in (blocks, []):
                 if make("habit-gemma-q4.gguf", "", bl):
                     used = bl
@@ -883,7 +891,8 @@ def exam(cfg, model):
 
     def one(it):
         try:
-            return it["id"], chat(model, ex["system"], it["q"], schema=ex["schema"], options=ex["options"], timeout=600)
+            # think=False: Gemma 4 "thinks aloud" first, which used up the answer room (the first test: 0% in the right shape)
+            return it["id"], chat(model, ex["system"], it["q"], schema=ex["schema"], options=ex["options"], timeout=600, think=False)
         except Exception as e:
             return it["id"], ""
 
