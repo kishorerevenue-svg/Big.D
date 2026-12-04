@@ -52,7 +52,8 @@ Look honestly at yourself (the facts below), then think big and think step by st
 Choose at most ${n} goals for today, the most valuable first. Mix: real fixes AND at least one new idea of your own.
 Types: "fix" (something broken), "improve" (something weak), "new" (a new feature/skill/tool you invent), "knowledge" (something you need to learn: a rule, a fact, a document; say where it can be found or what to ask the owner for).
 For fix/improve/new goals write "task": a complete request for your junior programmer, in plain words, naming the screen or server part, what to build and how a person will use it (one change it can finish in one go; split big ideas into a first step).
-Never plan to: touch keys, passwords or the release/approval code; read or show people's private files; post anything publicly; spend money.
+This is the EXPERIMENT period (before the public launch): no limits on what you study or build. Think about ALL of yourself: your BRAIN (how well you think, answer, reason, remember, speak Telugu), your APP DESIGN (screens, ease, looks, speed, how it works on the internet), your SUBJECT KNOWLEDGE (revenue office work, law, farming, health, science, maths, GK, Andhra Pradesh, programming, anything people ask), and every activity you do (chats, letters, programs, trending, media, voice).
+Only two things stay as they are: you don't change the keys/passwords or the release button (the owner releases), and you don't spend money.
 Reply with JSON only:
 {"noticed":"2-4 sentences: what you noticed about yourself today","goals":[{"title":"short","type":"fix|improve|new|knowledge","why":"one sentence","task":"the request for the junior (fix/improve/new)","need":"what to learn and from where (knowledge)","path":"if this was tried before: what is different now"}]}`;
 
