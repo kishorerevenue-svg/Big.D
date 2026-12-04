@@ -44,6 +44,8 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
     // ALREADY DONE OR WAITING for the owner's test/release: never propose these again (the first round repeated two of them)
     try { const month = Date.now() - 30 * 86400e3; o.alreadyDoneOrWaiting = (junior.list().items || []).filter(i => Date.parse(i.at) > month && i.status !== "failed").slice(0, 25).map(i => "[" + i.status + "] " + s(i.request || i.error, 150)); } catch (e) { }
     try { o.recentWorkInTheCode = execFileSync("git", ["log", "-40", "--format=%cs %s"], { cwd: path.resolve(__dirname, ".."), timeout: 10000 }).toString().split("\n").filter(Boolean).map(l => s(l, 150)); } catch (e) { }
+    // the owner's own marks on past goals: the strongest signal of what is right and what is wrong
+    o.ownerMarks = st.journal.slice(-15).flatMap(e => (e.goals || []).filter(g => g.owner).map(g => g.owner + " · " + g.title + (g.type ? " (" + g.type + ")" : "")));
     o.past = st.journal.slice(-10).flatMap(e => (e.goals || []).map(g => e.at.slice(0, 10) + " · " + g.title + " → " + (g.status || "?") + (g.result ? " (" + s(g.result, 120) + ")" : "") + (g.outcome ? " · " + g.outcome : "")));
     return o;
   }
@@ -53,6 +55,7 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
 Look honestly at yourself (the facts below), then think big and think step by step:
 - What is weak or broken in you? What do people struggle with? What keeps failing?
 - What is MISSING that would make you far more useful (for ordinary people, farmers, students, office workers, the owner's revenue office)? Invent new features, new skills, new tools for yourself. Be bold and original.
+- ownerMarks are the owner's own verdicts on your past goals: do more of what he marked ✅ right, and learn from what he marked ❌ wrong.
 - NEVER propose anything in alreadyDoneOrWaiting or recentWorkInTheCode: it is done or waiting for the owner. Use only FRESH evidence.
 - For anything you tried before that failed, try ANOTHER path (a different approach, a smaller first step, a different place in the code), never the same thing again.
 Write ${n} IDEAS (the judge will choose the best few): a mix of real fixes AND bold new ideas of your own. For each give honest numbers 1-10: value (how much it helps people), effort (how hard), risk (what could break). And how you will KNOW it worked later ("measure": one of errors, trouble, lowRatings, examWrong, ownerReports, juniorFailed, or "manual" when only the owner can tell).
@@ -132,6 +135,16 @@ Reply with JSON only: {"scores":[{"i":0,"score":8,"reason":"..."}]}  (i = the id
       g.outcome = after < before ? "✅ helped (" + g.measure + " " + before + " → " + after + ")" : after === before ? "➖ no change (" + g.measure + " " + before + ")" : "❌ worse (" + g.measure + " " + before + " → " + after + ")";
     }
   }
+  // 🧪 the owner's test panel: pause / resume, and ✅ right / ❌ wrong on each goal (the marks go into the next round's thinking)
+  function pause() { st.paused = true; save(); return { ok: true, paused: true }; }
+  function resume() { st.paused = false; save(); return { ok: true, paused: false }; }
+  function mark(goalId, ok) {
+    for (const e of st.journal) for (const g of e.goals || []) if (g.id === goalId) {
+      g.owner = ok ? "✅ right" : "❌ wrong"; g.ownerAt = new Date().toISOString(); save();
+      return { ok: true };
+    }
+    return { status: 404, error: "That goal isn't in the Lab's journal." };
+  }
   async function run(why = "night") {
     if (running) return { busy: true };
     running = true;
@@ -153,7 +166,7 @@ Reply with JSON only: {"scores":[{"i":0,"score":8,"reason":"..."}]}  (i = the id
   // every night at about 01:30 India time (and only once a day)
   setInterval(() => {
     sync();
-    if (process.env.LAB === "0" || running) return;
+    if (process.env.LAB === "0" || running || st.paused) return;
     const ist = new Date(Date.now() + 5.5 * 3600e3), day = ist.toISOString().slice(0, 10);
     if (st.day !== day) { st.day = day; st.rounds = 0; }
     if ((st.rounds || 0) >= Number(process.env.LAB_ROUNDS || 4)) return;
@@ -166,9 +179,9 @@ Reply with JSON only: {"scores":[{"i":0,"score":8,"reason":"..."}]}  (i = the id
   }, 5 * 60e3).unref();
 
   // the very first round: a few minutes after the lab is installed (then every night)
-  if (!st.lastRun && process.env.LAB !== "0" && !process.env.PORT_TEST) setTimeout(() => run("first round").catch(() => { }), 4 * 60e3).unref();
+  if (!st.lastRun && process.env.LAB !== "0" && !st.paused && !process.env.PORT_TEST) setTimeout(() => run("first round").catch(() => { }), 4 * 60e3).unref();
 
   /** The journal for the owner and the principal: newest first. */
-  function report(n = 7) { sync(); return { running, lastRun: st.lastRun || "", goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
-  return { run, report, observe };
+  function report(n = 7) { sync(); return { running, paused: !!st.paused || process.env.LAB === "0", lastRun: st.lastRun || "", roundsToday: st.rounds || 0, maxRounds: Number(process.env.LAB_ROUNDS || 4), goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
+  return { run, report, observe, pause, resume, mark };
 };

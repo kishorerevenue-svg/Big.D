@@ -72,7 +72,24 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     try { for (const l of junior.list().lessons || []) ev.push({ at: l.at, kind: "junior", icon: "🎓", title: "Lesson from Claude for the junior: " + l.problem.slice(0, 110), detail: "Real cause: " + l.cause + " · Real fix: " + l.fix + (l.files ? " · Files: " + l.files : "") }); } catch (e) { }
     try { const w = workshop.list(); for (const i of w.items) ev.push({ at: i.at, kind: "workshop", icon: ICON.workshop, title: "Workshop: a corrected lesson waits for your ✅", detail: i.q.slice(0, 200) }); } catch (e) { }
     try { for (const r of ownerReports.list().items) ev.push({ at: r.at, kind: "report", icon: ICON.report, title: "Your report (" + r.status + ")", detail: r.text.slice(0, 300) }); } catch (e) { }
-    // 🧪 the Lab: what Habit noticed about itself and the goals it set itself
+    // 🧪 the Lab test panel (always on top) and each goal as a card: the junior's live steps and the owner's ✅ / ❌
+    let labTop = null;
+    try { if (lab) {
+      const R = lab.report(10), j = junior.list();
+      const next = R.paused ? "paused" : R.running ? "thinking now…" : R.lastRun ? "next round about " + new Date(Date.parse(R.lastRun) + 8 * 3600e3 + 5.5 * 3600e3).toISOString().slice(11, 16) + " (India time), or at once on your new report" : "soon";
+      labTop = { at: new Date().toISOString(), kind: "test", icon: "🧪", title: "Habit Lab · " + (R.paused ? "⏸ Paused" : R.running ? "🧠 Thinking now" : "▶ On") + " · rounds today " + R.roundsToday + "/" + R.maxRounds,
+        detail: "Last round: " + (R.lastRun ? R.lastRun.slice(0, 16).replace("T", " ") + " UTC" : "not yet") + " · " + next + ". Test it: ▶ Run a round now, watch each goal below, and mark it ✅ Right or ❌ Wrong: your marks go into its next thinking.",
+        state: "", acts: [{ label: "▶ Run a round now", act: "sb:labrun:now" }, R.paused ? { label: "▶ Resume the Lab", act: "sb:labresume:now" } : { label: "⏸ Pause the Lab", act: "sb:labpause:now" }] };
+      for (const e of R.journal) for (const g of e.goals || []) {
+        const rq = g.request ? (j.requests || []).find(q => q.id === g.request) : null;
+        const steps = rq && Array.isArray(rq.steps) ? rq.steps.slice(-6).join(" · ") : "";
+        ev.push({ at: e.at, kind: "test", icon: { fix: "🩹", improve: "📈", "new": "💡", knowledge: "📚" }[g.type] || "🧪",
+          title: "Lab goal: " + g.title + (g.owner ? "   " + g.owner : ""),
+          detail: [g.why && "Why: " + g.why, g.evidence && "Evidence: " + g.evidence, g.score != null && g.score !== 0 && "Judge's score: " + g.score + (g.reason ? " (" + g.reason + ")" : ""), g.check && "Will check: " + g.check,
+            "Status: " + g.status + (g.result ? " · " + String(g.result).slice(0, 200) : "") + (g.outcome ? " · " + g.outcome : ""), steps && "Junior's last steps: " + steps].filter(Boolean).join("\n").slice(0, 1600),
+          acts: g.owner ? [] : [{ label: "✅ Right", act: "sb:labok:" + g.id }, { label: "❌ Wrong", act: "sb:labwrong:" + g.id }] });
+      }
+    } } catch (e) { }
     try { if (lab) for (const e of lab.report(10).journal) ev.push({ at: e.at, kind: "test", icon: "🧪", title: "Habit Lab: " + (e.error ? "couldn't plan today (" + e.error + ")" : (e.goals || []).length + " goal(s) of its own"),
       detail: (e.noticed ? "Noticed: " + e.noticed + " · " : "") + (e.goals || []).map(g => ({ fix: "🩹", improve: "📈", "new": "💡", knowledge: "📚" }[g.type] || "•") + " " + g.title + " → " + g.status + (g.result ? " (" + g.result.slice(0, 120) + ")" : "")).join(" · ").slice(0, 1400) }); } catch (e) { }
     // 4. the daily checks
@@ -82,7 +99,10 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
       if (rep.exam) ev.push({ at: rep.exam.at, kind: "exam", icon: ICON.exam, title: "Subject exam", detail: rep.exam.results.map(r => r.brain + " " + r.right + "/" + r.of).join(" · ") });
       for (const d of rep.trouble || []) if (d.total) ev.push({ at: d.day + "T23:59:00+05:30", kind: "diary", icon: ICON.diary, title: `Problem diary ${d.day}: ${d.total} notes`, detail: d.items.slice(0, 6).join(" · ") });
     } catch (e) { }
-    ev.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    // (an item without a date counts as oldest: a NaN in the comparison scrambled the whole order)
+    const when = x => Date.parse(x.at) || 0;
+    ev.sort((a, b) => when(b) - when(a));
+    if (labTop) ev.unshift(labTop);
     const v = await git(["log", "-1", "--format=%h %cI"]);
     return { version: v.trim(), items: ev.slice(0, limit) };
   }

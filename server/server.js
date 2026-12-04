@@ -1201,6 +1201,15 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/selfbuild/act" && req.method === "POST") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the app's owner." }, origin);
     let b; try { b = await readBody(req, 2 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    // 🧪 the Lab test panel's buttons come the same way: lab-run, lab-pause, lab-resume, lab-ok, lab-wrong
+    const la = String((b && b.act) || "");
+    if (/^lab/.test(la)) {
+      if (la === "labrun") { if (lab.report(1).running) return send(res, 200, { ok: true, busy: true }, origin); lab.run("asked by the owner").catch(() => { }); return send(res, 200, { ok: true, started: true }, origin); }
+      if (la === "labpause") return send(res, 200, lab.pause(), origin);
+      if (la === "labresume") return send(res, 200, lab.resume(), origin);
+      if (la === "labok" || la === "labwrong") { const r = lab.mark(String(b.id || ""), la === "labok"); return send(res, r.status || 200, r, origin); }
+      return send(res, 400, { error: "Unknown Lab action." }, origin);
+    }
     const r = selfBuild.act(b && b.id, b && b.act); return send(res, r.status || 200, r, origin);
   }
   if (req.method === "GET" && url.pathname === "/api/dev/feed") {
