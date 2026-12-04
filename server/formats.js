@@ -164,7 +164,8 @@ module.exports = function makeFormats({ DATA_DIR, learn, MODEL }) {
   /** What kind of document a file is, from its name and folder ("Reports/RDO survey.docx" → Report). */
   function kindOf(p) {
     const s = String(p || "").toLowerCase();
-    for (const [k, re] of [["Proceedings", /proceed|procd|ప్రొసీడింగ్/], ["Report", /report|నివేదిక|రిపోర్ట్/], ["Memo", /memo|మెమో/], ["Notice", /notice|నోటీసు/],
+    for (const [k, re] of [["Court instructions", /instruction|writ|w\.?\s?p\.?\s?no|counter|para-?wise|govt\.?\s?pleader|government pleader|రిట్|కౌంటర్/],
+      ["Proceedings", /proceed|procd|ప్రొసీడింగ్/], ["Report", /report|నివేదిక|రిపోర్ట్/], ["Memo", /memo|మెమో/], ["Notice", /notice|నోటీసు/],
       ["Endorsement", /endorse|ఎండార్స్/], ["Certificate", /certif|సర్టిఫికెట్|ధృవ/], ["Application", /applic|petition|దరఖాస్తు/], ["Letter", /letter|లేఖ|lr/]]) if (re.test(s)) return k;
     return "Letter";
   }
