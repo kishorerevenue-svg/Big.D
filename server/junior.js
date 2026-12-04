@@ -73,9 +73,10 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   function addRequest(text, opts = {}) {
     const t = scrub(String(text || "").trim()).slice(0, 2400);
     if (t.length < 8) return { status: 400, error: "Say what the problem is." };
-    st.requests = (st.requests || []).concat([{ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), text: t, status: "new", change: !!opts.change }]).slice(-50);
+    const id = crypto.randomBytes(5).toString("hex");
+    st.requests = (st.requests || []).concat([{ id, at: new Date().toISOString(), text: t, status: "new", change: !!opts.change }]).slice(-50);
     save();
-    return { ok: true };
+    return { ok: true, id };
   }
   /** Where in our code a problem may be: files and lines where most of the keywords appear. */
   function findCode(words, text = "") {

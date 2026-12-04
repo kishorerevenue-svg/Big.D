@@ -46,7 +46,8 @@ const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // �
 const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn, health });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild });   // 👨‍💻 the Programmer room (owner only)
+const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports });   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
@@ -652,7 +653,7 @@ const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody,
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
-  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, version: () => gitVersion });
+  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

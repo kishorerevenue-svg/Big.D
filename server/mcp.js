@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, version }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -142,6 +142,10 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async a => { const r = junior.addRequest(a.text, { change: true }); if (!r.ok) return r; junior.run(0).catch(() => {}); return { started: true, note: "Junior v3 works step by step: on the free plan about a step a minute. Look with habit_junior (requests[0].steps shows its steps)." }; } },
     { name: "habit_selfbuild", description: "The self-build loop: each junior fix's build state (queued-build, building, test-ok with the test app link, test-failed with the reason, queued-release, released). With id: start the test build of that fix (app: a signed test app for the owner; server: code check + start test). Releasing is only the owner's button.", inputSchema: { type: "object", properties: { id: { type: "string" } } },
       fn: async a => a && a.id ? selfBuild.act(a.id, "build") : selfBuild.list() },
+    { name: "habit_lab", description: "Habit Lab (the owner's experiment: Habit improves itself by its own ideas): its journal, newest first: what it noticed about itself, the goals it set itself (fix / improve / new idea / knowledge) and how each went.", inputSchema: { type: "object", properties: {} },
+      fn: async () => lab ? lab.report(7) : "The lab is not on this server." },
+    { name: "habit_lab_run", description: "Start a Habit Lab round now (it looks at itself, plans its own goals with deep thinking and gives code goals to its junior). Takes 1-3 minutes to plan; the junior's work follows.", inputSchema: { type: "object", properties: {} },
+      fn: async () => lab ? lab.run("asked by Claude") : "The lab is not on this server." },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
     { name: "habit_owner_report_shots", description: "The screenshots the owner attached to a problem report (📎 in Improve Habit), as pictures.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },

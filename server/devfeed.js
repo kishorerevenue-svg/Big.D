@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -72,6 +72,9 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     try { for (const l of junior.list().lessons || []) ev.push({ at: l.at, kind: "junior", icon: "🎓", title: "Lesson from Claude for the junior: " + l.problem.slice(0, 110), detail: "Real cause: " + l.cause + " · Real fix: " + l.fix + (l.files ? " · Files: " + l.files : "") }); } catch (e) { }
     try { const w = workshop.list(); for (const i of w.items) ev.push({ at: i.at, kind: "workshop", icon: ICON.workshop, title: "Workshop: a corrected lesson waits for your ✅", detail: i.q.slice(0, 200) }); } catch (e) { }
     try { for (const r of ownerReports.list().items) ev.push({ at: r.at, kind: "report", icon: ICON.report, title: "Your report (" + r.status + ")", detail: r.text.slice(0, 300) }); } catch (e) { }
+    // 🧪 the Lab: what Habit noticed about itself and the goals it set itself
+    try { if (lab) for (const e of lab.report(10).journal) ev.push({ at: e.at, kind: "test", icon: "🧪", title: "Habit Lab: " + (e.error ? "couldn't plan today (" + e.error + ")" : (e.goals || []).length + " goal(s) of its own"),
+      detail: (e.noticed ? "Noticed: " + e.noticed + " · " : "") + (e.goals || []).map(g => ({ fix: "🩹", improve: "📈", "new": "💡", knowledge: "📚" }[g.type] || "•") + " " + g.title + " → " + g.status + (g.result ? " (" + g.result.slice(0, 120) + ")" : "")).join(" · ").slice(0, 1400) }); } catch (e) { }
     // 4. the daily checks
     try {
       const rep = health.report();
