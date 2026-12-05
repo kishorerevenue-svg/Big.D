@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 23:25",
+ "updated": "2026-12-05 23:35",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -448,6 +448,17 @@
    "prio": "later",
    "title": "Plan more channels (next working session)",
    "why": "Kishore: our app can have many channels. Ideas to discuss: 🏏 Sports, 💰 Gold & petrol prices, 🍲 Recipes, 🌦 Weather alerts, 🎓 Students, 👵 Elders, 🛒 Offers, 📚 Telugu words, 🏥 Hospitals & 108, 🚌 Bus/train info. Kishore prefers a bigger share of fun & entertainment for the public."
+  },
+  {
+   "id": "t-academy",
+   "who": "you",
+   "prio": "later",
+   "title": "Optional: free Anthropic Academy course 'AI Fluency' (academy.claude.com)",
+   "why": "To understand AI work better yourself. The paid developer certificate is for people, needs a partner company for now, and can't be taken by Claude for you.",
+   "steps": [
+    "academy.claude.com › AI Fluency › start (free)",
+    "15-20 minutes a day"
+   ]
   }
  ],
  "done": [
@@ -845,6 +856,12 @@
       "work": "Habit teaches the junior: the junior's good fixes become training lessons for habit-gemma's coding subject",
       "who": "Claude",
       "target": "Jan"
+     },
+     {
+      "n": "I5",
+      "work": "Check-up with the 8 skill areas of Anthropic's developer exam (agents & workflows, apps, Claude Code, testing & debugging, choosing brains, prompts & context, safety, tools & MCP): one honest score per area for Habit's Lab, Junior and brains, and fix the weakest first",
+      "who": "Claude",
+      "target": "20 Dec"
      }
     ]
    },
