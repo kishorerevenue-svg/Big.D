@@ -56,6 +56,8 @@ Look honestly at yourself (the facts below), then think big and think step by st
 - What is weak or broken in you? What do people struggle with? What keeps failing?
 - What is MISSING that would make you far more useful (for ordinary people, farmers, students, office workers, the owner's revenue office)? Invent new features, new skills, new tools for yourself. Be bold and original.
 - ownerMarks are the owner's own verdicts on your past goals: do more of what he marked ✅ right, and learn from what he marked ❌ wrong.
+- EVERY open owner report (ownerReports) MUST be one of your ideas, with "owner": true: the owner's own wishes come first.
+- Keep each task SMALL: one screen or one server part, finishable in one go. A big idea (a whole new module) becomes its FIRST small step only.
 - NEVER propose anything in alreadyDoneOrWaiting or recentWorkInTheCode: it is done or waiting for the owner. Use only FRESH evidence.
 - For anything you tried before that failed, try ANOTHER path (a different approach, a smaller first step, a different place in the code), never the same thing again.
 Write ${n} IDEAS (the judge will choose the best few): a mix of real fixes AND bold new ideas of your own. For each give honest numbers 1-10: value (how much it helps people), effort (how hard), risk (what could break). And how you will KNOW it worked later ("measure": one of errors, trouble, lowRatings, examWrong, ownerReports, juniorFailed, or "manual" when only the owner can tell).
@@ -68,7 +70,8 @@ Reply with JSON only:
   // the judge: a second, strict brain scores every idea, so the best few are chosen (not just the first ones)
   const JUDGE = n => `You are a strict, practical product judge for Habit AI (a Telugu + English AI friend app for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). Habit wrote these ideas for improving itself. Think step by step about each: will it really help people? can a junior programmer do it in one go? what could break? is it a repeat of something that already failed (see PAST RESULTS), or already DONE / WAITING (see DONE OR WAITING: score those 0)?
 Score each 0-10 ("score": overall worth doing NOW) with a one-line "reason". Keep the bold new ideas when they are truly useful; drop vague, risky or repeated ones.
-Reply with JSON only: {"scores":[{"i":0,"score":8,"reason":"..."}]}  (i = the idea's number in the list)`;
+Score down anything too big for one go (a whole new module or many screens). Ideas marked [OWNER] are the owner's own wishes: never drop those unless already done.
+Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","score":8,"reason":"..."}]}  (i = the idea's number as shown, starting from 0)`;
 
   async function think(o) {
     const facts = "FACTS ABOUT YOURSELF (last days):\n" + JSON.stringify(o, null, 1).slice(0, 14000);
@@ -80,21 +83,29 @@ Reply with JSON only: {"scores":[{"i":0,"score":8,"reason":"..."}]}  (i = the id
     let ideas = j.goals.slice(0, 10).map(g => ({
       id: crypto.randomBytes(4).toString("hex"), title: s(g.title, 120), type: ["fix", "improve", "new", "knowledge"].includes(g.type) ? g.type : "improve",
       why: s(g.why, 300), task: s(g.task, 1800), need: s(g.need, 400), path: s(g.path, 300), status: "planned",
-      value: num(g.value, 5), effort: num(g.effort, 5), risk: num(g.risk, 3), measure: ["errors", "trouble", "lowRatings", "examWrong", "ownerReports", "juniorFailed", "manual"].includes(g.measure) ? g.measure : "manual" }));
+      fromOwner: g.owner === true || g.owner === "true", value: num(g.value, 5), effort: num(g.effort, 5), risk: num(g.risk, 3), measure: ["errors", "trouble", "lowRatings", "examWrong", "ownerReports", "juniorFailed", "manual"].includes(g.measure) ? g.measure : "manual" }));
     // 🧑‍⚖️ the judge scores every idea; the final choice = the judge's score + Habit's own value − effort and risk
     let judgedBy = "";
     try {
       const jr = await learn.callClaude({ private: true, system: JUDGE(GOALS()), maxTokens: 3000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
-        messages: [{ role: "user", content: "PAST RESULTS (what Habit tried and how it went):\n" + (o.past || []).join("\n").slice(0, 3000) + "\n\nDONE OR WAITING (score 0 if an idea repeats one):\n" + (o.alreadyDoneOrWaiting || []).concat(o.recentWorkInTheCode || []).join("\n").slice(0, 4000) + "\n\nIDEAS:\n" + ideas.map((g, i) => i + ". [" + g.type + "] " + g.title + " — " + g.why + " (value " + g.value + ", effort " + g.effort + ", risk " + g.risk + ")" + (g.task ? "\n   task: " + g.task.slice(0, 500) : "")).join("\n") }] });
+        messages: [{ role: "user", content: "PAST RESULTS (what Habit tried and how it went):\n" + (o.past || []).join("\n").slice(0, 3000) + "\n\nDONE OR WAITING (score 0 if an idea repeats one):\n" + (o.alreadyDoneOrWaiting || []).concat(o.recentWorkInTheCode || []).join("\n").slice(0, 4000) + "\n\nIDEAS:\n" + ideas.map((g, i) => i + ". [" + g.type + "]" + (g.fromOwner ? " [OWNER]" : "") + " " + g.title + " — " + g.why + " (value " + g.value + ", effort " + g.effort + ", risk " + g.risk + ")" + (g.task ? "\n   task: " + g.task.slice(0, 500) : "")).join("\n") }] });
       const jj = JSON.parse((String(jr.text || "").match(/\{[\s\S]*\}/) || [""])[0]);
-      for (const x of jj.scores || []) { const g = ideas[Number(x.i)]; if (g) { g.judge = num(x.score, 5); g.reason = s(x.reason, 200); } }
+      // match each score to its idea by TITLE first (round 2's judge counted from 1, so every reason landed on the wrong idea)
+      const norm = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const list = jj.scores || [], oneBased = list.length && list.every(x => Number(x.i) >= 1) && list.some(x => Number(x.i) === ideas.length);
+      for (const x of list) {
+        const t = norm(x.title);
+        const g = (t && (ideas.find(q => norm(q.title) === t) || ideas.find(q => norm(q.title).includes(t) || t.includes(norm(q.title))))) || ideas[Number(x.i) - (oneBased ? 1 : 0)];
+        if (g && g.judge == null) { g.judge = num(x.score, 5); g.reason = s(x.reason, 200); }
+      }
       judgedBy = jr.model || "";
     } catch (e) { }
-    for (const g of ideas) g.score = Math.round(((g.judge != null ? g.judge * 1.5 : g.value) + g.value - g.effort * 0.4 - g.risk * 0.6) * 10) / 10;
+    // the owner's wishes first (+5); too big for one go (effort 7+) is scored down
+    for (const g of ideas) g.score = Math.round(((g.judge != null ? g.judge * 1.5 : g.value) + g.value - g.effort * 0.4 - g.risk * 0.6 + (g.fromOwner ? 5 : 0) - (g.effort >= 7 ? 2 : 0)) * 10) / 10;
     ideas.sort((a, b) => b.score - a.score);
     // the best few; at least one new idea of its own when a good one exists
-    let pick = ideas.filter(g => g.judge == null || g.judge >= 4).slice(0, GOALS());
-    const bestNew = ideas.find(g => g.type === "new" && (g.judge == null || g.judge >= 5));
+    let pick = ideas.filter(g => g.fromOwner || g.judge == null || g.judge >= 4).slice(0, GOALS());
+    const bestNew = ideas.find(g => g.type === "new" && g.effort <= 6 && (g.judge == null || g.judge >= 5));   // a new idea, as a doable first step
     if (bestNew && !pick.includes(bestNew)) { if (pick.length >= GOALS()) pick[pick.length - 1] = bestNew; else pick.push(bestNew); }
     if (!pick.length) pick = ideas.slice(0, 1);
     return { noticed: s(j.noticed, 900), by: (r.model || "") + (judgedBy ? " · judge " + judgedBy : ""), goals: pick, dropped: ideas.filter(g => !pick.includes(g)).map(g => g.title + " (" + g.score + (g.reason ? ": " + g.reason : "") + ")").slice(0, 8) };
