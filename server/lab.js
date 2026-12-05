@@ -220,14 +220,14 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
   // each round: plan new missions, then move every active mission forward (one part each, while the junior isn't overloaded)
   async function advanceMissions(entry) {
     const out = [];
-    for (const m of (st.missions || []).filter(x => x.status === "to plan").slice(0, 2)) {
+    for (const m of (st.missions || []).filter(x => x.status === "to plan").sort((a, b) => (/^owner/.test(b.from) ? 1 : 0) - (/^owner/.test(a.from) ? 1 : 0)).slice(0, 2)) {
       try { await planMission(m); out.push("🎯 planned the mission “" + m.title + "”: " + m.angles.length + " ways of thinking, " + m.parts.length + " parts"); }
       catch (e) { m.error = s(e.message || e, 160); out.push("🎯 couldn't plan “" + m.title + "” yet (" + m.error + ")"); }
     }
     syncMissions();
     let started = 0, waiting = 0;
     try { waiting = (junior.list().requests || []).filter(q => q.status === "new" || q.status === "working").length; } catch (e) { }
-    for (const m of (st.missions || []).filter(x => x.status === "active")) {
+    for (const m of (st.missions || []).filter(x => x.status === "active").sort((a, b) => (/^owner/.test(b.from) ? 1 : 0) - (/^owner/.test(a.from) ? 1 : 0))) {
       if (started >= STEPS() || waiting >= 4) break;
       const busy = m.parts.find(p => p.status === "with the junior" || p.status === "working");
       if (busy) continue;   // one part at a time per mission: each part builds on the last
@@ -255,6 +255,11 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
         else if (rq && rq.status === "working") p.status = "working";
       }
     } catch (e) { }
+  }
+  // the owner's mission of 2026-12-05 14:32 (his words: "weekly post plan for Habit's own pages, owner approves, learn from the best; if approves delay post for time lapse")
+  if (!st.missionPosts) {
+    st.missionPosts = true;
+    addMission("Weekly post plan for Habit's own pages", "Every week Habit plans 7 posts for its OWN pages inside the app (Trending / social / news feed): useful Telugu tips, festival wishes, government scheme news, safety warnings, small lessons. The owner sees the whole week in one list and approves each post (or all) with one tap, and can edit or drop any. After approval a post is NOT posted at once: it waits and goes out at its own set time, one by one with a gap between them (a time delay), and until that time the owner can still stop it. After posting, Habit counts how people liked each post (views, likes, shares, ratings), shows the best ones to the owner, and plans the next week with more of what worked best. Rules: only Habit's own pages in the app; no AI videos uploaded to YouTube; nothing goes out without the owner's approval; no money spent.", "owner");
   }
   // plans made before Habit knew its real code (they invented MongoDB, React, GPU training): think them through again, keeping tried parts
   for (const m of st.missions || []) if (m.status === "active" && !m.real) { m.parts = (m.parts || []).filter(p => p.status !== "planned"); m.status = "to plan"; }
