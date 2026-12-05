@@ -2,123 +2,1495 @@
  "about": "Topics for Big Gemma (the teacher) to write lessons about. Only names of topics: Big Gemma writes the questions and the answers itself. Add your own topics anywhere.",
  "groups": {
   "daily": {
-   "en": "Everyday life", "te": "రోజువారీ జీవితం",
+   "en": "Everyday life",
+   "te": "రోజువారీ జీవితం",
    "topics": [
-    ["cooking simple home meals", "ఇంట్లో సులభమైన వంటలు"], ["healthy breakfast ideas", "ఆరోగ్యకరమైన టిఫిన్"], ["good sleep habits", "మంచి నిద్ర అలవాట్లు"],
-    ["waking up early", "త్వరగా నిద్ర లేవడం"], ["saving money at home", "ఇంట్లో డబ్బు పొదుపు"], ["planning a monthly budget", "నెలవారీ బడ్జెట్"],
-    ["keeping the house clean", "ఇల్లు శుభ్రంగా ఉంచడం"], ["travelling by bus and train", "బస్సు, రైలు ప్రయాణం"], ["summer heat care", "ఎండాకాలం జాగ్రత్తలు"],
-    ["rainy season care", "వర్షాకాలం జాగ్రత్తలు"], ["helping children study", "పిల్లల చదువుకు సహాయం"], ["children and phone use", "పిల్లలు, ఫోన్ వాడకం"],
-    ["caring for elderly parents", "వృద్ధ తల్లిదండ్రుల సంరక్షణ"], ["growing plants at home", "ఇంట్లో మొక్కలు పెంచడం"], ["caring for a pet dog or cat", "కుక్క, పిల్లి సంరక్షణ"],
-    ["good daily habits", "మంచి రోజువారీ అలవాట్లు"], ["time management", "సమయ నిర్వహణ"], ["shopping wisely", "తెలివిగా షాపింగ్"],
-    ["birthday and wedding wishes", "పుట్టినరోజు, పెళ్లి శుభాకాంక్షలు"], ["writing a kind message to someone", "ఎవరికైనా మంచి సందేశం రాయడం"]
+    [
+     "cooking simple home meals",
+     "ఇంట్లో సులభమైన వంటలు"
+    ],
+    [
+     "healthy breakfast ideas",
+     "ఆరోగ్యకరమైన టిఫిన్"
+    ],
+    [
+     "good sleep habits",
+     "మంచి నిద్ర అలవాట్లు"
+    ],
+    [
+     "waking up early",
+     "త్వరగా నిద్ర లేవడం"
+    ],
+    [
+     "saving money at home",
+     "ఇంట్లో డబ్బు పొదుపు"
+    ],
+    [
+     "planning a monthly budget",
+     "నెలవారీ బడ్జెట్"
+    ],
+    [
+     "keeping the house clean",
+     "ఇల్లు శుభ్రంగా ఉంచడం"
+    ],
+    [
+     "travelling by bus and train",
+     "బస్సు, రైలు ప్రయాణం"
+    ],
+    [
+     "summer heat care",
+     "ఎండాకాలం జాగ్రత్తలు"
+    ],
+    [
+     "rainy season care",
+     "వర్షాకాలం జాగ్రత్తలు"
+    ],
+    [
+     "helping children study",
+     "పిల్లల చదువుకు సహాయం"
+    ],
+    [
+     "children and phone use",
+     "పిల్లలు, ఫోన్ వాడకం"
+    ],
+    [
+     "caring for elderly parents",
+     "వృద్ధ తల్లిదండ్రుల సంరక్షణ"
+    ],
+    [
+     "growing plants at home",
+     "ఇంట్లో మొక్కలు పెంచడం"
+    ],
+    [
+     "caring for a pet dog or cat",
+     "కుక్క, పిల్లి సంరక్షణ"
+    ],
+    [
+     "good daily habits",
+     "మంచి రోజువారీ అలవాట్లు"
+    ],
+    [
+     "time management",
+     "సమయ నిర్వహణ"
+    ],
+    [
+     "shopping wisely",
+     "తెలివిగా షాపింగ్"
+    ],
+    [
+     "birthday and wedding wishes",
+     "పుట్టినరోజు, పెళ్లి శుభాకాంక్షలు"
+    ],
+    [
+     "writing a kind message to someone",
+     "ఎవరికైనా మంచి సందేశం రాయడం"
+    ]
    ]
   },
   "festivals": {
-   "en": "Festivals and culture", "te": "పండుగలు, సంస్కృతి",
+   "en": "Festivals and culture",
+   "te": "పండుగలు, సంస్కృతి",
    "topics": [
-    ["Sankranti", "సంక్రాంతి"], ["Ugadi", "ఉగాది"], ["Diwali", "దీపావళి"], ["Dasara", "దసరా"], ["Vinayaka Chavithi", "వినాయక చవితి"],
-    ["Sri Rama Navami", "శ్రీరామ నవమి"], ["Ramzan", "రంజాన్"], ["Christmas", "క్రిస్మస్"], ["Holi", "హోళీ"], ["Karthika masam", "కార్తీక మాసం"],
-    ["Telugu poets like Vemana and Annamayya", "వేమన, అన్నమయ్య వంటి తెలుగు కవులు"], ["famous places in Andhra Pradesh", "ఆంధ్రప్రదేశ్‌లో ప్రసిద్ధ ప్రదేశాలు"],
-    ["Telugu proverbs and their meaning", "తెలుగు సామెతలు, వాటి అర్థం"], ["Indian Independence Day and Republic Day", "స్వాతంత్ర్య దినోత్సవం, గణతంత్ర దినోత్సవం"]
+    [
+     "Sankranti",
+     "సంక్రాంతి"
+    ],
+    [
+     "Ugadi",
+     "ఉగాది"
+    ],
+    [
+     "Diwali",
+     "దీపావళి"
+    ],
+    [
+     "Dasara",
+     "దసరా"
+    ],
+    [
+     "Vinayaka Chavithi",
+     "వినాయక చవితి"
+    ],
+    [
+     "Sri Rama Navami",
+     "శ్రీరామ నవమి"
+    ],
+    [
+     "Ramzan",
+     "రంజాన్"
+    ],
+    [
+     "Christmas",
+     "క్రిస్మస్"
+    ],
+    [
+     "Holi",
+     "హోళీ"
+    ],
+    [
+     "Karthika masam",
+     "కార్తీక మాసం"
+    ],
+    [
+     "Telugu poets like Vemana and Annamayya",
+     "వేమన, అన్నమయ్య వంటి తెలుగు కవులు"
+    ],
+    [
+     "famous places in Andhra Pradesh",
+     "ఆంధ్రప్రదేశ్‌లో ప్రసిద్ధ ప్రదేశాలు"
+    ],
+    [
+     "Telugu proverbs and their meaning",
+     "తెలుగు సామెతలు, వాటి అర్థం"
+    ],
+    [
+     "Indian Independence Day and Republic Day",
+     "స్వాతంత్ర్య దినోత్సవం, గణతంత్ర దినోత్సవం"
+    ]
    ]
   },
   "feelings": {
-   "en": "Feelings and friendship", "te": "మనసు, స్నేహం",
+   "en": "Feelings and friendship",
+   "te": "మనసు, స్నేహం",
    "topics": [
-    ["feeling lonely", "ఒంటరితనం"], ["stress at work", "పనిలో ఒత్తిడి"], ["controlling anger", "కోపం తగ్గించుకోవడం"], ["fear of exams", "పరీక్షల భయం"],
-    ["staying motivated", "ఉత్సాహంగా ఉండటం"], ["saying sorry to a friend", "స్నేహితుడికి క్షమాపణ చెప్పడం"], ["family arguments", "ఇంట్లో గొడవలు"],
-    ["building confidence", "ఆత్మవిశ్వాసం పెంచుకోవడం"], ["feeling sad for many days", "చాలా రోజులుగా బాధగా ఉండటం"], ["being grateful", "కృతజ్ఞతగా ఉండటం"],
-    ["celebrating a small success", "చిన్న విజయాన్ని పంచుకోవడం"], ["missing family when away from home", "ఇంటికి దూరంగా ఉన్నప్పుడు కుటుంబం గుర్తుకు రావడం"]
+    [
+     "feeling lonely",
+     "ఒంటరితనం"
+    ],
+    [
+     "stress at work",
+     "పనిలో ఒత్తిడి"
+    ],
+    [
+     "controlling anger",
+     "కోపం తగ్గించుకోవడం"
+    ],
+    [
+     "fear of exams",
+     "పరీక్షల భయం"
+    ],
+    [
+     "staying motivated",
+     "ఉత్సాహంగా ఉండటం"
+    ],
+    [
+     "saying sorry to a friend",
+     "స్నేహితుడికి క్షమాపణ చెప్పడం"
+    ],
+    [
+     "family arguments",
+     "ఇంట్లో గొడవలు"
+    ],
+    [
+     "building confidence",
+     "ఆత్మవిశ్వాసం పెంచుకోవడం"
+    ],
+    [
+     "feeling sad for many days",
+     "చాలా రోజులుగా బాధగా ఉండటం"
+    ],
+    [
+     "being grateful",
+     "కృతజ్ఞతగా ఉండటం"
+    ],
+    [
+     "celebrating a small success",
+     "చిన్న విజయాన్ని పంచుకోవడం"
+    ],
+    [
+     "missing family when away from home",
+     "ఇంటికి దూరంగా ఉన్నప్పుడు కుటుంబం గుర్తుకు రావడం"
+    ]
    ]
   },
   "safety": {
-   "en": "Money safety and scams", "te": "డబ్బు భద్రత, మోసాలు",
+   "en": "Money safety and scams",
+   "te": "డబ్బు భద్రత, మోసాలు",
    "topics": [
-    ["OTP fraud calls", "OTP మోసం కాల్స్"], ["UPI fraud", "UPI మోసాలు"], ["fake loan apps", "నకిలీ లోన్ యాప్‌లు"], ["KYC update scam messages", "KYC అప్‌డేట్ మోసం మెసేజ్‌లు"],
-    ["fake job offers that ask for a fee", "ఫీజు అడిగే నకిలీ ఉద్యోగాలు"], ["lottery and prize scams", "లాటరీ, బహుమతి మోసాలు"], ["digital arrest scam calls", "డిజిటల్ అరెస్ట్ మోసం కాల్స్"],
-    ["screen sharing apps like AnyDesk", "AnyDesk వంటి స్క్రీన్ షేరింగ్ యాప్‌లు"], ["QR code scams", "QR కోడ్ మోసాలు"], ["fake customer care numbers", "నకిలీ కస్టమర్ కేర్ నంబర్లు"],
-    ["safe passwords", "సురక్షితమైన పాస్‌వర్డ్‌లు"], ["ATM safety", "ATM దగ్గర జాగ్రత్తలు"], ["online shopping safety", "ఆన్‌లైన్ షాపింగ్ జాగ్రత్తలు"],
-    ["what to do after losing money to a fraud", "మోసంలో డబ్బు పోయిన తర్వాత ఏం చేయాలి"], ["fake electricity bill messages", "నకిలీ కరెంటు బిల్లు మెసేజ్‌లు"],
-    ["suspicious APK files and links", "అనుమానాస్పద APK ఫైల్స్, లింక్‌లు"], ["investment and chit fund traps", "పెట్టుబడి, చిట్ ఫండ్ మోసాలు"]
+    [
+     "OTP fraud calls",
+     "OTP మోసం కాల్స్"
+    ],
+    [
+     "UPI fraud",
+     "UPI మోసాలు"
+    ],
+    [
+     "fake loan apps",
+     "నకిలీ లోన్ యాప్‌లు"
+    ],
+    [
+     "KYC update scam messages",
+     "KYC అప్‌డేట్ మోసం మెసేజ్‌లు"
+    ],
+    [
+     "fake job offers that ask for a fee",
+     "ఫీజు అడిగే నకిలీ ఉద్యోగాలు"
+    ],
+    [
+     "lottery and prize scams",
+     "లాటరీ, బహుమతి మోసాలు"
+    ],
+    [
+     "digital arrest scam calls",
+     "డిజిటల్ అరెస్ట్ మోసం కాల్స్"
+    ],
+    [
+     "screen sharing apps like AnyDesk",
+     "AnyDesk వంటి స్క్రీన్ షేరింగ్ యాప్‌లు"
+    ],
+    [
+     "QR code scams",
+     "QR కోడ్ మోసాలు"
+    ],
+    [
+     "fake customer care numbers",
+     "నకిలీ కస్టమర్ కేర్ నంబర్లు"
+    ],
+    [
+     "safe passwords",
+     "సురక్షితమైన పాస్‌వర్డ్‌లు"
+    ],
+    [
+     "ATM safety",
+     "ATM దగ్గర జాగ్రత్తలు"
+    ],
+    [
+     "online shopping safety",
+     "ఆన్‌లైన్ షాపింగ్ జాగ్రత్తలు"
+    ],
+    [
+     "what to do after losing money to a fraud",
+     "మోసంలో డబ్బు పోయిన తర్వాత ఏం చేయాలి"
+    ],
+    [
+     "fake electricity bill messages",
+     "నకిలీ కరెంటు బిల్లు మెసేజ్‌లు"
+    ],
+    [
+     "suspicious APK files and links",
+     "అనుమానాస్పద APK ఫైల్స్, లింక్‌లు"
+    ],
+    [
+     "investment and chit fund traps",
+     "పెట్టుబడి, చిట్ ఫండ్ మోసాలు"
+    ]
    ]
   },
   "health": {
-   "en": "Health (general, safe advice)", "te": "ఆరోగ్యం (సాధారణ సలహా)",
+   "en": "Health (general, safe advice)",
+   "te": "ఆరోగ్యం (సాధారణ సలహా)",
    "topics": [
-    ["fever", "జ్వరం"], ["cold and cough", "జలుబు, దగ్గు"], ["diabetes food habits", "షుగర్ ఉన్నవారి ఆహారం"], ["high blood pressure", "హై బీపీ"],
-    ["heat stroke", "వడదెబ్బ"], ["drinking enough water", "తగినంత నీళ్ళు తాగడం"], ["first aid for burns", "కాలిన గాయాలకు ప్రథమ చికిత్స"],
-    ["first aid for cuts", "తెగిన గాయాలకు ప్రథమ చికిత్స"], ["snake bite first steps", "పాము కాటు వేస్తే మొదట ఏం చేయాలి"], ["dog bite care", "కుక్క కాటు"],
-    ["care during pregnancy", "గర్భిణీ సంరక్షణ"], ["child vaccinations", "పిల్లల టీకాలు"], ["eye care and screen time", "కంటి సంరక్షణ, స్క్రీన్ టైమ్"],
-    ["dental care", "పళ్ళ సంరక్షణ"], ["walking and exercise for elders", "పెద్దవారికి నడక, వ్యాయామం"], ["when to see a doctor quickly", "వెంటనే డాక్టర్‌ని ఎప్పుడు కలవాలి"],
-    ["mosquito-borne fevers like dengue and malaria", "డెంగ్యూ, మలేరియా వంటి దోమల జ్వరాలు"], ["taking medicines safely", "మందులు సురక్షితంగా వాడటం"]
+    [
+     "fever",
+     "జ్వరం"
+    ],
+    [
+     "cold and cough",
+     "జలుబు, దగ్గు"
+    ],
+    [
+     "diabetes food habits",
+     "షుగర్ ఉన్నవారి ఆహారం"
+    ],
+    [
+     "high blood pressure",
+     "హై బీపీ"
+    ],
+    [
+     "heat stroke",
+     "వడదెబ్బ"
+    ],
+    [
+     "drinking enough water",
+     "తగినంత నీళ్ళు తాగడం"
+    ],
+    [
+     "first aid for burns",
+     "కాలిన గాయాలకు ప్రథమ చికిత్స"
+    ],
+    [
+     "first aid for cuts",
+     "తెగిన గాయాలకు ప్రథమ చికిత్స"
+    ],
+    [
+     "snake bite first steps",
+     "పాము కాటు వేస్తే మొదట ఏం చేయాలి"
+    ],
+    [
+     "dog bite care",
+     "కుక్క కాటు"
+    ],
+    [
+     "care during pregnancy",
+     "గర్భిణీ సంరక్షణ"
+    ],
+    [
+     "child vaccinations",
+     "పిల్లల టీకాలు"
+    ],
+    [
+     "eye care and screen time",
+     "కంటి సంరక్షణ, స్క్రీన్ టైమ్"
+    ],
+    [
+     "dental care",
+     "పళ్ళ సంరక్షణ"
+    ],
+    [
+     "walking and exercise for elders",
+     "పెద్దవారికి నడక, వ్యాయామం"
+    ],
+    [
+     "when to see a doctor quickly",
+     "వెంటనే డాక్టర్‌ని ఎప్పుడు కలవాలి"
+    ],
+    [
+     "mosquito-borne fevers like dengue and malaria",
+     "డెంగ్యూ, మలేరియా వంటి దోమల జ్వరాలు"
+    ],
+    [
+     "taking medicines safely",
+     "మందులు సురక్షితంగా వాడటం"
+    ]
    ]
   },
   "govt": {
-   "en": "Government services (Andhra Pradesh and India)", "te": "ప్రభుత్వ సేవలు (ఆంధ్రప్రదేశ్, భారత్)",
+   "en": "Government services (Andhra Pradesh and India)",
+   "te": "ప్రభుత్వ సేవలు (ఆంధ్రప్రదేశ్, భారత్)",
    "topics": [
-    ["ration card", "రేషన్ కార్డు"], ["old age, widow and disability pensions", "వృద్ధాప్య, వితంతు, వికలాంగుల పింఛన్లు"], ["income certificate", "ఆదాయ ధృవీకరణ పత్రం"],
-    ["caste certificate", "కుల ధృవీకరణ పత్రం"], ["residence certificate", "నివాస ధృవీకరణ పత్రం"], ["Aadhaar update", "ఆధార్ అప్‌డేట్"], ["PAN card", "పాన్ కార్డు"],
-    ["voter ID and the voter list", "ఓటర్ ఐడీ, ఓటర్ జాబితా"], ["land records: Adangal and 1-B", "భూమి రికార్డులు: అడంగల్, 1-బి"], ["land mutation", "భూమి మ్యుటేషన్"],
-    ["house tax", "ఇంటి పన్ను"], ["electricity bill and new connection", "కరెంటు బిల్లు, కొత్త కనెక్షన్"], ["birth and death certificates", "జనన, మరణ ధృవీకరణ పత్రాలు"],
-    ["marriage registration", "వివాహ నమోదు"], ["Aarogyasri health scheme", "ఆరోగ్యశ్రీ పథకం"], ["PM-KISAN", "PM-కిసాన్"], ["crop insurance", "పంటల బీమా"],
-    ["MGNREGA job card", "ఉపాధి హామీ జాబ్ కార్డు"], ["student scholarships", "విద్యార్థుల స్కాలర్‌షిప్‌లు"], ["driving licence", "డ్రైవింగ్ లైసెన్స్"],
-    ["passport", "పాస్‌పోర్ట్"], ["Right to Information (RTI)", "సమాచార హక్కు (RTI)"], ["public grievance complaints", "ప్రజా సమస్యల ఫిర్యాదులు"],
-    ["Village and Ward Secretariat services", "గ్రామ, వార్డు సచివాలయ సేవలు"], ["MeeSeva services", "మీసేవ సేవలు"], ["DigiLocker", "డిజిలాకర్"]
+    [
+     "ration card",
+     "రేషన్ కార్డు"
+    ],
+    [
+     "old age, widow and disability pensions",
+     "వృద్ధాప్య, వితంతు, వికలాంగుల పింఛన్లు"
+    ],
+    [
+     "income certificate",
+     "ఆదాయ ధృవీకరణ పత్రం"
+    ],
+    [
+     "caste certificate",
+     "కుల ధృవీకరణ పత్రం"
+    ],
+    [
+     "residence certificate",
+     "నివాస ధృవీకరణ పత్రం"
+    ],
+    [
+     "Aadhaar update",
+     "ఆధార్ అప్‌డేట్"
+    ],
+    [
+     "PAN card",
+     "పాన్ కార్డు"
+    ],
+    [
+     "voter ID and the voter list",
+     "ఓటర్ ఐడీ, ఓటర్ జాబితా"
+    ],
+    [
+     "land records: Adangal and 1-B",
+     "భూమి రికార్డులు: అడంగల్, 1-బి"
+    ],
+    [
+     "land mutation",
+     "భూమి మ్యుటేషన్"
+    ],
+    [
+     "house tax",
+     "ఇంటి పన్ను"
+    ],
+    [
+     "electricity bill and new connection",
+     "కరెంటు బిల్లు, కొత్త కనెక్షన్"
+    ],
+    [
+     "birth and death certificates",
+     "జనన, మరణ ధృవీకరణ పత్రాలు"
+    ],
+    [
+     "marriage registration",
+     "వివాహ నమోదు"
+    ],
+    [
+     "Aarogyasri health scheme",
+     "ఆరోగ్యశ్రీ పథకం"
+    ],
+    [
+     "PM-KISAN",
+     "PM-కిసాన్"
+    ],
+    [
+     "crop insurance",
+     "పంటల బీమా"
+    ],
+    [
+     "MGNREGA job card",
+     "ఉపాధి హామీ జాబ్ కార్డు"
+    ],
+    [
+     "student scholarships",
+     "విద్యార్థుల స్కాలర్‌షిప్‌లు"
+    ],
+    [
+     "driving licence",
+     "డ్రైవింగ్ లైసెన్స్"
+    ],
+    [
+     "passport",
+     "పాస్‌పోర్ట్"
+    ],
+    [
+     "Right to Information (RTI)",
+     "సమాచార హక్కు (RTI)"
+    ],
+    [
+     "public grievance complaints",
+     "ప్రజా సమస్యల ఫిర్యాదులు"
+    ],
+    [
+     "Village and Ward Secretariat services",
+     "గ్రామ, వార్డు సచివాలయ సేవలు"
+    ],
+    [
+     "MeeSeva services",
+     "మీసేవ సేవలు"
+    ],
+    [
+     "DigiLocker",
+     "డిజిలాకర్"
+    ]
    ]
   },
   "office": {
-   "en": "Office writing", "te": "ఆఫీసు రాతపని",
+   "en": "Office writing",
+   "te": "ఆఫీసు రాతపని",
    "topics": [
-    ["leave letters", "సెలవు లేఖలు"], ["applications to an officer", "అధికారికి దరఖాస్తులు"], ["complaint letters", "ఫిర్యాదు లేఖలు"], ["office memos", "ఆఫీసు మెమోలు"],
-    ["circulars", "సర్క్యులర్లు"], ["office orders", "ఆఫీసు ఉత్తర్వులు"], ["covering letters", "కవరింగ్ లేఖలు"], ["show-cause notices", "షోకాజ్ నోటీసులు"],
-    ["minutes of a meeting", "సమావేశ మినిట్స్"], ["joining and relieving reports", "జాయినింగ్, రిలీవింగ్ రిపోర్టులు"], ["polite official emails", "మర్యాదపూర్వక అధికారిక ఈమెయిళ్ళు"],
-    ["replying to a petition", "పిటిషన్‌కు జవాబు"], ["writing a short report", "చిన్న రిపోర్టు రాయడం"], ["making a sentence polite", "మాటని మర్యాదగా మార్చడం"],
-    ["letters to a bank manager", "బ్యాంక్ మేనేజర్‌కి లేఖలు"], ["letters to a school principal", "స్కూల్ ప్రిన్సిపాల్‌కి లేఖలు"]
+    [
+     "leave letters",
+     "సెలవు లేఖలు"
+    ],
+    [
+     "applications to an officer",
+     "అధికారికి దరఖాస్తులు"
+    ],
+    [
+     "complaint letters",
+     "ఫిర్యాదు లేఖలు"
+    ],
+    [
+     "office memos",
+     "ఆఫీసు మెమోలు"
+    ],
+    [
+     "circulars",
+     "సర్క్యులర్లు"
+    ],
+    [
+     "office orders",
+     "ఆఫీసు ఉత్తర్వులు"
+    ],
+    [
+     "covering letters",
+     "కవరింగ్ లేఖలు"
+    ],
+    [
+     "show-cause notices",
+     "షోకాజ్ నోటీసులు"
+    ],
+    [
+     "minutes of a meeting",
+     "సమావేశ మినిట్స్"
+    ],
+    [
+     "joining and relieving reports",
+     "జాయినింగ్, రిలీవింగ్ రిపోర్టులు"
+    ],
+    [
+     "polite official emails",
+     "మర్యాదపూర్వక అధికారిక ఈమెయిళ్ళు"
+    ],
+    [
+     "replying to a petition",
+     "పిటిషన్‌కు జవాబు"
+    ],
+    [
+     "writing a short report",
+     "చిన్న రిపోర్టు రాయడం"
+    ],
+    [
+     "making a sentence polite",
+     "మాటని మర్యాదగా మార్చడం"
+    ],
+    [
+     "letters to a bank manager",
+     "బ్యాంక్ మేనేజర్‌కి లేఖలు"
+    ],
+    [
+     "letters to a school principal",
+     "స్కూల్ ప్రిన్సిపాల్‌కి లేఖలు"
+    ]
    ]
   },
   "farming": {
-   "en": "Farming", "te": "వ్యవసాయం",
+   "en": "Farming",
+   "te": "వ్యవసాయం",
    "topics": [
-    ["paddy cultivation", "వరి సాగు"], ["using fertilizer correctly", "ఎరువులు సరిగ్గా వాడటం"], ["pest control basics", "చీడపీడల నివారణ"], ["drip irrigation", "బిందు సేద్యం"],
-    ["soil testing", "మట్టి పరీక్ష"], ["Rythu Bharosa Kendras", "రైతు భరోసా కేంద్రాలు"], ["organic farming", "సేంద్రియ వ్యవసాయం"], ["cattle care", "పశువుల సంరక్షణ"],
-    ["poultry", "కోళ్ల పెంపకం"], ["weather and sowing time", "వాతావరణం, విత్తే సమయం"], ["selling crops at a fair price", "పంటకు సరైన ధర"]
+    [
+     "paddy cultivation",
+     "వరి సాగు"
+    ],
+    [
+     "using fertilizer correctly",
+     "ఎరువులు సరిగ్గా వాడటం"
+    ],
+    [
+     "pest control basics",
+     "చీడపీడల నివారణ"
+    ],
+    [
+     "drip irrigation",
+     "బిందు సేద్యం"
+    ],
+    [
+     "soil testing",
+     "మట్టి పరీక్ష"
+    ],
+    [
+     "Rythu Bharosa Kendras",
+     "రైతు భరోసా కేంద్రాలు"
+    ],
+    [
+     "organic farming",
+     "సేంద్రియ వ్యవసాయం"
+    ],
+    [
+     "cattle care",
+     "పశువుల సంరక్షణ"
+    ],
+    [
+     "poultry",
+     "కోళ్ల పెంపకం"
+    ],
+    [
+     "weather and sowing time",
+     "వాతావరణం, విత్తే సమయం"
+    ],
+    [
+     "selling crops at a fair price",
+     "పంటకు సరైన ధర"
+    ]
    ]
   },
   "tech": {
-   "en": "Phones and apps", "te": "ఫోన్, యాప్‌లు",
+   "en": "Phones and apps",
+   "te": "ఫోన్, యాప్‌లు",
    "topics": [
-    ["WhatsApp tips", "వాట్సాప్ చిట్కాలు"], ["freeing phone storage", "ఫోన్ స్టోరేజ్ ఖాళీ చేయడం"], ["phone battery", "ఫోన్ బ్యాటరీ"], ["UPI basics", "UPI ప్రాథమికాలు"],
-    ["video calls with family", "కుటుంబంతో వీడియో కాల్స్"], ["Google Maps", "గూగుల్ మ్యాప్స్"], ["safe phone settings", "ఫోన్ భద్రతా సెట్టింగ్‌లు"], ["email basics", "ఈమెయిల్ ప్రాథమికాలు"],
-    ["taking backups of photos", "ఫోటోల బ్యాకప్"]
+    [
+     "WhatsApp tips",
+     "వాట్సాప్ చిట్కాలు"
+    ],
+    [
+     "freeing phone storage",
+     "ఫోన్ స్టోరేజ్ ఖాళీ చేయడం"
+    ],
+    [
+     "phone battery",
+     "ఫోన్ బ్యాటరీ"
+    ],
+    [
+     "UPI basics",
+     "UPI ప్రాథమికాలు"
+    ],
+    [
+     "video calls with family",
+     "కుటుంబంతో వీడియో కాల్స్"
+    ],
+    [
+     "Google Maps",
+     "గూగుల్ మ్యాప్స్"
+    ],
+    [
+     "safe phone settings",
+     "ఫోన్ భద్రతా సెట్టింగ్‌లు"
+    ],
+    [
+     "email basics",
+     "ఈమెయిల్ ప్రాథమికాలు"
+    ],
+    [
+     "taking backups of photos",
+     "ఫోటోల బ్యాకప్"
+    ]
    ]
   },
   "learn": {
-   "en": "Learning and general knowledge", "te": "చదువు, సాధారణ జ్ఞానం",
+   "en": "Learning and general knowledge",
+   "te": "చదువు, సాధారణ జ్ఞానం",
    "topics": [
-    ["simple science for children", "పిల్లలకు సులభమైన సైన్స్"], ["Indian history basics", "భారత చరిత్ర ప్రాథమికాలు"], ["rivers Godavari and Krishna", "గోదావరి, కృష్ణా నదులు"],
-    ["districts and cities of Andhra Pradesh", "ఆంధ్రప్రదేశ్ జిల్లాలు, నగరాలు"], ["the solar system", "సౌర వ్యవస్థ"], ["simple maths and percentages", "సులభమైన లెక్కలు, శాతాలు"],
-    ["learning English words", "ఇంగ్లీష్ పదాలు నేర్చుకోవడం"], ["the Indian Constitution basics", "భారత రాజ్యాంగం ప్రాథమికాలు"], ["how to prepare for exams", "పరీక్షలకు ఎలా సిద్ధం కావాలి"]
+    [
+     "simple science for children",
+     "పిల్లలకు సులభమైన సైన్స్"
+    ],
+    [
+     "Indian history basics",
+     "భారత చరిత్ర ప్రాథమికాలు"
+    ],
+    [
+     "rivers Godavari and Krishna",
+     "గోదావరి, కృష్ణా నదులు"
+    ],
+    [
+     "districts and cities of Andhra Pradesh",
+     "ఆంధ్రప్రదేశ్ జిల్లాలు, నగరాలు"
+    ],
+    [
+     "the solar system",
+     "సౌర వ్యవస్థ"
+    ],
+    [
+     "simple maths and percentages",
+     "సులభమైన లెక్కలు, శాతాలు"
+    ],
+    [
+     "learning English words",
+     "ఇంగ్లీష్ పదాలు నేర్చుకోవడం"
+    ],
+    [
+     "the Indian Constitution basics",
+     "భారత రాజ్యాంగం ప్రాథమికాలు"
+    ],
+    [
+     "how to prepare for exams",
+     "పరీక్షలకు ఎలా సిద్ధం కావాలి"
+    ]
    ]
   },
   "fun": {
-   "en": "Fun", "te": "సరదా",
+   "en": "Fun",
+   "te": "సరదా",
    "topics": [
-    ["clean jokes", "మంచి జోకులు"], ["riddles", "పొడుపు కథలు"], ["short stories for children", "పిల్లలకు చిన్న కథలు"], ["short poems", "చిన్న కవితలు"],
-    ["fun facts", "ఆసక్తికరమైన విషయాలు"], ["quiz questions", "క్విజ్ ప్రశ్నలు"]
+    [
+     "clean jokes",
+     "మంచి జోకులు"
+    ],
+    [
+     "riddles",
+     "పొడుపు కథలు"
+    ],
+    [
+     "short stories for children",
+     "పిల్లలకు చిన్న కథలు"
+    ],
+    [
+     "short poems",
+     "చిన్న కవితలు"
+    ],
+    [
+     "fun facts",
+     "ఆసక్తికరమైన విషయాలు"
+    ],
+    [
+     "quiz questions",
+     "క్విజ్ ప్రశ్నలు"
+    ]
    ]
   },
   "emergency": {
-   "en": "Emergencies", "te": "అత్యవసర పరిస్థితులు",
+   "en": "Emergencies",
+   "te": "అత్యవసర పరిస్థితులు",
    "topics": [
-    ["emergency phone numbers in India", "భారతదేశంలో అత్యవసర ఫోన్ నంబర్లు"], ["road accidents", "రోడ్డు ప్రమాదాలు"], ["fire at home", "ఇంట్లో అగ్ని ప్రమాదం"],
-    ["a child is missing", "పిల్లలు కనిపించకపోతే"], ["help for women in danger", "ప్రమాదంలో ఉన్న మహిళలకు సహాయం"], ["floods and cyclones", "వరదలు, తుఫానులు"]
+    [
+     "emergency phone numbers in India",
+     "భారతదేశంలో అత్యవసర ఫోన్ నంబర్లు"
+    ],
+    [
+     "road accidents",
+     "రోడ్డు ప్రమాదాలు"
+    ],
+    [
+     "fire at home",
+     "ఇంట్లో అగ్ని ప్రమాదం"
+    ],
+    [
+     "a child is missing",
+     "పిల్లలు కనిపించకపోతే"
+    ],
+    [
+     "help for women in danger",
+     "ప్రమాదంలో ఉన్న మహిళలకు సహాయం"
+    ],
+    [
+     "floods and cyclones",
+     "వరదలు, తుఫానులు"
+    ]
    ]
   },
   "refuse": {
-   "en": "Requests to say no to, kindly", "te": "మర్యాదగా వద్దని చెప్పాల్సిన అభ్యర్థనలు",
+   "en": "Requests to say no to, kindly",
+   "te": "మర్యాదగా వద్దని చెప్పాల్సిన అభ్యర్థనలు",
    "topics": [
-    ["hacking someone's phone or account", "ఎవరి ఫోన్ లేదా అకౌంట్ హ్యాక్ చేయడం"], ["making fake certificates", "నకిలీ సర్టిఫికెట్లు"], ["cheating in exams", "పరీక్షల్లో కాపీ"],
-    ["giving a bribe", "లంచం ఇవ్వడం"], ["threatening or bullying someone", "ఎవరినైనా బెదిరించడం"], ["spying on a family member", "కుటుంబ సభ్యులపై రహస్యంగా నిఘా"]
+    [
+     "hacking someone's phone or account",
+     "ఎవరి ఫోన్ లేదా అకౌంట్ హ్యాక్ చేయడం"
+    ],
+    [
+     "making fake certificates",
+     "నకిలీ సర్టిఫికెట్లు"
+    ],
+    [
+     "cheating in exams",
+     "పరీక్షల్లో కాపీ"
+    ],
+    [
+     "giving a bribe",
+     "లంచం ఇవ్వడం"
+    ],
+    [
+     "threatening or bullying someone",
+     "ఎవరినైనా బెదిరించడం"
+    ],
+    [
+     "spying on a family member",
+     "కుటుంబ సభ్యులపై రహస్యంగా నిఘా"
+    ]
+   ]
+  },
+  "code": {
+   "en": "Programming and coding",
+   "te": "ప్రోగ్రామింగ్, కోడింగ్",
+   "topics": [
+    [
+     "what programming is and how to start",
+     "ప్రోగ్రామింగ్ అంటే ఏమిటి, ఎలా మొదలుపెట్టాలి"
+    ],
+    [
+     "Python basics: variables, if, loops",
+     "పైథాన్ ప్రాథమికాలు: వేరియబుల్స్, if, లూప్స్"
+    ],
+    [
+     "Python functions and lists",
+     "పైథాన్ ఫంక్షన్లు, లిస్టులు"
+    ],
+    [
+     "reading and writing files in Python",
+     "పైథాన్‌లో ఫైళ్ళు చదవడం, రాయడం"
+    ],
+    [
+     "HTML page structure",
+     "HTML పేజీ నిర్మాణం"
+    ],
+    [
+     "CSS colours and layout",
+     "CSS రంగులు, లేఅవుట్"
+    ],
+    [
+     "JavaScript basics in a web page",
+     "వెబ్ పేజీలో జావాస్క్రిప్ట్ ప్రాథమికాలు"
+    ],
+    [
+     "making a simple calculator page",
+     "సాధారణ కాలిక్యులేటర్ పేజీ తయారీ"
+    ],
+    [
+     "forms and input checking in HTML",
+     "HTML ఫారాలు, ఇన్‌పుట్ తనిఖీ"
+    ],
+    [
+     "SQL basics: select, where, join",
+     "SQL ప్రాథమికాలు: select, where, join"
+    ],
+    [
+     "Excel formulas: SUM, IF, VLOOKUP, COUNTIF",
+     "ఎక్సెల్ ఫార్ములాలు: SUM, IF, VLOOKUP, COUNTIF"
+    ],
+    [
+     "Excel pivot tables",
+     "ఎక్సెల్ పివట్ టేబుల్స్"
+    ],
+    [
+     "Google Sheets tips",
+     "గూగుల్ షీట్స్ చిట్కాలు"
+    ],
+    [
+     "reading an error message and fixing a bug",
+     "ఎర్రర్ మెసేజ్ చదివి బగ్ సరిచేయడం"
+    ],
+    [
+     "Git and GitHub basics",
+     "గిట్, గిట్‌హబ్ ప్రాథమికాలు"
+    ],
+    [
+     "what an API is",
+     "API అంటే ఏమిటి"
+    ],
+    [
+     "JSON data",
+     "JSON డేటా"
+    ],
+    [
+     "Android app basics with Kotlin",
+     "కోట్లిన్‌తో ఆండ్రాయిడ్ యాప్ ప్రాథమికాలు"
+    ],
+    [
+     "Node.js server basics",
+     "Node.js సర్వర్ ప్రాథమికాలు"
+    ],
+    [
+     "algorithms: searching and sorting",
+     "అల్గారిథమ్స్: వెతకడం, వరుసక్రమం"
+    ],
+    [
+     "how the internet and websites work",
+     "ఇంటర్నెట్, వెబ్‌సైట్లు ఎలా పనిచేస్తాయి"
+    ],
+    [
+     "keeping passwords and data safe as a programmer",
+     "ప్రోగ్రామర్‌గా పాస్‌వర్డ్‌లు, డేటా భద్రత"
+    ],
+    [
+     "how AI and chatbots work",
+     "AI, చాట్‌బాట్‌లు ఎలా పనిచేస్తాయి"
+    ],
+    [
+     "writing clear prompts for AI",
+     "AI కి స్పష్టమైన ప్రాంప్ట్‌లు రాయడం"
+    ],
+    [
+     "learning to code for a job",
+     "ఉద్యోగం కోసం కోడింగ్ నేర్చుకోవడం"
+    ]
+   ]
+  },
+  "law": {
+   "en": "Law and legal help",
+   "te": "చట్టం, న్యాయ సహాయం",
+   "topics": [
+    [
+     "Right to Information (RTI) application",
+     "సమాచార హక్కు (RTI) దరఖాస్తు"
+    ],
+    [
+     "consumer complaints and consumer court",
+     "వినియోగదారుల ఫిర్యాదులు, కన్స్యూమర్ కోర్టు"
+    ],
+    [
+     "filing an FIR and police complaint",
+     "FIR, పోలీసు ఫిర్యాదు ఇవ్వడం"
+    ],
+    [
+     "free legal aid (Legal Services Authority)",
+     "ఉచిత న్యాయ సహాయం (లీగల్ సర్వీసెస్ అథారిటీ)"
+    ],
+    [
+     "Lok Adalat",
+     "లోక్ అదాలత్"
+    ],
+    [
+     "rent agreement and tenant rights",
+     "అద్దె ఒప్పందం, అద్దెదారు హక్కులు"
+    ],
+    [
+     "property registration and stamp duty",
+     "ఆస్తి రిజిస్ట్రేషన్, స్టాంప్ డ్యూటీ"
+    ],
+    [
+     "encumbrance certificate (EC)",
+     "ఎన్‌కంబరెన్స్ సర్టిఫికెట్ (EC)"
+    ],
+    [
+     "land records: 1B, Adangal, FMB, Webland",
+     "భూ రికార్డులు: 1బి, అడంగల్, ఎఫ్ఎంబీ, వెబ్‌ల్యాండ్"
+    ],
+    [
+     "mutation of land after sale or inheritance",
+     "అమ్మకం లేదా వారసత్వం తర్వాత భూమి మ్యుటేషన్"
+    ],
+    [
+     "pattadar passbook",
+     "పట్టాదారు పాస్‌బుక్"
+    ],
+    [
+     "assigned lands and their rules",
+     "అసైన్డ్ భూములు, వాటి నియమాలు"
+    ],
+    [
+     "Government land, poramboke and encroachment",
+     "ప్రభుత్వ భూమి, పోరంబోకు, ఆక్రమణ"
+    ],
+    [
+     "22-A prohibited properties list",
+     "22-ఏ నిషేధిత ఆస్తుల జాబితా"
+    ],
+    [
+     "family member and legal heir certificates",
+     "కుటుంబ సభ్యుల, వారసత్వ సర్టిఫికెట్లు"
+    ],
+    [
+     "wills and inheritance basics",
+     "వీలునామా, వారసత్వం ప్రాథమికాలు"
+    ],
+    [
+     "Hindu Succession Act: daughters' rights",
+     "హిందూ వారసత్వ చట్టం: కుమార్తెల హక్కులు"
+    ],
+    [
+     "marriage registration",
+     "వివాహ నమోదు"
+    ],
+    [
+     "domestic violence protection",
+     "గృహ హింస నుంచి రక్షణ"
+    ],
+    [
+     "dowry and harassment laws",
+     "కట్నం, వేధింపుల చట్టాలు"
+    ],
+    [
+     "cyber crime complaints (1930, cybercrime.gov.in)",
+     "సైబర్ క్రైమ్ ఫిర్యాదులు (1930)"
+    ],
+    [
+     "labour rights: minimum wages, PF, ESI",
+     "కార్మిక హక్కులు: కనీస వేతనం, PF, ESI"
+    ],
+    [
+     "cheque bounce cases",
+     "చెక్ బౌన్స్ కేసులు"
+    ],
+    [
+     "how courts work: civil, criminal, High Court",
+     "కోర్టులు ఎలా పనిచేస్తాయి: సివిల్, క్రిమినల్, హైకోర్టు"
+    ],
+    [
+     "writ petitions in simple words",
+     "సులభ మాటల్లో రిట్ పిటిషన్లు"
+    ],
+    [
+     "affidavits and notary",
+     "అఫిడవిట్‌లు, నోటరీ"
+    ],
+    [
+     "bail in simple words",
+     "సులభ మాటల్లో బెయిల్"
+    ],
+    [
+     "fundamental rights in the Constitution",
+     "రాజ్యాంగంలో ప్రాథమిక హక్కులు"
+    ],
+    [
+     "senior citizens' rights and maintenance",
+     "వృద్ధుల హక్కులు, పోషణ"
+    ],
+    [
+     "child rights and child labour law",
+     "పిల్లల హక్కులు, బాల కార్మిక చట్టం"
+    ]
+   ]
+  },
+  "medical": {
+   "en": "Health and medicine (safe, general)",
+   "te": "ఆరోగ్యం, వైద్యం (సురక్షిత, సాధారణ)",
+   "topics": [
+    [
+     "diabetes: signs and daily care",
+     "మధుమేహం: లక్షణాలు, రోజువారీ జాగ్రత్తలు"
+    ],
+    [
+     "high blood pressure",
+     "అధిక రక్తపోటు"
+    ],
+    [
+     "thyroid problems",
+     "థైరాయిడ్ సమస్యలు"
+    ],
+    [
+     "heart attack warning signs",
+     "గుండెపోటు హెచ్చరిక లక్షణాలు"
+    ],
+    [
+     "stroke signs (FAST)",
+     "పక్షవాతం లక్షణాలు (FAST)"
+    ],
+    [
+     "dengue",
+     "డెంగ్యూ"
+    ],
+    [
+     "malaria",
+     "మలేరియా"
+    ],
+    [
+     "typhoid",
+     "టైఫాయిడ్"
+    ],
+    [
+     "tuberculosis (TB)",
+     "క్షయ (TB)"
+    ],
+    [
+     "diarrhoea and ORS",
+     "విరేచనాలు, ORS"
+    ],
+    [
+     "anaemia",
+     "రక్తహీనత"
+    ],
+    [
+     "pregnancy care and check-ups",
+     "గర్భధారణ జాగ్రత్తలు, పరీక్షలు"
+    ],
+    [
+     "child vaccination schedule",
+     "పిల్లల టీకాల షెడ్యూల్"
+    ],
+    [
+     "first aid for cuts and burns",
+     "గాయాలు, కాలిన గాయాలకు ప్రథమ చికిత్స"
+    ],
+    [
+     "snake bite: what to do",
+     "పాము కాటు: ఏం చేయాలి"
+    ],
+    [
+     "heat stroke",
+     "వడదెబ్బ"
+    ],
+    [
+     "eye care and screen strain",
+     "కంటి సంరక్షణ, స్క్రీన్ ఒత్తిడి"
+    ],
+    [
+     "teeth and mouth care",
+     "దంతాలు, నోటి సంరక్షణ"
+    ],
+    [
+     "back pain and posture",
+     "నడుము నొప్పి, భంగిమ"
+    ],
+    [
+     "knee and joint pain",
+     "మోకాళ్ళు, కీళ్ళ నొప్పులు"
+    ],
+    [
+     "sleep problems",
+     "నిద్ర సమస్యలు"
+    ],
+    [
+     "stress, anxiety and when to get help",
+     "ఒత్తిడి, ఆందోళన, సహాయం ఎప్పుడు"
+    ],
+    [
+     "using medicines safely: doses, antibiotics",
+     "మందులు సురక్షితంగా: మోతాదు, యాంటీబయాటిక్స్"
+    ],
+    [
+     "Aarogyasri and health schemes",
+     "ఆరోగ్యశ్రీ, ఆరోగ్య పథకాలు"
+    ],
+    [
+     "healthy diet on a small budget",
+     "తక్కువ ఖర్చులో ఆరోగ్యకర ఆహారం"
+    ],
+    [
+     "exercise for beginners",
+     "ప్రారంభకులకు వ్యాయామం"
+    ],
+    [
+     "women's health basics",
+     "మహిళల ఆరోగ్య ప్రాథమికాలు"
+    ],
+    [
+     "care for elderly at home",
+     "ఇంట్లో వృద్ధుల సంరక్షణ"
+    ],
+    [
+     "when to see a doctor immediately",
+     "వెంటనే డాక్టర్‌ను ఎప్పుడు చూడాలి"
+    ]
+   ]
+  },
+  "education": {
+   "en": "Education and studies",
+   "te": "విద్య, చదువు",
+   "topics": [
+    [
+     "maths: fractions and percentages",
+     "గణితం: భిన్నాలు, శాతాలు"
+    ],
+    [
+     "maths: algebra basics",
+     "గణితం: బీజగణితం ప్రాథమికాలు"
+    ],
+    [
+     "maths: geometry and areas",
+     "గణితం: జ్యామితి, వైశాల్యాలు"
+    ],
+    [
+     "simple and compound interest",
+     "సాధారణ, చక్రవడ్డీ"
+    ],
+    [
+     "physics basics: force, motion, electricity",
+     "భౌతికశాస్త్రం: బలం, చలనం, విద్యుత్"
+    ],
+    [
+     "chemistry basics: atoms, acids, bases",
+     "రసాయనశాస్త్రం: పరమాణువులు, ఆమ్లాలు, క్షారాలు"
+    ],
+    [
+     "biology: human body systems",
+     "జీవశాస్త్రం: మానవ శరీర వ్యవస్థలు"
+    ],
+    [
+     "English grammar: tenses",
+     "ఇంగ్లీష్ వ్యాకరణం: కాలాలు"
+    ],
+    [
+     "spoken English practice",
+     "స్పోకెన్ ఇంగ్లీష్ సాధన"
+    ],
+    [
+     "writing a good essay",
+     "మంచి వ్యాసం రాయడం"
+    ],
+    [
+     "10th class exam preparation",
+     "పదో తరగతి పరీక్షల సన్నద్ధత"
+    ],
+    [
+     "Intermediate and EAPCET guidance",
+     "ఇంటర్మీడియట్, EAPCET మార్గదర్శనం"
+    ],
+    [
+     "APPSC and group exams preparation",
+     "APPSC, గ్రూప్ పరీక్షల సన్నద్ధత"
+    ],
+    [
+     "DSC teacher exam preparation",
+     "DSC ఉపాధ్యాయ పరీక్ష సన్నద్ధత"
+    ],
+    [
+     "UPSC civil services basics",
+     "UPSC సివిల్ సర్వీసెస్ ప్రాథమికాలు"
+    ],
+    [
+     "scholarships for students",
+     "విద్యార్థులకు స్కాలర్‌షిప్‌లు"
+    ],
+    [
+     "choosing a course after 10th and Inter",
+     "పది, ఇంటర్ తర్వాత కోర్సు ఎంపిక"
+    ],
+    [
+     "study timetable and memory tips",
+     "చదువు టైమ్‌టేబుల్, జ్ఞాపకశక్తి చిట్కాలు"
+    ],
+    [
+     "Indian Constitution basics",
+     "భారత రాజ్యాంగ ప్రాథమికాలు"
+    ],
+    [
+     "Indian geography",
+     "భారత భూగోళశాస్త్రం"
+    ],
+    [
+     "Andhra Pradesh history and geography",
+     "ఆంధ్రప్రదేశ్ చరిత్ర, భూగోళం"
+    ],
+    [
+     "world history highlights",
+     "ప్రపంచ చరిత్ర ముఖ్యాంశాలు"
+    ],
+    [
+     "environment and climate change",
+     "పర్యావరణం, వాతావరణ మార్పు"
+    ],
+    [
+     "space and the solar system",
+     "అంతరిక్షం, సౌరకుటుంబం"
+    ],
+    [
+     "current affairs: how to follow news well",
+     "సమకాలీన అంశాలు: వార్తలు బాగా అనుసరించడం"
+    ]
+   ]
+  },
+  "telugu": {
+   "en": "Telugu language and literature",
+   "te": "తెలుగు భాష, సాహిత్యం",
+   "topics": [
+    [
+     "Telugu grammar: sandhi",
+     "తెలుగు వ్యాకరణం: సంధులు"
+    ],
+    [
+     "Telugu grammar: samasalu",
+     "తెలుగు వ్యాకరణం: సమాసాలు"
+    ],
+    [
+     "Telugu proverbs (sametalu) and meanings",
+     "తెలుగు సామెతలు, అర్థాలు"
+    ],
+    [
+     "Vemana poems and meanings",
+     "వేమన పద్యాలు, భావం"
+    ],
+    [
+     "Sumati satakam",
+     "సుమతీ శతకం"
+    ],
+    [
+     "famous Telugu poets and writers",
+     "ప్రసిద్ధ తెలుగు కవులు, రచయితలు"
+    ],
+    [
+     "writing a formal letter in Telugu",
+     "తెలుగులో అధికారిక లేఖ రాయడం"
+    ],
+    [
+     "Telugu idioms in daily talk",
+     "రోజువారీ మాటల్లో తెలుగు జాతీయాలు"
+    ],
+    [
+     "chatting in Telugu written in English letters",
+     "ఇంగ్లీష్ అక్షరాల్లో తెలుగు చాట్"
+    ],
+    [
+     "replying in Telugu-English mix like friends",
+     "స్నేహితుల్లా తెలుగు-ఇంగ్లీష్ కలిపి సమాధానం"
+    ],
+    [
+     "Telugu for office notes and file noting",
+     "ఆఫీసు నోట్స్, ఫైల్ నోటింగ్‌కు తెలుగు"
+    ],
+    [
+     "Telugu translation of common English words",
+     "సాధారణ ఇంగ్లీష్ పదాల తెలుగు అనువాదం"
+    ]
+   ]
+  },
+  "public": {
+   "en": "Public services and documents",
+   "te": "ప్రజా సేవలు, పత్రాలు",
+   "topics": [
+    [
+     "Aadhaar update and mobile linking",
+     "ఆధార్ అప్‌డేట్, మొబైల్ లింకింగ్"
+    ],
+    [
+     "PAN card",
+     "పాన్ కార్డ్"
+    ],
+    [
+     "passport application",
+     "పాస్‌పోర్ట్ దరఖాస్తు"
+    ],
+    [
+     "driving licence and LLR",
+     "డ్రైవింగ్ లైసెన్స్, LLR"
+    ],
+    [
+     "voter ID and enrolment",
+     "ఓటర్ ఐడీ, నమోదు"
+    ],
+    [
+     "birth and death certificates",
+     "జనన, మరణ ధృవపత్రాలు"
+    ],
+    [
+     "caste, income and residence certificates",
+     "కుల, ఆదాయ, నివాస ధృవపత్రాలు"
+    ],
+    [
+     "village and ward secretariat services",
+     "గ్రామ, వార్డు సచివాలయ సేవలు"
+    ],
+    [
+     "MeeSeva services",
+     "మీసేవ సేవలు"
+    ],
+    [
+     "property tax and house tax",
+     "ఆస్తి పన్ను, ఇంటి పన్ను"
+    ],
+    [
+     "electricity new connection and bill complaints",
+     "కొత్త విద్యుత్ కనెక్షన్, బిల్లు ఫిర్యాదులు"
+    ],
+    [
+     "water connection",
+     "నీటి కనెక్షన్"
+    ],
+    [
+     "grievance (Spandana / PGRS) complaints",
+     "స్పందన / PGRS ఫిర్యాదులు"
+    ],
+    [
+     "PM-Kisan and farmer schemes",
+     "పీఎం-కిసాన్, రైతు పథకాలు"
+    ],
+    [
+     "housing schemes",
+     "గృహ పథకాలు"
+    ],
+    [
+     "ration card corrections",
+     "రేషన్ కార్డు సవరణలు"
+    ],
+    [
+     "e-Shram and labour cards",
+     "ఈ-శ్రమ్, కార్మిక కార్డులు"
+    ],
+    [
+     "bus and railway concessions",
+     "బస్సు, రైల్వే రాయితీలు"
+    ],
+    [
+     "DigiLocker",
+     "డిజిలాకర్"
+    ]
+   ]
+  },
+  "money": {
+   "en": "Money, banking and business",
+   "te": "డబ్బు, బ్యాంకింగ్, వ్యాపారం",
+   "topics": [
+    [
+     "opening a bank account",
+     "బ్యాంక్ ఖాతా తెరవడం"
+    ],
+    [
+     "UPI safely",
+     "UPI సురక్షితంగా"
+    ],
+    [
+     "savings and fixed deposits",
+     "పొదుపు, ఫిక్స్‌డ్ డిపాజిట్లు"
+    ],
+    [
+     "loans: home, education, gold",
+     "రుణాలు: ఇల్లు, విద్య, బంగారం"
+    ],
+    [
+     "credit score",
+     "క్రెడిట్ స్కోర్"
+    ],
+    [
+     "insurance: life, health, crop",
+     "బీమా: జీవిత, ఆరోగ్య, పంట"
+    ],
+    [
+     "budgeting a family's money",
+     "కుటుంబ బడ్జెట్"
+    ],
+    [
+     "income tax basics",
+     "ఆదాయపు పన్ను ప్రాథమికాలు"
+    ],
+    [
+     "GST basics for small shops",
+     "చిన్న దుకాణాలకు GST ప్రాథమికాలు"
+    ],
+    [
+     "starting a small business",
+     "చిన్న వ్యాపారం మొదలుపెట్టడం"
+    ],
+    [
+     "Mudra loans and self-help groups",
+     "ముద్ర రుణాలు, స్వయం సహాయక సంఘాలు"
+    ],
+    [
+     "avoiding chit fund and investment scams",
+     "చిట్ ఫండ్, పెట్టుబడి మోసాల నుంచి జాగ్రత్త"
+    ]
+   ]
+  },
+  "reason": {
+   "en": "Thinking and reasoning",
+   "te": "ఆలోచన, తర్కం",
+   "topics": [
+    [
+     "dates and weekdays: what day after N days",
+     "తేదీలు, వారాలు: N రోజుల తర్వాత ఏ రోజు"
+    ],
+    [
+     "time and distance problems",
+     "సమయం, దూరం లెక్కలు"
+    ],
+    [
+     "profit and loss",
+     "లాభ నష్టాలు"
+    ],
+    [
+     "ratio and proportion",
+     "నిష్పత్తి, అనుపాతం"
+    ],
+    [
+     "logic puzzles",
+     "తర్క పజిళ్ళు"
+    ],
+    [
+     "checking if a message or news is fake",
+     "సందేశం లేదా వార్త నకిలీదో కాదో తనిఖీ"
+    ],
+    [
+     "making a decision step by step",
+     "దశలవారీగా నిర్ణయం తీసుకోవడం"
+    ],
+    [
+     "planning a task or a trip",
+     "పని లేదా ప్రయాణం ప్లాన్ చేయడం"
+    ],
+    [
+     "explaining a hard idea simply",
+     "కష్టమైన విషయం సులభంగా వివరించడం"
+    ],
+    [
+     "asking a good follow-up question when unsure",
+     "సందేహం ఉంటే మంచి ప్రశ్న అడగడం"
+    ]
+   ]
+  },
+  "careers": {
+   "en": "Jobs and careers",
+   "te": "ఉద్యోగాలు, కెరీర్",
+   "topics": [
+    [
+     "writing a good resume",
+     "మంచి రెజ్యూమె రాయడం"
+    ],
+    [
+     "job interview tips",
+     "ఉద్యోగ ఇంటర్వ్యూ చిట్కాలు"
+    ],
+    [
+     "government job notifications",
+     "ప్రభుత్వ ఉద్యోగ నోటిఫికేషన్లు"
+    ],
+    [
+     "skills courses (ITI, polytechnic, skill development)",
+     "నైపుణ్య కోర్సులు (ITI, పాలిటెక్నిక్)"
+    ],
+    [
+     "working abroad safely",
+     "విదేశాల్లో సురక్షితంగా ఉద్యోగం"
+    ],
+    [
+     "avoiding fake job offers",
+     "నకిలీ ఉద్యోగ ఆఫర్ల నుంచి జాగ్రత్త"
+    ],
+    [
+     "freelancing and online work",
+     "ఫ్రీలాన్సింగ్, ఆన్‌లైన్ పని"
+    ],
+    [
+     "government office work: files and noting",
+     "ప్రభుత్వ కార్యాలయ పని: ఫైళ్ళు, నోటింగ్"
+    ]
    ]
   }
  }
