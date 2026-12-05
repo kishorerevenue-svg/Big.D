@@ -91,7 +91,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
             now && "Now with the junior: " + now.title, next.length && "Next: " + next.map(p => p.title).join(" · "),
             tried.length && "Tried: " + tried.slice(-6).map(p => ({ "done: ready to test": "✅", failed: "❌", "to learn": "📚" }[p.status] || "⏳") + " " + p.title).join(" · "),
             (m.lookBacks || []).length && "Looked back: " + m.lookBacks[m.lookBacks.length - 1].text, m.error && "Last problem: " + m.error].filter(Boolean).join("\n").slice(0, 3800),
-          acts: m.status === "done" ? [] : [m.status === "paused" ? { label: "▶ Resume", act: "sb:labmresume:" + m.id } : { label: "⏸ Pause", act: "sb:labmpause:" + m.id }, { label: "🗑 Drop", act: "sb:labmdrop:" + m.id }] });
+          acts: m.status === "done" ? [] : [m.status === "paused" ? { label: "▶ Resume", act: "sb:labmresume:" + m.id } : { label: "⏸ Pause", act: "sb:labmpause:" + m.id }, { label: "🧠 Think again", act: "sb:labmreplan:" + m.id }, { label: "🗑 Drop", act: "sb:labmdrop:" + m.id }] });
       }
       labTop.detail += " 🎯 Missions are big themes it thinks through in many ways and builds part by part, every round. Give it a new one: Improve Habit → start your message with \u201cMission:\u201d.";
       for (const e of R.journal) for (const g of e.goals || []) {

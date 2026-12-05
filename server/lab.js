@@ -77,7 +77,7 @@ Score down anything too big for one go (a whole new module or many screens). Ide
 Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","score":8,"reason":"..."}]}  (i = the idea's number as shown, starting from 0)`;
 
   async function think(o) {
-    const facts = "FACTS ABOUT YOURSELF (last days):\n" + JSON.stringify(o, null, 1).slice(0, 14000);
+    const facts = codeMap() + "\n\nFACTS ABOUT YOURSELF (last days):\n" + JSON.stringify(o, null, 1).slice(0, 14000);
     const r = await learn.callClaude({ private: true, system: SYSTEM(Math.max(6, GOALS() * 2 + 2)), maxTokens: 6000, search: false, bulk: true,
       model: process.env.SMART_MODEL || "claude-sonnet-5-5", messages: [{ role: "user", content: facts }] });
     let j = null; try { j = JSON.parse((String(r.text || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { }
@@ -156,6 +156,16 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   // Habit thinks it through from many angles (how to listen, how people really speak, how to analyse, how to resolve,
   // how the public thinks, how to answer smartly, how to check…), turns every angle into small parts, and every round
   // the next part goes to the junior. After every few parts it looks back and re-plans the rest.
+  // the REAL shape of Habit's code, so plans fit it (the first mission plans invented MongoDB, React, Slack, Compose and GPU training)
+  function codeMap() {
+    const ls = (d, re) => { try { return fs.readdirSync(path.resolve(__dirname, "..", d)).filter(f => re.test(f)).join(" "); } catch (e) { return ""; } };
+    return `YOUR REAL CODE (build ON these; name the real file in every task):
+- Android app: Kotlin with classic Android Views (NO Jetpack Compose), files in android/app/src/main/java/com/soulfriend/pet/: ${ls("android/app/src/main/java/com/soulfriend/pet", /\.kt$/)}
+- Server: Node.js (no frameworks), files in server/: ${ls("server", /\.js$/)}. Data is kept in JSON / JSONL files in the data folder: NO database (no MongoDB, no SQL), no React, no Slack, no paid outside services.
+- Brains are reached over the internet (Claude, Groq gpt-oss/qwen, Gemini, the owner's home PC Gemma, a tiny Gemma on the server). The server has NO GPU: never train models on the server or the phone. Habit's own model (habit-gemma) is trained separately on Kaggle from topic lists and lessons: a mission can ADD topics or lessons for it (brain/topics.json), not train it here.
+- Voice already exists: Ears.kt (Android SpeechRecognizer, Telugu/English), Voice.kt and Talk.kt (speaking), VoicePrint.kt, WakeWord.kt, HandsFree.kt, VoiceCheck.kt, ScamCheck.kt; server voice.js, freevoice.js, talkskills.js. Letters: Letter.kt + server extras.js/formats.js/files.js. Subjects: Know.kt, GovtPage.kt, SchoolActivity.kt, server skills.js, school.js, localfacts.js, offices.js.
+Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.`;
+  }
   const MISSION = `You are Habit AI (a Telugu + English AI friend app: Android app in Kotlin + a Node.js server, for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). The owner gave you a MISSION: a big theme to master. This is the experiment period: think BIG, no limits (only: no changing keys/passwords or the release button, no spending money).
 Think deeply, in MANY different ways, like a team of experts each looking from their own side. First list 8-12 ANGLES (ways of thinking about the theme). Examples for a voice theme: how to LISTEN (noise, accents, slow/fast speech, Telugu-English mix); how to IDENTIFY who is speaking and what kind of person (child, elder, farmer, officer) and their mood; how to UNDERSTAND what they really want (the need behind the words); how to ANALYSE (facts, missing details, what to ask back); how to RESOLVE (steps, documents, offices, numbers); how the PUBLIC thinks and speaks (local words, respect, fears); how to ANSWER smartly (short, warm, in their language, spoken well); how to DETECT problems (scam, danger, emergency, wrong hearing); how to TEST and MEASURE it; how to LEARN from every talk. Choose the angles that fit THIS theme; each angle has its own large thinking.
 For each angle write "thinking": 2-4 sentences of real, specific thought (not generic), then 1-3 PARTS: small, concrete tasks, each finishable by a junior programmer in one go (one screen or one server part), or "knowledge" parts (something to learn/collect, saying from where).
@@ -168,18 +178,18 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
   const mkPart = (p, angle) => ({ id: crypto.randomBytes(4).toString("hex"), angle: s(angle, 60), title: s(p.title, 120), type: ["new", "improve", "knowledge", "fix"].includes(p.type) ? p.type : "improve", task: s(p.task, 1800), check: s(p.check, 300), status: "planned" });
   async function planMission(m) {
     const r = await learn.callClaude({ private: true, system: MISSION, maxTokens: 7000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
-      messages: [{ role: "user", content: "MISSION: " + m.title + "\nTHEME: " + m.theme + "\n\nWHAT YOU ALREADY HAVE OR DID (don't plan these again):\n" + ((observe().alreadyDoneOrWaiting || []).concat(observe().recentWorkInTheCode || []).join("\n").slice(0, 5000)) }] });
+      messages: [{ role: "user", content: codeMap() + "\n\nMISSION: " + m.title + "\nTHEME: " + m.theme + "\n\nWHAT YOU ALREADY HAVE OR DID (don't plan these again):\n" + ((observe().alreadyDoneOrWaiting || []).concat(observe().recentWorkInTheCode || []).join("\n").slice(0, 5000)) }] });
     const j = pj(r);
     if (!j || !Array.isArray(j.angles) || !j.angles.length) throw new Error("the brain gave no mission plan");
     m.summary = s(j.summary, 600); m.by = r.model || "";
     m.angles = j.angles.slice(0, 14).map(a => ({ name: s(a.name, 60), thinking: s(a.thinking, 700) }));
-    m.parts = j.angles.slice(0, 14).flatMap(a => (Array.isArray(a.parts) ? a.parts : []).slice(0, 3).map(p => mkPart(p, a.name))).filter(p => p.title && p.task).slice(0, 36);
+    m.parts = (m.parts || []).filter(p => p.status !== "planned").concat(j.angles.slice(0, 14).flatMap(a => (Array.isArray(a.parts) ? a.parts : []).slice(0, 3).map(p => mkPart(p, a.name))).filter(p => p.title && p.task).slice(0, 36));
     m.planned = new Date().toISOString(); m.status = "active";
   }
   async function rethinkMission(m) {
     const done = m.parts.filter(p => p.status !== "planned"), left = m.parts.filter(p => p.status === "planned");
     const r = await learn.callClaude({ private: true, system: RETHINK, maxTokens: 4000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
-      messages: [{ role: "user", content: "MISSION: " + m.title + "\n" + m.theme + "\nANGLES: " + m.angles.map(a => a.name + ": " + a.thinking).join("\n").slice(0, 3000) +
+      messages: [{ role: "user", content: codeMap() + "\n\nMISSION: " + m.title + "\n" + m.theme + "\nANGLES: " + m.angles.map(a => a.name + ": " + a.thinking).join("\n").slice(0, 3000) +
         "\n\nDONE OR TRIED:\n" + done.map(p => "- [" + p.status + "] " + p.title + (p.result ? " → " + p.result : "") + (p.owner ? " · owner: " + p.owner : "")).join("\n").slice(0, 3000) +
         "\n\nLEFT:\n" + left.map(p => p.id + ": [" + p.angle + "] " + p.title).join("\n") }] });
     const j = pj(r); if (!j) return;
@@ -204,6 +214,7 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     if (what === "pause") m.status = "paused";
     else if (what === "resume") m.status = m.parts.length ? "active" : "to plan";
     else if (what === "drop") m.status = "dropped";
+    else if (what === "replan") { m.parts = m.parts.filter(p => p.status !== "planned"); m.status = "to plan"; }
     save(); return { ok: true, status: m.status };
   }
   // each round: plan new missions, then move every active mission forward (one part each, while the junior isn't overloaded)
