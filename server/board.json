@@ -1,18 +1,177 @@
 {
- "updated": "2026-12-02 22:20",
+ "updated": "2026-12-05 23:15",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
-   "id": "c-junior-feat",
+   "id": "t-buildkey",
+   "who": "you",
+   "prio": "now",
+   "title": "Build key (BUILD_TOKEN): add 'Actions: Read and write'",
+   "why": "Without it Habit can't build its own test apps (GitHub says 403).",
+   "steps": [
+    "GitHub › Settings › Developer settings › Fine-grained tokens › 'Habit build'",
+    "Repository access: Only select repositories › Big.D",
+    "Permissions › Actions › Read and write",
+    "Regenerate token › copy",
+    "Server: bash /root/Big.D/server/set-key.sh BUILD_TOKEN › paste (never send it to anyone, even Claude)"
+   ]
+  },
+  {
+   "id": "t-app373",
+   "who": "you",
+   "prio": "now",
+   "title": "Update the app to 1.0.373 and try ▶ Run on a program",
+   "why": "HTML programs (like the age calculator) now run in Habit; every code page has 'How to run, step by step' and 🛠 Ask Habit to fix.",
+   "steps": [
+    "Home › update card › install",
+    "Program › open the age calculator › ▶ Run",
+    "Open a Python program › read the 🪜 steps"
+   ]
+  },
+  {
+   "id": "t-age",
+   "who": "you",
+   "prio": "soon",
+   "title": "Junior's test: 📅 Age button on New Program (test app 2eb2c4eb0e)",
+   "why": "The junior's own small feature; if good, it goes to everyone.",
+   "steps": [
+    "If you still have the test app: New Program › 📅 Age › try it",
+    "Good → Programmer room › its card › 🚀 Release",
+    "Not good → leave it"
+   ]
+  },
+  {
+   "id": "t-lab",
+   "who": "you",
+   "prio": "ongoing",
+   "title": "Habit Lab: mark goals ✅/❌, give missions with 'Mission:'",
+   "why": "Your marks go into its next thinking; missions are big themes it builds part by part.",
+   "steps": [
+    "Programmer room › All › Lab goal cards › ✅ Right / ❌ Wrong",
+    "New mission: Improve Habit › start with 'Mission:'",
+    "Don't press 'Run a round now' many times: it runs by itself every 8 hours"
+   ]
+  },
+  {
+   "id": "t-cropcal",
+   "who": "you",
+   "prio": "soon",
+   "title": "AP crop calendar (sowing/harvest by district) for the Lab's farmer work",
+   "why": "The Lab asked for it; official data is better than guesses.",
+   "steps": [
+    "Get the official PDF or link (agriculture office or agri.ap.gov.in)",
+    "Send it to Claude"
+   ]
+  },
+  {
+   "id": "t-voicestudio",
+   "who": "you",
+   "prio": "soon",
+   "title": "Try VoiceStudio on the home PC (a natural Telugu voice for Habit)",
+   "why": "Free, local; can design Habit's OWN voice. Test Telugu quality first; use only 'Commercial OK' engines; clone only with permission.",
+   "steps": [
+    "Turn the home PC on and tell Claude",
+    "Claude guides the install step by step",
+    "Make 3-4 Telugu test sentences and judge them"
+   ]
+  },
+  {
+   "id": "t-wp",
+   "who": "you",
+   "prio": "soon",
+   "title": "Court instructions: give the next WP papers to Habit first (Letter page)",
+   "why": "Habit has the court-instructions skill; it writes, you correct, it learns.",
+   "steps": [
+    "Letter › attach the WP papers › ask for the instructions",
+    "Correct its draft; Claude checks and teaches a lesson if needed"
+   ]
+  },
+  {
+   "id": "t-backup",
+   "who": "you",
+   "prio": "soon",
+   "title": "Choose the off-server backup: Hugging Face or Google Drive",
+   "why": "A copy of Habit's data outside the server.",
+   "steps": [
+    "Tell Claude which one"
+   ]
+  },
+  {
+   "id": "t-hf",
+   "who": "you",
+   "prio": "soon",
+   "title": "Finish the Hugging Face connection in Composio",
+   "why": "Lets Claude upload/check habit-gemma there directly.",
+   "steps": [
+    "Open the Composio link Claude gave › sign in to Hugging Face › Allow"
+   ]
+  },
+  {
+   "id": "c-gemma4",
    "who": "claude",
    "prio": "now",
-   "title": "Junior v3: test it on several new features (not only repairs), review each, build test apps",
-   "why": "The owner wants Habit to build features itself, strongly.",
+   "title": "habit-gemma run #4 (Kaggle, started 10:59 pm 5 Dec): read the exam and say the next step",
+   "why": "Is Habit's own brain better than plain Gemma, and on which subjects?",
    "steps": [
-    "Give it a feature task",
-    "Watch its steps",
-    "Review its code; teach a lesson when it is wrong",
-    "Build the test app; the owner tries it and presses 🚀 Release"
+    "Morning check (8:20 am)",
+    "Exam by topic vs plain Gemma",
+    "Next: phones / bigger server / more lessons for weak topics"
+   ]
+  },
+  {
+   "id": "c-junior-rate",
+   "who": "claude",
+   "prio": "now",
+   "title": "Junior: too many jobs fail ('ran out of steps', Gemini busy)",
+   "why": "The Lab and missions depend on the junior finishing work.",
+   "steps": [
+    "Find why it wanders (searching instead of editing)",
+    "Teach lessons; smaller tasks; better brain use",
+    "Measure: finished jobs per day"
+   ]
+  },
+  {
+   "id": "c-missions",
+   "who": "claude",
+   "prio": "now",
+   "title": "Lab missions: review each part as it finishes (Voice, Deep thinking per subject, Weekly posts)",
+   "why": "The owner's big themes; each part must really work.",
+   "steps": [
+    "habit_lab / habit_junior",
+    "Review, build test app, owner tries, 🚀 Release"
+   ]
+  },
+  {
+   "id": "c-reports",
+   "who": "claude",
+   "prio": "soon",
+   "title": "Owner reports: hide Tamil posts on Trending; attachment on New Program page",
+   "why": "Your open reports.",
+   "steps": [
+    "Fix",
+    "Test app",
+    "You try"
+   ]
+  },
+  {
+   "id": "c-brainnote",
+   "who": "claude",
+   "prio": "soon",
+   "title": "Redo the owner-only '🧠 How the brain works' note and '🧪 How Habit improves itself' box (the junior failed)",
+   "why": "Your own request.",
+   "steps": [
+    "Junior tries again with a clearer task",
+    "Claude reviews and finishes it"
+   ]
+  },
+  {
+   "id": "c-python",
+   "who": "claude",
+   "prio": "later",
+   "title": "Python running inside the phone",
+   "why": "Only when the owner says 'yes Python'.",
+   "steps": [
+    "Wait for 'yes Python'"
    ]
   },
   {
@@ -39,19 +198,6 @@
     "Type: bash /root/Big.D/server/set-key.sh REPORT_TOKEN  (space) › paste › Enter",
     "history -c; history -w",
     "Delete the WhatsApp message with the token"
-   ]
-  },
-  {
-   "id": "t-app300",
-   "who": "you",
-   "prio": "now",
-   "title": "Update the app to 1.0.300 and try the new things",
-   "why": "Pet listens at once, you can talk while it thinks, 'X కాల్ టు X' calls, 🔷 Gemini line under answers, Gemini row in 🧠 Brains.",
-   "steps": [
-    "Home › update card › install",
-    "Show my pet › speak at once",
-    "Ask something, then speak again while it thinks",
-    "Say 'శివ ప్రసాద్‌కి కాల్ చెయ్'"
    ]
   },
   {
@@ -96,19 +242,6 @@
     "Tasks › 🔥 Trending › write one post",
     "Tell Claude what to change"
    ]
-  },
-  {
-   "id": "t-update",
-   "who": "you",
-   "prio": "now",
-   "title": "Run the server update",
-   "why": "Switches on the Studio fix, Channels and 🔥 Trending (they need the server update).",
-   "steps": [
-    "Open the black server screen (console)",
-    "Type: true; /root/Big.D/server/update.sh  and press Enter",
-    "Wait until it says done (about 1 minute)"
-   ],
-   "done": true
   },
   {
    "id": "t-claudekey",
@@ -318,6 +451,16 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-05",
+   "items": [
+    "🎯 Habit Lab missions: big themes thought through in 8-12 ways, built part by part every round, re-planned after every 4 parts; your missions go first (Voice · Deep thinking for every subject · Weekly post plan)",
+    "📚 Training topics doubled: 170 → 340 (coding, law incl. land records, health, education, Telugu, public services, money, reasoning, jobs)",
+    "▶ Programs: HTML programs always run in Habit; 'How to run, step by step' for every language; 🛠 Ask Habit to fix",
+    "🔘 Lab and mission buttons ask the right question (app 1.0.372)",
+    "🧹 Lab: no repeated questions to the owner; build-key 403 not retried for 6 hours; the junior isn't overloaded"
+   ]
+  },
   {
    "date": "2026-12-02",
    "items": [
