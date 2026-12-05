@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05 23:15",
+ "updated": "2026-12-05 23:25",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -696,6 +696,158 @@
  "plan": {
   "goal": "🎯 First priority: fix the 6 things Habit can't do yet (by 12 Dec). Then the Play Store launch (target mid-January 2027).",
   "weeks": [
+   {
+    "title": "💪 Strength plan A · the Junior (better hands) · 6 – 12 Dec",
+    "items": [
+     {
+      "n": "A1",
+      "work": "Find why jobs fail: count steps spent searching vs editing in the last 20 jobs; most fail as 'ran out of steps (40)' after 30+ searches",
+      "who": "Claude",
+      "target": "6 Dec"
+     },
+     {
+      "n": "A2",
+      "work": "Give the junior a ready map (screen → file → function) at the start of every job, so it edits instead of searching 30 times; at most 8 searches, then it must plan and edit",
+      "who": "Claude",
+      "target": "7 Dec"
+     },
+     {
+      "n": "A3",
+      "work": "Smaller jobs: Lab and missions send one-file, one-change parts; big parts split by themselves",
+      "who": "Claude",
+      "target": "8 Dec"
+     },
+     {
+      "n": "A4",
+      "work": "Brain use: cheap free brain (Groq) for searching/reading, Gemini only for writing the change; wait instead of failing when busy",
+      "who": "Claude",
+      "target": "9 Dec"
+     },
+     {
+      "n": "A5",
+      "work": "Every failure becomes a lesson by itself (cause + what to do next time); retried once the next day",
+      "who": "Claude",
+      "target": "10 Dec"
+     },
+     {
+      "n": "A6",
+      "work": "Scorecard on this board: jobs finished per day and % passing review. Target by 12 Dec: 3 finished jobs a day, half of them good enough to Release",
+      "who": "Claude builds · you test",
+      "target": "12 Dec"
+     }
+    ]
+   },
+   {
+    "title": "💪 Strength plan B · the Lab (better thinking → real results) · 13 – 19 Dec",
+    "items": [
+     {
+      "n": "B1",
+      "work": "Weekly Lab scorecard: ideas → built → released → did it help (errors down, 👍 up)",
+      "who": "Claude",
+      "target": "13 Dec"
+     },
+     {
+      "n": "B2",
+      "work": "Lab learns from your decisions: Release = good idea, Drop / ❌ = bad idea; it plans more like your good ones",
+      "who": "Claude",
+      "target": "14 Dec"
+     },
+     {
+      "n": "B3",
+      "work": "Knowledge goals: the Lab searches and reads official pages itself first; asks you only for what it can't find",
+      "who": "Claude",
+      "target": "16 Dec"
+     },
+     {
+      "n": "B4",
+      "work": "Mission progress view: each mission's parts done / left, and a short Sunday summary for you",
+      "who": "Claude",
+      "target": "17 Dec"
+     },
+     {
+      "n": "B5",
+      "work": "Judge check: the second brain must give a reason that matches each idea (wrong reasons were seen on 5 Dec)",
+      "who": "Claude",
+      "target": "18 Dec"
+     },
+     {
+      "n": "B6",
+      "work": "Sunday review with you (10 minutes): what the Lab did this week, what to Release, next week's missions",
+      "who": "you + Claude",
+      "target": "every Sunday"
+     }
+    ]
+   },
+   {
+    "title": "💪 Strength plan C · our own brain (habit-gemma) · 6 – 31 Dec",
+    "items": [
+     {
+      "n": "C1",
+      "work": "Run #4 result: exam by subject vs plain Gemma; decide what's weak",
+      "who": "Claude",
+      "target": "6 Dec"
+     },
+     {
+      "n": "C2",
+      "work": "Bigger exam: add questions for the new subjects (coding, law & land records, health safety, education, public services, money, reasoning) so we can measure them",
+      "who": "Claude",
+      "target": "8 Dec"
+     },
+     {
+      "n": "C3",
+      "work": "Run #5: more lessons for the weak subjects + your corrections; 340 topics",
+      "who": "Claude prepares · you press Save & Run All",
+      "target": "Sat 12 Dec (new weekly GPU hours)"
+     },
+     {
+      "n": "C4",
+      "work": "If it beats plain Gemma: put habit-gemma in the brain chain (home PC first, then the bigger server)",
+      "who": "Claude · you turn the PC on",
+      "target": "15 Dec"
+     },
+     {
+      "n": "C5",
+      "work": "Every Saturday: one training run with the week's new lessons (your corrections, Workshop answers, Lab knowledge)",
+      "who": "you press Run · Claude checks",
+      "target": "every Saturday"
+     },
+     {
+      "n": "C6",
+      "work": "Habit's own voice: VoiceStudio test on the home PC; if Telugu sounds good, design Habit's voice",
+      "who": "you + Claude",
+      "target": "by 20 Dec"
+     }
+    ]
+   },
+   {
+    "title": "💡 Ideas waiting (add more any time)",
+    "items": [
+     {
+      "n": "I1",
+      "work": "Junior pair-work: when it fails twice, it asks the Lab's thinking brain for a plan before trying again",
+      "who": "Claude",
+      "target": "Dec"
+     },
+     {
+      "n": "I2",
+      "work": "Night shift: the junior works mainly at night (2-6 am) when free brains are less busy",
+      "who": "Claude",
+      "target": "Dec"
+     },
+     {
+      "n": "I3",
+      "work": "Test robot: every finished job gets an automatic screen test (open the screen, take a picture) before it reaches you",
+      "who": "Claude",
+      "target": "Jan"
+     },
+     {
+      "n": "I4",
+      "work": "Habit teaches the junior: the junior's good fixes become training lessons for habit-gemma's coding subject",
+      "who": "Claude",
+      "target": "Jan"
+     }
+    ]
+   },
    {
     "title": "🔥 Priority 1 · the 6 fixes · 29 Nov – 12 Dec",
     "items": [
