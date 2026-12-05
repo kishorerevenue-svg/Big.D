@@ -116,9 +116,14 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   }
 
   // ---------- 3. act ----------
+  // the junior can't do 15 things at once: when its line is long, today's goals wait (the owner's missions go first)
+  const busyJunior = () => { try { return (junior.list().requests || []).filter(q => q.status === "new" || q.status === "working").length; } catch (e) { return 0; } };
   function act(entry) {
+    let waiting = busyJunior();
     for (const g of entry.goals) {
       if (g.type === "knowledge" || g.task.length < 20) { g.status = "to learn"; g.result = g.need || g.why; continue; }
+      if (waiting >= 4 && !g.fromOwner) { g.status = "not started: the junior is busy"; g.result = "the junior already has " + waiting + " jobs; the next round decides again"; continue; }
+      waiting++;
       const r = junior.addRequest("🧪 Lab goal (Habit's own idea): " + g.title + "\n" + g.task + (g.path ? "\n(Tried before; this time: " + g.path + ")" : ""), { change: true });
       if (r && r.ok) { g.request = r.id || ""; g.status = "with the junior"; } else { g.status = "not started"; g.result = (r && r.error) || ""; }
     }
@@ -228,7 +233,7 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     let started = 0, waiting = 0;
     try { waiting = (junior.list().requests || []).filter(q => q.status === "new" || q.status === "working").length; } catch (e) { }
     for (const m of (st.missions || []).filter(x => x.status === "active").sort((a, b) => (/^owner/.test(b.from) ? 1 : 0) - (/^owner/.test(a.from) ? 1 : 0))) {
-      if (started >= STEPS() || waiting >= 4) break;
+      if (started >= STEPS() || (waiting >= 4 && !/^owner/.test(m.from))) continue;   // the owner's missions always move
       const busy = m.parts.find(p => p.status === "with the junior" || p.status === "working");
       if (busy) continue;   // one part at a time per mission: each part builds on the last
       const tried = m.parts.filter(p => p.status !== "planned").length;
@@ -297,12 +302,13 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
       const t = await think(o);
       measure(entry.observed);
       Object.assign(entry, { noticed: t.noticed, by: t.by, goals: t.goals, dropped: t.dropped || [] });
+      try { entry.missions = await advanceMissions(entry); } catch (e) { entry.missions = ["missions: " + s(e.message || e, 120)]; }
       act(entry);
       if (t.mission && (st.missions || []).filter(m => m.status === "active" || m.status === "to plan").length < 4) { const a = addMission(t.mission.title, t.mission.theme, "habit"); if (a.ok && !a.already) entry.newMission = t.mission.title; }
       console.log("Lab: " + entry.goals.length + " goal(s) of its own (" + entry.goals.map(g => g.type + ": " + g.title).join(" · ").slice(0, 200) + ")");
     } catch (e) { entry.error = s(e.message || e, 200); console.error("Lab:", entry.error); }
     // missions move forward even when today's ideas failed
-    try { entry.missions = await advanceMissions(entry); } catch (e) { entry.missions = ["missions: " + s(e.message || e, 120)]; }
+    if (!entry.missions) try { entry.missions = await advanceMissions(entry); } catch (e) { entry.missions = ["missions: " + s(e.message || e, 120)]; }
     st.journal.push(entry); st.journal = st.journal.slice(-60); st.lastRun = entry.at; save();
     running = false;
     return entry;
