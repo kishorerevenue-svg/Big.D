@@ -1,7 +1,19 @@
 {
- "updated": "2026-12-05 23:35",
+ "updated": "2026-12-05 23:40",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
+  {
+   "id": "c-weekly-plan",
+   "who": "claude",
+   "prio": "ongoing",
+   "title": "Claude plans ahead every week (Sunday): review everything, add better ideas, fix the weakest part first",
+   "why": "The owner's wish: Claude thinks in our place for better results, not only when asked.",
+   "steps": [
+    "Look at the Lab, the junior's scorecard, habit-gemma, errors, your reports",
+    "Add the best new ideas to this board with dates",
+    "Start the most useful one; send you a short summary"
+   ]
+  },
   {
    "id": "t-buildkey",
    "who": "you",
@@ -448,17 +460,6 @@
    "prio": "later",
    "title": "Plan more channels (next working session)",
    "why": "Kishore: our app can have many channels. Ideas to discuss: 🏏 Sports, 💰 Gold & petrol prices, 🍲 Recipes, 🌦 Weather alerts, 🎓 Students, 👵 Elders, 🛒 Offers, 📚 Telugu words, 🏥 Hospitals & 108, 🚌 Bus/train info. Kishore prefers a bigger share of fun & entertainment for the public."
-  },
-  {
-   "id": "t-academy",
-   "who": "you",
-   "prio": "later",
-   "title": "Optional: free Anthropic Academy course 'AI Fluency' (academy.claude.com)",
-   "why": "To understand AI work better yourself. The paid developer certificate is for people, needs a partner company for now, and can't be taken by Claude for you.",
-   "steps": [
-    "academy.claude.com › AI Fluency › start (free)",
-    "15-20 minutes a day"
-   ]
   }
  ],
  "done": [
