@@ -230,7 +230,9 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
     busy = true;
     let made = 0;
     try {
-      for (const r of (st.requests || []).filter(x => x.status === "new").slice(0, 2)) {
+      // the owner's own requests first, then the owner's missions (🎯), then the Lab's own daily ideas (🧪)
+      const rank = x => /^🧪/.test(x.text) ? 2 : /^🎯/.test(x.text) ? 1 : 0;
+      for (const r of (st.requests || []).filter(x => x.status === "new").sort((a, b) => rank(a) - rank(b)).slice(0, 2)) {
         try {
           const u = await understand(r.text);
           if (r.change) u.kind = "code";          // (from 🛠 Improve Habit: always a change to the app)
