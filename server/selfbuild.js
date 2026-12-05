@@ -65,13 +65,17 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
     try { const m = fs.readFileSync(path.join(serverDir, ".env"), "utf8").match(/^BUILD_TOKEN=["']?([^"'\s]+)/m); if (m) return m[1]; } catch (e) { }
     return String(process.env.BUILD_TOKEN || "").trim();
   }
+  // a refused key (401/403) is not tried again for 6 hours (a NEW key is tried at once): the log said "403" ~40 times a day
+  let refused = { key: "", until: 0 };
   function kick() {
     const t = buildToken(); if (!t) return;
+    if (refused.key === t && Date.now() < refused.until) return;
     fetch("https://api.github.com/repos/kishorerevenue-svg/Big.D/actions/workflows/self-build.yml/dispatches", {
       method: "POST", signal: AbortSignal.timeout(15000),
       headers: { Authorization: "Bearer " + t, Accept: "application/vnd.github+json", "User-Agent": "habit-server", "content-type": "application/json" },
       body: JSON.stringify({ ref: "main" }) })
-      .then(r => { if (!r.ok) console.error("Self-build: GitHub said", r.status, "to 'build now'"); else console.log("Self-build: the build robot was started at once"); })
+      .then(r => { if (r.status === 401 || r.status === 403) refused = { key: t, until: Date.now() + 6 * 3600e3 };
+        if (!r.ok) console.error("Self-build: GitHub said", r.status, "to 'build now'" + (refused.key === t ? " (the key needs 'Actions: Read and write'; not asking again for 6 hours, or at once with a new key)" : "")); else console.log("Self-build: the build robot was started at once"); })
       .catch(e => console.error("Self-build: couldn't reach GitHub:", String(e.message || e).slice(0, 100)));
   }
   const canKick = () => !!buildToken();

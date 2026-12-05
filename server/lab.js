@@ -43,6 +43,8 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
     o.lowRatings = lines("feedback.jsonl", 200).filter(f => (f.rating && f.rating <= 2) || (f.text && f.text.length > 5)).slice(-10).map(f => (f.rating ? f.rating + "★ " : "") + s(f.text, 200));
     // ALREADY DONE OR WAITING for the owner's test/release: never propose these again (the first round repeated two of them)
     try { const month = Date.now() - 30 * 86400e3; o.alreadyDoneOrWaiting = (junior.list().items || []).filter(i => Date.parse(i.at) > month && i.status !== "failed").slice(0, 25).map(i => "[" + i.status + "] " + s(i.request || i.error, 150)); } catch (e) { }
+    // what it already asked the owner to learn: never ask again (it asked for the AP crop calendar five times in one day)
+    try { const asked = st.journal.slice(-20).flatMap(e => (e.goals || []).filter(g => g.status === "to learn").map(g => "[already asked the owner] " + g.title)); o.alreadyDoneOrWaiting = [...new Set(asked)].concat(o.alreadyDoneOrWaiting || []); } catch (e) { }
     try { o.recentWorkInTheCode = execFileSync("git", ["log", "-40", "--format=%cs %s"], { cwd: path.resolve(__dirname, ".."), timeout: 10000 }).toString().split("\n").filter(Boolean).map(l => s(l, 150)); } catch (e) { }
     // the owner's own marks on past goals: the strongest signal of what is right and what is wrong
     o.ownerMarks = st.journal.slice(-15).flatMap(e => (e.goals || []).filter(g => g.owner).map(g => g.owner + " · " + g.title + (g.type ? " (" + g.type + ")" : "")));
@@ -121,7 +123,12 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   function act(entry) {
     let waiting = busyJunior();
     for (const g of entry.goals) {
-      if (g.type === "knowledge" || g.task.length < 20) { g.status = "to learn"; g.result = g.need || g.why; continue; }
+      if (g.type === "knowledge" || g.task.length < 20) {
+        const w = t => new Set(String(t).toLowerCase().match(/[a-z\u0C00-\u0C7F]{4,}/g) || []);
+        const mine = w(g.title), seen = st.journal.slice(-20).flatMap(e => (e.goals || []).filter(x => x !== g && x.status === "to learn"));
+        if (seen.some(x => { const o = w(x.title); let n = 0; for (const k of mine) if (o.has(k)) n++; return n >= Math.max(2, Math.ceil(mine.size / 2)); })) { g.status = "already asked"; g.result = "the same question is already waiting for the owner"; continue; }
+        g.status = "to learn"; g.result = g.need || g.why; continue;
+      }
       if (waiting >= 4 && !g.fromOwner) { g.status = "not started: the junior is busy"; g.result = "the junior already has " + waiting + " jobs; the next round decides again"; continue; }
       waiting++;
       const r = junior.addRequest("🧪 Lab goal (Habit's own idea): " + g.title + "\n" + g.task + (g.path ? "\n(Tried before; this time: " + g.path + ")" : ""), { change: true });
