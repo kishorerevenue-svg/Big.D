@@ -46,6 +46,7 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
     try { o.recentWorkInTheCode = execFileSync("git", ["log", "-40", "--format=%cs %s"], { cwd: path.resolve(__dirname, ".."), timeout: 10000 }).toString().split("\n").filter(Boolean).map(l => s(l, 150)); } catch (e) { }
     // the owner's own marks on past goals: the strongest signal of what is right and what is wrong
     o.ownerMarks = st.journal.slice(-15).flatMap(e => (e.goals || []).filter(g => g.owner).map(g => g.owner + " · " + g.title + (g.type ? " (" + g.type + ")" : "")));
+    o.missions = (st.missions || []).filter(m => m.status === "active").map(m => m.title + ": " + (m.parts || []).filter(p => p.status !== "planned").length + "/" + (m.parts || []).length + " parts started");
     o.past = st.journal.slice(-10).flatMap(e => (e.goals || []).map(g => e.at.slice(0, 10) + " · " + g.title + " → " + (g.status || "?") + (g.result ? " (" + s(g.result, 120) + ")" : "") + (g.outcome ? " · " + g.outcome : "")));
     return o;
   }
@@ -59,6 +60,8 @@ Look honestly at yourself (the facts below), then think big and think step by st
 - EVERY open owner report (ownerReports) MUST be one of your ideas, with "owner": true: the owner's own wishes come first.
 - Keep each task SMALL: one screen or one server part, finishable in one go. A big idea (a whole new module) becomes its FIRST small step only.
 - NEVER propose anything in alreadyDoneOrWaiting or recentWorkInTheCode: it is done or waiting for the owner. Use only FRESH evidence.
+- "missions" are your long projects (each has its own deep plan and moves a step every round): never repeat their parts as ideas.
+- When you see a BIG theme that needs many parts and deep thinking (not one small task), you may also propose it as a mission: "mission": {"title":"…","theme":"what to master, in 2-4 sentences"} (at most one).
 - For anything you tried before that failed, try ANOTHER path (a different approach, a smaller first step, a different place in the code), never the same thing again.
 Write ${n} IDEAS (the judge will choose the best few): a mix of real fixes AND bold new ideas of your own. For each give honest numbers 1-10: value (how much it helps people), effort (how hard), risk (what could break). And how you will KNOW it worked later ("measure": one of errors, trouble, lowRatings, examWrong, ownerReports, juniorFailed, or "manual" when only the owner can tell).
 Types: "fix" (something broken), "improve" (something weak), "new" (a new feature/skill/tool you invent), "knowledge" (something you need to learn: a rule, a fact, a document; say where it can be found or what to ask the owner for).
@@ -66,7 +69,7 @@ For fix/improve/new goals write "task": a complete request for your junior progr
 This is the EXPERIMENT period (before the public launch): no limits on what you study or build. Think about ALL of yourself: your BRAIN (how well you think, answer, reason, remember, speak Telugu), your APP DESIGN (screens, ease, looks, speed, how it works on the internet), your SUBJECT KNOWLEDGE (revenue office work, law, farming, health, science, maths, GK, Andhra Pradesh, programming, anything people ask), and every activity you do (chats, letters, programs, trending, media, voice).
 Only two things stay as they are: you don't change the keys/passwords or the release button (the owner releases), and you don't spend money.
 Reply with JSON only:
-{"noticed":"2-4 sentences: what you noticed about yourself today","goals":[{"title":"short","type":"fix|improve|new|knowledge","why":"one sentence","task":"the request for the junior (fix/improve/new)","need":"what to learn and from where (knowledge)","path":"if this was tried before: what is different now","value":7,"effort":4,"risk":2,"measure":"errors"}]}`;
+{"noticed":"2-4 sentences: what you noticed about yourself today","mission":null,"goals":[{"title":"short","type":"fix|improve|new|knowledge","why":"one sentence","task":"the request for the junior (fix/improve/new)","need":"what to learn and from where (knowledge)","path":"if this was tried before: what is different now","value":7,"effort":4,"risk":2,"measure":"errors"}]}`;
   // the judge: a second, strict brain scores every idea, so the best few are chosen (not just the first ones)
   const JUDGE = n => `You are a strict, practical product judge for Habit AI (a Telugu + English AI friend app for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). Habit wrote these ideas for improving itself. Think step by step about each: will it really help people? can a junior programmer do it in one go? what could break? is it a repeat of something that already failed (see PAST RESULTS), or already DONE / WAITING (see DONE OR WAITING: score those 0)?
 Score each 0-10 ("score": overall worth doing NOW) with a one-line "reason". Keep the bold new ideas when they are truly useful; drop vague, risky or repeated ones.
@@ -108,7 +111,8 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
     const bestNew = ideas.find(g => g.type === "new" && g.effort <= 6 && (g.judge == null || g.judge >= 5));   // a new idea, as a doable first step
     if (bestNew && !pick.includes(bestNew)) { if (pick.length >= GOALS()) pick[pick.length - 1] = bestNew; else pick.push(bestNew); }
     if (!pick.length) pick = ideas.slice(0, 1);
-    return { noticed: s(j.noticed, 900), by: (r.model || "") + (judgedBy ? " · judge " + judgedBy : ""), goals: pick, dropped: ideas.filter(g => !pick.includes(g)).map(g => g.title + " (" + g.score + (g.reason ? ": " + g.reason : "") + ")").slice(0, 8) };
+    const mission = j.mission && j.mission.title ? { title: s(j.mission.title, 100), theme: s(j.mission.theme, 600) } : null;
+    return { mission, noticed: s(j.noticed, 900), by: (r.model || "") + (judgedBy ? " · judge " + judgedBy : ""), goals: pick, dropped: ideas.filter(g => !pick.includes(g)).map(g => g.title + " (" + g.score + (g.reason ? ": " + g.reason : "") + ")").slice(0, 8) };
   }
 
   // ---------- 3. act ----------
@@ -146,6 +150,107 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
       g.outcome = after < before ? "✅ helped (" + g.measure + " " + before + " → " + after + ")" : after === before ? "➖ no change (" + g.measure + " " + before + ")" : "❌ worse (" + g.measure + " " + before + " → " + after + ")";
     }
   }
+
+  // ---------- 🎯 MISSIONS: big themes, thought through in MANY ways, done part by part across rounds ----------
+  // A mission (from the owner, or Habit's own) = a big theme, e.g. "understand ordinary people's voice and answer smartly".
+  // Habit thinks it through from many angles (how to listen, how people really speak, how to analyse, how to resolve,
+  // how the public thinks, how to answer smartly, how to check…), turns every angle into small parts, and every round
+  // the next part goes to the junior. After every few parts it looks back and re-plans the rest.
+  const MISSION = `You are Habit AI (a Telugu + English AI friend app: Android app in Kotlin + a Node.js server, for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). The owner gave you a MISSION: a big theme to master. This is the experiment period: think BIG, no limits (only: no changing keys/passwords or the release button, no spending money).
+Think deeply, in MANY different ways, like a team of experts each looking from their own side. First list 8-12 ANGLES (ways of thinking about the theme). Examples for a voice theme: how to LISTEN (noise, accents, slow/fast speech, Telugu-English mix); how to IDENTIFY who is speaking and what kind of person (child, elder, farmer, officer) and their mood; how to UNDERSTAND what they really want (the need behind the words); how to ANALYSE (facts, missing details, what to ask back); how to RESOLVE (steps, documents, offices, numbers); how the PUBLIC thinks and speaks (local words, respect, fears); how to ANSWER smartly (short, warm, in their language, spoken well); how to DETECT problems (scam, danger, emergency, wrong hearing); how to TEST and MEASURE it; how to LEARN from every talk. Choose the angles that fit THIS theme; each angle has its own large thinking.
+For each angle write "thinking": 2-4 sentences of real, specific thought (not generic), then 1-3 PARTS: small, concrete tasks, each finishable by a junior programmer in one go (one screen or one server part), or "knowledge" parts (something to learn/collect, saying from where).
+Order all parts so the foundations come first.
+Reply with JSON only: {"summary":"2-3 sentences: what mastering this means","angles":[{"name":"Listening","thinking":"…","parts":[{"title":"short","type":"new|improve|knowledge","task":"complete request for the junior in plain words: the screen or server part, what to build, how a person uses it (or for knowledge: what to learn and from where)","check":"how we will know it works"}]}]}`;
+  const RETHINK = `You are Habit AI, re-planning one of your MISSIONS after some parts were done. Look at what was done, what failed and what is left. Think: what did we learn? what is now more important? what is missing? Keep good remaining parts, drop parts that are no longer useful, and add new parts (small, one go each) where the results show a need. A part that failed: try ANOTHER path.
+Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught you","keep":["ids of remaining parts to keep"],"add":[{"angle":"which angle","title":"short","type":"new|improve|knowledge","task":"…","check":"…"}]}`;
+  const STEPS = () => Math.max(0, Math.min(4, Number(process.env.LAB_MISSION_STEPS || 2)));   // mission parts started per round
+  const pj = r => { try { return JSON.parse((String(r.text || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { return null; } };
+  const mkPart = (p, angle) => ({ id: crypto.randomBytes(4).toString("hex"), angle: s(angle, 60), title: s(p.title, 120), type: ["new", "improve", "knowledge", "fix"].includes(p.type) ? p.type : "improve", task: s(p.task, 1800), check: s(p.check, 300), status: "planned" });
+  async function planMission(m) {
+    const r = await learn.callClaude({ private: true, system: MISSION, maxTokens: 7000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
+      messages: [{ role: "user", content: "MISSION: " + m.title + "\nTHEME: " + m.theme + "\n\nWHAT YOU ALREADY HAVE OR DID (don't plan these again):\n" + ((observe().alreadyDoneOrWaiting || []).concat(observe().recentWorkInTheCode || []).join("\n").slice(0, 5000)) }] });
+    const j = pj(r);
+    if (!j || !Array.isArray(j.angles) || !j.angles.length) throw new Error("the brain gave no mission plan");
+    m.summary = s(j.summary, 600); m.by = r.model || "";
+    m.angles = j.angles.slice(0, 14).map(a => ({ name: s(a.name, 60), thinking: s(a.thinking, 700) }));
+    m.parts = j.angles.slice(0, 14).flatMap(a => (Array.isArray(a.parts) ? a.parts : []).slice(0, 3).map(p => mkPart(p, a.name))).filter(p => p.title && p.task).slice(0, 36);
+    m.planned = new Date().toISOString(); m.status = "active";
+  }
+  async function rethinkMission(m) {
+    const done = m.parts.filter(p => p.status !== "planned"), left = m.parts.filter(p => p.status === "planned");
+    const r = await learn.callClaude({ private: true, system: RETHINK, maxTokens: 4000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
+      messages: [{ role: "user", content: "MISSION: " + m.title + "\n" + m.theme + "\nANGLES: " + m.angles.map(a => a.name + ": " + a.thinking).join("\n").slice(0, 3000) +
+        "\n\nDONE OR TRIED:\n" + done.map(p => "- [" + p.status + "] " + p.title + (p.result ? " → " + p.result : "") + (p.owner ? " · owner: " + p.owner : "")).join("\n").slice(0, 3000) +
+        "\n\nLEFT:\n" + left.map(p => p.id + ": [" + p.angle + "] " + p.title).join("\n") }] });
+    const j = pj(r); if (!j) return;
+    const keep = new Set(Array.isArray(j.keep) ? j.keep.map(String) : left.map(p => p.id));
+    m.parts = m.parts.filter(p => p.status !== "planned" || keep.has(p.id)).concat((Array.isArray(j.add) ? j.add : []).slice(0, 6).map(p => mkPart(p, p.angle)).filter(p => p.title && p.task));
+    (m.lookBacks = m.lookBacks || []).push({ at: new Date().toISOString(), text: s(j.lookBack, 600) }); m.lookBacks = m.lookBacks.slice(-6);
+    m.rethoughtAt = done.length;
+  }
+  function addMission(title, theme, from = "owner") {
+    title = s(title, 100); theme = s(theme || title, 900);
+    if (title.length < 3) return { status: 400, error: "Give the mission a name." };
+    st.missions = st.missions || [];
+    const same = st.missions.find(m => m.title.toLowerCase() === title.toLowerCase() && m.status !== "dropped");
+    if (same) return { ok: true, id: same.id, already: true };
+    const m = { id: crypto.randomBytes(4).toString("hex"), at: new Date().toISOString(), from, title, theme, status: "to plan", parts: [], angles: [] };
+    st.missions.push(m); save();
+    return { ok: true, id: m.id };
+  }
+  function missionAct(id, what) {
+    const m = (st.missions || []).find(x => x.id === id);
+    if (!m) return { status: 404, error: "That mission isn't in the Lab." };
+    if (what === "pause") m.status = "paused";
+    else if (what === "resume") m.status = m.parts.length ? "active" : "to plan";
+    else if (what === "drop") m.status = "dropped";
+    save(); return { ok: true, status: m.status };
+  }
+  // each round: plan new missions, then move every active mission forward (one part each, while the junior isn't overloaded)
+  async function advanceMissions(entry) {
+    const out = [];
+    for (const m of (st.missions || []).filter(x => x.status === "to plan").slice(0, 2)) {
+      try { await planMission(m); out.push("🎯 planned the mission “" + m.title + "”: " + m.angles.length + " ways of thinking, " + m.parts.length + " parts"); }
+      catch (e) { m.error = s(e.message || e, 160); out.push("🎯 couldn't plan “" + m.title + "” yet (" + m.error + ")"); }
+    }
+    syncMissions();
+    let started = 0, waiting = 0;
+    try { waiting = (junior.list().requests || []).filter(q => q.status === "new" || q.status === "working").length; } catch (e) { }
+    for (const m of (st.missions || []).filter(x => x.status === "active")) {
+      if (started >= STEPS() || waiting >= 4) break;
+      const busy = m.parts.find(p => p.status === "with the junior" || p.status === "working");
+      if (busy) continue;   // one part at a time per mission: each part builds on the last
+      const tried = m.parts.filter(p => p.status !== "planned").length;
+      if (tried >= 4 && tried - (m.rethoughtAt || 0) >= 4) { try { await rethinkMission(m); out.push("🔁 looked back at “" + m.title + "” and re-planned"); } catch (e) { } }
+      const p = m.parts.find(x => x.status === "planned");
+      if (!p) { m.status = "done"; m.doneAt = new Date().toISOString(); out.push("🏁 mission “" + m.title + "”: every part tried"); continue; }
+      p.startedAt = new Date().toISOString(); p.round = entry.id;
+      if (p.type === "knowledge" || p.task.length < 20) { p.status = "to learn"; p.result = p.task; out.push("📚 " + m.title + " · " + p.title); continue; }
+      const r = junior.addRequest("🎯 Mission “" + m.title + "” · " + p.angle + " · " + p.title + "\n" + p.task + (p.check ? "\nHow we'll know it works: " + p.check : "") + "\n(Mission: " + (m.summary || m.theme).slice(0, 400) + ")", { change: true });
+      if (r && r.ok) { p.request = r.id; p.status = "with the junior"; started++; waiting++; out.push("➡️ " + m.title + " · " + p.title); }
+      else { p.status = "not started"; p.result = (r && r.error) || ""; }
+    }
+    if (started) junior.run(0).catch(() => { });
+    save();
+    return out;
+  }
+  function syncMissions() {
+    try {
+      const j = junior.list();
+      for (const m of st.missions || []) for (const p of m.parts || []) {
+        if (!p.request || /^(done|failed)/.test(p.status)) continue;
+        const it = (j.items || []).find(i => i.sig === "request " + p.request), rq = (j.requests || []).find(q => q.id === p.request);
+        if (it) { p.status = it.status === "failed" ? "failed" : "done: ready to test"; p.item = it.id; p.result = s(it.status === "failed" ? it.test || it.cause : it.fix || it.cause, 300); }
+        else if (rq && rq.status === "working") p.status = "working";
+      }
+    } catch (e) { }
+  }
+  // the owner's first missions (his own words, 2026-12-05): voice, and deep thinking for every subject
+  if (!st.missionsSeeded) {
+    st.missionsSeeded = true;
+    addMission("Voice: understand people and answer smartly", "Master voice conversations with ordinary people: how to listen well (accents, Telugu-English mix, noise, slow or fast speech), how to identify who is speaking and their mood, how to understand what they really need, how to analyse and resolve their problem, how the public thinks and speaks, how to give smart, short, warm spoken answers, how to detect wrong hearing, scams, danger and emergencies, and how to test and keep improving all of this.", "owner");
+    addMission("Deep thinking for every subject", "For every subject people ask about (programming and coding, medical and health, education and exams, legal and land/revenue law, public services and documents, money, farming), build its own expert way of thinking: how an expert in that subject listens to the question, which facts to check, which details to ask back, how to reason step by step, how to answer safely and usefully, and how to check the answer before giving it.", "owner");
+  }
   // 🧪 the owner's test panel: pause / resume, and ✅ right / ❌ wrong on each goal (the marks go into the next round's thinking)
   function pause() { st.paused = true; save(); return { ok: true, paused: true }; }
   function resume() { st.paused = false; save(); return { ok: true, paused: false }; }
@@ -160,6 +265,14 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
     if (running) return { busy: true };
     running = true;
     const entry = { id: crypto.randomBytes(4).toString("hex"), at: new Date().toISOString(), why, goals: [] };
+    // the owner's report that starts with "Mission:" / "మిషన్" / 🎯 becomes a mission (not one small goal)
+    try { for (const i of ownerReports.list().items.filter(i => i.status === "new")) {
+      const mm = String(i.text || "").match(/^\s*(?:🎯|mission|మిషన్)\s*[:\-–]?\s*([\s\S]+)/i);
+      if (!mm) continue;
+      const body = mm[1].trim(), title = body.split(/[\n.!?]/)[0].slice(0, 90);
+      const a = addMission(title, body, "owner");
+      if (a.ok) { try { ownerReports.mark(i.id, "fixed"); } catch (e) { } }
+    } } catch (e) { }
     try {
       const o = observe();
       entry.observed = { troubleCount: (o.troubleTotal || 0), trouble: (o.trouble || []).length, errors: (o.errors || []).length, reports: (o.ownerReports || []).length, failed: (o.juniorFailed || []).length, lowRatings: (o.lowRatings || []).length, examWrong: (o.examWrong || []).length };
@@ -167,8 +280,11 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
       measure(entry.observed);
       Object.assign(entry, { noticed: t.noticed, by: t.by, goals: t.goals, dropped: t.dropped || [] });
       act(entry);
+      if (t.mission && (st.missions || []).filter(m => m.status === "active" || m.status === "to plan").length < 4) { const a = addMission(t.mission.title, t.mission.theme, "habit"); if (a.ok && !a.already) entry.newMission = t.mission.title; }
       console.log("Lab: " + entry.goals.length + " goal(s) of its own (" + entry.goals.map(g => g.type + ": " + g.title).join(" · ").slice(0, 200) + ")");
     } catch (e) { entry.error = s(e.message || e, 200); console.error("Lab:", entry.error); }
+    // missions move forward even when today's ideas failed
+    try { entry.missions = await advanceMissions(entry); } catch (e) { entry.missions = ["missions: " + s(e.message || e, 120)]; }
     st.journal.push(entry); st.journal = st.journal.slice(-60); st.lastRun = entry.at; save();
     running = false;
     return entry;
@@ -193,6 +309,7 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   if (!st.lastRun && process.env.LAB !== "0" && !st.paused && !process.env.PORT_TEST) setTimeout(() => run("first round").catch(() => { }), 4 * 60e3).unref();
 
   /** The journal for the owner and the principal: newest first. */
-  function report(n = 7) { sync(); return { running, paused: !!st.paused || process.env.LAB === "0", lastRun: st.lastRun || "", roundsToday: st.rounds || 0, maxRounds: Number(process.env.LAB_ROUNDS || 4), goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
-  return { run, report, observe, pause, resume, mark };
+  function missions() { syncMissions(); return (st.missions || []).filter(m => m.status !== "dropped"); }
+  function report(n = 7) { sync(); syncMissions(); return { missions: missions(), running, paused: !!st.paused || process.env.LAB === "0", lastRun: st.lastRun || "", roundsToday: st.rounds || 0, maxRounds: Number(process.env.LAB_ROUNDS || 4), goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
+  return { run, report, observe, pause, resume, mark, addMission, missionAct, missions };
 };

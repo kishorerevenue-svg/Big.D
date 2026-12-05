@@ -80,6 +80,20 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
       labTop = { at: new Date().toISOString(), kind: "test", icon: "🧪", title: "Habit Lab · " + (R.paused ? "⏸ Paused" : R.running ? "🧠 Thinking now" : "▶ On") + " · rounds today " + R.roundsToday + "/" + R.maxRounds,
         detail: "Last round: " + (R.lastRun ? R.lastRun.slice(0, 16).replace("T", " ") + " UTC" : "not yet") + " · " + next + ". Test it: ▶ Run a round now, watch each goal below, and mark it ✅ Right or ❌ Wrong: your marks go into its next thinking.",
         state: "", acts: [{ label: "▶ Run a round now", act: "sb:labrun:now" }, R.paused ? { label: "▶ Resume the Lab", act: "sb:labresume:now" } : { label: "⏸ Pause the Lab", act: "sb:labpause:now" }] };
+      // 🎯 each mission: its ways of thinking, its parts and progress (kept right under the Lab panel)
+      R.missionCards = labTop.missions = [];
+      for (const m of R.missions || []) {
+        const parts = m.parts || [], tried = parts.filter(p => p.status !== "planned"), ok = parts.filter(p => /^done/.test(p.status)).length;
+        const now = parts.find(p => p.status === "with the junior" || p.status === "working"), next = parts.filter(p => p.status === "planned").slice(0, 3);
+        R.missionCards.push({ at: m.at, kind: "test", icon: "🎯",
+          title: "Mission: " + m.title + " · " + ({ active: "▶ On", paused: "⏸ Paused", "to plan": "🧠 Thinking it through next round", done: "🏁 Done" }[m.status] || m.status) + (parts.length ? " · " + ok + " done / " + tried.length + " tried / " + parts.length + " parts" : ""),
+          detail: [m.summary || m.theme, (m.angles || []).length && "Ways of thinking (" + m.angles.length + "):\n" + m.angles.map(a => "• " + a.name + ": " + a.thinking).join("\n"),
+            now && "Now with the junior: " + now.title, next.length && "Next: " + next.map(p => p.title).join(" · "),
+            tried.length && "Tried: " + tried.slice(-6).map(p => ({ "done: ready to test": "✅", failed: "❌", "to learn": "📚" }[p.status] || "⏳") + " " + p.title).join(" · "),
+            (m.lookBacks || []).length && "Looked back: " + m.lookBacks[m.lookBacks.length - 1].text, m.error && "Last problem: " + m.error].filter(Boolean).join("\n").slice(0, 3800),
+          acts: m.status === "done" ? [] : [m.status === "paused" ? { label: "▶ Resume", act: "sb:labmresume:" + m.id } : { label: "⏸ Pause", act: "sb:labmpause:" + m.id }, { label: "🗑 Drop", act: "sb:labmdrop:" + m.id }] });
+      }
+      labTop.detail += " 🎯 Missions are big themes it thinks through in many ways and builds part by part, every round. Give it a new one: Improve Habit → start your message with \u201cMission:\u201d.";
       for (const e of R.journal) for (const g of e.goals || []) {
         const rq = g.request ? (j.requests || []).find(q => q.id === g.request) : null;
         const steps = rq && Array.isArray(rq.steps) ? rq.steps.slice(-6).join(" · ") : "";
@@ -91,7 +105,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
       }
     } } catch (e) { }
     try { if (lab) for (const e of lab.report(10).journal) ev.push({ at: e.at, kind: "test", icon: "🧪", title: "Habit Lab: " + (e.error ? "couldn't plan today (" + e.error + ")" : (e.goals || []).length + " goal(s) of its own"),
-      detail: (e.noticed ? "Noticed: " + e.noticed + " · " : "") + (e.goals || []).map(g => ({ fix: "🩹", improve: "📈", "new": "💡", knowledge: "📚" }[g.type] || "•") + " " + g.title + " → " + g.status + (g.result ? " (" + g.result.slice(0, 120) + ")" : "")).join(" · ").slice(0, 1400) }); } catch (e) { }
+      detail: (e.noticed ? "Noticed: " + e.noticed + " · " : "") + (e.goals || []).map(g => ({ fix: "🩹", improve: "📈", "new": "💡", knowledge: "📚" }[g.type] || "•") + " " + g.title + " → " + g.status + (g.result ? " (" + g.result.slice(0, 120) + ")" : "")).join(" · ").slice(0, 1400) + ((e.missions || []).length ? "\n🎯 " + e.missions.join(" · ").slice(0, 600) : "") }); } catch (e) { }
     // 4. the daily checks
     try {
       const rep = health.report();
@@ -102,7 +116,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     // (an item without a date counts as oldest: a NaN in the comparison scrambled the whole order)
     const when = x => Date.parse(x.at) || 0;
     ev.sort((a, b) => when(b) - when(a));
-    if (labTop) ev.unshift(labTop);
+    if (labTop) { ev.unshift(...(labTop.missions || [])); ev.unshift(labTop); }
     const v = await git(["log", "-1", "--format=%h %cI"]);
     return { version: v.trim(), items: ev.slice(0, limit) };
   }

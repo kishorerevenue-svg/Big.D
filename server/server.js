@@ -1206,6 +1206,7 @@ const server = http.createServer(async (req, res) => {
     if (/^lab/.test(la)) {
       if (la === "labrun") { if (lab.report(1).running) return send(res, 200, { ok: true, busy: true }, origin); lab.run("asked by the owner").catch(() => { }); return send(res, 200, { ok: true, started: true }, origin); }
       if (la === "labpause") return send(res, 200, lab.pause(), origin);
+      if (la === "labmpause" || la === "labmresume" || la === "labmdrop") { const r = lab.missionAct(String(b.id || ""), la.slice(4)); return send(res, r.status || 200, r, origin); }
       if (la === "labresume") return send(res, 200, lab.resume(), origin);
       if (la === "labok" || la === "labwrong") { const r = lab.mark(String(b.id || ""), la === "labok"); return send(res, r.status || 200, r, origin); }
       return send(res, 400, { error: "Unknown Lab action." }, origin);

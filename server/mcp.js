@@ -146,6 +146,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async () => lab ? lab.report(7) : "The lab is not on this server." },
     { name: "habit_lab_run", description: "Start a Habit Lab round now (it looks at itself, plans its own goals with deep thinking and gives code goals to its junior). Takes 1-3 minutes to plan; the junior's work follows.", inputSchema: { type: "object", properties: {} },
       fn: async () => lab ? lab.run("asked by Claude") : "The lab is not on this server." },
+    { name: "habit_lab_mission", description: "Give Habit Lab a MISSION: a big theme it thinks through in many ways (8-12 angles), splits into small parts and builds part by part across rounds (it re-plans after every 4 parts). Without a title: lists the missions and their progress.", inputSchema: { type: "object", properties: { title: { type: "string" }, theme: { type: "string", description: "what to master, in a few sentences" } } },
+      fn: async a => !lab ? "The lab is not on this server." : a.title ? lab.addMission(a.title, a.theme, "owner (via Claude)") : lab.missions() },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
     { name: "habit_owner_report_shots", description: "The screenshots the owner attached to a problem report (📎 in Improve Habit), as pictures.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
