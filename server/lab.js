@@ -184,7 +184,7 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     m.summary = s(j.summary, 600); m.by = r.model || "";
     m.angles = j.angles.slice(0, 14).map(a => ({ name: s(a.name, 60), thinking: s(a.thinking, 700) }));
     m.parts = (m.parts || []).filter(p => p.status !== "planned").concat(j.angles.slice(0, 14).flatMap(a => (Array.isArray(a.parts) ? a.parts : []).slice(0, 3).map(p => mkPart(p, a.name))).filter(p => p.title && p.task).slice(0, 36));
-    m.planned = new Date().toISOString(); m.status = "active";
+    m.planned = new Date().toISOString(); m.status = "active"; m.real = 1;
   }
   async function rethinkMission(m) {
     const done = m.parts.filter(p => p.status !== "planned"), left = m.parts.filter(p => p.status === "planned");
@@ -256,6 +256,8 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
       }
     } catch (e) { }
   }
+  // plans made before Habit knew its real code (they invented MongoDB, React, GPU training): think them through again, keeping tried parts
+  for (const m of st.missions || []) if (m.status === "active" && !m.real) { m.parts = (m.parts || []).filter(p => p.status !== "planned"); m.status = "to plan"; }
   // the owner's first missions (his own words, 2026-12-05): voice, and deep thinking for every subject
   if (!st.missionsSeeded) {
     st.missionsSeeded = true;
