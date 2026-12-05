@@ -36,13 +36,32 @@ class CodeActivity : Activity() {
         } catch (e: Exception) { false }
 
         private val EXT = mapOf("python" to "py", "py" to "py", "javascript" to "js", "js" to "js", "html" to "html", "css" to "css", "java" to "java",
-            "kotlin" to "kt", "c" to "c", "cpp" to "cpp", "c++" to "cpp", "sql" to "sql", "bash" to "sh", "shell" to "sh", "json" to "json", "php" to "php")
+            "kotlin" to "kt", "c" to "c", "cpp" to "cpp", "c++" to "cpp", "sql" to "sql", "excel" to "txt", "bash" to "sh", "shell" to "sh", "json" to "json", "php" to "php")
+    }
+
+    /** "HTML + JavaScript", "html5", "Node.js", "Python 3" … → html / javascript / python …; a page is known by its tags too */
+    private fun normLang(raw: String, code: String): String {
+        val l = raw.lowercase().trim()
+        val looksHtml = Regex("<!doctype html|<html|<body|<head>|<script|<div|<h[1-6][ >]|<button|<input", RegexOption.IGNORE_CASE).containsMatchIn(code.take(4000))
+        return when {
+            l.contains("python") || l == "py" -> "python"
+            l.contains("html") || l == "htm" || ((l.isBlank() || l == "text" || l == "code" || l.contains("web")) && looksHtml) -> "html"
+            l.contains("javascript") || l == "js" || l.contains("node") || l == "jsx" -> if (looksHtml && code.trimStart().startsWith("<")) "html" else "javascript"
+            l.contains("c++") || l == "cpp" -> "cpp"
+            l.contains("kotlin") -> "kotlin"
+            l.contains("java") -> "java"
+            l.contains("sql") -> "sql"
+            l.contains("excel") || l.contains("sheet") || l.contains("formula") -> "excel"
+            l.contains("bash") || l.contains("shell") -> "bash"
+            l.isBlank() || l == "text" -> if (looksHtml) "html" else "text"
+            else -> l.take(20)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val lang = intent.getStringExtra("lang").orEmpty().lowercase()
+        val lang = normLang(intent.getStringExtra("lang").orEmpty(), intent.getStringExtra("code").orEmpty())
         val data = JSONObject().put("lang", lang).put("title", intent.getStringExtra("title").orEmpty())
             .put("code", intent.getStringExtra("code").orEmpty()).put("explain", intent.getStringExtra("explain").orEmpty())
             .put("te", Store(this).lang == "te")
@@ -69,6 +88,16 @@ class CodeActivity : Activity() {
                     "save" -> saveFile(code, data.optString("title"), lang)
                     "app" -> MiniAppActivity.make(this@CodeActivity, data.optString("title"), lang, code)   // 📲 its own icon on the home screen
                     "close" -> finish()
+                    else -> {
+                        val u = req.url.toString().removePrefix("habit-action:")
+                        if (u.startsWith("fix:")) {
+                            val err = try { java.net.URLDecoder.decode(u.removePrefix("fix:"), "UTF-8") } catch (e: Exception) { "" }
+                            val te = data.optBoolean("te")
+                            val msg = (if (te) "ఈ ప్రోగ్రామ్‌లో ఎర్రర్ వస్తోంది, సరిచేయి.\nఎర్రర్: " else "This program gives an error, please fix it.\nError: ") + err.take(1500) + "\n\n" + code.take(20000)
+                            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("fix", msg))
+                            Toast.makeText(this@CodeActivity, if (te) "కాపీ అయింది: ప్రోగ్రామ్ చాట్‌లో పేస్ట్ చేసి పంపండి, Habit సరిచేస్తుంది" else "Copied: paste it in the program chat and send; Habit will fix it", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
                 return true
             }
@@ -117,15 +146,18 @@ pre{margin:0;padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospa
 iframe{width:100%;height:320px;border:0;background:#fff}
 textarea{box-sizing:border-box;width:calc(100% - 28px);margin:6px 14px 12px;font:14px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:8px}
 .note{font-size:12.5px;color:var(--sub);padding:0 14px 12px}
+.how{margin:0 14px 12px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfcff}.how summary{font-weight:700;font-size:14px}
+.how ol{margin:8px 0 2px;padding-left:20px;font-size:14px;line-height:1.5}.how li{margin-bottom:5px}
+#fixB{display:none;margin:8px 0 0;width:100%;padding:11px;border-radius:10px;border:0;background:#c0392b;color:#fff;font-weight:700;font-size:14px}
 </style></head><body>
 <header><h1 id="t"></h1><button onclick="go('close')">✕</button></header>
 <div class="box" id="exBox"><div class="ex" id="ex"></div></div>
 <div class="box"><div class="lang" id="lg"></div><pre id="code"></pre>
 <div class="bar"><button onclick="go('copy')" id="b1"></button><button onclick="go('share')" id="b2"></button><button onclick="go('save')" id="b3"></button><button class="run" id="run" onclick="run()"></button></div>
 <div class="bar" id="appBar" style="display:none;padding-top:0"><button class="app" onclick="go('app')" id="b4"></button></div>
-<div class="note" id="note"></div></div>
+<div class="note" id="note"></div><details class="how"><summary id="howT"></summary><ol id="how"></ol></details></div>
 <div class="box" id="inBox" style="display:none"><div class="lang" id="inL"></div><textarea id="inp" rows="3"></textarea></div>
-<div id="out"><pre id="o"></pre></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts"></iframe></div>
+<div id="out"><pre id="o"></pre><button id="fixB" onclick="fixIt()"></button></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts"></iframe></div>
 <script>
 const D=${d.toString().replace("</", "<\\/")}; const C=D.code; const go=a=>{location.href="habit-action:"+a;}; const te=D.te; const L=(D.lang||"").toLowerCase();
 const T=(e,t)=>te?t:e;
@@ -142,10 +174,41 @@ const asks=/prompt\s*\(|readline|rl\.question|process\.stdin/.test(C);
 if(canRun && L!=="html" && asks){ document.getElementById("inBox").style.display="block";
   document.getElementById("inL").textContent=T("Answers for its questions (one per line), then ▶ Run","దాని ప్రశ్నలకు జవాబులు (ఒక్కో లైన్‌లో ఒకటి), తర్వాత ▶ రన్"); }
 document.getElementById("note").textContent=canRun?T("Runs safely on this phone: no internet, no files.","ఈ ఫోన్‌లో సురక్షితంగా నడుస్తుంది: ఇంటర్నెట్, ఫైల్స్ ఉండవు.")
- :T("To run "+(L||"this")+" code, copy or save it and use a computer (or an app like Pydroid for Python).","ఈ కోడ్ నడపాలంటే కాపీ/సేవ్ చేసి కంప్యూటర్‌లో (Python కి Pydroid లాంటి యాప్‌లో) నడపండి.");
+ :T("This "+(L||"code")+" can't run inside Habit: follow the steps below ↓","ఈ "+(L||"కోడ్")+" Habit లోపల నడవదు: కింది దశలు చూడండి ↓");
+// 🪜 how to run it, step by step, for someone who has never done it (install → open → paste → run → errors → updates)
+const HOW={
+ html:[T("Press ▶ Run above: the page opens below, right here on the phone.","పైన ▶ రన్ నొక్కండి: పేజీ ఇక్కడే కింద తెరుచుకుంటుంది."),
+  T("Want it like an app? Press 📲 Make it an app: an icon comes on your home screen.","యాప్‌లా కావాలా? 📲 యాప్‌గా చేయి నొక్కండి: హోమ్ స్క్రీన్‌పై ఐకాన్ వస్తుంది."),
+  T("On a computer: press 💾 Save, then open the file (Downloads › Habit AI) in Chrome.","కంప్యూటర్‌లో: 💾 సేవ్ నొక్కి, ఆ ఫైల్‌ను (Downloads › Habit AI) Chrome లో తెరవండి."),
+  T("If it shows a red error or doesn't work: press 🛠 Ask Habit to fix, open the program chat, paste and send.","ఎర్ర ఎర్రర్ వస్తే లేదా పని చేయకపోతే: 🛠 Habit తో సరిచేయించు నొక్కి, ప్రోగ్రామ్ చాట్‌లో పేస్ట్ చేసి పంపండి.")],
+ python:[T("Install the free app “Pydroid 3” from the Play Store (one time).","Play Store నుంచి ఉచిత యాప్ “Pydroid 3” ఇన్‌స్టాల్ చేయండి (ఒక్కసారే)."),
+  T("Open Pydroid 3 once and wait until it finishes setting up.","Pydroid 3 ఒకసారి తెరిచి, సెటప్ పూర్తయ్యే వరకు ఆగండి."),
+  T("Come back here and press 📋 Copy.","ఇక్కడికి వచ్చి 📋 కాపీ నొక్కండి."),
+  T("In Pydroid: long-press the empty page → Paste.","Pydroid లో: ఖాళీ పేజీపై నొక్కి పట్టుకుని → Paste."),
+  T("Press the yellow ▶ button (bottom right). The answer shows on the next screen.","పసుపు ▶ బటన్ నొక్కండి (కింద కుడివైపు). జవాబు తర్వాతి స్క్రీన్‌లో వస్తుంది."),
+  T("“No module named …”? In Pydroid: ☰ menu → Pip → type that name → Install, then ▶ again.","“No module named …” వస్తే: Pydroid లో ☰ మెనూ → Pip → ఆ పేరు టైప్ చేసి → Install, తర్వాత మళ్ళీ ▶."),
+  T("Any other red error: long-press it → Copy, then tell Habit in the program chat: “fix this error” and paste.","వేరే ఎర్ర ఎర్రర్ వస్తే: దానిపై నొక్కి పట్టుకుని Copy చేసి, ప్రోగ్రామ్ చాట్‌లో “ఈ ఎర్రర్ సరిచేయి” అని పేస్ట్ చేసి పంపండి."),
+  T("If the Play Store says Pydroid has an update, press Update: new versions fix problems.","Play Store లో Pydroid కి అప్‌డేట్ ఉంటే Update నొక్కండి: కొత్త వెర్షన్లు సమస్యలు సరిచేస్తాయి.")],
+ cpp:[T("Install the free app “Cxxdroid” from the Play Store, open it once.","Play Store నుంచి ఉచిత “Cxxdroid” ఇన్‌స్టాల్ చేసి ఒకసారి తెరవండి."),
+  T("Press 📋 Copy here, paste it in Cxxdroid, press ▶.","ఇక్కడ 📋 కాపీ నొక్కి, Cxxdroid లో పేస్ట్ చేసి ▶ నొక్కండి."),
+  T("A red error: copy it and tell Habit “fix this error” in the program chat.","ఎర్ర ఎర్రర్ వస్తే: కాపీ చేసి ప్రోగ్రామ్ చాట్‌లో “ఈ ఎర్రర్ సరిచేయి” అని పంపండి.")],
+ excel:[T("Open Excel or Google Sheets.","Excel లేదా Google Sheets తెరవండి."),
+  T("Press 📋 Copy here.","ఇక్కడ 📋 కాపీ నొక్కండి."),
+  T("Tap an empty cell, paste, press Enter.","ఒక ఖాళీ సెల్ నొక్కి, పేస్ట్ చేసి, Enter నొక్కండి."),
+  T("#NAME? or #VALUE!: check the column letters match your sheet, or tell Habit what your columns are.","#NAME? లేదా #VALUE! వస్తే: కాలమ్ అక్షరాలు మీ షీట్‌తో సరిపోతున్నాయో చూడండి, లేదా మీ కాలమ్స్ ఏంటో Habit కి చెప్పండి.")],
+ other:[T("Press 📋 Copy here.","ఇక్కడ 📋 కాపీ నొక్కండి."),
+  T("In Chrome open onecompiler.com, choose the language ("+(L||"code")+").","Chrome లో onecompiler.com తెరిచి, భాష ("+(L||"code")+") ఎంచుకోండి."),
+  T("Delete the sample there, paste yours, press Run.","అక్కడి నమూనా తీసేసి, మీది పేస్ట్ చేసి, Run నొక్కండి."),
+  T("A red error: copy it and tell Habit “fix this error” in the program chat.","ఎర్ర ఎర్రర్ వస్తే: కాపీ చేసి ప్రోగ్రామ్ చాట్‌లో “ఈ ఎర్రర్ సరిచేయి” అని పంపండి.")]};
+HOW.javascript=HOW.html; HOW.js=HOW.html; HOW.c=HOW.cpp;
+(function(){ const steps=HOW[L]||HOW.other; document.getElementById("howT").textContent="🪜 "+T("How to run it, step by step","ఎలా నడపాలి, దశలవారీగా");
+  const ol=document.getElementById("how"); steps.forEach(x=>{const li=document.createElement("li");li.textContent=x;ol.appendChild(li);});
+  if(!canRun) document.querySelector(".how").open=true;
+  document.getElementById("fixB").textContent="🛠 "+T("Ask Habit to fix","Habit తో సరిచేయించు"); })();
+function fixIt(){ const t=document.getElementById("o").textContent||""; go("fix:"+encodeURIComponent(t.slice(0,1500))); }
 function run(){
   const out=document.getElementById("out"),o=document.getElementById("o"),fb=document.getElementById("frameBox"),f=document.getElementById("f");
-  o.textContent=""; out.className=""; out.style.display="block";
+  o.textContent=""; out.className=""; out.style.display="block"; document.getElementById("fixB").style.display="none";
   if(L==="html"){ fb.style.display="block"; f.srcdoc=C; o.textContent=T("Shown below ↓","కింద చూపించింది ↓"); return; }
   fb.style.display="none";
   const ins=JSON.stringify((document.getElementById("inp").value||"").split("\n")).replace(/</g,"\\u003c");
@@ -169,6 +232,6 @@ function run(){
   setTimeout(()=>{ if(!o.textContent && fb.style.display==="none") o.textContent=T("(no output: use console.log to show something)","(ఏమీ రాలేదు: చూపించడానికి console.log వాడండి)"); },3000);
 }
 window.addEventListener("message",e=>{const o=document.getElementById("o"),out=document.getElementById("out");
-  if(!e.data)return; if(e.data.k==="end"){ if(e.data.n>0) document.getElementById("frameBox").style.display="block"; return; } if(e.data.k==="err")out.className="err"; o.textContent+=(o.textContent?"\n":"")+e.data.t;});
+  if(!e.data)return; if(e.data.k==="end"){ if(e.data.n>0) document.getElementById("frameBox").style.display="block"; return; } if(e.data.k==="err"){out.className="err";document.getElementById("fixB").style.display="block";} o.textContent+=(o.textContent?"\n":"")+e.data.t;});
 </script></body></html>"""
 }
