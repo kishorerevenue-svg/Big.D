@@ -81,6 +81,15 @@ class ProgrammerActivity : Activity() {
         val ask = when (act) {
             "build" -> if (te) "ఈ ఫిక్స్‌తో టెస్ట్ యాప్ తయారు చేయాలా? (మీకు మాత్రమే, ఎవరికీ మారదు)" else "Build a test of this fix? (only for you; nothing changes for anyone)"
             "release" -> if (te) "అందరికీ విడుదల చేయాలా? టెస్ట్ యాప్‌లో ప్రయత్నించారా?" else "Release this fix to everyone? Did you try it in the test app?"
+            "labrun" -> if (te) "ల్యాబ్ ఇప్పుడే ఒక రౌండ్ ఆలోచించాలా?" else "Run a Lab round now?"
+            "labpause" -> if (te) "ల్యాబ్ ఆపాలా?" else "Pause the Lab?"
+            "labresume" -> if (te) "ల్యాబ్ మళ్ళీ మొదలుపెట్టాలా?" else "Resume the Lab?"
+            "labok" -> if (te) "ఈ లక్ష్యం సరైనదా? (తదుపరి ఆలోచనలో గుర్తుంటుంది)" else "Mark this goal ✅ right? (it remembers for its next thinking)"
+            "labwrong" -> if (te) "ఈ లక్ష్యం తప్పా? (తదుపరి ఆలోచనలో గుర్తుంటుంది)" else "Mark this goal ❌ wrong? (it remembers for its next thinking)"
+            "labmpause" -> if (te) "ఈ మిషన్ ఆపాలా?" else "Pause this mission?"
+            "labmresume" -> if (te) "ఈ మిషన్ మళ్ళీ మొదలుపెట్టాలా?" else "Resume this mission?"
+            "labmreplan" -> if (te) "ఈ మిషన్‌ను మళ్ళీ కొత్తగా ఆలోచించాలా? (చేసిన భాగాలు ఉంటాయి)" else "Think this mission through again? (parts already tried stay)"
+            "labmdrop" -> if (te) "ఈ మిషన్ వద్దా?" else "Drop this mission?"
             else -> if (te) "ఈ ఫిక్స్ వద్దా?" else "Drop this fix?"
         }
         android.app.AlertDialog.Builder(this).setMessage(ask)
