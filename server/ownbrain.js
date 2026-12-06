@@ -28,7 +28,8 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
   const homeUrl = () => (relay && relay.alive()) ? relay.url : HOME_ENV;
   // the PC's big brain (gemma3:4b), and its small brain (gemma3:1b) as a backup: the small one is used when the PC has no big
   // one, or for 30 minutes after the big one was too slow (over 70 s) or failed (a PC that is busy or struggling)
-  const bigModel = () => String(process.env.HOME_BRAIN_MODEL || "gemma3:4b").trim();
+  // Habit's own trained brain (habit-gemma: exam 83% vs plain Gemma 57%, 6 Dec) is used whenever the home machine has it
+  const bigModel = () => String(process.env.HOME_BRAIN_MODEL || (pcHas.some(n => /^habit-gemma(:latest)?$/.test(n)) ? "habit-gemma" : "gemma3:4b")).trim();
   const smallModel = () => String(process.env.HOME_BRAIN_SMALL || "gemma3:1b").trim();
   let pcHas = [], lightUntil = 0, lightWhy = "";
   const has = m => pcHas.includes(m) || pcHas.includes(m + ":latest");

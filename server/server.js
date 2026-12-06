@@ -686,6 +686,35 @@ const server = http.createServer(async (req, res) => {
     let b; try { b = await readBody(req, 4 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
     try { return send(res, 200, { key: homeRelay.pair(b.code, b.name) }, origin); } catch (e) { return send(res, e.status || 400, { error: e.message }, origin); }
   }
+  // 🧠 habit-gemma for a paired home/cloud machine (pc/oracle-setup.sh): streamed from the owner's PRIVATE Hugging Face with the
+  // server's own token, so no token ever goes to that machine. Only a paired key may ask; one download at a time; resumable (Range).
+  if (url.pathname === "/api/home/model" && req.method === "GET") {
+    if (!homeRelay.keyOk(String(req.headers["x-home-key"] || ""))) return send(res, 401, { error: "pair again" }, origin);
+    const token = process.env.HF_TOKEN || "";
+    if (!token) return send(res, 503, { error: "The server has no Hugging Face token (set-key.sh HF_TOKEN)." }, origin);
+    if (global.__habitModelDl) return send(res, 429, { error: "Another download is running; try again later." }, origin);
+    const HFH = { authorization: "Bearer " + token };
+    try {
+      const who = await fetch("https://huggingface.co/api/whoami-v2", { headers: HFH, signal: AbortSignal.timeout(10000) }).then(r => r.json());
+      const repo = process.env.HABIT_MODEL_REPO || (who.name + "/habit-gemma");
+      const rep = await fetch(`https://huggingface.co/${repo}/resolve/main/report.json`, { headers: HFH, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null);
+      const name = url.searchParams.get("f") === "modelfile" ? "Modelfile" : rep && rep.gguf && rep.gguf.file;
+      if (!name || !/^[\w.\-]+$/.test(name)) return send(res, 404, { error: "No habit-gemma in the Hugging Face yet." }, origin);
+      const h = Object.assign({}, HFH); if (req.headers.range) h.range = String(req.headers.range).slice(0, 60);
+      const up = await fetch(`https://huggingface.co/${repo}/resolve/main/${name}`, { headers: h });
+      if (!up.ok && up.status !== 206) return send(res, 502, { error: "Hugging Face answered " + up.status }, origin);
+      const out = { "content-type": "application/octet-stream" };
+      for (const k of ["content-length", "content-range", "accept-ranges"]) if (up.headers.get(k)) out[k] = up.headers.get(k);
+      res.writeHead(up.status, out);
+      global.__habitModelDl = true;
+      console.log("Home brain: sending " + name + " to the paired machine");
+      const { Readable } = require("stream");
+      const stream = Readable.fromWeb(up.body);
+      const end = () => { global.__habitModelDl = false; };
+      stream.on("end", end); stream.on("error", end); res.on("close", () => { end(); try { stream.destroy(); } catch (e) { } });
+      return stream.pipe(res);
+    } catch (e) { global.__habitModelDl = false; return send(res, 502, { error: "Couldn't reach Hugging Face: " + String(e.message || e).slice(0, 80) }, origin); }
+  }
   if ((url.pathname === "/api/home/next" || url.pathname === "/api/home/done") && req.method === "POST") {
     if (!homeRelay.keyOk(String(req.headers["x-home-key"] || ""))) { res.writeHead(401, { "content-type": "application/json" }); return res.end('{"error":"pair again"}'); }
     let buf; try { buf = await readRaw(req, 8 * 1024 * 1024); } catch (e) { res.writeHead(413); return res.end(); }
