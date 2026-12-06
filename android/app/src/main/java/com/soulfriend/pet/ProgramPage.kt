@@ -220,7 +220,10 @@ class ProgramPage(private val m: MainActivity) {
         val mic = Ico.view(m, R.drawable.ic_mic, Ui.INK, 18, 36, t("Speak", "మాట్లాడు"), ui.round(Ui.TEAL_SOFT, 18)).apply {
             setOnClickListener {
                 background = ui.round(Ui.SUN_SOFT, 18)
-                m.listen(onPartial = { w -> field.setText(w); field.setSelection(field.text.length) }, onDone = { w -> background = ui.round(Ui.TEAL_SOFT, 18); if (!w.isNullOrBlank()) { field.setText(w); field.setSelection(field.text.length) } })
+                m.listen(onPartial = { w -> field.setText(w); field.setSelection(field.text.length) }, onDone = { w -> background = ui.round(Ui.TEAL_SOFT, 18); scaleX = 1f; scaleY = 1f
+                    if (!w.isNullOrBlank()) { field.setText(w); field.setSelection(field.text.length)
+                        m.tidyHeard(w, "a request for a program, typed by voice") { fixed -> if (fixed != null && field.text.toString() == w) { field.setText(fixed); field.setSelection(field.text.length) } } } },
+                    onLevel = { lv -> val k = 1f + lv * 0.35f; scaleX = k; scaleY = k })
             }
         }
         val send: View = if (busy) android.widget.ProgressBar(m).apply { isIndeterminate = true }
