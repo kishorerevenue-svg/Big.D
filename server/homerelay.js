@@ -13,7 +13,12 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
   try { keys = JSON.parse(fs.readFileSync(FILE, "utf8")) || []; } catch (e) { keys = []; }
   const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(keys), { mode: 0o600 }); } catch (e) { } };
   const sha = s => crypto.createHash("sha256").update(String(s)).digest("hex");
-  let pairing = null;                              // { code, until }
+  // the pairing code lasts 24 hours (a free cloud machine can take many "Out of capacity" retries) and survives server restarts;
+  // at most 10 wrong tries per code, then the code is gone
+  const PFILE = path.join(dataDir, "home-pairing.json");
+  let pairing = null;                              // { code, until, bad }
+  try { pairing = JSON.parse(fs.readFileSync(PFILE, "utf8")); if (!pairing || Date.now() > pairing.until) pairing = null; } catch (e) { pairing = null; }
+  const savePairing = () => { try { if (pairing) fs.writeFileSync(PFILE, JSON.stringify(pairing), { mode: 0o600 }); else fs.unlinkSync(PFILE); } catch (e) { } };
   let tries = 0, triesAt = 0;
 
   const url = "http://127.0.0.1:" + port + "/home-relay";
@@ -26,14 +31,16 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
 
   function newCode() {
     const code = String(crypto.randomInt(100000, 1000000));
-    pairing = { code, until: Date.now() + 10 * 60e3 };
-    return { code, minutes: 10 };
+    pairing = { code, until: Date.now() + 24 * 3600e3, bad: 0 };
+    savePairing();
+    return { code, minutes: 24 * 60, hours: 24 };
   }
   function pair(code, name) {
     if (Date.now() - triesAt > 10 * 60e3) { tries = 0; triesAt = Date.now(); }
     if (++tries > 10) throw Object.assign(new Error("Too many tries. Make a new code on the teach page."), { status: 429 });
+    if (pairing && Date.now() <= pairing.until && String(code || "").trim() !== pairing.code) { pairing.bad = (pairing.bad || 0) + 1; if (pairing.bad >= 10) pairing = null; savePairing(); }
     if (!pairing || Date.now() > pairing.until || String(code || "").trim() !== pairing.code) throw Object.assign(new Error("That code is wrong or old. Make a new code on the teach page."), { status: 403 });
-    pairing = null;
+    pairing = null; savePairing();
     const key = crypto.randomBytes(24).toString("hex");
     keys = keys.slice(-2).concat([{ hash: sha(key), at: new Date().toISOString(), name: String(name || "PC").slice(0, 40) }]);   // (at most 3 PCs)
     save();

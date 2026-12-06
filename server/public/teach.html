@@ -1166,7 +1166,7 @@ $("addUrl").onclick = () => busy($("addUrl"), $("urlMsg"), async () => {
 });
 
 $("homePair").onclick = async () => {
-  try { const d = await api("home?do=pair", {}); $("homeCode").textContent = d.code; say($("homeState"), "Type this code in the PC helper window within " + d.minutes + " minutes.", true); }
+  try { const d = await api("home?do=pair", {}); $("homeCode").textContent = d.code; say($("homeState"), "Type this code in the PC helper (or the cloud machine's setup script) within " + (d.hours ? d.hours + " hours" : d.minutes + " minutes") + ".", true); }
   catch (e) { say($("homeState"), e.message, false); }
 };
 $("homeForget").onclick = async () => {
