@@ -60,7 +60,7 @@ MODES = {
     "full": dict(voices=["en_US-libritts_r-medium", "en_GB-vctk-medium", "te_IN-maya-medium", "te_IN-padmavathi-medium",
                          "te_IN-venkatesh-medium", "hi_IN-pratham-medium", "hi_IN-priyamvada-medium", "hi_IN-rohan-medium"],
                  pos=12000, adv=9000, chat=5000, rounds=2, libri_train=["dev-clean", "test-clean", "train-clean-100"], libri_val=["dev-other"],
-                 libri_hours=25.0, te=["te_in_female", "te_in_male"], te_hours=6.0, steps=20000, hidden=128),
+                 libri_hours=80.0, te=["te_in_female", "te_in_male"], te_hours=9.0, steps=30000, hidden=128),
 }
 VOICE_PATH = {
     "en_US-libritts_r-medium": "en/en_US/libritts_r/medium", "en_GB-vctk-medium": "en/en_GB/vctk/medium",
@@ -71,8 +71,13 @@ VOICE_PATH = {
 LANG_SHARE = {"en": 0.5, "te": 0.35, "hi": 0.15}
 
 NAME = {
-    "en": ["habit", "Habit!", "habit?", "Habit.", "hey habit", "hey, Habit", "hyabit", "habbit", "Habit, Habit"],
-    "te": ["హ్యాబిట్", "హ్యాబిట్!", "హ్యాబిట్?", "హాబిట్", "హేయ్ హ్యాబిట్", "ఓయ్ హ్యాబిట్", "హ్యాబిట్ హ్యాబిట్"],
+    # the name alone and inside the ways the owner calls it (7 Dec): Habit, Hey Habit, Hello Habit, Habit listen, Habit wake up,
+    # Habit akkada, akkada vunnavu Habit… The ear learns the NAME inside any of these, so all of them wake it.
+    "en": ["habit", "Habit!", "habit?", "Habit.", "hey habit", "hey, Habit", "hyabit", "habbit", "Habit, Habit",
+           "hello Habit", "Habit, listen", "Habit wake up", "Habit, are you there?", "OK Habit", "Habit, come here"],
+    "te": ["హ్యాబిట్", "హ్యాబిట్!", "హ్యాబిట్?", "హాబిట్", "హేయ్ హ్యాబిట్", "ఓయ్ హ్యాబిట్", "హ్యాబిట్ హ్యాబిట్",
+           "హలో హ్యాబిట్", "హ్యాబిట్ విను", "హ్యాబిట్ లే", "హ్యాబిట్ అక్కడ", "అక్కడ ఉన్నావా హ్యాబిట్", "హ్యాబిట్ ఎక్కడ ఉన్నావు",
+           "ఏయ్ హ్యాబిట్", "హ్యాబిట్ ఇటు రా", "హ్యాబిట్ చెప్పు"],
     "hi": ["हैबिट", "हैबिट!", "हेबिट", "अरे हैबिट"],
 }
 NEAR = {
