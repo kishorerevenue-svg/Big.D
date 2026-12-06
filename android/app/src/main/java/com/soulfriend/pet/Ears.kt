@@ -198,3 +198,93 @@ class QuietEar(val key: String, private val onTalk: () -> Unit, private val onDo
         readEnd = null
     }
 }
+
+/**
+ * 🎙 Smart listening (7 Dec, the owner: "if it doesn't listen properly, all its intelligence is no use"). The microphone
+ * alone records (no voice-typing service: no tick-tick beeps, no stopping at a short thinking pause); it knows by itself
+ * when you have finished (a longer quiet after your talk, or a tap), and then the server writes down what you said with a
+ * big brain that knows Telugu-English mixed talk and the app's own words (pet, upload, Lab…). [onLevel]: how loud now (0..7),
+ * for the little moving bars. [onEnd]: the sound (16 kHz mono 16-bit, with a moment before the first word), or null when
+ * nobody talked. The sound is only sent to be written down, never kept.
+ */
+class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Unit, private val onEnd: (ByteArray?) -> Unit) {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var running = false
+    @Volatile private var finishNow = false
+    private var thread: Thread? = null
+    private var ended = false
+
+    @android.annotation.SuppressLint("MissingPermission")
+    fun start(): Boolean {
+        val rate = 16000
+        val min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
+        if (min <= 0) return false
+        val rec = try {
+            android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, android.media.AudioFormat.CHANNEL_IN_MONO,
+                android.media.AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate))
+        } catch (e: Exception) { return false }
+        if (rec.state != android.media.AudioRecord.STATE_INITIALIZED) { rec.release(); return false }
+        try { rec.startRecording() } catch (e: Exception) { rec.release(); return false }
+        running = true
+        thread = Thread {
+            val frame = ByteArray(640)                                         // 20 ms
+            val out = java.io.ByteArrayOutputStream()
+            val pre = java.util.ArrayDeque<ByteArray>()                         // 0.4 s before the first word
+            val endQuiet = if (continuous) 3_500 else 2_000                    // ms of quiet after talk = finished
+            val waitTalk = if (continuous) 12_000 else 8_000                    // nobody talked
+            val maxMs = if (continuous) 120_000 else 45_000
+            var floor = -1.0; var frames = 0; var loud = 0; var talked = false; var quietMs = 0; var zeros = 0; var lastLevel = 0L
+            var result: ByteArray? = null
+            try {
+                while (running) {
+                    val n = rec.read(frame, 0, frame.size)
+                    if (n < 0) break
+                    if (n == 0) continue
+                    frames++
+                    var sum = 0.0; var i = 0
+                    while (i + 1 < n) { val s = ((frame[i].toInt() and 0xFF) or (frame[i + 1].toInt() shl 8)).toShort().toDouble(); sum += s * s; i += 2 }
+                    val rms = Math.sqrt(sum / maxOf(1, n / 2))
+                    if (rms == 0.0) zeros++
+                    if (frames == 100 && zeros >= 98) break                     // 2 s of pure silence: the microphone gives nothing
+                    if (floor < 0 || (frames <= 10 && rms < floor)) floor = rms
+                    val speech = frames > 5 && rms > maxOf(floor * 2.6, 220.0)
+                    if (!talked) {
+                        pre.addLast(frame.copyOf(n)); while (pre.size > 20) pre.removeFirst()
+                        if (speech) { if (++loud >= 6) { talked = true; for (f in pre) out.write(f); pre.clear() } } else { loud = 0; floor = floor * 0.95 + rms * 0.05 }
+                        if (frames * 20 > waitTalk) break
+                    } else {
+                        out.write(frame, 0, n)
+                        if (speech) quietMs = 0 else { quietMs += 20; floor = floor * 0.98 + rms * 0.02 }
+                        if (quietMs >= endQuiet || frames * 20 > maxMs) { result = out.toByteArray(); break }
+                    }
+                    if (finishNow) { if (talked) result = out.toByteArray(); break }
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastLevel > 90) { lastLevel = now; val lv = (Math.log10(maxOf(1.0, rms / maxOf(40.0, floor))) * 7).toInt().coerceIn(0, 7); main.post { if (running) onLevel(if (talked || speech) lv else 0) } }
+                }
+            } catch (e: Exception) { }
+            finally {
+                try { rec.stop() } catch (e: Exception) { }
+                rec.release()
+            }
+            val r = result
+            main.post { if (!ended) { ended = true; running = false; onEnd(r) } }
+        }.apply { isDaemon = true; start() }
+        return true
+    }
+
+    /** The owner tapped 🎤 again: what was said so far goes to be written down. */
+    fun finish() { finishNow = true }
+
+    /** Stop and throw the sound away (leaving the page). */
+    fun cancel() { ended = true; running = false; try { thread?.join(300) } catch (e: Exception) { }; thread = null }
+
+    companion object {
+        /** A WAV file of [pcm] (16 kHz mono 16-bit). */
+        fun wav(pcm: ByteArray): ByteArray {
+            val b = java.nio.ByteBuffer.allocate(44 + pcm.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            b.put("RIFF".toByteArray()).putInt(36 + pcm.size).put("WAVE".toByteArray()).put("fmt ".toByteArray()).putInt(16)
+                .putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size).put(pcm)
+            return b.array()
+        }
+    }
+}

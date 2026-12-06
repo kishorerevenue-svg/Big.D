@@ -219,6 +219,10 @@ class Store(context: Context) {
         get() = p.getString("wakeName", "") ?: ""
         set(v) { p.edit().putString("wakeName", v).apply() }
     /** The voice typings that don't take the pet's own sound (they open the microphone themselves), comma-separated. */
+    /** 🎙 Smart listening (the microphone records, the server writes it down); off: the phone's own voice typing. */
+    var smartEars: Boolean
+        get() = p.getBoolean("smartEars", true)
+        set(v) { p.edit().putBoolean("smartEars", v).apply() }
     var earsNoFeed: String
         get() = p.getString("earsNoFeed", "") ?: ""
         set(v) { p.edit().putString("earsNoFeed", v).apply() }

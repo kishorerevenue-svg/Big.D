@@ -47,6 +47,7 @@ const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname,
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
 const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports });   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
+let hear = null;   // 🎙 smart listening (hear.js), made at first use
 const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
 const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
@@ -829,6 +830,13 @@ const server = http.createServer(async (req, res) => {
     return c ? send(res, 200, c, origin) : send(res, 404, { error: "Push isn't set up on this server." }, origin);
   }
   // "interesting talk": something short for a pause in a spoken conversation (from Habit's own Media posts, no AI cost)
+  // 🎙 smart listening: the app's recorded voice → written words (hear.js)
+  if (req.method === "POST" && url.pathname === "/api/voice/hear") {
+    if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a moment." }, origin);
+    let b; try { b = await readBody(req, 6 * 1024 * 1024); } catch (e) { return send(res, 413, { error: "Too long: speak a little shorter." }, origin); }
+    try { if (!hear) hear = require("./hear.js")({ learn }); return send(res, 200, await hear.hear(b.audio, String(b.lang || "").slice(0, 10), String(b.hint || "").slice(0, 300)), origin); }
+    catch (e) { return send(res, e.status || 500, { error: e.message || "Couldn't write it down." }, origin); }
+  }
   if (req.method === "GET" && url.pathname === "/api/training/today") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Owner only." }, origin);
     try { return send(res, 200, training.today(), origin); } catch (e) { return send(res, 500, { error: String(e.message || e).slice(0, 120) }, origin); }

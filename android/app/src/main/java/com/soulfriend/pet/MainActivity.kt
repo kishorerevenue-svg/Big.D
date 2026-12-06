@@ -343,6 +343,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         try { tts?.shutdown() } catch (e: Exception) { }
         try { rec?.destroy() } catch (e: Exception) { }
+        hushBeeps(false)
         super.onDestroy()
     }
 
@@ -2212,31 +2213,104 @@ class MainActivity : Activity() {
         var quiet = 0        // restarts in a row with no words
         var errors = 0       // problems in a row (network, a busy voice service…)
         var partial = ""     // the words of the part still being heard (kept when you tap stop mid-sentence)
+        var shown = false    // 🎙 smart listening put "Listening…" in the box: put the real words back at the end
     }
     private var voice: VoiceSession? = null
-    private fun joinWords(a: String, b: String) = if (a.isBlank()) b.trim() else if (b.isBlank()) a else a.trimEnd() + " " + b.trim()
+    /** Joins two parts of what was heard. When the voice typing starts again it often hears the last word(s) twice
+     *  ("కానీ కానీ", 7 Dec): the repeated words where the parts meet are left out. */
+    private fun joinWords(a: String, b: String): String {
+        if (a.isBlank()) return b.trim()
+        if (b.isBlank()) return a
+        val aw = a.trim().split(Regex("\\s+")); val bw = b.trim().split(Regex("\\s+"))
+        val norm = { w: String -> w.lowercase().trim { !it.isLetterOrDigit() } }
+        var skip = 0
+        for (n in minOf(4, aw.size, bw.size) downTo 1) {
+            if ((0 until n).all { norm(aw[aw.size - n + it]) == norm(bw[it]) && norm(bw[it]).isNotEmpty() }) { skip = n; break }
+        }
+        val rest = bw.drop(skip).joinToString(" ")
+        return if (rest.isBlank()) a.trimEnd() else a.trimEnd() + " " + rest
+    }
+
+    // The voice typing's own beeps ("tick-tick" each time it starts again, 7 Dec) are hushed while you talk, when nothing
+    // else is playing: those sounds are muted for these moments only and come back right after.
+    private val hushedStreams = ArrayList<Int>()
+    private fun hushBeeps(on: Boolean) {
+        val am = getSystemService(android.media.AudioManager::class.java) ?: return
+        if (on) {
+            if (hushedStreams.isNotEmpty() || am.isMusicActive) return
+            for (st in intArrayOf(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.STREAM_SYSTEM, android.media.AudioManager.STREAM_NOTIFICATION)) try {
+                if (!am.isStreamMute(st)) { am.adjustStreamVolume(st, android.media.AudioManager.ADJUST_MUTE, 0); hushedStreams.add(st) }
+            } catch (e: Exception) { }
+        } else {
+            for (st in hushedStreams) try { am.adjustStreamVolume(st, android.media.AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) { }
+            hushedStreams.clear()
+        }
+    }
+    private var earNow: android.content.ComponentName? = null   // which voice typing listens (the one that worked for the pet, e.g. Google's)
 
     /**
      * Voice typing. [onPartial] gets all the words so far while you speak; [onDone] gets the final text, or null.
      * [lang] (e.g. "hi-IN") overrides the app language. With [continuous], a pause doesn't stop it: it goes on
      * listening (and adds to the text) until you tap stop, or after about half a minute of silence.
      */
-    internal fun listen(onPartial: (String) -> Unit, onDone: (String?) -> Unit, lang: String? = null, continuous: Boolean = false) {
+    internal fun listen(onPartial: (String) -> Unit, onDone: (String?) -> Unit, lang: String? = null, continuous: Boolean = false, hint: String = "") {
         if (!granted(Manifest.permission.RECORD_AUDIO)) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7); toast("Allow the microphone, then tap 🎤 again."); onDone(null); return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("Voice typing isn't available on this phone. Please type instead."); onDone(null); return }
+        // 🎙 smart listening is on: a second tap means "I have finished", not "start again"
+        smart?.let { if (voice != null) { it.finish(); return } }
         stopTalking(); stopListening()
         val s = VoiceSession(onPartial, onDone, lang ?: if (store.lang == "en") "en-IN" else "te-IN", continuous)
         voice = s
+        if (smartOk()) { smartListen(s, hint); return }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { voice = null; toast("Voice typing isn't available on this phone. Please type instead."); onDone(null); return }
+        earNow = Ears.start(this)
+        hushBeeps(true)
         startVoice(s)
+    }
+
+    // ---------- 🎙 Smart listening: the microphone records, the server writes it down (see SmartEar) ----------
+    private var smart: SmartEar? = null
+    private var smartFails = 0                     // in a row: after 3, the phone's own voice typing for the rest of this visit
+    private fun smartOk() = store.server.startsWith("https://") && smartFails < 3 && store.smartEars
+    private fun smartListen(s: VoiceSession, hint: String) {
+        val bars = "▁▂▃▄▅▆▇█"; val wave = ArrayDeque<Int>()
+        val te = s.lang.startsWith("te")
+        s.shown = true
+        s.onPartial(joinWords(s.text, if (te) "🎙️ వింటున్నాను… మాట్లాడండి" else "🎙️ Listening… speak"))
+        val ear = SmartEar(s.continuous, onLevel = { lv ->
+            if (voice === s) { wave.addLast(lv); while (wave.size > 12) wave.removeFirst(); s.onPartial(joinWords(s.text, "🎙️ " + wave.joinToString("") { bars[it].toString() })) }
+        }, onEnd = { pcm ->
+            smart = null
+            if (voice !== s) return@SmartEar
+            if (pcm == null || pcm.size < 16000) { finishVoice(s); return@SmartEar }   // nobody talked (or less than half a second)
+            s.onPartial(joinWords(s.text, if (te) "⏳ రాస్తున్నాను…" else "⏳ Writing it down…"))
+            Thread {
+                val b64 = android.util.Base64.encodeToString(SmartEar.wav(pcm), android.util.Base64.NO_WRAP)
+                val r = Net.post(store, "/api/voice/hear", org.json.JSONObject().put("audio", b64).put("lang", s.lang).put("hint", hint.take(300)), timeoutMs = 45_000)
+                runOnUiThread {
+                    if (voice !== s) return@runOnUiThread
+                    val heard = if (r.ok) r.json.optString("text").trim() else ""
+                    if (heard.isNotBlank()) { smartFails = 0; s.text = joinWords(s.text, heard); finishVoice(s) }
+                    else if (r.ok) finishVoice(s)                                              // it heard no words
+                    else {
+                        smartFails++
+                        toast(if (te) "మళ్ళీ చెప్పండి (ఫోన్ వాయిస్ టైపింగ్‌తో వింటున్నాను)" else "Please say it again (listening with the phone's voice typing)")
+                        s.onPartial(s.text)
+                        if (SpeechRecognizer.isRecognitionAvailable(this)) { earNow = Ears.start(this); hushBeeps(true); startVoice(s) } else finishVoice(s)
+                    }
+                }
+            }.start()
+        })
+        smart = ear
+        if (!ear.start()) { smart = null; smartFails = 3; if (SpeechRecognizer.isRecognitionAvailable(this)) { earNow = Ears.start(this); hushBeeps(true); startVoice(s) } else finishVoice(s) }
     }
 
     /** Starts (or starts again) listening for [s], with a fresh recognizer each time: a reused one often gets stuck. */
     private fun startVoice(s: VoiceSession) {
         if (voice !== s) return
         try { rec?.destroy() } catch (e: Exception) { }
-        val r = try { SpeechRecognizer.createSpeechRecognizer(this) } catch (e: Exception) { null }
+        val r = try { Ears.create(this, earNow) } catch (e: Exception) { null }
         rec = r
         if (r == null) { toast("Voice typing isn't available right now. Please type instead."); finishVoice(s); return }
         r.setRecognitionListener(object : RecognitionListener {
@@ -2256,12 +2330,15 @@ class MainActivity : Activity() {
                         if (++s.errors <= 2) againVoice(s, 700) else { toast("Voice typing needs internet. Check your connection and tap 🎤 again."); finishVoice(s) }
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { toast("Allow the microphone for Habit AI, then tap 🎤 again."); finishVoice(s) }
                     // the voice service was busy or disconnected: start it again
-                    else -> if (++s.errors <= 6) againVoice(s, 250) else { toast("Voice typing stopped. Tap 🎤 to go on."); finishVoice(s) }
+                    else -> {
+                        if (++s.errors == 3) Ears.other(this@MainActivity, earNow, anyKind = true)?.let { earNow = it }   // this one keeps failing: the other voice typing
+                        if (s.errors <= 6) againVoice(s, 250) else { toast("Voice typing stopped. Tap 🎤 to go on."); finishVoice(s) }
+                    }
                 }
             }
             override fun onPartialResults(partial: Bundle?) {
                 if (voice !== s) return
-                partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { if (it.isNotBlank()) { s.errors = 0; s.quiet = 0; s.partial = it; s.onPartial(joinWords(s.text, it)) } }
+                partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { if (it.isNotBlank()) { if (s.errors > 0 || s.text.isEmpty()) Ears.worked(this@MainActivity, earNow); s.errors = 0; s.quiet = 0; s.partial = it; s.onPartial(joinWords(s.text, it)) } }
             }
             // Android 13+: one long session cut into parts at your pauses, so no words are lost while it restarts
             override fun onSegmentResults(segmentResults: Bundle) {
@@ -2306,12 +2383,15 @@ class MainActivity : Activity() {
         if (voice !== s) return
         voice = null
         try { rec?.cancel() } catch (e: Exception) { }
+        content.postDelayed({ if (voice == null) hushBeeps(false) }, 400)   // after the last beep
         if (s.partial.isNotBlank()) { s.text = joinWords(s.text, s.partial); s.partial = "" }   // the words you were still saying
+        if (s.shown) { s.shown = false; s.onPartial(s.text) }   // (not "Listening…" left in the box)
         s.onDone(s.text.ifBlank { null })
     }
 
     /** Stops listening; whoever was listening gets the words heard so far (or null). */
     internal fun stopListening() {
+        smart?.let { it.cancel(); smart = null }
         val s = voice
         if (s != null) finishVoice(s) else try { rec?.cancel() } catch (e: Exception) { }
     }
