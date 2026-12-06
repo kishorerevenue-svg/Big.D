@@ -328,6 +328,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        stopListening(); hushBeeps(false)
         try { getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(shake) } catch (e: Exception) { }
         super.onPause()
         resumedNow = false
@@ -2207,28 +2208,53 @@ class MainActivity : Activity() {
     private var ttsOk = false
 
     /** One time of listening. In [continuous] mode it keeps listening through pauses until you tap stop. */
-    private class VoiceSession(val onPartial: (String) -> Unit, val onDone: (String?) -> Unit, val lang: String, val continuous: Boolean) {
+    private class VoiceSession(val onPartial: (String) -> Unit, val onDone: (String?) -> Unit, val lang: String, val continuous: Boolean, val onLevel: ((Float) -> Unit)? = null) {
         var text = ""        // the words heard so far (continuous mode adds each part)
         var quiet = 0        // restarts in a row with no words
         var errors = 0       // problems in a row (network, a busy voice service…)
         var partial = ""     // the words of the part still being heard (kept when you tap stop mid-sentence)
     }
     private var voice: VoiceSession? = null
-    private fun joinWords(a: String, b: String) = if (a.isBlank()) b.trim() else if (b.isBlank()) a else a.trimEnd() + " " + b.trim()
+    private fun joinWords(a: String, b: String): String {
+        if (a.isBlank()) return b.trim()
+        if (b.isBlank()) return a
+        // the recognizer restarts at pauses and often hears the last word(s) again: "… కానీ" + "కానీ ఇంకా …" keeps one
+        val aw = a.trim().split(Regex("\\s+")); val bw = b.trim().split(Regex("\\s+"))
+        var cut = 0
+        for (n in minOf(4, aw.size, bw.size) downTo 1) if (aw.takeLast(n).joinToString(" ").equals(bw.take(n).joinToString(" "), true)) { cut = n; break }
+        val rest = bw.drop(cut).joinToString(" ")
+        return if (rest.isBlank()) a.trimEnd() else a.trimEnd() + " " + rest
+    }
+    // ---------- 🤫 no "tick tick" beeps while you speak: the phone's start/stop sounds are hushed for the session ----------
+    private val hushedStreams = mutableListOf<Int>()
+    private fun hushBeeps(on: Boolean) {
+        val am = getSystemService(android.media.AudioManager::class.java) ?: return
+        if (on) {
+            if (hushedStreams.isNotEmpty()) return
+            if (am.isMusicActive) return   // a song or video is playing: its sound stays
+            for (st in intArrayOf(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.STREAM_SYSTEM, android.media.AudioManager.STREAM_NOTIFICATION)) try {
+                if (!am.isStreamMute(st)) { am.adjustStreamVolume(st, android.media.AudioManager.ADJUST_MUTE, 0); hushedStreams.add(st) }
+            } catch (e: Exception) { }
+        } else {
+            for (st in hushedStreams) try { am.adjustStreamVolume(st, android.media.AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) { }
+            hushedStreams.clear()
+        }
+    }
 
     /**
      * Voice typing. [onPartial] gets all the words so far while you speak; [onDone] gets the final text, or null.
      * [lang] (e.g. "hi-IN") overrides the app language. With [continuous], a pause doesn't stop it: it goes on
      * listening (and adds to the text) until you tap stop, or after about half a minute of silence.
      */
-    internal fun listen(onPartial: (String) -> Unit, onDone: (String?) -> Unit, lang: String? = null, continuous: Boolean = false) {
+    internal fun listen(onPartial: (String) -> Unit, onDone: (String?) -> Unit, lang: String? = null, continuous: Boolean = false, onLevel: ((Float) -> Unit)? = null) {
         if (!granted(Manifest.permission.RECORD_AUDIO)) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7); toast("Allow the microphone, then tap 🎤 again."); onDone(null); return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("Voice typing isn't available on this phone. Please type instead."); onDone(null); return }
         stopTalking(); stopListening()
-        val s = VoiceSession(onPartial, onDone, lang ?: if (store.lang == "en") "en-IN" else "te-IN", continuous)
+        val s = VoiceSession(onPartial, onDone, lang ?: if (store.lang == "en") "en-IN" else "te-IN", continuous, onLevel)
         voice = s
+        hushBeeps(true)
         startVoice(s)
     }
 
@@ -2242,7 +2268,7 @@ class MainActivity : Activity() {
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) { if (voice === s) s.onLevel?.invoke(((rmsdB + 2f) / 12f).coerceIn(0f, 1f)) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onError(error: Int) {
@@ -2306,8 +2332,21 @@ class MainActivity : Activity() {
         if (voice !== s) return
         voice = null
         try { rec?.cancel() } catch (e: Exception) { }
+        content.postDelayed({ if (voice == null) hushBeeps(false) }, 400)   // after the last stop beep
+        s.onLevel?.invoke(0f)
         if (s.partial.isNotBlank()) { s.text = joinWords(s.text, s.partial); s.partial = "" }   // the words you were still saying
         s.onDone(s.text.ifBlank { null })
+    }
+
+    /** ✨ Smart listening: what the phone heard goes to Habit's brain, which fixes obvious mis-hearing from the context
+     *  (repeats, Telugu-English mix-ups, a rude word you surely didn't say). [done] gets the tidy text, or null (keep yours). */
+    internal fun tidyHeard(text: String, about: String, done: (String?) -> Unit) {
+        if (text.trim().length < 6) { done(null); return }
+        Thread {
+            val r = Net.post(store, "/api/voice/tidy", org.json.JSONObject().put("text", text).put("about", about).put("lang", store.lang), timeoutMs = 20_000)
+            val t = if (r.ok) r.json?.optString("text").orEmpty() else ""
+            runOnUiThread { done(t.ifBlank { null }?.takeIf { it.trim() != text.trim() }) }
+        }.start()
     }
 
     /** Stops listening; whoever was listening gets the words heard so far (or null). */

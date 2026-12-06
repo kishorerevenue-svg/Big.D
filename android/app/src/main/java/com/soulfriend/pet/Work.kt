@@ -238,7 +238,17 @@ class ChatBar(private val m: MainActivity, private val onAttach: ((View) -> Unit
             fun join(p: String) = if (before.isEmpty()) p else "$before $p"
             listening = true; look()
             m.listen(onPartial = { p -> box.setText(join(p)); box.setSelection(box.text.length) },
-                onDone = { w -> listening = false; look(); if (!w.isNullOrBlank()) { box.setText(join(w)); box.setSelection(box.text.length) } }, continuous = true)
+                onDone = { w -> listening = false; look(); scaleX = 1f; scaleY = 1f
+                    if (!w.isNullOrBlank()) {
+                        box.setText(join(w)); box.setSelection(box.text.length)
+                        // ✨ smart listening: fix what the phone surely heard wrong, only if you haven't changed the text meanwhile
+                        val heard = box.text.toString()
+                        m.tidyHeard(w, "a message typed by voice in the Habit AI app (" + (box.hint ?: "") + ")") { fixed ->
+                            if (fixed != null && box.text.toString() == heard) { box.setText(join(fixed)); box.setSelection(box.text.length)
+                                android.widget.Toast.makeText(m, if (m.store.lang == "en") "✨ Habit fixed what it heard wrong. Check it before sending." else "✨ తప్పుగా విన్నది Habit సరిచేసింది. పంపే ముందు చూడండి.", android.widget.Toast.LENGTH_SHORT).show() }
+                        }
+                    } },
+                continuous = true, onLevel = { lv -> val k = 1f + lv * 0.35f; scaleX = k; scaleY = k })
         }
     }
     /** 📎 (shown when the page lets you attach something) */
