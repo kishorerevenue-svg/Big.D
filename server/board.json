@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 20:50",
+ "updated": "2026-12-06 23:40",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -435,16 +435,17 @@
    "why": "Kishore: our app can have many channels. Ideas to discuss: 🏏 Sports, 💰 Gold & petrol prices, 🍲 Recipes, 🌦 Weather alerts, 🎓 Students, 👵 Elders, 🛒 Offers, 📚 Telugu words, 🏥 Hospitals & 108, 🚌 Bus/train info. Kishore prefers a bigger share of fun & entertainment for the public."
   },
   {
-   "id": "t-pc-off",
+   "id": "t-pc-brain",
    "who": "you",
-   "prio": "later",
-   "title": "Home PC: no longer Habit's brain (Ollama removed); the free Oracle machine takes over",
-   "why": "The PC goes to black screen; habit-gemma will live on the Oracle machine instead (see the Oracle item). The PC is only for your normal work.",
+   "prio": "ongoing",
+   "title": "Home PC runs habit-gemma (CPU only) for Habit: keep the 'Habit home brain' window open when the PC is on",
+   "why": "6 Dec 11:32 pm: connected, answering in 14-17 s. The graphics card crashed it, so it runs on the CPU (num_gpu 0). When the PC is off, Habit uses its other brains by itself.",
    "steps": [
-    "On the PC: close the black window 'Habit home brain - keep this window open' (the X at its top right)",
-    "Don't start habit-link.bat again (it doesn't start by itself)",
-    "Nothing to do on the Teach page; when the Oracle machine joins, it replaces the PC there",
-    "Optional, later: if the PC is repaired and you want it back as a helper, tell Claude"
+    "PC on › press Windows key › type cmd › Enter",
+    "Type: cd %USERPROFILE%  › Enter",
+    "Type: start habit-link.bat  › Enter › the window says 'Connected' (Ollama starts by itself with Windows)",
+    "Minimise it (don't close). If the screen goes black while it works, tell Claude",
+    "If Ollama ever loses the model: cd C:\\habit › ollama create habit-gemma -f Modelfile"
    ]
   }
  ],
@@ -454,7 +455,8 @@
    "items": [
     "🧠 habit-gemma run #4 ✅ (2.9 h, 6150 lessons, 340 topics): exam 83% vs plain Gemma 57%; Telugu in English letters 10/10 (plain 0/10), scams 10/12 (plain 2/12), safety 15/15, govt 15/20; saved privately in your Hugging Face (3.3 GB)",
     "🔎 Sunday plan: why the junior fails found (too many searches, busy brains); search budget + 'steps left' warning added to the junior",
-    "🔑 Build key works: Habit builds its own test apps (Actions: Read and write); 🔒 report token regenerated"
+    "🔑 Build key works: Habit builds its own test apps (Actions: Read and write); 🔒 report token regenerated",
+    "🏠 Home PC runs Habit's own brain habit-gemma (CPU), connected to Habit"
    ]
   },
   {
