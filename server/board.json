@@ -1,7 +1,32 @@
 {
- "updated": "2026-12-05 23:40",
+ "updated": "2026-12-06 08:30",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
+  {
+   "id": "c-gemma5",
+   "who": "claude",
+   "prio": "now",
+   "title": "habit-gemma run #5 (Sat 12 Dec): fix English chat (7/10, plain Gemma 10/10), emergency 6/10, health, govt, office; add the owner's lessons link; bigger exam for the new subjects",
+   "why": "Run #4: habit-gemma 83% vs plain Gemma 57%; Telugu-in-English 10/10 (plain 0/10), scams 10/12 (plain 2/12), govt 15/20 (plain 5/20).",
+   "steps": [
+    "More English-chat and emergency lessons",
+    "Exam questions for coding, law, health, education, public services",
+    "Kaggle: add the HABIT_LINK secret (owner's lessons were 0)",
+    "Owner presses Save & Run All on Sat 12 Dec"
+   ]
+  },
+  {
+   "id": "t-homepc-gemma",
+   "who": "you",
+   "prio": "soon",
+   "title": "Turn the home PC on: put habit-gemma (83%) there as Habit's own brain",
+   "why": "The server is too small for it (1 core, 4 GB memory; habit-gemma needs 3.3 GB). The home PC can run it.",
+   "steps": [
+    "Turn the PC on and tell Claude",
+    "Claude guides: Ollama › download habit-gemma from your Hugging Face",
+    "Habit starts using it; Claude checks the answers"
+   ]
+  },
   {
    "id": "c-weekly-plan",
    "who": "claude",
@@ -116,18 +141,6 @@
    "why": "Lets Claude upload/check habit-gemma there directly.",
    "steps": [
     "Open the Composio link Claude gave › sign in to Hugging Face › Allow"
-   ]
-  },
-  {
-   "id": "c-gemma4",
-   "who": "claude",
-   "prio": "now",
-   "title": "habit-gemma run #4 (Kaggle, started 10:59 pm 5 Dec): read the exam and say the next step",
-   "why": "Is Habit's own brain better than plain Gemma, and on which subjects?",
-   "steps": [
-    "Morning check (8:20 am)",
-    "Exam by topic vs plain Gemma",
-    "Next: phones / bigger server / more lessons for weak topics"
    ]
   },
   {
@@ -463,6 +476,12 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-06",
+   "items": [
+    "🧠 habit-gemma run #4 ✅ (2.9 h, 6150 lessons, 340 topics): exam 83% vs plain Gemma 57%; Telugu in English letters 10/10 (plain 0/10), scams 10/12 (plain 2/12), safety 15/15, govt 15/20; saved privately in your Hugging Face (3.3 GB)"
+   ]
+  },
   {
    "date": "2026-12-05",
    "items": [
