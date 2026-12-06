@@ -47,7 +47,8 @@ const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname,
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
 const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports });   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab });   // 👨‍💻 the Programmer room (owner only)
+const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
@@ -828,6 +829,10 @@ const server = http.createServer(async (req, res) => {
     return c ? send(res, 200, c, origin) : send(res, 404, { error: "Push isn't set up on this server." }, origin);
   }
   // "interesting talk": something short for a pause in a spoken conversation (from Habit's own Media posts, no AI cost)
+  if (req.method === "GET" && url.pathname === "/api/training/today") {
+    if (!ownerOrTeach(req)) return send(res, 403, { error: "Owner only." }, origin);
+    try { return send(res, 200, training.today(), origin); } catch (e) { return send(res, 500, { error: String(e.message || e).slice(0, 120) }, origin); }
+  }
   if (req.method === "GET" && url.pathname === "/api/brains") {
     if (!ownerOrTeach(req))
       return send(res, 403, { error: "The Team password saved in the app doesn't match the server. Tap KK › Your pet and settings › Advanced › Habit team password: type your admin (or Teach page) password again and tap Save password. · యాప్‌లో సేవ్ చేసిన టీమ్ పాస్‌వర్డ్ సర్వర్‌తో సరిపోలలేదు. KK › మీ పెట్, సెట్టింగ్స్ › Advanced లో మళ్ళీ టైప్ చేసి Save నొక్కండి." }, origin);

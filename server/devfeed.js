@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -78,16 +78,24 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
       const R = lab.report(10), j = junior.list();
       const next = R.paused ? "paused" : R.running ? "thinking now…" : R.lastRun ? "next round about " + new Date(Date.parse(R.lastRun) + 8 * 3600e3 + 5.5 * 3600e3).toISOString().slice(11, 16) + " (India time), or at once on your new report" : "soon";
       labTop = { at: new Date().toISOString(), kind: "test", icon: "🧪", title: "Habit Lab · " + (R.paused ? "⏸ Paused" : R.running ? "🧠 Thinking now" : "▶ On") + " · rounds today " + R.roundsToday + "/" + R.maxRounds,
-        detail: "Last round: " + (R.lastRun ? R.lastRun.slice(0, 16).replace("T", " ") + " UTC" : "not yet") + " · " + next + ". Test it: ▶ Run a round now, watch each goal below, and mark it ✅ Right or ❌ Wrong: your marks go into its next thinking.",
+        detail: (() => {
+          const ist = t => t ? new Date(Date.parse(t) + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "";
+          const e = (R.journal || [])[0], ico = { fix: "🩹", improve: "📈", "new": "💡", knowledge: "📚" };
+          const news = e ? "🆕 Latest round (" + ist(e.at) + " India time):\n" + (e.noticed ? "Noticed: " + e.noticed + "\n" : "") +
+            (e.goals || []).map(g => (ico[g.type] || "•") + " " + g.title + " → " + g.status).join("\n") +
+            ((e.missions || []).length ? "\n🎯 " + e.missions.join("\n🎯 ") : "") + "\n\n" : "";
+          const ms = (R.missions || []).filter(m => m.status === "active").map(m => { const ps = m.parts || []; return "🎯 " + m.title + ": " + ps.filter(p => /^done/.test(p.status)).length + " done, " + ps.filter(p => p.status !== "planned").length + "/" + ps.length + " tried"; });
+          return news + (ms.length ? "Missions now:\n" + ms.join("\n") + "\n\n" : "") + "Last round: " + (R.lastRun ? ist(R.lastRun) + " India time" : "not yet") + " · " + next + ". Mark each goal below ✅ Right or ❌ Wrong: your marks go into its next thinking.";
+        })(),
         state: "", acts: [{ label: "▶ Run a round now", act: "sb:labrun:now" }, R.paused ? { label: "▶ Resume the Lab", act: "sb:labresume:now" } : { label: "⏸ Pause the Lab", act: "sb:labpause:now" }] };
       // 🎯 each mission: its ways of thinking, its parts and progress (kept right under the Lab panel)
       R.missionCards = labTop.missions = [];
       for (const m of R.missions || []) {
         const parts = m.parts || [], tried = parts.filter(p => p.status !== "planned"), ok = parts.filter(p => /^done/.test(p.status)).length;
         const now = parts.find(p => p.status === "with the junior" || p.status === "working"), next = parts.filter(p => p.status === "planned").slice(0, 3);
-        R.missionCards.push({ at: m.at, kind: "test", icon: "🎯",
+        R.missionCards.push({ at: labTop.at, kind: "test", icon: "🎯",
           title: "Mission: " + m.title + " · " + ({ active: "▶ On", paused: "⏸ Paused", "to plan": "🧠 Thinking it through next round", done: "🏁 Done" }[m.status] || m.status) + (parts.length ? " · " + ok + " done / " + tried.length + " tried / " + parts.length + " parts" : ""),
-          detail: [m.summary || m.theme, (m.angles || []).length && "Ways of thinking (" + m.angles.length + "):\n" + m.angles.map(a => "• " + a.name + ": " + a.thinking).join("\n"),
+          detail: [m.summary || m.theme, (m.angles || []).length && "Ways of thinking (" + m.angles.length + "): " + m.angles.map(a => a.name).join(" · "),
             now && "Now with the junior: " + now.title, next.length && "Next: " + next.map(p => p.title).join(" · "),
             tried.length && "Tried: " + tried.slice(-6).map(p => ({ "done: ready to test": "✅", failed: "❌", "to learn": "📚" }[p.status] || "⏳") + " " + p.title).join(" · "),
             (m.lookBacks || []).length && "Looked back: " + m.lookBacks[m.lookBacks.length - 1].text, m.error && "Last problem: " + m.error].filter(Boolean).join("\n").slice(0, 3800),
@@ -117,6 +125,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     const when = x => Date.parse(x.at) || 0;
     ev.sort((a, b) => when(b) - when(a));
     if (labTop) { ev.unshift(...(labTop.missions || [])); ev.unshift(labTop); }
+    try { if (training) ev.unshift(training.feedItem()); } catch (e) { }   // 🎓 today's training, always first
     const v = await git(["log", "-1", "--format=%h %cI"]);
     return { version: v.trim(), items: ev.slice(0, limit) };
   }
