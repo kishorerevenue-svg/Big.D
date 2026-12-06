@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07 01:00",
+ "updated": "2026-12-07 01:15",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -18,13 +18,27 @@
    "id": "c-wake2",
    "who": "claude",
    "prio": "soon",
-   "title": "Wake word v2: 'Habit' ear wasn't good enough (hears its name 46%, wakes by mistake 10 times/hour), so it was NOT sent to phones",
+   "title": "Wake word v2 ready: wakes on every way you call it (Habit, Hey/Hello Habit, Habit listen, Habit wake up, Habit akkada, akkada vunnavu Habit…)",
    "why": "Run of 6 Dec (107 min, CPU). 'Habit' is a short 2-syllable name and the 'not my name' practice was only ~31 hours of talk; the phone keeps its old way of waking meanwhile.",
    "steps": [
-    "Claude: much more 'not my name' talk (hundreds of hours of ready-made speech features), more voices and accents saying the name",
-    "Owner decides: keep 'Habit' or use 'Hey Habit' (3 syllables: far fewer mistakes)",
-    "Optional: the owner records himself saying the name 20 times (his own choice; his voice stays private)",
-    "Run again on Kaggle (CPU, free) › goal: hears ≥ 85%, wakes by mistake < 1 per hour"
+    "Done by Claude: all your ways of calling it, 3x more 'not my name' talk (80 h English, 9 h Telugu)",
+    "Owner runs it (item 'Run the wake word v2' below)",
+    "Goal: hears ≥ 85%, wakes by mistake < 1 per hour; only then it goes to phones by itself"
+   ]
+  },
+  {
+   "id": "t-wake2",
+   "who": "you",
+   "prio": "soon",
+   "title": "Run the wake word v2 on Kaggle (free, no GPU needed, about 3-4 hours)",
+   "why": "Teaches Habit's ear its name in all the ways you call it. Not on Saturday together with habit-gemma (one Kaggle job at a time is best).",
+   "steps": [
+    "Chrome › kaggle.com › sign in › your profile picture › Your Work › Code › notebookc9053e4218 (the wake-word notebook)",
+    "Press Edit (top right)",
+    "Right side › Session options › Accelerator › None (it doesn't need a GPU, so it uses none of your GPU hours); Internet: On",
+    "Right side › Add-ons › Secrets › HF_TOKEN ticked",
+    "Press Save Version (top right) › Save & Run All (Commit) › Save",
+    "Close the page; Claude checks the result after about 4 hours and tells you"
    ]
   },
   {
