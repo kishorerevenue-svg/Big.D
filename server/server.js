@@ -837,6 +837,30 @@ const server = http.createServer(async (req, res) => {
     try { if (!hear) hear = require("./hear.js")({ learn }); return send(res, 200, await hear.hear(b.audio, String(b.lang || "").slice(0, 10), String(b.hint || "").slice(0, 300)), origin); }
     catch (e) { return send(res, e.status || 500, { error: e.message || "Couldn't write it down." }, origin); }
   }
+  // ✨ smart listening: the phone's voice typing often mis-hears Telugu-English talk (repeats, a word turned into another,
+  // sometimes even a rude word nobody said). A quick brain pass fixes only what is surely wrong, from the context.
+  if (req.method === "POST" && url.pathname === "/api/voice/tidy") {
+    if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a moment." }, origin);
+    let b; try { b = await readBody(req, 16 * 1024); } catch (e) { return send(res, 413, { error: "Too long." }, origin); }
+    const text = String(b.text || "").slice(0, 2000).trim(), about = String(b.about || "").slice(0, 200);
+    if (text.length < 6) return send(res, 200, { text }, origin);
+    const SYS = `You fix voice-typing mistakes. The text below was heard by a phone's speech recognition from a person in Andhra Pradesh speaking Telugu, English or a mix. It is ${about || "a message in the Habit AI app"}.
+Fix ONLY what is clearly mis-heard, using the meaning of the whole message:
+- words repeated by accident ("కానీ కానీ", "the the") → once;
+- a word turned into a similar-sounding wrong word (for example "పెట్టకు" where the app's "pet కి" is meant; "ఫోటోస్" kept as is) → the word that fits the meaning;
+- a rude, vulgar or abusive word that the person very likely did NOT say (it doesn't fit the polite meaning) → the word that fits, or "…" if unsure;
+- add basic punctuation (full stops, question marks).
+Keep everything else exactly: the same language and script, the person's own words and style, English words in English letters. Do NOT answer the message, do NOT add ideas, do NOT shorten it. If nothing is clearly wrong, give it back unchanged.
+Reply with JSON only: {"text":"the fixed message"}`;
+    try {
+      const r = await learn.callClaude({ private: true, system: SYS, maxTokens: 900, search: false, bulk: true, messages: [{ role: "user", content: text }] });
+      const j = JSON.parse((String(r.text || "").match(/\{[\s\S]*\}/) || ["{}"])[0]);
+      let out = String(j.text || "").trim();
+      // a safety net: the fix must stay close to what was heard (no answers, no new paragraphs)
+      if (!out || out.length > text.length * 1.4 + 20 || out.length < text.length * 0.5) out = text;
+      return send(res, 200, { text: out, by: r.model || "" }, origin);
+    } catch (e) { return send(res, 200, { text, why: "couldn't tidy: " + String(e.message || e).slice(0, 80) }, origin); }
+  }
   if (req.method === "GET" && url.pathname === "/api/training/today") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Owner only." }, origin);
     try { return send(res, 200, training.today(), origin); } catch (e) { return send(res, 500, { error: String(e.message || e).slice(0, 120) }, origin); }
