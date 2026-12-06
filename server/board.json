@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 20:35",
+ "updated": "2026-12-06 20:50",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -39,22 +39,6 @@
     "Look at the Lab, the junior's scorecard, habit-gemma, errors, your reports",
     "Add the best new ideas to this board with dates",
     "Start the most useful one; send you a short summary"
-   ]
-  },
-  {
-   "id": "t-buildkey",
-   "who": "you",
-   "prio": "now",
-   "title": "Build key (BUILD_TOKEN): add 'Actions: Read and write'",
-   "why": "Without it Habit can't build its own test apps (GitHub says 403).",
-   "steps": [
-    "Chrome: type github.com/settings/personal-access-tokens (or: your GitHub picture, top right › Settings › left menu bottom › Developer settings › Personal access tokens › Fine-grained tokens)",
-    "Click the token 'Habit build' › press Edit",
-    "Repository access: choose 'Only select repositories' › pick Big.D",
-    "Permissions › Repository permissions › '+ Add permissions' (or find 'Actions' in the list) › Actions › Read and write",
-    "Scroll down › Update. The token stays the SAME: nothing to paste on the server",
-    "Check: Habit app › Programmer room › Updates: the next junior test app builds without 'GitHub said 403'",
-    "Only if you made a NEW token instead: on the server run  bash /root/Big.D/server/set-key.sh BUILD_TOKEN  and paste it there (never send it to anyone, even Claude)"
    ]
   },
   {
@@ -228,20 +212,6 @@
    ]
   },
   {
-   "id": "t-token",
-   "who": "you",
-   "prio": "now",
-   "title": "Regenerate the GitHub report token (it showed in a screenshot)",
-   "why": "Keeps the private reports safe.",
-   "steps": [
-    "github.com/settings/personal-access-tokens › habit-reports › Regenerate token › Copy",
-    "Server: bind 'set enable-bracketed-paste off'",
-    "Type: bash /root/Big.D/server/set-key.sh REPORT_TOKEN  (space) › paste › Enter",
-    "history -c; history -w",
-    "Delete the WhatsApp message with the token"
-   ]
-  },
-  {
    "id": "t-credit",
    "who": "you",
    "prio": "later",
@@ -249,18 +219,6 @@
    "why": "Gemini (free) answers everything except office files and scanned documents. Claude is better, when you have budget.",
    "steps": [
     "console.anthropic.com › Plans & Billing › add credit"
-   ]
-  },
-  {
-   "id": "t-pclink",
-   "who": "you",
-   "prio": "soon",
-   "title": "PC link v2 (PC helper): paired ✅ 1 Dec, connected once; check it reconnects after server restarts",
-   "why": "Key works and the server side is fixed (dead links now cleared automatically). Paused 29 Nov: the PC screen went black several times. When the PC is steady: double-click habit-link and tell Claude.",
-   "steps": [
-    "Restart the PC normally and see if black screens stop",
-    "If steady: cmd → start habit-link.bat → tell Claude 'done'",
-    "If black screens continue: Claude will switch to a lighter PC brain (gemma3:1b) or skip the PC"
    ]
   },
   {
@@ -293,20 +251,6 @@
    "steps": [
     "Open bigdai.tech/teach: the top should say '✓ Claude is answering'",
     "If not: make a new key at console.anthropic.com and set it with: bash /root/Big.D/server/set-key.sh ANTHROPIC_API_KEY (paste when asked, never on the command line)"
-   ],
-   "done": true
-  },
-  {
-   "id": "t-pc",
-   "who": "you",
-   "prio": "soon",
-   "title": "After the PC repair: switch the home brain back on",
-   "why": "The home brain (gemma3:4b) answers when Claude rests and labels office files (📌).",
-   "steps": [
-    "Switch on the PC",
-    "Check Tailscale is connected (100.106.68.7)",
-    "Open Ollama",
-    "bigdai.tech/teach should say '🏠 Home brain … is on'"
    ],
    "done": true
   },
@@ -489,6 +433,19 @@
    "prio": "later",
    "title": "Plan more channels (next working session)",
    "why": "Kishore: our app can have many channels. Ideas to discuss: 🏏 Sports, 💰 Gold & petrol prices, 🍲 Recipes, 🌦 Weather alerts, 🎓 Students, 👵 Elders, 🛒 Offers, 📚 Telugu words, 🏥 Hospitals & 108, 🚌 Bus/train info. Kishore prefers a bigger share of fun & entertainment for the public."
+  },
+  {
+   "id": "t-pc-off",
+   "who": "you",
+   "prio": "later",
+   "title": "Home PC: no longer Habit's brain (Ollama removed); the free Oracle machine takes over",
+   "why": "The PC goes to black screen; habit-gemma will live on the Oracle machine instead (see the Oracle item). The PC is only for your normal work.",
+   "steps": [
+    "On the PC: close the black window 'Habit home brain - keep this window open' (the X at its top right)",
+    "Don't start habit-link.bat again (it doesn't start by itself)",
+    "Nothing to do on the Teach page; when the Oracle machine joins, it replaces the PC there",
+    "Optional, later: if the PC is repaired and you want it back as a helper, tell Claude"
+   ]
   }
  ],
  "done": [
@@ -496,7 +453,8 @@
    "date": "2026-12-06",
    "items": [
     "🧠 habit-gemma run #4 ✅ (2.9 h, 6150 lessons, 340 topics): exam 83% vs plain Gemma 57%; Telugu in English letters 10/10 (plain 0/10), scams 10/12 (plain 2/12), safety 15/15, govt 15/20; saved privately in your Hugging Face (3.3 GB)",
-    "🔎 Sunday plan: why the junior fails found (too many searches, busy brains); search budget + 'steps left' warning added to the junior"
+    "🔎 Sunday plan: why the junior fails found (too many searches, busy brains); search budget + 'steps left' warning added to the junior",
+    "🔑 Build key works: Habit builds its own test apps (Actions: Read and write); 🔒 report token regenerated"
    ]
   },
   {
