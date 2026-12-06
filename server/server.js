@@ -700,6 +700,12 @@ const server = http.createServer(async (req, res) => {
       const rep = await fetch(`https://huggingface.co/${repo}/resolve/main/report.json`, { headers: HFH, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null);
       const name = url.searchParams.get("f") === "modelfile" ? "Modelfile" : rep && rep.gguf && rep.gguf.file;
       if (!name || !/^[\w.\-]+$/.test(name)) return send(res, 404, { error: "No habit-gemma in the Hugging Face yet." }, origin);
+      if (name === "Modelfile") {   // run #4's Modelfile has a DRAFT line pointing at a Kaggle file: leave it out
+        const t = await fetch(`https://huggingface.co/${repo}/resolve/main/Modelfile`, { headers: HFH, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.text() : "");
+        if (!t) return send(res, 502, { error: "No Modelfile in the Hugging Face." }, origin);
+        res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+        return res.end(t.split("\n").filter(l => !/^\s*DRAFT\b/i.test(l) && !/^\s*PARAMETER\s+draft/i.test(l)).join("\n"));
+      }
       const h = Object.assign({}, HFH); if (req.headers.range) h.range = String(req.headers.range).slice(0, 60);
       const up = await fetch(`https://huggingface.co/${repo}/resolve/main/${name}`, { headers: h });
       if (!up.ok && up.status !== 206) return send(res, 502, { error: "Hugging Face answered " + up.status }, origin);

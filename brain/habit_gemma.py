@@ -772,7 +772,7 @@ def train(cfg):
 
 # ------------------------------------------------------------------ into Ollama
 def modelfile_blocks(text):
-    """The parts of a Modelfile (TEMPLATE, PARAMETER, RENDERER, PARSER…) without FROM, ADAPTER and LICENSE."""
+    """The parts of a Modelfile (TEMPLATE, PARAMETER, RENDERER, PARSER…) without FROM, ADAPTER, LICENSE and DRAFT."""
     out, cur, open_ = [], [], False
     for line in text.splitlines():
         if not open_:
@@ -786,7 +786,9 @@ def modelfile_blocks(text):
                 open_ = False
         if not open_ and cur:
             word = cur[0].split(None, 1)[0].upper()
-            if word not in ("FROM", "ADAPTER", "LICENSE"):
+            # DRAFT points at a file on THIS machine (the plain Gemma's speed-up helper): another machine can't load it (6 Dec)
+            draftp = word == "PARAMETER" and len(cur[0].split()) > 1 and cur[0].split()[1].lower().startswith("draft")
+            if word not in ("FROM", "ADAPTER", "LICENSE", "DRAFT") and not draftp:
                 out.append("\n".join(cur))
             cur = []
     return out
