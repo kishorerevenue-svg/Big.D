@@ -484,7 +484,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         val seq = ++speakSeq
         if (store.voiceOn && store.naturalVoice && !naturalNotSetUp && text.length <= 700) {   // long answers: the phone's voice reads them in parts
             val kind = pet.kind; val mood = pet.mood
-            voicePool.execute {
+            if (!voicePool.isShutdown) voicePool.execute {
                 val f = brain.ttsBlocking(text, kind.key, mood.name.lowercase(), cacheDir) { naturalNotSetUp = true }
                 main.post {
                     if (seq != speakSeq) { f?.delete(); return@post }
