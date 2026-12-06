@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-06 19:30",
- "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
+ "updated": "2026-12-06 20:35",
+ "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
    "id": "c-gemma5",
@@ -48,11 +48,13 @@
    "title": "Build key (BUILD_TOKEN): add 'Actions: Read and write'",
    "why": "Without it Habit can't build its own test apps (GitHub says 403).",
    "steps": [
-    "GitHub › Settings › Developer settings › Fine-grained tokens › 'Habit build'",
-    "Repository access: Only select repositories › Big.D",
-    "Permissions › Actions › Read and write",
-    "Regenerate token › copy",
-    "Server: bash /root/Big.D/server/set-key.sh BUILD_TOKEN › paste (never send it to anyone, even Claude)"
+    "Chrome: type github.com/settings/personal-access-tokens (or: your GitHub picture, top right › Settings › left menu bottom › Developer settings › Personal access tokens › Fine-grained tokens)",
+    "Click the token 'Habit build' › press Edit",
+    "Repository access: choose 'Only select repositories' › pick Big.D",
+    "Permissions › Repository permissions › '+ Add permissions' (or find 'Actions' in the list) › Actions › Read and write",
+    "Scroll down › Update. The token stays the SAME: nothing to paste on the server",
+    "Check: Habit app › Programmer room › Updates: the next junior test app builds without 'GitHub said 403'",
+    "Only if you made a NEW token instead: on the server run  bash /root/Big.D/server/set-key.sh BUILD_TOKEN  and paste it there (never send it to anyone, even Claude)"
    ]
   },
   {
@@ -62,9 +64,10 @@
    "title": "Update the app to 1.0.373 and try ▶ Run on a program",
    "why": "HTML programs (like the age calculator) now run in Habit; every code page has 'How to run, step by step' and 🛠 Ask Habit to fix.",
    "steps": [
-    "Home › update card › install",
-    "Program › open the age calculator › ▶ Run",
-    "Open a Python program › read the 🪜 steps"
+    "Habit app › Home › scroll to the version card › press 'అప్‌డేట్ చేయండి / Update' › install",
+    "Open Program (a program you made, e.g. the age calculator) › press ▶ Run: it runs inside the app",
+    "Open a Python program › open '🪜 How to run it, step by step' › follow it (Pydroid 3 from Play Store)",
+    "If a program shows a red error › press '🛠 Ask Habit to fix' › open the program chat › paste › send"
    ]
   },
   {
@@ -74,9 +77,10 @@
    "title": "Junior's test: 📅 Age button on New Program (test app 2eb2c4eb0e)",
    "why": "The junior's own small feature; if good, it goes to everyone.",
    "steps": [
-    "If you still have the test app: New Program › 📅 Age › try it",
-    "Good → Programmer room › its card › 🚀 Release",
-    "Not good → leave it"
+    "Only if the test app 'Habit-AI-Lite-test-2eb2c4eb0e' is still on your phone (updating to the public app removes it)",
+    "Habit › New Program › example buttons › press '📅 Age' › enter a birth date › check the age",
+    "Good → Programmer room › Junior › card 'Insert the Age entry after Timer' › 🚀 Release",
+    "Not good → do nothing (or ❌ Drop on that card)"
    ]
   },
   {
@@ -86,8 +90,10 @@
    "title": "Habit Lab: mark goals ✅/❌, give missions with 'Mission:'",
    "why": "Your marks go into its next thinking; missions are big themes it builds part by part.",
    "steps": [
-    "Programmer room › All › Lab goal cards › ✅ Right / ❌ Wrong",
-    "New mission: Improve Habit › start with 'Mission:'",
+    "Habit app › Programmer room › All › the top card '🧪 Habit Lab'",
+    "Scroll to cards named 'Lab goal: …' › read 'Why' › press ✅ Right or ❌ Wrong (it remembers for its next thinking)",
+    "Big new idea: Improve Habit › type a message starting with 'Mission:' › send (e.g. 'Mission: revenue office helper for mutations')",
+    "Mission cards (🎯): ⏸ Pause · 🧠 Think again · 🗑 Drop",
     "Don't press 'Run a round now' many times: it runs by itself every 8 hours"
    ]
   },
@@ -98,8 +104,9 @@
    "title": "AP crop calendar (sowing/harvest by district) for the Lab's farmer work",
    "why": "The Lab asked for it; official data is better than guesses.",
    "steps": [
-    "Get the official PDF or link (agriculture office or agri.ap.gov.in)",
-    "Send it to Claude"
+    "Chrome: open agri.ap.gov.in (AP Agriculture Department) › look for 'Crop calendar' / 'Agricultural calendar' / 'Vyavasaya panchangam'",
+    "Or ask the Mandal Agriculture Officer / Rythu Bharosa Kendram for the district crop calendar PDF",
+    "Send the PDF or the link to Claude in this chat (or attach it in Habit › Improve Habit)"
    ]
   },
   {
@@ -109,9 +116,11 @@
    "title": "Try VoiceStudio on the home PC (a natural Telugu voice for Habit)",
    "why": "Free, local; can design Habit's OWN voice. Test Telugu quality first; use only 'Commercial OK' engines; clone only with permission.",
    "steps": [
-    "Turn the home PC on and tell Claude",
-    "Claude guides the install step by step",
-    "Make 3-4 Telugu test sentences and judge them"
+    "Only after the PC's black screens are fixed (it needs the PC to work hard)",
+    "Turn the PC on and tell Claude 'PC on for VoiceStudio'",
+    "Claude gives the install steps one by one (official page github.com/debpalash/VoiceStudio, latest release only)",
+    "Make 3-4 Telugu sentences and listen: good → we design Habit's own voice; bad → we stop",
+    "Use only engines marked 'Commercial OK'; never clone someone's voice without their permission"
    ]
   },
   {
@@ -121,8 +130,10 @@
    "title": "Court instructions: give the next WP papers to Habit first (Letter page)",
    "why": "Habit has the court-instructions skill; it writes, you correct, it learns.",
    "steps": [
-    "Letter › attach the WP papers › ask for the instructions",
-    "Correct its draft; Claude checks and teaches a lesson if needed"
+    "Habit app › Letter (or Office) › attach the WP papers (PDF or photos)",
+    "Type: 'Prepare para-wise instructions for this writ petition' › send",
+    "Read the draft › correct it in the chat ('para 3 is wrong because…') › Final copy",
+    "Tell Claude it's done: Claude checks it and teaches Habit a lesson from your corrections"
    ]
   },
   {
@@ -132,7 +143,8 @@
    "title": "Choose the off-server backup: Hugging Face or Google Drive",
    "why": "A copy of Habit's data outside the server.",
    "steps": [
-    "Tell Claude which one"
+    "Decide: Hugging Face (private, free, already used for habit-gemma) or Google Drive",
+    "Tell Claude your choice: Claude sets up a daily copy of Habit's data there"
    ]
   },
   {
@@ -142,7 +154,9 @@
    "title": "Finish the Hugging Face connection in Composio",
    "why": "Lets Claude upload/check habit-gemma there directly.",
    "steps": [
-    "Open the Composio link Claude gave › sign in to Hugging Face › Allow"
+    "Tell Claude 'send the Hugging Face connect link' (the old link expires)",
+    "Open the link › sign in to Hugging Face (kishore7479) › press Allow",
+    "Tell Claude 'connected'"
    ]
   },
   {
