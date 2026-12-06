@@ -267,7 +267,9 @@ class ProgramPage(private val m: MainActivity) {
             "📝 " + t("Form", "ఫారం") to t("A simple form page that collects name, phone and village, and shows a neat summary", "పేరు, ఫోన్, గ్రామం తీసుకుని చక్కని సారాంశం చూపించే చిన్న ఫారం పేజీ"),
             "🎲 " + t("Game", "ఆట") to t("A small fun quiz game in Telugu with 5 questions and a score", "5 ప్రశ్నలు, స్కోరుతో తెలుగులో చిన్న క్విజ్ ఆట"),
             "📊 Excel" to t("An Excel formula that adds up a column only for rows where the village is Pendurthi", "గ్రామం పెందుర్తి అయిన వరుసల్లో మాత్రమే కాలమ్ మొత్తం కలిపే ఎక్సెల్ ఫార్ములా"),
-            "⏱ " + t("Timer", "టైమర్") to t("A countdown timer page with start, pause and reset buttons", "స్టార్ట్, పాజ్, రీసెట్ బటన్లతో కౌంట్‌డౌన్ టైమర్ పేజీ"))
+            "⏱ " + t("Timer", "టైమర్") to t("A countdown timer page with start, pause and reset buttons", "స్టార్ట్, పాజ్, రీసెట్ బటన్లతో కౌంట్‌డౌన్ టైమర్ పేజీ"),
+"📅 " + t("Age", "వయసు") to t("An age calculator: enter a date of birth and show the age in years, months and days", "వయసు కాలిక్యులేటర్: పుట్టిన తేదీ ఇస్తే వయసు సంవత్సరాలు, నెలలు, రోజుల్లో చూపించు")
+)
         val row = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
         ideas.forEach { (label, example) ->
             row.addView(pill(label, false) {
