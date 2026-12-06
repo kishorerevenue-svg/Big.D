@@ -645,6 +645,7 @@ class MainActivity : Activity() {
         add(hero, 14)
         if (store.teamKey.isNotBlank()) add(brainsBox(), 10)      // only the owner: which brain is on, speed, room left
         if (store.teamKey.isNotBlank()) add(sitesBox(), 10)       // only the owner: our websites
+        if (store.teamKey.isNotBlank()) add(trainingBox(), 10)    // only the owner: 🎓 today's training (pet, own brain, Lab, new ideas)
         updateCard()?.let { add(it, 12) }
 
         // today: to-dos, reminders, unread chats, and the next reminder
@@ -903,6 +904,72 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
         }
         addView(list)
+    }
+
+    // ---------- 🎓 Today's training (only the owner): a new set every day from the server (pet · own brain · Lab · new ideas) ----------
+    private var training: org.json.JSONObject? = null
+    private var trainingAt = 0L
+    private var trainingBusy = false
+    private fun loadTraining(force: Boolean = false) {
+        if (trainingBusy || (!force && System.currentTimeMillis() - trainingAt < 10 * 60_000)) return
+        trainingBusy = true
+        io.execute {
+            val r = Net.get(store, "/api/training/today", mapOf("X-Admin-Key" to store.teamKey))
+            runOnUiThread { trainingBusy = false; trainingAt = System.currentTimeMillis(); training = if (r.ok) r.json else org.json.JSONObject().put("error", r.error("Couldn't reach the server.")); if (tab == "home") render() }
+        }
+    }
+    private fun trainingBox(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(10), dp(12)); background = ui.round(Ui.SURFACE, 20, Ui.LINE)
+        val db = ChatDb.get(this@MainActivity)
+        val open = db.kv("set:trainingOpen") != "0"
+        loadTraining()
+        val tr = training
+        val te = store.lang == "te"
+        fun pick(a: org.json.JSONArray?) = a?.let { if (te && it.length() > 1) it.optString(1) else it.optString(0) } ?: ""
+        val arrow = Ico.view(this@MainActivity, if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, Ui.INK, 20, 36,
+            t("Open or close", "తెరువు లేదా మూసేయి"), ui.round(Ui.TEAL_SOFT, 18))
+        val body = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; visibility = if (open) View.VISIBLE else View.GONE }
+        addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text("🎓 " + t("Today's training", "ఈరోజు శిక్షణ") + (tr?.optString("date")?.takeIf { it.isNotBlank() }?.let { " · " + it.takeLast(5) } ?: ""), 15f, Ui.INK).apply { typeface = Fonts.heavy(context) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(arrow, LinearLayout.LayoutParams(dp(36), dp(36)))
+            setOnClickListener {
+                val now = body.visibility != View.VISIBLE
+                db.setKv("set:trainingOpen", if (now) "1" else "0")
+                body.visibility = if (now) View.VISIBLE else View.GONE
+                arrow.setImageDrawable(getDrawable(if (now) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down)!!.mutate())
+            }
+        })
+        when {
+            tr == null -> body.addView(ui.text(t("Loading today's training…", "ఈరోజు శిక్షణ వస్తోంది…"), 13f, Ui.MUTED).apply { setPadding(dp(4), dp(8), 0, 0) })
+            tr.has("error") -> body.addView(ui.text("⚠️ " + tr.optString("error"), 13f, Ui.MUTED).apply { setPadding(dp(4), dp(8), 0, 0); setOnClickListener { loadTraining(true) } })
+            else -> {
+                val parts = tr.optJSONArray("parts") ?: org.json.JSONArray()
+                for (i in 0 until parts.length()) {
+                    val p = parts.optJSONObject(i) ?: continue
+                    body.addView(LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = ui.round(Ui.TEAL_SOFT, 14)
+                        addView(ui.text(p.optString("icon") + " " + pick(p.optJSONArray("title")), 14.5f, Ui.INK).apply { typeface = Fonts.bold(context) })
+                        addView(ui.text(pick(p.optJSONArray("task")), 13.5f, Ui.INK).apply { setPadding(0, dp(4), 0, 0) })
+                        addView(ui.text(pick(p.optJSONArray("why")), 12f, Ui.MUTED).apply { setPadding(0, dp(4), 0, 0) })
+                        setOnClickListener {
+                            when (p.optString("open")) {
+                                "pet" -> go("pet")
+                                "chat" -> askAi()
+                                "programmer" -> ProgrammerActivity.open(this@MainActivity)
+                            }
+                        }
+                    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                }
+                val ideas = tr.optJSONArray("ideas")
+                if (ideas != null && ideas.length() > 0) {
+                    val sb = StringBuilder("💡 " + t("New ideas today", "ఈరోజు కొత్త ఆలోచనలు"))
+                    for (i in 0 until ideas.length()) sb.append("\n• ").append(ideas.optString(i))
+                    body.addView(ui.text(sb.toString(), 13f, Ui.INK).apply { setPadding(dp(4), dp(10), 0, 0) })
+                }
+            }
+        }
+        addView(body)
     }
 
     /** Office · కార్యాలయం on Home: opens the Office side of the letter helper; each chip starts that kind of paper. */
