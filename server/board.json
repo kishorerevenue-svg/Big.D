@@ -1,7 +1,19 @@
 {
- "updated": "2026-12-06 23:40",
+ "updated": "2026-12-07 01:00",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "c-pet-photos",
+   "who": "claude",
+   "prio": "now",
+   "title": "Pet: give it photos straight from the gallery (several) and ask it to read or analyse them",
+   "why": "Owner's request (7 Dec, by voice). The pet can already see one photo from its camera; the owner wants 📎 upload of photos/screenshots in the pet chat too.",
+   "steps": [
+    "Check what the pet chat has now (camera eyes, one photo)",
+    "Add 📎 gallery (up to 8, like Improve Habit) and 'read / analyse' in Telugu and English",
+    "Test app › owner tries › 🚀 Release"
+   ]
+  },
   {
    "id": "c-gemma5",
    "who": "claude",
@@ -450,6 +462,14 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-07",
+   "items": [
+    "🎓 Today's training card (owner only) on Home and in the Programmer room: pet, own brain, Lab, new ideas, new every day",
+    "📄 Owner's check script PDF (pet, own brain, Lab) with a Sunday score card",
+    "🎤 Smart listening: no tick-tick beeps, no repeated words at restarts, a live level on the mic, Habit fixes what the phone surely mis-heard (a rude word nobody said, wrong similar words)"
+   ]
+  },
   {
    "date": "2026-12-06",
    "items": [
