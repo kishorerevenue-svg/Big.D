@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 08:30",
+ "updated": "2026-12-06 (Sunday plan)",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -148,7 +148,7 @@
    "who": "claude",
    "prio": "now",
    "title": "Junior: too many jobs fail ('ran out of steps', Gemini busy)",
-   "why": "The Lab and missions depend on the junior finishing work.",
+   "why": "6 Dec count: 2 of 17 jobs finished this week. Search budget added 6 Dec; next: queue cleaner and brain waiting (plan A4, I6).",
    "steps": [
     "Find why it wanders (searching instead of editing)",
     "Teach lessons; smaller tasks; better brain use",
@@ -273,7 +273,7 @@
    "who": "you",
    "prio": "now",
    "title": "Check Claude is still answering (key date was 25 Nov)",
-   "why": "If the key stopped, the pet loses its best brain.",
+   "why": "6 Dec: Claude brain is OFF — 'credit balance too low'. Gemini and Groq answer meanwhile (exam 12/12). Adding credit is your choice.",
    "steps": [
     "Open bigdai.tech/teach: the top should say '✓ Claude is answering'",
     "If not: make a new key at console.anthropic.com and set it with: bash /root/Big.D/server/set-key.sh ANTHROPIC_API_KEY (paste when asked, never on the command line)"
@@ -479,7 +479,8 @@
   {
    "date": "2026-12-06",
    "items": [
-    "🧠 habit-gemma run #4 ✅ (2.9 h, 6150 lessons, 340 topics): exam 83% vs plain Gemma 57%; Telugu in English letters 10/10 (plain 0/10), scams 10/12 (plain 2/12), safety 15/15, govt 15/20; saved privately in your Hugging Face (3.3 GB)"
+    "🧠 habit-gemma run #4 ✅ (2.9 h, 6150 lessons, 340 topics): exam 83% vs plain Gemma 57%; Telugu in English letters 10/10 (plain 0/10), scams 10/12 (plain 2/12), safety 15/15, govt 15/20; saved privately in your Hugging Face (3.3 GB)",
+    "🔎 Sunday plan: why the junior fails found (too many searches, busy brains); search budget + 'steps left' warning added to the junior"
    ]
   },
   {
@@ -732,13 +733,13 @@
     "items": [
      {
       "n": "A1",
-      "work": "Find why jobs fail: count steps spent searching vs editing in the last 20 jobs; most fail as 'ran out of steps (40)' after 30+ searches",
+      "work": "✅ 6 Dec: found it. This week 17 jobs: 2 finished, 15 failed. 7 'ran out of steps': 15-29 of 40 steps were searches, the change started too late. 8 'brain busy/resting' (Gemini share used, Google busy, a broken answer). Find why jobs fail: count steps spent searching vs editing in the last 20 jobs; most fail as 'ran out of steps (40)' after 30+ searches",
       "who": "Claude",
       "target": "6 Dec"
      },
      {
       "n": "A2",
-      "work": "Give the junior a ready map (screen → file → function) at the start of every job, so it edits instead of searching 30 times; at most 8 searches, then it must plan and edit",
+      "work": "🟢 6 Dec: search budget built (8 searches, then it must plan and edit) + a 'steps left, change it now' warning. Next: the ready map per screen. Give the junior a ready map (screen → file → function) at the start of every job, so it edits instead of searching 30 times; at most 8 searches, then it must plan and edit",
       "who": "Claude",
       "target": "7 Dec"
      },
@@ -882,6 +883,24 @@
       "work": "Check-up with the 8 skill areas of Anthropic's developer exam (agents & workflows, apps, Claude Code, testing & debugging, choosing brains, prompts & context, safety, tools & MCP): one honest score per area for Habit's Lab, Junior and brains, and fix the weakest first",
       "who": "Claude",
       "target": "20 Dec"
+     },
+     {
+      "n": "I6",
+      "work": "Jam cleaner: the junior's queue had 12-14 waiting jobs, so new Lab goals couldn't start. A job that fails twice is parked with its reason (for Claude's Sunday review) instead of blocking the line",
+      "who": "Claude",
+      "target": "9 Dec"
+     },
+     {
+      "n": "I7",
+      "work": "Owner-report fast lane: your reports (Tamil on Trending since 4 Dec, attachment on New Program since 3 Dec) failed in the junior because Gemini was busy. If a report fails twice, Claude fixes it at the next check instead of waiting",
+      "who": "Claude",
+      "target": "8 Dec"
+     },
+     {
+      "n": "I8",
+      "work": "Voice error 11 (23 times this week on OPPO and vivo phones): try again once by itself, quietly, before showing an error",
+      "who": "Claude (test app first) · you try it",
+      "target": "10 Dec"
      }
     ]
    },

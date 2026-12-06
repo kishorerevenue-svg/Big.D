@@ -42,6 +42,8 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
     let tokens = 0, checked = null, reviews = 0, planned = false, lastReview = null, firstProblems = [];
+    // search budget (Strength plan A2, 6 Dec): failed jobs spent 15-29 of their 40 steps searching and never got to the change
+    const SEARCH_MAX = big ? 8 : 6; let searches = 0;
     const notes = [], journal = [], done = new Map();          // its working memory: survives when old results are dropped for room
     const cur = f => staged.has(f) ? staged.get(f) : fs.readFileSync(path.join(repo, f), "utf8");
 
@@ -49,6 +51,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     const tools = {
       search({ query }) {
         const q = String(query || "").trim(); if (q.length < 2) return "Give a word or a regular expression to search.";
+        if (++searches > SEARCH_MAX) return "Search budget used (" + SEARCH_MAX + " searches). You have found enough: outline/read the files you already found, call note with your plan, then change the code (edit, replace_lines or create).";
         let re; try { re = new RegExp(q, "i"); } catch (e) { re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"); }
         const hits = [];
         for (const f of listFiles().concat([...staged.keys()].filter(f => !listFiles().includes(f)))) {
@@ -220,7 +223,9 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       const msgs = [head].concat(log);
       if (!log.length || log[log.length - 1].role === "assistant") msgs.push({ role: "user", content: "Your next step: call one tool." });
       let r;
-      try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ".)", messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); }
+      const left = MAX_STEPS - n + 1;
+      const hurry = left <= 10 && !staged.size ? " Only " + left + " steps left and nothing is changed yet: stop looking, make the change NOW, then check and finish." : left <= 5 ? " Only " + left + " steps left: check and finish now." : "";
+      try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ". Searches used " + Math.min(searches, SEARCH_MAX) + " of " + SEARCH_MAX + ".)" + hurry, messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); }
       catch (e) {
         if (e.tooBig && log.length > 2) { log.splice(0, 2); while (log.length && log[0].role === "tool") log.shift(); n--; continue; }
         if (e.badCall && ++fails <= 4) { n--; continue; }                // a broken tool call: just ask again
