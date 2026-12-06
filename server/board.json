@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 12:20",
+ "updated": "2026-12-06 19:30",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -19,13 +19,14 @@
    "id": "t-homepc-gemma",
    "who": "you",
    "prio": "soon",
-   "title": "A home for habit-gemma (83%): free Oracle Cloud server (PC keeps going black)",
-   "why": "Our server is too small (1 core, 4 GB). The home PC goes to black screen, so not now. Oracle Cloud 'Always Free': 2 cores, 12 GB memory, free forever (card only for identity, not charged).",
+   "title": "Oracle free machine for habit-gemma: 'Out of capacity' in Hyderabad, keep trying (stack habit-brain saved)",
+   "why": "Everything is ready (network habit-net, stack habit-brain with the setup script). Oracle's free Ampere machines in Hyderabad are full; the home region can't be changed. Pairing code valid until ~4 pm 7 Dec (make a new one after that).",
    "steps": [
-    "oracle.com/cloud/free › Start for free (Visa/Mastercard debit or credit card for identity; RuPay is often refused)",
-    "Tell Claude when the account is ready",
-    "Claude guides: make the free Ampere machine, put habit-gemma on it, connect it to Habit",
-    "PC: fix the black screens first (cable, dust/fan, graphics driver); no heavy AI on it until then"
+    "cloud.oracle.com › ☰ › Developer Services › Resource Manager › Stacks › habit-brain › Actions › Apply › Apply",
+    "Try late night (11 pm) and early morning (5-7 am); Jobs tab: Succeeded = tell Claude",
+    "If still full after a few days: decide together (smaller 1 OCPU/6 GB, or 'Pay As You Go' upgrade for priority: ₹0 inside free limits but card active, or a new account in another region)",
+    "Claude: watch the machine connect and habit-gemma arrive (20-30 min), then check its answers",
+    "PC: fix the black screens first (cable, dust/fan, graphics driver); close the old habit-link window"
    ]
   },
   {
