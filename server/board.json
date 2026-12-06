@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06 (Sunday plan)",
+ "updated": "2026-12-06 12:20",
  "note": "Our team board: what is done, and what comes next (who does it, with steps). Claude updates this every time we work; tick your tasks when you finish them.",
  "todo": [
   {
@@ -19,12 +19,13 @@
    "id": "t-homepc-gemma",
    "who": "you",
    "prio": "soon",
-   "title": "Turn the home PC on: put habit-gemma (83%) there as Habit's own brain",
-   "why": "The server is too small for it (1 core, 4 GB memory; habit-gemma needs 3.3 GB). The home PC can run it.",
+   "title": "A home for habit-gemma (83%): free Oracle Cloud server (PC keeps going black)",
+   "why": "Our server is too small (1 core, 4 GB). The home PC goes to black screen, so not now. Oracle Cloud 'Always Free': 2 cores, 12 GB memory, free forever (card only for identity, not charged).",
    "steps": [
-    "Turn the PC on and tell Claude",
-    "Claude guides: Ollama › download habit-gemma from your Hugging Face",
-    "Habit starts using it; Claude checks the answers"
+    "oracle.com/cloud/free › Start for free (Visa/Mastercard debit or credit card for identity; RuPay is often refused)",
+    "Tell Claude when the account is ready",
+    "Claude guides: make the free Ampere machine, put habit-gemma on it, connect it to Habit",
+    "PC: fix the black screens first (cable, dust/fan, graphics driver); no heavy AI on it until then"
    ]
   },
   {
