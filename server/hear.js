@@ -42,7 +42,13 @@ module.exports = function makeHear({ learn }) {
     if (learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
       try { const t = await viaGemini(b64, lang, hint); v.gem++; return { text: t, via: "gemini" }; } catch (e) { errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
     }
-    try { const t = await viaGroq(buf, lang, hint); v.groq++; return { text: t, via: "whisper" }; } catch (e) { errs.push("Whisper: " + String(e.message || e).slice(0, 80)); }
+    try {
+      let t = await viaGroq(buf, lang, hint); v.groq++;
+      // Telugu said, but written in English letters ("letter ni PGRS ki reply rastu"): hear it again as Telugu
+      const roman = (t.match(/\b(ki|ni|lo|ka|cheyi|cheyyi|chey|chesi|nunchi|varu|garu|rastu|raayi|kosam|ledu|undi|unnayi|ante|kuda|enti|naku|meeru|ivvu|istunnattu|cheppu|kavali|chudu|emaina|ippudu)\b/gi) || []).length;
+      if (!/^te/i.test(lang) && roman >= 3) { try { const t2 = await viaGroq(buf, "te", hint); v.groq++; if (t2) t = t2; } catch (e) { } }
+      return { text: t, via: "whisper" };
+    } catch (e) { errs.push("Whisper: " + String(e.message || e).slice(0, 80)); }
     console.error("Smart listening: couldn't write it down (" + errs.join("; ") + ")");
     throw Object.assign(new Error("Couldn't write it down just now."), { status: 503 });
   }

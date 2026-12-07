@@ -498,10 +498,17 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       };
       // background work (o.bulk): the open brains first, and only the background share of Gemini, so people's own
       // questions and letters always find Gemini free
-      if (hard || o.bulk) { const out = await tryOpen(); if (out) return out; }
-      if (geminiKey() && !late()) {
+      // (long documents, like a letter in Telugu, never go to the open brains first: they can write only ~3,500 tokens and
+      // the letter gets cut in the middle; Gemini writes them, with a second try when it is busy for a moment)
+      const long = Number(o.maxTokens || 0) > 6000;
+      if ((hard && !long) || o.bulk) { const out = await tryOpen(); if (out) return out; }
+      for (let t = 0; t < (long ? 2 : 1) && geminiKey() && !late(); t++) {
         try { const out = await callGemini(o, !!o.bulk); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
-        catch (e) { console.error("AI: Gemini backup failed:", e.status || "", e.message); }
+        catch (e) {
+          console.error("AI: Gemini backup failed:", e.status || "", e.message);
+          if (!(e.status === 503 || /high demand|overloaded|timeout/i.test(String(e.message)))) break;
+          await new Promise(r => setTimeout(r, 4000));
+        }
       }
       if (!triedOpen) { const out = await tryOpen(); if (out) return out; }
     }

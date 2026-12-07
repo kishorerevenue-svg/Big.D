@@ -14,6 +14,15 @@ module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODE
   const str = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
   const device = req => String(req.headers["x-device"] || "").replace(/[^\w-]/g, "").slice(0, 64) || "ip:" + clientIp(req);
 
+  // the language they asked for in their own words wins over the app's setting ("Telugu lo letter prepare cheyi", "in English")
+  const askedLang = b => {
+    const t = [b && b.request, b && b.change, b && b.note].map(x => String(x || "")).join(" ");
+    if (/(?:telugu|తెలుగు)\s*(?:lo\b|lone\b|లో)|\bin telugu\b|telugu (?:letter|version|translation)/i.test(t)) return "te";
+    if (/(?:english|ఇంగ్లీష్|ఇంగ్లిష్)\s*(?:lo\b|lone\b|లో)|\bin english\b|english (?:letter|version|translation)/i.test(t)) return "en";
+    return "";
+  };
+  const langOf = b => askedLang(b) || (["te", "en"].includes(b && b.lang) ? b.lang : "auto");
+
   // (a letter in Telugu takes many more tokens than in English: the limits above are big for that)
   function parseJson(text) {
     try { return JSON.parse(text); } catch (e) { }
@@ -180,7 +189,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   const withPapers = (papers, text) => papers.length ? paperBlocks(papers).concat([{ type: "text", text }]) : text;
 
   async function letterPlan(body) {
-    const lang = ["te", "en"].includes(body.lang) ? body.lang : "auto";
+    const lang = langOf(body);
     const office = body.mode === "office";
     const papers = readPapers(body.docs);
     const lines = [];
@@ -204,7 +213,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   }
 
   async function letterMake(body, req) {
-    const lang = ["te", "en"].includes(body.lang) ? body.lang : "auto";
+    const lang = langOf(body);
     const office = body.mode === "office";
     const lines = [];
     if (office && body.docType) lines.push("Type of document: " + str(body.docType, 60));
@@ -419,7 +428,7 @@ Reply with JSON only:
 
   async function letterDraft(body) {
     if (isCourt(body)) return courtDraft(body);      // ⚖️ written instructions on a writ petition: its own careful way
-    const lang = ["te", "en"].includes(body.lang) ? body.lang : "auto";
+    const lang = langOf(body);
     const office = body.mode === "office";
     const lines = [];
     if (office && body.docType) lines.push("Type of document: " + str(body.docType, 60));
@@ -559,7 +568,7 @@ Reply with JSON only:
   }
   const ownReady = async () => !!(ownBrain && ownBrain.writeJson && (await ownBrain.ready().catch(() => false)) && ownBrain.canWrite());
   async function ownDraft(body) {
-    const lang = ["te", "en"].includes(body.lang) ? body.lang : "auto", office = body.mode === "office";
+    const lang = langOf(body), office = body.mode === "office";
     const parts = [];
     if (office && body.docType) parts.push("Type of document: " + str(body.docType, 60));
     parts.push("What the person wrote about the matter:\n" + str(body.request, 2500));
@@ -588,7 +597,7 @@ Reply with JSON only:
   }
 
   async function ownRevise(body) {
-    const lang = ["te", "en"].includes(body.lang) ? body.lang : "auto", office = body.mode === "office";
+    const lang = langOf(body), office = body.mode === "office";
     const f0 = ownFields(body.content);
     const now = roughLines(body.content).map((l, i) => (i + 1) + ". " + l).join("\n").slice(0, 3500);
     const prompt = `The letter now, line by line:\n${now}\n\nIts parts as JSON:\n${JSON.stringify(f0).slice(0, 3000)}\n\nThe change the person asks for:\n${str(body.change, 1500)}\n\nMake ONLY that change and give back ALL the parts as JSON (keep everything else exactly as it is).`;
@@ -601,7 +610,7 @@ Reply with JSON only:
 
   /** The change they asked for ("line 5: the date is 12-11-2026", "add a line about…"), on the whole document. */
   async function letterRevise(body) {
-    const lang = ["te", "en"].includes(body.lang) ? body.lang : "auto";
+    const lang = langOf(body);
     const office = body.mode === "office";
     if (!okContent(body.content)) throw userError("The rough copy was lost. Please start again.");
     const change = str(body.change, 3000);
@@ -653,7 +662,7 @@ If a picture is given (a screenshot of a chat or SMS, a payment screenshot, a po
 When a picture is given, also return "read": the text you read in it (at most 1500 characters).`;
 
   async function scan(body) {
-    const lang = ["te", "en"].includes(body.lang) ? body.lang : "auto";
+    const lang = langOf(body);
     const hints = (Array.isArray(body.hints) ? body.hints : []).slice(0, 8).map(x => str(x, 60)).join(", ");
     const img = body.image && typeof body.image === "object" ? body.image : null;
     const qr = str(body.qr, 1000);
