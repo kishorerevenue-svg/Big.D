@@ -3,6 +3,21 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-review-check",
+   "who": "owner",
+   "prio": "now",
+   "title": "✅ After the 8 Dec update: 4 quick checks from the full review",
+   "why": "The review fixed the most common problems; these checks show they work on your phone.",
+   "steps": [
+    "Habit app → Home → Check for updates → install the new version (1.0.397 or newer).",
+    "1. Pet voice: tap the floating pet → speak a question → no beep sound; a small ▁▃▅ wave shows while you talk → it answers.",
+    "2. Pet photo: tap the pet → say 'ఈ ఫోటో చదువు' → the photo list opens → pick a photo → the pet explains it.",
+    "3. Program example: Work → + → New program → 📎 → pick a screenshot of a page you like → write 'ఇలాంటి పేజీ చెయ్' → ➤ → the program follows that picture.",
+    "4. Trending: open Trending → no Tamil or Hindi posts.",
+    "If any check fails: shake the phone on that screen (📸 Shake to report) and say what went wrong."
+   ]
+  },
+  {
    "id": "c-one-ear",
    "who": "claude",
    "prio": "now",
@@ -554,7 +569,13 @@
     "🎓 Today's training card (owner only) on Home and in the Programmer room: pet, own brain, Lab, new ideas, new every day",
     "📄 Owner's check script PDF (pet, own brain, Lab) with a Sunday score card",
     "🎤 Smart listening: no tick-tick beeps, no repeated words at restarts, a live level on the mic, Habit fixes what the phone surely mis-heard (a rude word nobody said, wrong similar words)",
-    "👂 Wake word 'Habit' trained once (107 min): not good enough yet (46% / 10 false wakes an hour), so it was kept back from phones by itself"
+    "👂 Wake word 'Habit' trained once (107 min): not good enough yet (46% / 10 false wakes an hour), so it was kept back from phones by itself",
+    "🐾 Pet's pocket: double-tap tucks the floating pet into a side tab or a Gemini-like bottom line; calling it brings it back",
+    "😄 Humour: Habit plays along when teased, learns each person's joke taste from 👍/👎, Telugu wordplay, their dialect",
+    "🧠 Memory: 150 lines, diary from AI chat, programs and letters, opt-in ☁️ backup locked to the login (restore, delete)",
+    "📎 Word, Excel and text files can be attached to letters; Share › Give to Habit › '💬 Open in chat' asks what to do with the file",
+    "🔤 Letters: 'Telugu lo…' in the matter makes a Telugu letter; long letters no longer cut in the middle",
+    "🔍 Full review (7 Dec night): server logs, owner reports, crash reports, lint of all server code. Fixed: floating pet now uses smart listening (the old voice typing's 'error 11' was the most common problem), 'read this photo' by voice opens the photo picker, New Program takes an example picture, Trending shows only Telugu/English, cartoon and Trending answers that came out broken are mended, numpy for the video studio, open brains asked again when they skip a tool. No new restrictions were added anywhere."
    ]
   },
   {
