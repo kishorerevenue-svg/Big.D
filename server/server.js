@@ -331,6 +331,26 @@ function parseMemories(text) {
     .filter(m => m && !/\d[\d\s-]{10,}\d/.test(m) && !/\b(password|passcode|otp|pin|cvv)\b|పాస్‌వర్డ్|ఓటీపీ/i.test(m)).slice(0, 120);
 }
 
+// 🎬 a brain that SAYS "here, playing the RRR 2 trailer" but forgot the play action (the owner's video, 7 Dec: twice it
+// said it was opening the trailer and nothing opened): Habit keeps the promise and plays it
+const PLAY_ASK = /trailer|ట్రైలర్|teaser|టీజర్|\bsongs?\b|పాట|video|వీడియో|comedy|కామెడీ|bhajan|భజన|కీర్తన|speech|ప్రసంగం/i;
+const PLAY_SAID = /ప్లే చేస్త|ఓపెన్ చేస్త|పెడుతున్న|పెడుతున్నా|వినిపిస్త|చూపిస్త|\bplaying\b|\bopening\b|here it is|ఇదిగో|ఇదో/i;
+const PLAY_WORDS = /ఇదిగో|ఇదో|ఇప్పుడే|ఇప్పుడు|అయ్యో|సరిగ్గా చూడలేదు|ప్లే|ఓపెన్|చేస్తున్నాను|చేస్తున్నా|చేస్తాను|చెయ్యు|చెయ్యి|చేయి|చెయ్|పెట్టు|పెడుతున్నా(ను)?|వినిపిస్తా(ను)?|చూపిస్తా(ను)?|చూపించు|నీకోసం|మీకోసం|\b(here it is|here|now|playing|opening|open|play|please|for you)\b|[!,.?]/gi;
+function keepPlayPromise(q, p, messages) {
+  if (!p || (Array.isArray(p.actions) && p.actions.length) || !PLAY_SAID.test(String(p.reply || ""))) return p;
+  let ask = String(q || "");
+  if (!PLAY_ASK.test(ask)) {   // "you didn't open it yet": the request was the turn before
+    const prev = (messages || []).slice(0, -1).reverse().find(m => m.role === "user" && typeof m.content === "string" && PLAY_ASK.test(m.content));
+    if (!prev) return p;
+    ask = prev.content;
+  }
+  const core = t => String(t || "").replace(PLAY_WORDS, " ").replace(/ట్రైలర్/g, "trailer").replace(/టీజర్/g, "teaser").replace(/\s+/g, " ").trim();
+  const fromReply = core(p.reply), fromAsk = core(ask);
+  const words = (/[A-Za-z0-9]/.test(fromReply) && fromReply.length <= 60 ? fromReply : fromAsk).slice(0, 80);
+  if (words.length < 2) return p;
+  return Object.assign(p, { actions: [{ type: "play", q: words, short: false }] });
+}
+
 async function askPet(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
@@ -353,7 +373,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
       const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + 45000 });
       ownBrain.claudeWorked();
-      const p = parsePet(out.text);
+      const p = keepPlayPromise(q, parsePet(out.text), messages);
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
       if (!hasImage && p.everyone && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
       delete p.everyone;
@@ -384,7 +404,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   // the phone has its own brain (Habit Brain): it answers there, for free, and the server's small brain stays free for others
   if (ctx.phone) return { reply: "", emotion: "happy", actions: [], usePhone: true, why };
   if (await ownBrain.ready()) {
-    try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy); return strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean }); }
+    try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy); return keepPlayPromise(q, strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean }), messages); }
     catch (e) { console.error("Our own brain couldn't answer:", e.message); }
   }
   return await selfBrain.answer(q, lang, sctx, { strong: false, info });
