@@ -1,7 +1,21 @@
 {
- "updated": "2026-12-07 01:15",
+ "updated": "2026-12-07 15:25",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "c-one-ear",
+   "who": "claude",
+   "prio": "now",
+   "title": "One listening engine for the whole app, Gemini-style (no phone voice-typing loops, no beeps)",
+   "why": "The same listening problems kept coming back (7 Dec) because each part of the app (pet, chats, letters, Improve Habit) used the phone's voice typing with its own restart loop. One engine = fixed once, everywhere.",
+   "steps": [
+    "Habit's own microphone stream (it already has one: Ears) records while you talk, with a live sound bar",
+    "It knows by itself when you finished (silence), never beeps",
+    "Your words go to Habit's server ear (/api/voice/hear) which understands Telugu-English mixed talk, then the smart tidy",
+    "All screens use this one engine; the phone's voice typing only as a backup",
+    "Test app › owner tries the pet, Improve Habit, a letter › 🚀 Release"
+   ]
+  },
   {
    "id": "c-pet-photos",
    "who": "claude",
