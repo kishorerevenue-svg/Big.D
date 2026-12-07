@@ -1120,6 +1120,15 @@ class MainActivity : Activity() {
             })
             put(ui.button(if (PetService.running) "Close my pet" else "🐾  Show my pet on screen", if (PetService.running) "ghost" else "primary") { togglePet() }, 12)
             put(ui.text(t("Tap it to talk · hold it to type · say \"let's play\" for games · drag it down to ✕ to close", "తట్టి మాట్లాడండి · పట్టుకుంటే టైప్ చేయవచ్చు · ఆటల కోసం \"ఆట ఆడదాం\" అనండి · మూసేయడానికి కిందకు ✕ దగ్గరకు లాగండి"), 12.5f, Ui.MUTED), 8)
+            // double-tap: the pet goes into its pocket (out of the way), and comes out when it is called or tapped
+            put(ui.text(t("👆👆 Double-tap the pet to put it in its pocket. Say \"Habit\" or tap the pocket to bring it back:",
+                "👆👆 పెట్‌ని రెండుసార్లు తడితే జేబులోకి వెళ్తుంది. \"హ్యాబిట్\" అని పిలిచినా, జేబుని తట్టినా మళ్ళీ వస్తుంది:"), 13f, Ui.MUTED), 10)
+            put(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                listOf("edge" to t("▌ Side tab", "▌ పక్క ట్యాబ్"), "bar" to t("▁ Bottom line", "▁ కింది లైన్"), "off" to t("Off", "వద్దు")).forEachIndexed { i, (code, label) ->
+                    addView(ui.chip(label, store.tuckStyle == code) { store.tuckStyle = code; render() }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8) })
+                }
+            }, 6)
         }, 14)
 
         add(brainCard(), 12)

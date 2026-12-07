@@ -441,6 +441,10 @@ class Store(context: Context) {
         get() = p.getBoolean("sosAutoCall", true)
         set(v) { p.edit().putBoolean("sosAutoCall", v).apply() }
 
+    /** Double-tap on the floating pet: "edge" = a little tab at the side, "bar" = a thin line at the bottom (like Gemini), "off" = nothing. */
+    var tuckStyle: String
+        get() = p.getString("tuckStyle", "edge") ?: "edge"
+        set(v) { p.edit().putString("tuckStyle", v).apply() }
     var petX: Int
         get() = p.getInt("petX", -1)
         set(v) { p.edit().putInt("petX", v).apply() }
