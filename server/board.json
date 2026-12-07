@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07 15:25",
+ "updated": "2026-12-07 16:00",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -14,6 +14,20 @@
     "Your words go to Habit's server ear (/api/voice/hear) which understands Telugu-English mixed talk, then the smart tidy",
     "All screens use this one engine; the phone's voice typing only as a backup",
     "Test app › owner tries the pet, Improve Habit, a letter › 🚀 Release"
+   ]
+  },
+  {
+   "id": "c-memory2",
+   "who": "claude",
+   "prio": "now",
+   "title": "Habit remembers everything important about each person (phone first; server backup only if the user chooses)",
+   "why": "Owner, 7 Dec: like Claude remembers ('last time we changed that program…'), Habit must remember intentions, likes, what they ask often, what they made or changed. Found: the memory was not updating at all while Claude rested; fixed on the server today.",
+   "steps": [
+    "Done (server): memory uses the free brains too; remembers interests (what they ask often, with counts), the kind of answers they like, what they made or changed with Habit (letters, programs, reports), plans; up to 120 lines",
+    "App: memory list 80 → 150 lines; the diary also gets chats, letters, programs and Improve Habit talks (not only the pet)",
+    "App: '☁️ Back up my memory' switch in settings (OFF by default): when the user turns it on, the memory and diary are saved on Habit's server, locked to their login, so a new phone gets them back; '🗑 Delete my backup' any time",
+    "App: 'What do you remember about me?' shows the list; the user can delete any line",
+    "Test app › owner tries: tell it something, come back next day, ask 'what did I tell you last time?' › 🚀 Release"
    ]
   },
   {
