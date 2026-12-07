@@ -906,6 +906,17 @@ Reply with JSON only: {"text":"the fixed message"}`;
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,
       device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16)
     };
+    // 📰 "news update cheppu": the pet answers from Habit's own fresh news feed (collected every few hours), so it is quick
+    // even when the web search is slow or Claude is resting (owner's video, 7 Dec: it sat thinking with no answer)
+    try {
+      const lastText = typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "";
+      if (/\b(news|headlines?)\b|వార్త|న్యూస్|ఏం జరుగుతోంది|ఏమి జరిగింది/i.test(lastText)) {
+        const day = Date.now() - 36 * 3600e3;
+        const items = media.allItems().filter(i => i.cat === "news" && (i.at || 0) > day).sort((a, b) => b.at - a.at).slice(0, 8);
+        if (items.length) ctx.knowledge = (ctx.knowledge || "") + "\n\nTODAY'S NEWS from Habit's own news feed (newest first; use these for a news update, say each in one or two simple lines, the good and useful ones first; no web search needed):\n" +
+          items.map(i => "- " + String(i.title).slice(0, 140) + ": " + String(i.body || "").replace(/\s+/g, " ").slice(0, 220)).join("\n");
+      }
+    } catch (e) { }
     const img = body.image;
     if (img && typeof img.data === "string" && ["image/jpeg", "image/png", "image/webp"].includes(img.mediaType) && img.data.length < 7_000_000) {
       const last = messages[messages.length - 1];
