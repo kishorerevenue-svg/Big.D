@@ -112,7 +112,16 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   }
   /** For Junior v3 with REAL tools (the brain's own way of using tools): messages may hold assistant tool_calls and
    *  role "tool" results. Returns { calls: [{ id, name, args }], text, message (to put back in the conversation), model, tokens }. */
-  async function chatTools({ system, messages, tools, maxTokens = 3000, effort = "medium" }) {
+  // the brain answered in words instead of calling a tool ("Tool choice is required…"): it is asked once more, a little
+  // more freely (that second answer almost always calls the tool); the junior's run doesn't stop for it
+  async function chatTools(opts) {
+    try { return await chatToolsOnce(opts); }
+    catch (e) {
+      if (!(e.status === 400 && /tool choice is required|did not call a tool/i.test(String(e.message)))) throw e;
+      return chatToolsOnce(Object.assign({}, opts, { temperature: 0.6 }));
+    }
+  }
+  async function chatToolsOnce({ system, messages, tools, maxTokens = 3000, effort = "medium", temperature = 0.2 }) {
     const list = MODELS().filter(okModel).filter(m => /gpt-oss/i.test(m)).concat(MODELS().filter(okModel).filter(m => !/gpt-oss/i.test(m)));
     if (!list.length) throw Object.assign(new Error("the open brains are resting"), { status: 429 });
     const model = list[0], s = of(model);
@@ -121,7 +130,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     for (let i = 0; i < 75 && minuteTokens(model) + need > TPM(model) * 0.92; i++) await new Promise(r => setTimeout(r, 1000));
     (sent[model] = sent[model] || []).push({ t: Date.now(), n: need });
     const body = { model, messages: [{ role: "system", content: String(system || "") }].concat(messages), tools, tool_choice: "required",
-      max_completion_tokens: maxTokens + (effort === "low" ? 700 : 1500), temperature: 0.2 };
+      max_completion_tokens: maxTokens + (effort === "low" ? 700 : 1500), temperature };
     if (/gpt-oss/i.test(model)) body.reasoning_effort = effort;
     s.minute.push(Date.now()); s.reqs++;
     const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
