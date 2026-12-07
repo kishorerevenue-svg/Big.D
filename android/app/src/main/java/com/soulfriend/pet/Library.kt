@@ -188,7 +188,6 @@ class LibraryHelper(private val m: MainActivity) {
         pickFor = where
         m.leavingForSystemScreen = true
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "image/jpeg", "image/png", "image/webp"))
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         try { m.startActivityForResult(i, MainActivity.REQ_LIB_FILES) } catch (e: Exception) { m.leavingForSystemScreen = false; m.toast(t("Couldn't open your files.", "ఫైళ్లు తెరవలేకపోయాను.")) }
     }

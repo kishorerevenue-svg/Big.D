@@ -42,7 +42,6 @@ class LetterHelper(private val m: MainActivity) {
         private const val MAX_PDF = 8 * 1024 * 1024
         private const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        private val DOC_TYPES = arrayOf("application/pdf", DOCX, XLSX, "text/plain")
         private const val MAX_ALL = 13 * 1024 * 1024
         /** icon, type (sent to the AI) */
         private val OFFICE_TYPES = listOf("📨" to "Letter to higher office", "📋" to "Report", "📝" to "Memo", "↩️" to "Endorsement",
@@ -744,7 +743,6 @@ class LetterHelper(private val m: MainActivity) {
     private fun pickOfficeFiles() {
         m.leavingForSystemScreen = true
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "image/jpeg", "image/png"))
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         try { m.startActivityForResult(i, MainActivity.REQ_OFFICE_FILES) } catch (e: Exception) { m.leavingForSystemScreen = false; m.toast("Couldn't open your files.") }
     }
@@ -948,9 +946,9 @@ class LetterHelper(private val m: MainActivity) {
     private fun pickPdf() {
         if (roomFor() <= 0) return
         m.leavingForSystemScreen = true
-        try { m.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, DOC_TYPES), MainActivity.REQ_LETTER_PDF) }
+        try { m.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), MainActivity.REQ_LETTER_PDF) }
         catch (e: Exception) {
-            try { m.startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, DOC_TYPES), MainActivity.REQ_LETTER_PDF) }
+            try { m.startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), MainActivity.REQ_LETTER_PDF) }
             catch (e2: Exception) { m.leavingForSystemScreen = false; m.toast("Couldn't open your files.") }
         }
     }
