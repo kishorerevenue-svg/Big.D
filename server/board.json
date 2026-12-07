@@ -17,6 +17,36 @@
    ]
   },
   {
+   "id": "c-pet-pocket",
+   "who": "claude",
+   "prio": "now",
+   "title": "🐾 Pet's pocket: double-tap tucks the floating pet away (side tab or Gemini-like bottom line), calling it brings it back",
+   "why": "Owner, 7 Dec: the pet sitting on the same screen for a long time is a bit in the way. Built on branch ui-pet-tuck (build running); goes to main after the build passes.",
+   "steps": [
+    "After the update: open any app with the pet on screen.",
+    "Tap the pet two times quickly → it goes into its pocket (a thin coloured tab at the side).",
+    "Say \"Habit\" (if 'Call me by name' is on) or tap the tab → the full pet comes back and listens.",
+    "The side tab can be slid up/down with a finger; pull it sideways to bring the pet out without listening.",
+    "To use the Gemini-style bottom line instead: Habit app → Home → under 'Show my pet' → choose '▁ Bottom line'. Tap or swipe the line up to bring the pet back.",
+    "Don't want it? Choose 'Off' there."
+   ]
+  },
+  {
+   "id": "c-self-correct",
+   "who": "claude",
+   "prio": "next",
+   "title": "🔁 Thinking and self-correcting Habit (look back, find the mistake, fix, remember the lesson)",
+   "why": "Owner, 7 Dec: 'the way you analysed, rectified and re-thought — will our app do the same?' Plan so Habit learns from its own wrong answers.",
+   "steps": [
+    "1. When a user taps 👎 or says 'wrong/తప్పు': Habit asks one short question 'what was wrong?' and re-checks its answer with another brain.",
+    "2. It saves one lesson line (what went wrong → the right way) on the phone and, if the user allows, on the server.",
+    "3. Before answering a similar question, it reads its lessons first (like Claude's memory).",
+    "4. Every night the Lab gets a 'mistakes of the day' summary and picks the top 3 to fix in code or prompts.",
+    "5. Saturday: the lessons go into habit-gemma training data (own brain), never Claude's words.",
+    "Owner: nothing to do now; check the Lab panel 'Mistakes of the day' after it is built."
+   ]
+  },
+  {
    "id": "c-memory2",
    "who": "claude",
    "prio": "now",
