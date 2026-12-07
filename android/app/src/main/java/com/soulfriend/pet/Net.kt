@@ -24,6 +24,7 @@ object Net {
             val c = URL(server + path).openConnection() as HttpURLConnection
             c.requestMethod = method; c.connectTimeout = 15_000; c.readTimeout = timeoutMs
             c.setRequestProperty("X-Device", store.deviceId)
+        c.setRequestProperty("X-App-Version", BuildConfig.VERSION_NAME)
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             if (body != null) {
                 c.doOutput = true
