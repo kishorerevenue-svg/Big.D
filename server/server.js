@@ -307,11 +307,12 @@ function personalWords(messages, ctx, q) {
 // ---------- the pet's diary memory (POST /api/pet/memory) ----------
 const MEMORY_PROMPT = `You keep the memory of Habit AI, a friendly pet assistant on a family's phone. You get what it remembers now and its recent talks on this phone (when, who spoke, what they said, what Habit answered). Write the updated memory.
 Rules:
-- One short fact per line, at most 60 lines, in the language the person used (Telugu in Telugu script, or English).
+- One short fact per line, at most 120 lines, in the language the person used (Telugu in Telugu script, or English).
 - Start every line with whose fact it is: "Owner:" when "who" is empty (the phone's owner, or someone who didn't say who they are), otherwise their name and relation if known, like "Ravi (son):" or "Lakshmi (friend):".
 - Keep what helps Habit be a good friend later: names and relations, family and friends, likes and dislikes, habits and daily routines (walks, prayers, tea, sleep, exercise), schedules (office hours, school times, weekly plans, trips), important dates (birthdays, anniversaries, exams, festivals they keep), their work, goals and worries they shared, medicines or health routines they mentioned (only what they said; never guess an illness).
+- Also keep what they ASK ABOUT often (as an interest, with a rough count and the last date: "Owner: asks about news and land records often (5 times, last 7 Dec)"), the kind of answers they like (short, detailed, Telugu, with examples), and what they MADE or CHANGED with Habit (a letter, a program, a report, a plan: what it was, what changed last time, what is left to do), so Habit can say "last time we changed…".
 - Merge repeats into one line. When something changed, keep only the newest. Keep older facts that are still true.
-- Drop small talk, greetings, one-time questions, news, weather, general knowledge, jokes, games, and anything about Habit itself.
+- Drop small talk, greetings, jokes, games, and the content of one-time answers (news items, weather, general facts): keep only the interest behind them.
 - Never keep passwords, OTPs, PINs, or bank, card, Aadhaar or other ID numbers. Don't invent anything that wasn't said.
 Answer with JSON only: {"memories": ["...", "..."]}`;
 function memoryInput(mems, talk) {
@@ -324,7 +325,7 @@ function parseMemories(text) {
   try { obj = JSON.parse(text); } catch (e) { const a = text.indexOf("{"), b = text.lastIndexOf("}"); if (a >= 0 && b > a) { try { obj = JSON.parse(text.slice(a, b + 1)); } catch (e2) { } } }
   if (!obj || !Array.isArray(obj.memories)) return null;
   return obj.memories.map(m => learn.noCites(String(m || "")).replace(/\s+/g, " ").trim().slice(0, 300))
-    .filter(m => m && !/\d[\d\s-]{10,}\d/.test(m) && !/\b(password|passcode|otp|pin|cvv)\b|పాస్‌వర్డ్|ఓటీపీ/i.test(m)).slice(0, 60);
+    .filter(m => m && !/\d[\d\s-]{10,}\d/.test(m) && !/\b(password|passcode|otp|pin|cvv)\b|పాస్‌వర్డ్|ఓటీపీ/i.test(m)).slice(0, 120);
 }
 
 async function askPet(messages, lang, ctx, ownOnly = false) {
@@ -804,16 +805,16 @@ const server = http.createServer(async (req, res) => {
   // its own diary and memory.
   if (req.method === "POST" && url.pathname === "/api/pet/memory") {
     if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests. Please wait a few minutes." }, origin);
-    if (!API_KEY || learn.claudeOut()) return send(res, 503, { error: "The AI is resting. The memory is updated later." }, origin);
+    // (it used to wait for Claude: while Claude rested, nothing new was remembered for days. Now the free brains write it too.)
     let body;
     try { body = await readBody(req, 512 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
-    const mems = (Array.isArray(body.memories) ? body.memories : []).slice(-100).map(m => learn.noCites(String(m || "")).trim().slice(0, 300)).filter(Boolean);
+    const mems = (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(m => learn.noCites(String(m || "")).trim().slice(0, 300)).filter(Boolean);
     const talk = (Array.isArray(body.talk) ? body.talk : []).slice(-80).map(t => ({ at: String((t && t.at) || "").slice(0, 25), who: String((t && t.who) || "").slice(0, 40),
       q: String((t && t.q) || "").slice(0, 500), a: learn.noCites(String((t && t.a) || "")).slice(0, 500) })).filter(t => t.q.trim());
     if (!talk.length) return send(res, 200, { memories: mems, changed: false }, origin);
     { const lim = dailyCheck(req, "msg"); if (lim) return send(res, 429, { error: lim }, origin); }
     try {
-      const out = await learn.callClaude({ system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk) }], maxTokens: 3000, model: MODEL, search: false });
+      const out = await learn.callClaude({ private: true, bulk: true, system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk) }], maxTokens: 4000, model: MODEL, search: false });
       const list = parseMemories(out.text);
       if (!list) return send(res, 502, { error: "Couldn't update the memory now." }, origin);
       return send(res, 200, { memories: list, changed: true }, origin);
@@ -896,7 +897,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       now: String(body.now || "").slice(0, 40), tz: String(body.tz || "").slice(0, 40),
       todos: (Array.isArray(body.todos) ? body.todos : []).slice(0, 50).map(t => ({ text: String((t && t.text) || "").slice(0, 200), done: !!(t && t.done) })),
       notes: (Array.isArray(body.notes) ? body.notes : []).slice(-10).map(n => String(n).slice(0, 300)),
-      memories: (Array.isArray(body.memories) ? body.memories : []).slice(-80).map(n => String(n).slice(0, 300)),
+      memories: (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(n => String(n).slice(0, 300)),
       // who is talking now (they said their name in this conversation): a name only, nothing else
       speaker: ((String(body.speaker || "").match(/^[\p{L}\p{M} .'-]+/u) || [""])[0]).trim().slice(0, 40),
       skill: talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
@@ -912,9 +913,10 @@ Reply with JSON only: {"text":"the fixed message"}`;
       const lastText = typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "";
       if (/\b(news|headlines?)\b|వార్త|న్యూస్|ఏం జరుగుతోంది|ఏమి జరిగింది/i.test(lastText)) {
         const day = Date.now() - 36 * 3600e3;
-        const items = media.allItems().filter(i => i.cat === "news" && (i.at || 0) > day).sort((a, b) => b.at - a.at).slice(0, 8);
-        if (items.length) ctx.knowledge = (ctx.knowledge || "") + "\n\nTODAY'S NEWS from Habit's own news feed (newest first; use these for a news update, say each in one or two simple lines, the good and useful ones first; no web search needed):\n" +
-          items.map(i => "- " + String(i.title).slice(0, 140) + ": " + String(i.body || "").replace(/\s+/g, " ").slice(0, 220)).join("\n");
+        const pick = (cat, n) => media.allItems().filter(i => i.cat === cat && (i.at || 0) > day).sort((a, b) => b.at - a.at).slice(0, n);
+        const items = pick("news", 12).concat(pick("farming", 2), pick("jobs", 2), pick("health", 2));
+        if (items.length) ctx.knowledge = (ctx.knowledge || "") + "\n\nTODAY'S NEWS from Habit's own news feed (newest first; no web search needed). For a news update: give 6 to 10 DIFFERENT items (never the same item twice), each in one or two simple lines with the useful detail (what happened, where, what it means for people), the important and useful ones first; you may speak longer than usual for this. Do NOT name the source, website or channel for each item: only if they ask where it is from.\n" +
+          items.map(i => "- [" + i.cat + "] " + String(i.title).slice(0, 160) + ": " + String(i.body || "").replace(/\s+/g, " ").slice(0, 320)).join("\n");
       }
     } catch (e) { }
     const img = body.image;
