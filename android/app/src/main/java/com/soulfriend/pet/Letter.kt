@@ -40,6 +40,9 @@ class LetterHelper(private val m: MainActivity) {
     companion object {
         private const val MAX_PAPERS = 5
         private const val MAX_PDF = 8 * 1024 * 1024
+        private const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        private val DOC_TYPES = arrayOf("application/pdf", DOCX, XLSX, "text/plain")
         private const val MAX_ALL = 13 * 1024 * 1024
         /** icon, type (sent to the AI) */
         private val OFFICE_TYPES = listOf("📨" to "Letter to higher office", "📋" to "Report", "📝" to "Memo", "↩️" to "Endorsement",
@@ -69,6 +72,8 @@ class LetterHelper(private val m: MainActivity) {
         try { if (p == null) { exampleFile().delete(); store.exampleName = "" } else { exampleFile().writeBytes(p.data); store.exampleName = p.name; store.exampleMime = p.mime } } catch (e: Exception) { }
     }
     private var addingPaper = false
+    private var sharedAsk = false          // a file came from Share › Give to Habit: Habit asks what to do with it
+    private var sharedUris: List<Uri> = emptyList()
     private var docsId = ""                // the server keeps the papers until the letter is made
     private var notes = ""                 // what the AI read in the papers
     private var summary = ""               // the matter in 2 or 3 lines, from the papers
@@ -115,7 +120,7 @@ class LetterHelper(private val m: MainActivity) {
             if (store.letterMode != mode) { m.stopListening(); listeningId = ""; store.letterMode = mode }
             papers.clear(); docsId = ""; notes = ""; summary = ""
         }
-        result = null; error = ""
+        result = null; error = ""; sharedAsk = false
         if (stage != "start" || rough != null) { pieces.clear(); rough = null; change = ""; editingAt = 0L; questions.clear(); answers.clear() }
         if (req.trim().length >= 3) pieces.add(req.trim())
         request = ""; stage = "start"; panel = ""; m.work.view = "letter"; touchedAt = System.currentTimeMillis(); m.render(); m.scrollTop()
@@ -316,7 +321,19 @@ class LetterHelper(private val m: MainActivity) {
         }, 8) }
         if (addingPaper) habitSays("⏳ " + tt("Getting the paper ready…", "పేపర్ సిద్ధం చేస్తున్నాను…"), Ui.MUTED)
         // Habit answers: ready to prepare
-        if (pieces.isNotEmpty() || papers.isNotEmpty()) habitSays(tt("Got it ✓ Add more, or I'll prepare the rough copy now.", "అర్థమైంది ✓ ఇంకా చేర్చండి, లేదా ఇప్పుడే రఫ్ కాపీ తయారు చేస్తాను.")) {
+        if (sharedAsk && pieces.isEmpty() && papers.isNotEmpty() && !addingPaper) habitSays(tt("📎 I've got the file. What should I do with it? Tap one, or write/speak it below (e.g. “reply to the RDO with the enquiry report”).",
+                "📎 ఫైల్ అందింది. దీనితో ఏం చేయాలి? ఒకటి నొక్కండి, లేదా కింద రాయండి/చెప్పండి (ఉదా: “RDO గారికి ఎంక్వైరీ రిపోర్ట్‌తో జవాబు”).")) {
+            val acts = listOf(
+                tt("✉️ Write the reply / forwarding letter", "✉️ జవాబు / ఫార్వర్డింగ్ లేఖ రాయి") to "Write the reply or forwarding letter for the attached paper.",
+                tt("📝 Short summary note", "📝 చిన్న సారాంశం నోట్") to "Read the attached paper and write a short note in points: who, what is asked, the references, dates and numbers, and what action is needed.",
+                tt("✅ Check and correct it", "✅ తప్పులు చూసి సరిచేయి") to "Check the attached letter for mistakes (spelling, grammar, format, dates, references) and write the corrected letter.",
+                tt("🔤 Translate (Telugu ⇄ English)", "🔤 అనువాదం (తెలుగు ⇄ English)") to "Translate the attached paper (Telugu to English, or English to Telugu), keeping the official format.")
+            acts.forEach { (label, ask) -> addView(ui.button(label, "ghost") { pieces.add(ask); sharedAsk = false; draft() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) }) }
+            addView(ui.button(tt("📁 Just keep it in my files", "📁 నా ఫైళ్లలో దాచు చాలు"), "ghost") {
+                val u = sharedUris; sharedAsk = false; reset0(); m.work.view = ""; m.render(); m.library.keep(u, "my")
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+        }
+        else if (pieces.isNotEmpty() || papers.isNotEmpty()) habitSays(tt("Got it ✓ Add more, or I'll prepare the rough copy now.", "అర్థమైంది ✓ ఇంకా చేర్చండి, లేదా ఇప్పుడే రఫ్ కాపీ తయారు చేస్తాను.")) {
             addView(ui.button("✨ " + tt("Prepare the rough copy", "రఫ్ కాపీ తయారు చేయి"), "primary") { draft() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
         }
         if (error.isNotBlank()) habitSays("⚠️ $error", Ui.DANGER)
@@ -889,9 +906,9 @@ class LetterHelper(private val m: MainActivity) {
         setPadding(m.dp(8), m.dp(8), m.dp(8), m.dp(8)); background = ui.round(Ui.FIELD, 14, Ui.LINE)
         if (p.thumb != null) addView(ImageView(m).apply { setImageBitmap(p.thumb); scaleType = ImageView.ScaleType.CENTER_CROP; background = ui.round(Ui.LINE, 8); clipToOutline = true },
             LinearLayout.LayoutParams(m.dp(46), m.dp(46)))
-        else addView(TextView(m).apply { text = "📄"; textSize = 26f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(m.dp(46), m.dp(46)))
+        else addView(TextView(m).apply { text = when (p.mime) { DOCX -> "📝"; XLSX -> "📊"; else -> "📄" }; textSize = 26f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(m.dp(46), m.dp(46)))
         addView(ui.stack(ui.text(p.name, 14f, Ui.INK, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE },
-            ui.text((if (p.mime == "application/pdf") "PDF" else "Photo") + " · " + kb(p.data.size), 12f, Ui.MUTED)),
+            ui.text((when { p.mime == "application/pdf" -> "PDF"; p.mime == DOCX -> "Word"; p.mime == XLSX -> "Excel"; p.mime.startsWith("text/") -> "Text"; else -> "Photo" }) + " · " + kb(p.data.size), 12f, Ui.MUTED)),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(10) })
         addView(ui.button("✕", "ghost") { papers.removeAt(i); docsId = ""; m.render() }.apply { contentDescription = "Remove ${p.name}" })
     }
@@ -931,7 +948,7 @@ class LetterHelper(private val m: MainActivity) {
     private fun pickPdf() {
         if (roomFor() <= 0) return
         m.leavingForSystemScreen = true
-        try { m.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), MainActivity.REQ_LETTER_PDF) }
+        try { m.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, DOC_TYPES), MainActivity.REQ_LETTER_PDF) }
         catch (e: Exception) {
             try { m.startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), MainActivity.REQ_LETTER_PDF) }
             catch (e2: Exception) { m.leavingForSystemScreen = false; m.toast("Couldn't open your files.") }
@@ -976,12 +993,34 @@ class LetterHelper(private val m: MainActivity) {
         BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = 8 })
     } catch (e: Throwable) { null }
 
+    private fun docMime(name: String, uri: Uri): String? {
+        val t = m.contentResolver.getType(uri) ?: ""
+        return when {
+            t == DOCX || name.endsWith(".docx", true) -> DOCX
+            t == XLSX || name.endsWith(".xlsx", true) -> XLSX
+            t.startsWith("text/") || Regex("\\.(txt|md|csv)$", RegexOption.IGNORE_CASE).containsMatchIn(name) -> "text/plain"
+            else -> null
+        }
+    }
+
+    /** Shared from another app (Share › Give to Habit › "Tell Habit what to do"): the file opens in this chat, attached,
+     *  and Habit asks what to do with it (a reply letter, a summary, a check, or just keep it). */
+    fun takeShared(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        m.openLetter("", if (store.officeCode.isNotBlank()) "office" else store.letterMode)
+        sharedAsk = true; sharedUris = uris
+        val imgs = uris.filter { (m.contentResolver.getType(it) ?: "").startsWith("image/") }
+        if (imgs.isNotEmpty()) addPhotos(imgs.take(MAX_PAPERS))
+        uris.filter { it !in imgs }.take(MAX_PAPERS).forEach { onPdf(it) }
+    }
+
     fun onPdf(uri: Uri) {
         if (papers.size >= MAX_PAPERS && !forExample) return
         addingPaper = true; m.render()
         m.io.execute {
             var name = "Document.pdf"
             try { m.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0)?.let { name = it } } } catch (e: Exception) { }
+            if (uri.scheme == "file") name = (uri.lastPathSegment ?: name).substringAfter('_')
             val bytes: ByteArray? = try {
                 m.contentResolver.openInputStream(uri)?.use { inp ->
                     val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(64 * 1024); var total = 0
@@ -993,7 +1032,13 @@ class LetterHelper(private val m: MainActivity) {
                 addingPaper = false
                 when {
                     bytes == null -> m.toast("This PDF is too big (more than 8 MB) or couldn't be opened. Take photos of the pages instead.")
-                    bytes.size < 5 || String(bytes, 0, 5, Charsets.ISO_8859_1) != "%PDF-" -> m.toast("That file isn't a PDF.")
+                    bytes.size >= 5 && String(bytes, 0, 5, Charsets.ISO_8859_1) != "%PDF-" && docMime(name, uri) != null && !forExample -> {
+                        // a Word, Excel or text file: the server reads its text
+                        if (papers.size >= MAX_PAPERS) m.toast(tt("5 papers at most.", "గరిష్ఠం 5 పేపర్లు."))
+                        else if (papers.sumOf { it.data.size } + bytes.size > MAX_ALL) m.toast("That's too much together. Remove a paper first.")
+                        else { papers.add(Paper(name, docMime(name, uri)!!, bytes, null)); docsId = "" }
+                    }
+                    bytes.size < 5 || String(bytes, 0, 5, Charsets.ISO_8859_1) != "%PDF-" -> m.toast(tt("That file can't be read here. Use a PDF, Word, Excel or text file, or photos.", "ఆ ఫైల్ చదవలేను. PDF, Word, Excel, టెక్స్ట్ ఫైల్ లేదా ఫోటోలు వాడండి."))
                     forExample -> setExample(Paper(name, "application/pdf", bytes, null))
                     papers.sumOf { it.data.size } + bytes.size > MAX_ALL -> m.toast("That's too much together. Remove a paper first.")
                     else -> { papers.add(Paper(name, "application/pdf", bytes, null)); docsId = "" }

@@ -241,13 +241,17 @@ class LibraryHelper(private val m: MainActivity) {
     }
 
     private fun choose(uris: List<Uri>) {
-        val boxes = mutableListOf(t("📁 My files (only me)", "📁 నా ఫైళ్లు (నాకు మాత్రమే)") to "my", t("🌐 Public library (everyone)", "🌐 పబ్లిక్ గ్రంథాలయం (అందరికీ)") to "public")
+        val boxes = mutableListOf(t("💬 Open in chat: tell Habit what to do with it", "💬 చాట్‌లో తెరువు: దీనితో ఏం చేయాలో చెప్తాను") to "ask",
+            t("📁 My files (only me)", "📁 నా ఫైళ్లు (నాకు మాత్రమే)") to "my", t("🌐 Public library (everyone)", "🌐 పబ్లిక్ గ్రంథాలయం (అందరికీ)") to "public")
         if (store.officeCode.isNotBlank()) boxes.add(t("🏛 Our office files", "🏛 మా ఆఫీస్ ఫైళ్లు") to "office")
         AlertDialog.Builder(m).setTitle(t("Where should Habit keep ${if (uris.size == 1) "it" else "these ${uris.size} files"}?", "హ్యాబిట్ ఎక్కడ ఉంచాలి?"))
             .setItems(boxes.map { it.first }.toTypedArray()) { _, k ->
-                when (val w = boxes[k].second) { "office" -> m.letter.onOfficeFiles(uris); else -> add(uris, w) }
+                when (val w = boxes[k].second) { "ask" -> m.letter.takeShared(uris); "office" -> m.letter.onOfficeFiles(uris); else -> add(uris, w) }
             }.setNegativeButton(t("Cancel", "వద్దు"), null).show()
     }
+
+    /** Keeps files in a box without asking (from the letter chat's "📁 Just keep it"). */
+    fun keep(uris: List<Uri>, where: String) = add(uris, where)
 
     private fun add(uris: List<Uri>, where: String) {
         if (uris.isEmpty()) return
