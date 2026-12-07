@@ -228,6 +228,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         try { recognizer?.destroy() } catch (e: Exception) { }
         tts?.shutdown()
         removeBubble(); closePanel(); hideCloseTarget(); hideRemote(); closeDanger(); voiceMode = false
+        tuck?.let { try { wm.removeView(it) } catch (e: Exception) { } }; tuck = null
         try { wm.removeView(pet) } catch (e: Exception) { }
         super.onDestroy()
     }
@@ -288,7 +289,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private fun addPet() {
         pet = PuppyView(this)
         pet.kind = PuppyView.kindOf(store.petKind)
-        pet.contentDescription = "Habit AI pet. Tap to talk, hold to type, drag to the X at the bottom to close."
+        pet.contentDescription = "Habit AI pet. Tap to talk, double-tap to put it in its pocket, hold to type, drag to the X at the bottom to close."
         val size = dp(112)
         petParams = overlayParams(size, size).apply {
             x = if (store.petX >= 0) store.petX else screenW - size - dp(8)
@@ -328,9 +329,15 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                     }
                     else if (!longDone && e.actionMasked == MotionEvent.ACTION_UP) {
                         wake()
+                        // two quick taps: it goes into its pocket (a small side tab or a thin line at the bottom)
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val canTuck = store.tuckStyle != "off" && !gameSmall
+                        if (canTuck && now - lastTapAt < 320) { lastTapAt = 0L; main.removeCallbacks(tapLater); tuckAway(); return@setOnTouchListener true }
+                        lastTapAt = now
                         if (pendingCall != null) { cancelCall(); return@setOnTouchListener true }
                         if (voiceMode) stopVoiceMode()
                         else if (listening) { noMore = true; if (convoOn) { tapStopped = true; endConvo() }; stopListening() }   // a tap ends the conversation
+                        else if (canTuck) { main.removeCallbacks(tapLater); main.postDelayed(tapLater, 300) }   // waits a moment: a second tap means "pocket"
                         else startListening()
                     }
                 }
@@ -338,6 +345,85 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             true
         }
         wake()
+    }
+
+    // ---------------- the pocket: double-tap tucks the pet away, calling it brings it back ----------------
+    private var lastTapAt = 0L
+    private val tapLater = Runnable { if (!listening && !tucked) startListening() }
+    private var tuck: View? = null
+    private val tucked get() = tuck != null
+    private var tuckY = -1
+
+    /** The pet goes into its pocket: a little tab at the side of the screen, or a thin line at the bottom (like Gemini's). */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun tuckAway() {
+        if (tucked || gameSmall) return
+        if (listening) quietStop()
+        if (voiceMode) stopVoiceMode()
+        endConvo(quiet = true)
+        removeBubble(); closePanel(); closeAskBox()
+        val bar = store.tuckStyle == "bar"
+        val right = petParams.x + petParams.width / 2 >= screenW / 2
+        val colors = intArrayOf(Color.parseColor("#4F7CFF"), Color.parseColor("#9B5CFF"), Color.parseColor("#FF6FA0"))
+        val box = android.widget.FrameLayout(this)
+        val line = View(this).apply {
+            background = GradientDrawable(if (bar) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM, colors).apply { cornerRadius = dp(6).toFloat() }
+            alpha = 0.9f
+        }
+        val params: WindowManager.LayoutParams
+        if (bar) {
+            box.addView(line, android.widget.FrameLayout.LayoutParams(dp(120), dp(5), Gravity.CENTER))
+            params = overlayParams(dp(170), dp(30)).apply { x = (screenW - dp(170)) / 2; y = screenH - dp(34) }
+            box.contentDescription = "Habit is in its pocket. Tap or swipe up to bring it back."
+        } else {
+            box.addView(line, android.widget.FrameLayout.LayoutParams(dp(7), dp(60), Gravity.CENTER_VERTICAL or (if (right) Gravity.END else Gravity.START)))
+            val y = (if (tuckY >= 0) tuckY else petParams.y + petParams.height / 2 - dp(40)).coerceIn(dp(40), maxOf(dp(40), screenH - dp(120)))
+            params = overlayParams(dp(26), dp(80)).apply { x = if (right) screenW - dp(26) else 0; this.y = y }
+            box.contentDescription = "Habit is in its pocket. Tap to bring it back."
+        }
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f; var downY = 0f; var startY = 0; var dragged = false
+        box.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startY = params.y; dragged = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = e.rawY - downY
+                    if (bar) { if (dy < -dp(24)) { untuck(listen = true); return@setOnTouchListener true } }   // swipe up
+                    else if (dragged || abs(dy) > slop) {                                              // the side tab slides up and down
+                        dragged = true
+                        params.y = (startY + dy).toInt().coerceIn(dp(40), maxOf(dp(40), screenH - dp(120)))
+                        try { wm.updateViewLayout(box, params) } catch (ex: Exception) { }
+                    }
+                    if (!bar && abs(e.rawX - downX) > dp(30)) { untuck(listen = false); return@setOnTouchListener true }   // pulled out of the side
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (dragged) tuckY = params.y
+                    else if (tucked) untuck(listen = true)                                             // a tap: it comes out and listens
+                }
+            }
+            true
+        }
+        try { wm.addView(box, params) } catch (e: Exception) { return }
+        tuck = box
+        if (!bar) tuckY = params.y
+        pet.visibility = View.INVISIBLE
+        petParams.flags = petParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE   // taps go through to the app under it
+        try { wm.updateViewLayout(pet, petParams) } catch (e: Exception) { }
+        pet.mood = PuppyView.Mood.SLEEPY
+    }
+
+    /** Out of the pocket: the full pet again (when it is called, tapped, or has something to say). */
+    private fun untuck(listen: Boolean = false) {
+        val box = tuck ?: return
+        tuck = null
+        try { wm.removeView(box) } catch (e: Exception) { }
+        if (store.tuckStyle != "bar" && tuckY >= 0) petParams.y = (tuckY + dp(40) - petParams.height / 2).coerceIn(0, maxOf(0, screenH - petParams.height))
+        petParams.flags = petParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        pet.visibility = View.VISIBLE
+        try { wm.updateViewLayout(pet, petParams) } catch (e: Exception) { }
+        store.petX = petParams.x; store.petY = petParams.y
+        wake(); pet.mood = PuppyView.Mood.HAPPY
+        if (listen && !listening) main.postDelayed({ if (!listening && !tucked) startListening() }, 250)
     }
 
     // ---------------- drag to the ✕ to close ----------------
@@ -402,6 +488,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
 
     // ---------------- speech bubble ----------------
     private fun showBubble(text: String, keepMs: Long = 9000) {
+        if (tucked) untuck()
         main.removeCallbacks(hideBubble)
         val b = bubble ?: TextView(this).apply {
             setTextColor(Color.parseColor("#1C2140")); textSize = 15f
@@ -476,6 +563,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private val voicePool = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     private fun speak(said: String) {
+        if (tucked) untuck()
         awake()
         stopWaking()
         hushBeeps(false)                                              // its voice is heard (the listening beeps were hushed)
@@ -1004,6 +1092,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening(again: Boolean = false, ear: QuietEar? = null) {
+        if (tucked) untuck()
         awake()
         peakNow = -100f
         stopWaking()
@@ -1449,7 +1538,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         try { ScreenCaptureService.start(this) } catch (e: Exception) { showPetAgain(); showBubble("Screen reading isn't available on this phone.", 5000) }
     }
 
-    private fun showPetAgain() { pet.visibility = View.VISIBLE }
+    private fun showPetAgain() { if (!tucked) pet.visibility = View.VISIBLE }
 
     private fun sendPhoto(path: String, screen: Boolean = false) {
         val b64 = try { android.util.Base64.encodeToString(java.io.File(path).readBytes(), android.util.Base64.NO_WRAP) } catch (e: Exception) { null }
