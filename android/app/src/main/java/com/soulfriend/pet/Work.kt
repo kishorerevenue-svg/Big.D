@@ -233,7 +233,7 @@ class ChatBar(private val m: MainActivity, private val onAttach: ((View) -> Unit
     private val mic: TextView = ui.text("🎤", 18f, Ui.INK).apply {
         gravity = Gravity.CENTER; contentDescription = "Speak"
         setOnClickListener {
-            if (listening) { m.stopListening(); return@setOnClickListener }
+            if (listening) { m.finishListening(); return@setOnClickListener }
             val before = box.text.toString().trim()
             fun join(p: String) = if (before.isEmpty()) p else "$before $p"
             listening = true; look()

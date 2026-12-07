@@ -134,7 +134,7 @@ class GovtPage(private val m: MainActivity) {
 
     // ---------- asking ----------
     private fun mic(box: EditText) {
-        if (listening) { listening = false; m.stopListening(); m.render(); return }
+        if (listening) { listening = false; m.finishListening(); m.render(); return }
         listening = true; m.render()
         m.listen(onPartial = { p -> question = p; box.setText(p) }, onDone = { heard ->
             if (!listening) return@listen

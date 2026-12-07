@@ -345,7 +345,7 @@ class LetterHelper(private val m: MainActivity) {
         val mic = barMic ?: ui.text("🎤", 18f, Ui.INK).apply {
             gravity = Gravity.CENTER; contentDescription = "Speak"
             setOnClickListener {
-                if (listeningId == barFor) { m.stopListening(); listeningId = ""; m.render(); return@setOnClickListener }
+                if (listeningId == barFor) { m.finishListening(); listeningId = ""; m.render(); return@setOnClickListener }
                 if (voiceAll) stopVoiceAll()
                 listenInto(barFor, barBox!!, append = true, continuous = true) { }
                 refreshBar()
