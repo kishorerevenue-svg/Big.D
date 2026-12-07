@@ -139,7 +139,7 @@ class ProgramPage(private val m: MainActivity) {
             addView(android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(langs) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             addView(starters(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
         }, 10)
-        if (lang == "habit" && shots.isNotEmpty()) m.add(bubble(true) {
+        if (shots.isNotEmpty()) m.add(bubble(true) {
             addView(LinearLayout(m).apply {
                 orientation = LinearLayout.HORIZONTAL
                 shots.forEachIndexed { i, b ->
@@ -154,7 +154,8 @@ class ProgramPage(private val m: MainActivity) {
                     }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
                 }
             })
-            addView(ui.text("📎 " + shots.size + " " + t("picture(s): they go with your words", "చిత్రం(లు): మీ మాటలతో వెళ్తాయి"), 11.5f, Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(4) })
+            addView(ui.text("📎 " + shots.size + " " + (if (lang == "habit") t("picture(s): they go with your words", "చిత్రం(లు): మీ మాటలతో వెళ్తాయి")
+                else t("picture(s): an example of what you want (the first one goes with your words)", "చిత్రం(లు): మీకు కావాల్సిన దానికి ఉదాహరణ (మొదటిది మీ మాటలతో వెళ్తుంది)")), 11.5f, Ui.MUTED), LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(4) })
         }, 10)
         for ((mine, x) in said) {
             if (mine) m.add(bubble(true) { addView(ui.text(x as String, 14.5f, Ui.INK).apply { setTextIsSelectable(true) }) }, 10)
@@ -322,8 +323,12 @@ class ProgramPage(private val m: MainActivity) {
             "The program now:\n```\n" + cur.optString("code").take(20000) + "\n```\nWhat to change: $want"
         else "Write a program for me (use the \"code\" action, think it through step by step, keep it correct and simple, " +
             "with short comments and a short explanation in my language).$how\nWhat it should do: $want"
-        Brain(store).ask(ask, onReply = { json ->
+        // 📎 an example picture (a model page, a form, a screenshot of an app): the program follows its layout and look
+        val example = shots.firstOrNull()?.let { "image/jpeg" to android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+        val askWith = if (example != null) ask + "\nThe attached picture is an EXAMPLE of what I want (a model page / design): follow its layout, parts, labels and look as closely as you can, with the details I asked." else ask
+        Brain(store).ask(askWith, onReply = { json ->
             busy = false
+            if (example != null) shots.clear()
             val acts = json.optJSONArray("actions") ?: JSONArray()
             val code = (0 until acts.length()).map { acts.optJSONObject(it) }.firstOrNull { it?.optString("type") == "code" && it.optString("code").isNotBlank() }
             if (code != null) {
@@ -338,7 +343,7 @@ class ProgramPage(private val m: MainActivity) {
                 android.app.AlertDialog.Builder(m).setTitle("💻 " + t("Program", "ప్రోగ్రామ్")).setMessage(r).setPositiveButton(t("OK", "సరే"), null).show()
             }
             m.render()
-        }, onError = { err -> busy = false; m.toast(err); m.render() }, local = false)
+        }, onError = { err -> busy = false; m.toast(err); m.render() }, photo = example, local = false)
     }
 
     // ---------- 📂 my programs: one thin line each ----------

@@ -55,6 +55,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_STOP = "com.soulfriend.pet.STOP"
         const val ACTION_LISTEN = "com.soulfriend.pet.LISTEN"
         const val ACTION_PHOTO = "com.soulfriend.pet.PHOTO"
+        private val PHOTO_ASK = Regex("((ఫోటో|ఫొటో|ఫోటోలు|ఫొటోలు|photo|photos|pic|picture|image|బొమ్మ)\\s*(ని|ను|లు)?\\s*(అప్\\s?లోడ్|upload|చదువు|చదివి|చదవు|read|analy[sz]|అనాలిసిస్|చూసి|చూడు|check|explain|వివరించు|ఏముంది|ఏం ఉంది))|((upload|అప్\\s?లోడ్)\\s*(a|my|నా)?\\s*(photo|ఫోటో|ఫొటో|pic|image))", RegexOption.IGNORE_CASE)
         const val ACTION_PET = "com.soulfriend.pet.PET"
         const val ACTION_SCREEN_DONE = "com.soulfriend.pet.SCREEN_DONE"
         const val ACTION_REMOTE = "com.soulfriend.pet.REMOTE"
@@ -229,6 +230,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         tts?.shutdown()
         removeBubble(); closePanel(); hideCloseTarget(); hideRemote(); closeDanger(); voiceMode = false
         tuck?.let { try { wm.removeView(it) } catch (e: Exception) { } }; tuck = null
+        petSmart?.cancel(); petSmart = null
         try { wm.removeView(pet) } catch (e: Exception) { }
         super.onDestroy()
     }
@@ -770,6 +772,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
 
     /** Stops listening without any message (a new line is coming, or the game closed). */
     private fun quietStop() {
+        petSmart?.cancel(); petSmart = null; smartToken++
         tapStopped = true; noMore = true
         endEar(); unhushSoon(200)
         try { recognizer?.cancel() } catch (e: Exception) { }
@@ -1113,6 +1116,11 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             listenSince = System.currentTimeMillis(); heardSpeech = false; quickMisses = 0; restarts = 0; unclearTries = 0; quietFailed = false; falseWakes = 0
             ears = Ears.start(this)
         }
+        // 🎙 smart listening (like Gemini / Claude): the pet records the voice itself and a big brain writes it down. No
+        // voice-typing beeps and no "error 11" (the phone's voice typing losing its server, the most common voice problem).
+        // The phone's voice typing stays for the wake word's turn, the music player's commands, and when this fails.
+        val phoneEar = usePhoneEar; usePhoneEar = false
+        if (ear == null && !voiceMode && !thinkingEars && !phoneEar && smartFails < 3 && store.server.isNotBlank()) { petSmartListen(); return }
         lookToken++
         readyAt = System.currentTimeMillis(); heardNow = false
         wokeByEar = ear != null
@@ -1252,7 +1260,70 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         try { rec.startListening(i); tap?.handedOver() } catch (e: Exception) { Trouble.note(this, "mic_not_started", e.javaClass.simpleName); endEar(); unhushSoon(); setListening(false); showBubble("Voice didn't start. Hold me to type instead.", 5000) }
     }
 
-    private fun stopListening() { endEar(); try { recognizer?.stopListening() } catch (e: Exception) { }; setListening(false); unhushSoon() }
+    private fun stopListening() {
+        petSmart?.let { e -> if (heardNow) e.finish() else { e.cancel(); petSmart = null; smartToken++ } }   // a tap after talking: what was said is sent
+        endEar(); try { recognizer?.stopListening() } catch (e: Exception) { }; setListening(false); unhushSoon()
+    }
+
+    // ---------------- 🎙 smart listening for the floating pet ----------------
+    private var petSmart: SmartEar? = null
+    private var smartToken = 0
+    private var smartFails = 0
+    private var usePhoneEar = false
+
+    private fun petSmartListen() {
+        endEar()
+        val te = te()
+        val token = ++smartToken
+        readyAt = System.currentTimeMillis(); heardNow = false
+        setListening(true)
+        if (gameSmall) toCorner()
+        showBubble(when {
+            gameSmall && unclearTries == 0 -> "🎙"
+            unclearTries > 0 && !heardSpeech -> sayAgainText()
+            convoAsking -> if (te) "🎙 అవును / వద్దు?" else "🎙 Yes or no?"
+            convoOn -> if (te) "🎙 ఇంకా అడగండి… (\"చాలు\" అంటే ఆపుతాను)" else "🎙 Ask more… (say \"bye\" to stop)"
+            store.lang == "en" -> "Listening…"
+            else -> "వింటున్నాను… Listening…"
+        }, 0)
+        val bars = "▁▂▃▄▅▆▇█"; val wave = ArrayDeque<Int>()
+        val ear = SmartEar(convoOn, onLevel = { lv ->
+            if (smartToken == token && petSmart != null) {
+                if (lv > 0) { heardSpeech = true; heardNow = true }
+                wave.addLast(lv); while (wave.size > 10) wave.removeFirst()
+                if (heardNow) showBubble("🎙 " + wave.joinToString("") { bars[it].toString() }, 0)
+            }
+        }, onEnd = { pcm -> petHeard(token, pcm, te) })
+        petSmart = ear
+        if (!ear.start()) { petSmart = null; smartFails = 3; usePhoneEar = true; setListening(false); startListening(again = true) }
+    }
+
+    private fun petHeard(token: Int, pcm: ByteArray?, te: Boolean) {
+        if (smartToken != token) return
+        petSmart = null
+        setListening(false)
+        if (pcm == null || pcm.size < 16000) { heardNothing(SpeechRecognizer.ERROR_SPEECH_TIMEOUT); return }   // nobody talked
+        pet.mood = PuppyView.Mood.THINKING
+        showBubble(if (te) "⏳ రాస్తున్నాను…" else "⏳ Writing it down…", 0)
+        Thread {
+            val b64 = android.util.Base64.encodeToString(SmartEar.wav(pcm), android.util.Base64.NO_WRAP)
+            val r = Net.post(store, "/api/voice/hear", org.json.JSONObject().put("audio", b64).put("lang", if (te) "te-IN" else "en-IN")
+                .put("hint", "talking to the floating Habit pet"), timeoutMs = 45_000)
+            main.post {
+                if (smartToken != token) return@post
+                val heard = if (r.ok) r.json.optString("text").trim() else ""
+                when {
+                    heard.isNotBlank() -> { smartFails = 0; heardSpeech = true; heardWords(heard) }
+                    r.ok -> heardNothing(SpeechRecognizer.ERROR_NO_MATCH)                       // a sound, but no words
+                    else -> {                                                                   // no internet / the server can't: the phone's voice typing
+                        smartFails++; usePhoneEar = true
+                        showBubble(if (te) "మళ్ళీ చెప్పండి…" else "Please say it again…", 0)
+                        startListening(again = true)
+                    }
+                }
+            }
+        }.start()
+    }
 
     private var lastPartial = ""
     private var recDone: SpeechRecognizer? = null                    // this voice typing's words were already used
@@ -1413,6 +1484,13 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         HandsFree.match(text)?.let { if (handsFree(it)) return }
         if (BuildConfig.HANDS_FREE && Regex("^(reels? mode|hands ?free( mode)?|రీల్స్ మోడ్|హ్యాండ్స్ ఫ్రీ)$", RegexOption.IGNORE_CASE).matches(text.trim().trimEnd('.', '!'))) { startVoiceMode(); return }
         if (ScreenCaptureService.wantsScreen(text)) { readScreen(text); return }
+        // "ఈ ఫోటో చదువు", "photo upload chesi analyse cheyi", "read my photo": the photo picker opens, then it reads the photo
+        if (PHOTO_ASK.containsMatchIn(text) && !Regex("(తీయి|తీసి|తియ్యి|take|click|selfie|camera|కెమెరా)", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+            photoQuestion = text
+            showBubble(if (te()) "📷 ఫోటో ఎంచుకోండి…" else "📷 Choose the photo…", 6000)
+            try { startActivity(Intent(this, PhotoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+            return
+        }
         lookToken++; autoLooks = 0
         // "look at this shirt", "what's written on this board?", "what colour is my shirt?": the pet looks with the camera itself
         Eyes.wants(text, lastLook)?.let { l -> offerLook = null; lastQuestion = l.ask; look(l); return }
