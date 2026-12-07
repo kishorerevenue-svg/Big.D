@@ -170,6 +170,8 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
   }
   /** Reads the screenplay JSON, even when it was cut off at the end (then the beats that are complete). */
   function parseLoose(text) {
+    // the free brains sometimes drop the first quote of a key ({ who": "chai") or the ```json fence: mend that first
+    text = String(text || "").replace(/```(?:json)?/gi, "").replace(/([{,]\s*)([A-Za-z_]+)"\s*:/g, '$1"$2":');
     const a = text.indexOf("{"), b = text.lastIndexOf("}");
     if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { } }
     const bi = text.indexOf('"beats"');

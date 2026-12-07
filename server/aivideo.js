@@ -97,8 +97,8 @@ Reply only with JSON: {"prompt": "...", "title": "...", "lines": ["..."], "mood"
     let j = null;
     if (API_KEY) {
       try {
-        const data = await ai({ model: MODEL, max_tokens: 900, system: SYSTEM(cat, person), messages: [{ role: "user", content: ask }] }, { tries: 1, backup: true });
-        const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+        const data = await ai({ model: MODEL, max_tokens: 900, system: SYSTEM(cat, person), messages: [{ role: "user", content: ask }] }, { tries: 1, backup: true });   // (not Gemini: these videos cost money, so they wait for the owner's own setup)
+        const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("").replace(/```(?:json)?/gi, "");
         j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
       } catch (e) { j = null; }
     }

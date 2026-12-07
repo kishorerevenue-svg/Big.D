@@ -847,7 +847,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         try { send(res, 200, draft ? await letterDraft(body) : await letterRevise(body), origin); }
         catch (e) {
           if (e.user) { send(res, 400, { error: e.message }, origin); return true; }
-          console.error("Letter " + (draft ? "draft" : "change") + ": the AI couldn't (" + (e.status || "") + " " + String(e.message || "").slice(0, 80) + ")");
+          console.error("Letter " + (draft ? "draft" : "change") + ": the AI couldn't (" + (e.status || "") + " " + String(e.message || "").slice(0, 80) + ")" + (e instanceof TypeError ? " at " + String(e.stack || "").split("\n").slice(1, 3).map(l => l.trim().replace(/^at /, "").replace(/\/root\/Big\.D\/server\//g, "")).join(" < ") : ""));
           // the papers (photos, PDFs) can only be read by Gemini: when it can't now, write it from the person's words (the open brains)
           if (draft && (hasPapers || body.docsId) && str(body.request, 8000).length >= 3) {
             try {

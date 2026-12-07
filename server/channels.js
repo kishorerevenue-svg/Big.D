@@ -64,9 +64,24 @@ module.exports = function makeChannels({ DATA_DIR, learn, MODEL, social, trends,
   }
   function parse(t) {
     t = String(t || ""); const a = t.search(/[[{]/), b = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
-    if (a < 0 || b <= a) return null;
-    try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { } }
+    // a list cut in the middle (the brain stopped early): keep the items that are complete
+    if (a >= 0 && t[a] === "[") {
+      const items = []; let depth = 0, start = -1, inStr = false, esc = false;
+      for (let i = a + 1; i < t.length; i++) {
+        const ch = t[i];
+        if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') inStr = true;
+        else if (ch === "{") { if (depth++ === 0) start = i; }
+        else if (ch === "}" && depth > 0 && --depth === 0) { try { items.push(JSON.parse(t.slice(start, i + 1))); } catch (e) { } }
+      }
+      if (items.length) return items;
+    }
+    return null;
   }
+  // 🔤 Trending is for Telugu and English readers: searches written in other Indian scripts (Tamil, Hindi, Kannada,
+  // Malayalam, Bengali, Gujarati, Punjabi, Odia) are left out (the owner, 4 Dec: "Tamil language vaddu")
+  const OTHER_SCRIPT = /[\u0900-\u0BFF\u0C80-\u0DFF]/;
   // Claude, or Gemini when Claude rests (channels and Trending are public writing)
   const claudeUp = () => !!learn && (learn.canWrite ? learn.canWrite() : !(learn.claudeOut && learn.claudeOut()));
 
@@ -107,20 +122,21 @@ Reply with only JSON: [{"title":"<the search>","te":"<simple Telugu, 1-2 sentenc
   async function refreshTopics() {
     const now = trends && trends.kindNow ? trends.kindNow() : [];
     const have = new Set(db.topics.filter(t => Date.now() - t.at < 24 * 3600e3).map(t => t.title.toLowerCase()));
-    const fresh = now.filter(i => !have.has(i.title.toLowerCase())).slice(0, 8);
+    const fresh = now.filter(i => !have.has(i.title.toLowerCase()) && !OTHER_SCRIPT.test(i.title)).slice(0, 5);
     if (!fresh.length) return 0;
     const prompt = fresh.map(i => `Search: ${i.title}\nHeadlines: ${(i.news || []).join(" | ") || "(none)"}`).join("\n\n");
-    const out = await learn.callClaude({ system: EXPLAIN, messages: [{ role: "user", content: prompt }], maxTokens: 3000, search: false, model: MODEL });
+    const out = await learn.callClaude({ system: EXPLAIN, messages: [{ role: "user", content: prompt }], maxTokens: 4000, search: false, model: MODEL });
     const list = parse(out.text);
     if (!Array.isArray(list)) throw new Error("the trending notes came out incomplete");
     let n = 0;
     for (const x of list) {
       const title = str(x.title, 100);
       if (!title || !fresh.some(f => f.title.toLowerCase() === title.toLowerCase())) continue;
+      if (OTHER_SCRIPT.test(title + " " + str(x.te, 400) + " " + str(x.en, 400))) continue;
       db.topics.push({ id: id(), at: Date.now(), title, te: str(x.te, 400), en: str(x.en, 400), emoji: str(x.emoji, 8) || "🔥", likes: [] });
       n++;
     }
-    db.topics = db.topics.filter(t => Date.now() - t.at < 3 * 86400e3).slice(-60);
+    db.topics = db.topics.filter(t => Date.now() - t.at < 3 * 86400e3 && !OTHER_SCRIPT.test(t.title + " " + t.te + " " + t.en)).slice(-60);
     save();
     return n;
   }
