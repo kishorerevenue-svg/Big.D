@@ -48,11 +48,18 @@ class WorkPage(private val m: MainActivity) {
     }
 
     private var listBox: LinearLayout? = null
+    private val pillViews = mutableMapOf<String, TextView>()
+
+    private fun searchRows(): List<Row> {
+        val all = rows()
+        if (q.isBlank()) return all
+        return all.filter { r -> r.title.contains(q, true) || r.line.contains(q, true) }
+    }
+
     private fun fill(box: LinearLayout) {
         box.removeAllViews()
-        val rows = rows().filter { r ->
-            (filter == "all" || (filter == "letters" && r.kind == "letter") || (filter == "programs" && r.kind == "program")) &&
-                (q.isBlank() || r.title.contains(q, true) || r.line.contains(q, true))
+        val rows = searchRows().filter { r ->
+            filter == "all" || (filter == "letters" && r.kind == "letter") || (filter == "programs" && r.kind == "program")
         }
         if (rows.isEmpty()) box.addView(ui.text(if (q.isNotBlank()) t("Nothing found.", "ఏమీ దొరకలేదు.") else t("Tap + to start: a letter, an office letter or a program.", "మొదలుపెట్టడానికి + నొక్కండి: లేఖ, కార్యాలయ లేఖ లేదా ప్రోగ్రామ్."), 14f, Ui.MUTED).apply {
             gravity = Gravity.CENTER; setPadding(0, m.dp(40), 0, 0)
@@ -62,6 +69,7 @@ class WorkPage(private val m: MainActivity) {
 
     // ---------- the top: name, 🔍, ⋮, and the thin pills ----------
     private fun top() {
+        pillViews.clear()
         m.add(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(ui.title(t("Work", "పని")), LinearLayout.LayoutParams(0, -2, 1f))
@@ -70,15 +78,40 @@ class WorkPage(private val m: MainActivity) {
                 LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
         }, 0)
         if (searching) m.add(ui.input(t("Search your work", "మీ పనిలో వెతకండి"), q).apply {
-            setSingleLine(true); onText { q = it; listBox?.let { b -> fill(b) } }
+            setSingleLine(true); 
+            onText { 
+                q = it
+                listBox?.let { b -> fill(b) }
+                updatePillCounts()
+            }
             post { requestFocus() }
         }, 8)
         m.add(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL
-            listOf("all" to t("All", "అన్నీ"), "letters" to t("Letters", "లేఖలు"), "programs" to t("Programs", "ప్రోగ్రామ్‌లు")).forEachIndexed { i, (k, l) ->
-                addView(pill(l, filter == k) { filter = k; m.render() }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
+            val sr = searchRows()
+            val allCount = sr.size
+            val lettersCount = sr.count { it.kind == "letter" }
+            val programsCount = sr.count { it.kind == "program" }
+            listOf(
+                Triple("all", t("All", "అన్నీ"), allCount),
+                Triple("letters", t("Letters", "లేఖలు"), lettersCount),
+                Triple("programs", t("Programs", "ప్రోగ్రామ్‌లు"), programsCount)
+            ).forEachIndexed { i, (k, l, count) ->
+                val p = pill("$l $count", filter == k) { filter = k; m.render() }
+                pillViews[k] = p
+                addView(p, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
             }
         }, 8)
+    }
+
+    private fun updatePillCounts() {
+        val sr = searchRows()
+        val allCount = sr.size
+        val lettersCount = sr.count { it.kind == "letter" }
+        val programsCount = sr.count { it.kind == "program" }
+        pillViews["all"]?.text = "${t("All", "అన్నీ")} $allCount"
+        pillViews["letters"]?.text = "${t("Letters", "లేఖలు")} $lettersCount"
+        pillViews["programs"]?.text = "${t("Programs", "ప్రోగ్రామ్‌లు")} $programsCount"
     }
 
     private fun pill(label: String, on: Boolean, onClick: () -> Unit) = ui.text(label, 13f, if (on) Ui.ON_TEAL else Ui.INK, bold = on).apply {
