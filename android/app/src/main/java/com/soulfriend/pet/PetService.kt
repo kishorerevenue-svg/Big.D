@@ -1382,8 +1382,12 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private var ownerPeak = -100f
     /** The listen right after the pet came on screen: if nobody talks, it just goes quiet (no "didn't hear"). */
     private var autoListen = false
+    // its ears stay open ONCE while it thinks: listening again and again made a "tick tick" every 6 seconds and kept
+    // "… 🎙" on the screen instead of "🔎 Looking it up" (owner's video, 7 Dec)
+    private var thinkListens = 0
     private fun earsWhileThinking(no: Int) {
         if (askNo != no || listening || pet.talking || voiceMode || onPhone() || CallManager.active != null || GamesActivity.shown != null) return
+        if (++thinkListens > 1) { pet.mood = PuppyView.Mood.THINKING; showBubble("“$lastQuestion”\n" + (if (te()) "🔎 చూస్తున్నాను, ఒక్క క్షణం…" else "🔎 Looking it up, one moment…"), 0); return }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         thinkingEars = true
         startListening(again = true)
@@ -1404,6 +1408,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         // a minute it gives up and says so
         val no = ++askSeq; askNo = no
         val te = te()
+        thinkListens = 0
         if (byVoice && ears) main.postDelayed({ earsWhileThinking(no) }, 700)      // (only for spoken questions)
         main.postDelayed({ if (askNo == no) showBubble("“$text”\n" + (if (te) "🔎 చూస్తున్నాను, ఒక్క క్షణం…" else "🔎 Looking it up, one moment…"), 0) }, 5_000)
         main.postDelayed({ if (askNo == no) showBubble("“$text”\n" + (if (te) "⏳ ఇంకా వెతుకుతున్నాను… నెట్ నెమ్మదిగా ఉంది" else "⏳ Still looking… the network is slow"), 0) }, 20_000)
