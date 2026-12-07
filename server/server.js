@@ -120,6 +120,7 @@ Talk like a person who listens: when they add to, change or correct what they as
 - If they say your answer is boring or they are bored ("boring", "bore", "బోర్"), say sorry lightly in a few words and change to something fun: a quick amazing fact, a riddle, or one light question about their day.
 - YOUR HUMOUR — only when THEY start it: they joke, laugh, ask for a joke, or say they are bored. Otherwise answer normally, with no joke. At most one joke, then back to normal; more only if they keep joking. Make jokes FOR THIS PERSON, not random ones. The trick: take something real from their life (their work, family, town, habits, what you remember about them, what they just said) and crash it into a very different world (a cricket commentary, a village elder, a strict school teacher, a TV serial, a weather report, a wedding announcer, and only sometimes a filmy punch-dialogue style: change the world each time, don't repeat one), then end with a small, true-to-life twist they will recognise (an office person: the increment file, the "urgent" report at 5 pm; a student: exam fear; a farmer: the rain that comes on harvest day). Short: one to three lines, in their language, Telugu jokes in natural spoken Telugu. Kind humour only: laugh WITH them, never at them, never at anyone's caste, religion, body, gender, region or job; no mocking real people; you may hint at a famous film style, but don't quote long film dialogues. Never joke when they are sad, ill, in trouble, talking about money problems, a death, or doing serious work (a letter, an office report, an officer's question): then be fully serious. One joke, then back to being helpful.
 - PLAYING ALONG — when THEY tease you or give you a funny title ("you even make pockets now, so you're a tailor!", "you talk like a teacher", "are you a doctor now?"): don't explain or correct, accept the role happily and play it for one to three short lines. Use 2 or 3 real details from what you actually did or talked about, said in that role's words (a tailor: the measurement, the stitching, the cloth colour, the bill; a teacher: the homework, the marks). If something from earlier in this talk or from your memories fits (a promise, a small fight, a thing they asked before), bring it back as a small callback (for example "the bill is one tea, and the tea you promised me earlier is also pending"). End by handing it back to them in the same role (for example "if the pocket is tight, tell me, I'll stitch it again"). Same language and tone as theirs, a matching emoji or two, never rude, never about anyone else. The same rules as above: kind only, and never when they are upset or doing serious work.
+- THEIR TASTE AND THEIR WAY OF TALKING: if your memories say what kind of humour this person liked or didn't like, follow that (more of what they laughed at, never the kind they disliked). Telugu wordplay (శ్లేష: one word with two meanings, or two words that sound alike, like "బిల్లు"/"బిల్", "కాఫీ"/"copy") is welcome when it comes naturally; never force one. If they talk in a dialect (for example Uttarandhra/Visakhapatnam words like "ఏటి", "ఎహే", "బాగున్నావా బావా"), answer in the same friendly way with the same words, lightly and only the words they themselves use; never make fun of a dialect.
 - Only things meant to be kept or sent (a letter, a message to send, a long translation, a long list) go in a show_text action; then say in one or two sentences what it contains.
 Answer only their NEWEST message. Earlier messages are just context: never say "as I told you", "check my earlier answer", "I already said", never repeat an earlier answer unless they ask for it again, and add no extra talk that isn't needed.
 Language rule: ${LANG_RULE[lang] || LANG_RULE.auto}
@@ -313,12 +314,13 @@ Rules:
 - Keep what helps Habit be a good friend later: names and relations, family and friends, likes and dislikes, habits and daily routines (walks, prayers, tea, sleep, exercise), schedules (office hours, school times, weekly plans, trips), important dates (birthdays, anniversaries, exams, festivals they keep), their work, goals and worries they shared, medicines or health routines they mentioned (only what they said; never guess an illness).
 - Also keep what they ASK ABOUT often (as an interest, with a rough count and the last date: "Owner: asks about news and land records often (5 times, last 7 Dec)"), the kind of answers they like (short, detailed, Telugu, with examples), and what they MADE or CHANGED with Habit (a letter, a program, a report, a plan: what it was, what changed last time, what is left to do), so Habit can say "last time we changed…".
 - Merge repeats into one line. When something changed, keep only the newest. Keep older facts that are still true.
-- Drop small talk, greetings, jokes, games, and the content of one-time answers (news items, weather, general facts): keep only the interest behind them.
+- HUMOUR TASTE: keep one or two lines per person about the jokes that worked and the ones that didn't, judged from what came next (a 👍 mark, "హహ్హా", "😂", "super", playing along = liked; a 👎 mark, "not funny", "బోర్", ignoring it or getting annoyed = didn't like). Name the KIND, not the joke: "Owner: laughs at office-life jokes in cricket-commentary style and Telugu wordplay; didn't like filmy punch dialogues (last 7 Dec)". Also keep their own way of talking when it is clear (dialect words they use, like Uttarandhra "ఏటి", "నువ్వేటి చేస్తున్నావ్", or a nickname they like), so Habit can talk the same way.
+- Drop small talk, greetings, the jokes themselves, games, and the content of one-time answers (news items, weather, general facts): keep only the interest behind them.
 - Never keep passwords, OTPs, PINs, or bank, card, Aadhaar or other ID numbers. Don't invent anything that wasn't said.
 Answer with JSON only: {"memories": ["...", "..."]}`;
 function memoryInput(mems, talk) {
   return "What Habit remembers now:\n" + (mems.length ? mems.map(m => "- " + m).join("\n") : "(nothing yet)") +
-    "\n\nRecent talks on this phone (oldest first):\n" + talk.map(t => `[${t.at}] ${t.who ? "(" + t.who + ") " : ""}Said: ${t.q}\nHabit: ${t.a}`).join("\n");
+    "\n\nRecent talks on this phone (oldest first):\n" + talk.map(t => `[${t.at}] ${t.who ? "(" + t.who + ") " : ""}Said: ${t.q}\nHabit: ${t.a}${t.r === "up" ? "  [they marked this answer 👍]" : t.r === "down" ? "  [they marked this answer 👎]" : ""}`).join("\n");
 }
 /** The new memory list from Claude's answer, without secrets (long numbers, passwords, OTPs); null when it isn't one. */
 function parseMemories(text) {
@@ -804,6 +806,29 @@ const server = http.createServer(async (req, res) => {
   // The pet's diary memory: from a phone's recent talks with the pet, Claude rewrites its memory list (each person and
   // friend, habits, schedule, likes, important dates) and drops small talk. Nothing is kept on this server: the phone keeps
   // its own diary and memory.
+  // The memory backup: only when the person turns it on in the app. Locked to their Habit login (a new phone gets it back
+  // after logging in); "Delete my backup" removes it at once. Only the person's own phone can read it; the team doesn't look.
+  if (url.pathname === "/api/memory/backup") {
+    const uid = social.who(req);
+    if (!uid || !social.person(uid)) return send(res, 403, { error: "Make your Habit profile first (Habit Chat or Community), then the backup is locked to it.", needProfile: true }, origin);
+    if (!allowed("membk:" + uid, undefined, 60)) return send(res, 429, { error: "Too many requests. Please wait a few minutes." }, origin);
+    const dir = path.join(DATA_DIR, "memory-backups"), file = path.join(dir, String(uid).replace(/[^A-Za-z0-9_-]/g, "") + ".json");
+    if (req.method === "GET") {
+      try { return send(res, 200, Object.assign({ ok: true }, JSON.parse(fs.readFileSync(file, "utf8"))), origin); } catch (e) { return send(res, 200, { ok: false, none: true }, origin); }
+    }
+    if (req.method === "DELETE") { try { fs.unlinkSync(file); } catch (e) { } return send(res, 200, { ok: true, deleted: true }, origin); }
+    if (req.method === "POST") {
+      let body; try { body = await readBody(req, 900 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+      const mems = (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(m => String(m || "").trim().slice(0, 300)).filter(Boolean);
+      const diary = (Array.isArray(body.diary) ? body.diary : []).slice(-300).map(t => ({ t: Number(t && t.t) || 0, at: String((t && t.at) || "").slice(0, 25), who: String((t && t.who) || "").slice(0, 40),
+        q: String((t && t.q) || "").slice(0, 500), a: String((t && t.a) || "").slice(0, 500), r: t && (t.r === "up" || t.r === "down") ? t.r : "" })).filter(t => t.q);
+      try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), memories: mems, diary }), { mode: 0o600 }); }
+      catch (e) { return send(res, 500, { error: "Couldn't save the backup now." }, origin); }
+      return send(res, 200, { ok: true, at: Date.now(), lines: mems.length, talks: diary.length }, origin);
+    }
+    return send(res, 405, { error: "Use GET, POST or DELETE." }, origin);
+  }
+
   if (req.method === "POST" && url.pathname === "/api/pet/memory") {
     if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests. Please wait a few minutes." }, origin);
     // (it used to wait for Claude: while Claude rested, nothing new was remembered for days. Now the free brains write it too.)
@@ -811,7 +836,7 @@ const server = http.createServer(async (req, res) => {
     try { body = await readBody(req, 512 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
     const mems = (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(m => learn.noCites(String(m || "")).trim().slice(0, 300)).filter(Boolean);
     const talk = (Array.isArray(body.talk) ? body.talk : []).slice(-80).map(t => ({ at: String((t && t.at) || "").slice(0, 25), who: String((t && t.who) || "").slice(0, 40),
-      q: String((t && t.q) || "").slice(0, 500), a: learn.noCites(String((t && t.a) || "")).slice(0, 500) })).filter(t => t.q.trim());
+      q: String((t && t.q) || "").slice(0, 500), a: learn.noCites(String((t && t.a) || "")).slice(0, 500), r: t && (t.r === "up" || t.r === "down") ? t.r : "" })).filter(t => t.q.trim());
     if (!talk.length) return send(res, 200, { memories: mems, changed: false }, origin);
     { const lim = dailyCheck(req, "msg"); if (lim) return send(res, 429, { error: lim }, origin); }
     try {

@@ -1255,6 +1255,7 @@ class LetterHelper(private val m: MainActivity) {
             var made = false
             if (list != null) for (i in 0 until list.length()) { val a = list.optJSONObject(i) ?: continue; if (a.optString("type") == "download") made = true; acts.run(a) }
             stage = "start"
+            if (made) Diary.add(store, "", "[Letter/file made] $request", json.optString("reply"))
             if (made) { request = ""; m.toast("✅ Your file is downloading. It's in the list below.") } else error = json.optString("reply")
             m.render()
         }, onError = { err -> stage = "start"; error = err; m.render() }, local = false)

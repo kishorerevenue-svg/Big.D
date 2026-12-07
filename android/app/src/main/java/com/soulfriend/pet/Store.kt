@@ -445,6 +445,13 @@ class Store(context: Context) {
     var tuckStyle: String
         get() = p.getString("tuckStyle", "edge") ?: "edge"
         set(v) { p.edit().putString("tuckStyle", v).apply() }
+    /** "☁️ Back up my memory" (off unless the person turns it on): the memory and diary are kept on Habit's server, locked to their login. */
+    var memBackup: Boolean
+        get() = p.getBoolean("memBackup", false)
+        set(v) { p.edit().putBoolean("memBackup", v).apply() }
+    var memBackupAt: Long
+        get() = p.getLong("memBackupAt", 0L)
+        set(v) { p.edit().putLong("memBackupAt", v).apply() }
     var petX: Int
         get() = p.getInt("petX", -1)
         set(v) { p.edit().putInt("petX", v).apply() }
@@ -491,7 +498,7 @@ class Store(context: Context) {
     fun memories(): List<String> {
         val a = JSONArray(p.getString("memories", "[]")); return (0 until a.length()).map { a.getString(it) }
     }
-    private fun saveMemories(l: List<String>) { val a = JSONArray(); l.takeLast(80).forEach { a.put(it) }; p.edit().putString("memories", a.toString()).apply() }
+    private fun saveMemories(l: List<String>) { val a = JSONArray(); l.takeLast(150).forEach { a.put(it) }; p.edit().putString("memories", a.toString()).apply() }
     /** The whole memory, as the diary tidy wrote it ([Diary]). */
     fun setMemories(l: List<String>) = saveMemories(l.map { it.trim() }.filter { it.isNotEmpty() }.distinct())
 

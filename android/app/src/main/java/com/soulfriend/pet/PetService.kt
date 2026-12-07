@@ -1725,6 +1725,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             return
         }
         ChatDb.get(this).setKv("gemma:rateOk", "1"); panelNote?.tag = null
+        Diary.mark(store, r.optString("q"), good)
         brain.rate(r.optString("rid"), r.optString("q"), r.optString("r"), good, fix) { err ->
             if (err != null) { panelNote?.text = err; return@rate }
             if (!good && fix.isEmpty()) {

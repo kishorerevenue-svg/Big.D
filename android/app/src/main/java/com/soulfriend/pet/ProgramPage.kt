@@ -331,6 +331,7 @@ class ProgramPage(private val m: MainActivity) {
                 // (a change keeps the program's name, so it stays one conversation in Work)
                 if (cur != null && cur.optString("title").isNotBlank()) code.put("title", cur.optString("title"))
                 current = code; said.add(false to code)
+                Diary.add(store, "", "[Program ${if (cur != null) "change" else "made"}: ${code.optString("title")}] $want", json.optString("reply"))   // "last time we changed…"
                 CodeActivity.open(m, code)
             } else {
                 val r = json.optString("reply").ifBlank { t("Habit couldn't write it this time. Please try again.", "ఈసారి రాయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.") }

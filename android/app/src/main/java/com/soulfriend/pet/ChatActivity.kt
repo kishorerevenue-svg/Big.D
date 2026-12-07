@@ -691,6 +691,7 @@ class ChatActivity : Activity() {
     private val rater by lazy { Brain(store) }
     private fun rateAi(m: ChatMsg, good: Boolean) {
         val r = m.body.optJSONObject("_rate") ?: return
+        Diary.mark(Store(this), r.optString("q"), good)
         val send = { fix: String ->
             rater.rate(r.optString("rid"), r.optString("q"), r.optString("r"), good, fix) { err ->
                 if (err != null) toast(err)

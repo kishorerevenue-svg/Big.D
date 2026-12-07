@@ -543,6 +543,7 @@ object ChatSync {
         val rate = if (json.optString("rid").isNotEmpty()) JSONObject().put("rid", json.optString("rid")).put("q", q.take(600))
             .put("r", json.optString("reply")).put("b", json.optString("brain")) else null
         aiSay(ctx, (Talk.plain(json.optString("reply", "")).ifBlank { "🐾" } + if (lines.isEmpty()) "" else "\n\n" + lines.joinToString("\n")).trim(), rate)
+        try { Diary.add(Store(ctx), "", q, json.optString("reply", "")); Diary.tidy(ctx) } catch (e: Exception) { }   // (the AI chat goes into the memory too)
     }
     private fun aiSay(ctx: Context, text: String, rate: JSONObject? = null) {
         val db = ChatDb.get(ctx)

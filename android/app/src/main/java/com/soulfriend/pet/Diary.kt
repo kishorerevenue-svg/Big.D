@@ -30,6 +30,20 @@ object Diary {
         store.diary = keep.toString()
     }
 
+    /** A 👍 or 👎 on an answer: marked on that talk, so the memory learns what they liked (and what kind of jokes made them laugh). */
+    fun mark(store: Store, question: String, good: Boolean) {
+        val a = try { JSONArray(store.diary) } catch (e: Exception) { return }
+        val q = question.trim().take(500)
+        for (i in a.length() - 1 downTo maxOf(0, a.length() - 40)) {
+            val o = a.optJSONObject(i) ?: continue
+            if (o.optString("q").trim() == q || (q.length > 20 && o.optString("q").startsWith(q.take(20)))) {
+                o.put("r", if (good) "up" else "down")
+                if (o.optLong("t") <= store.diaryTidyAt) o.put("t", System.currentTimeMillis())   // (already in the memory: it goes again, with the mark)
+                store.diary = a.toString(); return
+            }
+        }
+    }
+
     /** The talks that aren't in the memory yet. */
     private fun fresh(store: Store): List<JSONObject> {
         val a = try { JSONArray(store.diary) } catch (e: Exception) { return emptyList() }
@@ -51,7 +65,7 @@ object Diary {
         busy = true
         Thread {
             try {
-                val talk = JSONArray(); items.takeLast(80).forEach { talk.put(JSONObject().put("at", it.optString("at")).put("who", it.optString("who")).put("q", it.optString("q")).put("a", it.optString("a"))) }
+                val talk = JSONArray(); items.takeLast(80).forEach { talk.put(JSONObject().put("at", it.optString("at")).put("who", it.optString("who")).put("q", it.optString("q")).put("a", it.optString("a")).put("r", it.optString("r"))) }
                 val body = JSONObject().put("lang", store.lang).put("memories", JSONArray(store.memories())).put("talk", talk)
                 val c = URL(store.server + "/api/pet/memory").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"; c.connectTimeout = 15_000; c.readTimeout = 90_000; c.doOutput = true
@@ -66,11 +80,52 @@ object Diary {
                     val m = j.optJSONArray("memories")
                     if (m != null && j.optBoolean("changed")) store.setMemories((0 until m.length()).map { m.optString(it) })
                     store.diaryTidyAt = items.last().optLong("t")       // (later talks wait for the next time)
+                    if (store.memBackup) backup(store)                  // (only when they turned the backup on)
                 }
             } catch (e: Exception) {
             } finally { busy = false }
         }.start()
     }
+
+    // ---------------- the backup (only when the person turns it on) ----------------
+    private fun call(store: Store, method: String, body: JSONObject? = null): Pair<Int, JSONObject?> {
+        val c = URL(store.server + "/api/memory/backup").openConnection() as HttpURLConnection
+        c.requestMethod = method; c.connectTimeout = 15_000; c.readTimeout = 60_000
+        c.setRequestProperty("X-Device", store.deviceId)
+        if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) } }
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        c.disconnect()
+        return code to (try { JSONObject(text) } catch (e: Exception) { null })
+    }
+
+    /** Saves the memory and the diary on Habit's server (call off the main thread). Null when it worked, else the reason. */
+    fun backup(store: Store): String? = try {
+        val (code, j) = call(store, "POST", JSONObject().put("memories", JSONArray(store.memories())).put("diary", try { JSONArray(store.diary) } catch (e: Exception) { JSONArray() }))
+        if (code in 200..299) { store.memBackupAt = System.currentTimeMillis(); null } else j?.optString("error")?.ifBlank { null } ?: "The backup didn't work now."
+    } catch (e: Exception) { "No internet now. It will back up after the next talk." }
+
+    /** Brings the backup back onto this phone (joined with what is here). Null when it worked, else the reason. */
+    fun restore(store: Store): String? = try {
+        val (code, j) = call(store, "GET")
+        if (code !in 200..299 || j == null) j?.optString("error")?.ifBlank { null } ?: "Couldn't get the backup now."
+        else if (!j.optBoolean("ok")) "There is no backup for this login yet."
+        else {
+            val m = j.optJSONArray("memories") ?: JSONArray()
+            store.setMemories(store.memories() + (0 until m.length()).map { m.optString(it) })
+            val have = try { JSONArray(store.diary) } catch (e: Exception) { JSONArray() }
+            val seen = (0 until have.length()).map { have.optJSONObject(it)?.optLong("t") ?: 0L }.toHashSet()
+            val all = (0 until have.length()).mapNotNull { have.optJSONObject(it) }.toMutableList()
+            j.optJSONArray("diary")?.let { d -> for (i in 0 until d.length()) d.optJSONObject(i)?.let { if (it.optLong("t") !in seen) all.add(it) } }
+            val keep = JSONArray(); all.sortedBy { it.optLong("t") }.takeLast(MAX).forEach { keep.put(it) }
+            store.diary = keep.toString(); null
+        }
+    } catch (e: Exception) { "No internet now. Try again in a moment." }
+
+    /** Deletes the backup from Habit's server. Null when it worked. */
+    fun deleteBackup(store: Store): String? = try {
+        val (code, j) = call(store, "DELETE"); if (code in 200..299) null else j?.optString("error")?.ifBlank { null } ?: "Couldn't delete it now."
+    } catch (e: Exception) { "No internet now. Try again in a moment." }
 
     /** How many talks the diary keeps now (for the pet page). */
     fun size(store: Store): Int = try { JSONArray(store.diary).length() } catch (e: Exception) { 0 }

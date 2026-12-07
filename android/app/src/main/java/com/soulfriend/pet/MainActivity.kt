@@ -1188,7 +1188,7 @@ class MainActivity : Activity() {
             put(ui.text("Deletes your profile and everything in it, for ever. Also possible on the web: ${store.server}/delete-account", 12f, Ui.MUTED), 8)
         }, 12)
 
-        add(ui.section("What I know about you · మీ గురించి నాకు తెలిసినవి", "Saved only on this phone. Tap a line to change it, ✕ to forget it, or say \"forget that\".").apply {
+        add(ui.section("What I know about you · మీ గురించి నాకు తెలిసినవి", "Saved on this phone (a server backup only if you turn it on below). Tap a line to change it, ✕ to forget it, or say \"forget that\".").apply {
             val mems = store.memories()
             // tell it something directly
             val more = ui.input(t("Tell me something to remember, e.g. I take my BP tablet at 9", "గుర్తుంచుకోవాల్సింది చెప్పండి, ఉదా: నేను 9 కి BP మాత్ర వేసుకుంటాను"), "")
@@ -1207,6 +1207,23 @@ class MainActivity : Activity() {
             // the diary: talks are kept on this phone, and after each conversation the important things go into this memory
             put(ui.text("📓 " + (if (store.lang == "te") "డైరీ: ${Diary.size(store)} మాటలు ఈ ఫోన్‌లోనే ఉన్నాయి. ప్రతి సంభాషణ తర్వాత ముఖ్యమైనవి (ప్రతి వ్యక్తి, స్నేహితులు, అలవాట్లు, షెడ్యూల్) ఇక్కడ గుర్తుంటాయి; చిన్న మాటలు మర్చిపోతుంది."
                 else "Diary: ${Diary.size(store)} talks kept on this phone. After each conversation the important things (each person, friends, habits, schedule) are remembered here; small talk is forgotten."), 12.5f, Ui.MUTED), 6)
+            // ☁️ the backup: off unless they turn it on; locked to their Habit login; deleted at any time
+            put(ui.check(t("☁️ Back up my memory (so a new phone gets it back after I log in)", "☁️ నా జ్ఞాపకాన్ని బ్యాకప్ చేయి (కొత్త ఫోన్‌లో లాగిన్ అయితే మళ్ళీ వస్తుంది)"), store.memBackup) { on ->
+                store.memBackup = on
+                if (on) Thread { val err = Diary.backup(store); runOnUiThread { toast(err ?: t("✅ Backed up. It updates by itself after each talk.", "✅ బ్యాకప్ అయింది. ప్రతి సంభాషణ తర్వాత అదే అప్‌డేట్ అవుతుంది.")); render() } }.start()
+            }, 10)
+            put(ui.text(if (store.memBackup && store.memBackupAt > 0) t("Last backup: ", "చివరి బ్యాకప్: ") + java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(store.memBackupAt)) +
+                t(". Locked to your Habit login; only your phone reads it.", ". మీ Habit లాగిన్‌కి తాళం వేసి ఉంటుంది; మీ ఫోన్ మాత్రమే చదువుతుంది.")
+                else t("Off: everything stays only on this phone.", "ఆఫ్: అంతా ఈ ఫోన్‌లోనే ఉంటుంది."), 12f, Ui.MUTED), 4)
+            put(ui.row(ui.button(t("📥 Get my backup back", "📥 బ్యాకప్ వెనక్కి తీసుకురా")) {
+                Thread { val err = Diary.restore(store); runOnUiThread { toast(err ?: t("✅ Your memory is back on this phone.", "✅ మీ జ్ఞాపకం ఈ ఫోన్‌లోకి వచ్చింది.")); render() } }.start()
+            }, ui.button(t("🗑 Delete my backup", "🗑 బ్యాకప్ తొలగించు"), "ghost") {
+                AlertDialog.Builder(this@MainActivity).setTitle(t("Delete the backup?", "బ్యాకప్ తొలగించాలా?"))
+                    .setMessage(t("The copy on Habit's server is deleted now. What is on this phone stays.", "Habit సర్వర్‌లోని కాపీ ఇప్పుడే తొలగిపోతుంది. ఈ ఫోన్‌లో ఉన్నది అలాగే ఉంటుంది."))
+                    .setPositiveButton(t("Delete", "తొలగించు")) { _, _ -> store.memBackup = false
+                        Thread { val err = Diary.deleteBackup(store); runOnUiThread { toast(err ?: t("🗑 Deleted from the server.", "🗑 సర్వర్ నుంచి తొలగించాం.")); render() } }.start() }
+                    .setNegativeButton(t("Cancel", "వద్దు"), null).show()
+            }), 8)
             if (mems.isEmpty()) put(ui.text("Nothing yet. Tell it about yourself, for example \"My daughter's name is Sita\".", 13.5f, Ui.MUTED))
             mems.forEachIndexed { i, m -> put(ui.line(ui.text(m, 15f).apply {
                 setOnClickListener {                                  // tap: change the line
