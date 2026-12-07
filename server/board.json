@@ -50,14 +50,15 @@
    "id": "c-memory2",
    "who": "claude",
    "prio": "now",
-   "title": "Habit remembers everything important about each person (phone first; server backup only if the user chooses)",
+   "title": "Habit remembers everything important about each person, including their humour taste (phone first; server backup only if they choose)",
    "why": "Owner, 7 Dec: like Claude remembers ('last time we changed that program…'), Habit must remember intentions, likes, what they ask often, what they made or changed. Found: the memory was not updating at all while Claude rested; fixed on the server today.",
    "steps": [
-    "Done (server): memory uses the free brains too; remembers interests (what they ask often, with counts), the kind of answers they like, what they made or changed with Habit (letters, programs, reports), plans; up to 120 lines",
-    "App: memory list 80 → 150 lines; the diary also gets chats, letters, programs and Improve Habit talks (not only the pet)",
-    "App: '☁️ Back up my memory' switch in settings (OFF by default): when the user turns it on, the memory and diary are saved on Habit's server, locked to their login, so a new phone gets them back; '🗑 Delete my backup' any time",
-    "App: 'What do you remember about me?' shows the list; the user can delete any line",
-    "Test app › owner tries: tell it something, come back next day, ask 'what did I tell you last time?' › 🚀 Release"
+    "Done (server): memory uses the free brains too; remembers interests, answer style, what they made or changed, plans; humour taste (which kinds of jokes they liked from 👍/👎 and laughs) and their own dialect words",
+    "Done (app, branch ui-humour-memory): memory 150 lines; the diary also gets the AI chat, programs and letters; 👍/👎 marks go into the diary",
+    "Done (app): '☁️ Back up my memory' switch (OFF by default), '📥 Get my backup back', '🗑 Delete my backup'. Locked to the Habit login (profile).",
+    "Owner check after the update: Habit app → Home → scroll to 'What I know about you' → tick '☁️ Back up my memory' → a ✅ message shows → the 'Last backup' time shows under it.",
+    "Owner check (memory): tell the pet 'my favourite tea is ginger tea' → talk a little → next day ask 'what tea do I like?'",
+    "Owner check (humour): joke with the pet, tap 👍 if you laughed or 👎 if not; after a few days its jokes follow your taste."
    ]
   },
   {
