@@ -4,6 +4,8 @@
 // scans): the caller decides that.
 // Free limits (Groq's Free Plan, per model): about 30 a minute, 1,000 a day, 8,000 tokens a minute, 200,000 tokens a day.
 // Each request must fit in 8,000 tokens (question + answer + thinking), so long prompts are shortened here.
+// (a text cut in the middle of an emoji leaves half of it: the brain refuses the whole request, so lone halves go)
+const toJson = o => JSON.stringify(o).replace(/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f][0-9a-f]{2})/gi, "").replace(/(?<!\\ud[89ab][0-9a-f]{2})\\ud[c-f][0-9a-f]{2}/gi, "");
 module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   const fetch_ = fetchImpl || fetch;
   const key = () => String(process.env.GROQ_API_KEY || "").trim();
@@ -52,7 +54,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     const s = of(model);
     s.minute.push(Date.now()); s.reqs++;
     const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(3000, Math.min(deep ? 40000 : 25000, opts.deadline ? opts.deadline - Date.now() : 1e9))) });
+      body: toJson(body), signal: AbortSignal.timeout(Math.max(3000, Math.min(deep ? 40000 : 25000, opts.deadline ? opts.deadline - Date.now() : 1e9))) });
     learnLimits(model, r);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -96,7 +98,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
       max_completion_tokens: maxTokens + (/gpt-oss/i.test(model) ? 1500 : 0), temperature: 0.3 };
     if (/gpt-oss/i.test(model)) body.reasoning_effort = effort;
     s.minute.push(Date.now()); s.reqs++;
-    const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+    const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: toJson(body), signal: AbortSignal.timeout(90000) });
     learnLimits(model, r);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -133,7 +135,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
       max_completion_tokens: maxTokens + (effort === "low" ? 700 : 1500), temperature };
     if (/gpt-oss/i.test(model)) body.reasoning_effort = effort;
     s.minute.push(Date.now()); s.reqs++;
-    const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+    const r = await fetch_(BASE() + "/chat/completions", { method: "POST", headers: { authorization: "Bearer " + key(), "content-type": "application/json" }, body: toJson(body), signal: AbortSignal.timeout(120000) });
     learnLimits(model, r);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {

@@ -75,7 +75,7 @@ module.exports = function makeCodeBook({ dataDir, repoDir }) {
     const recent = (book.changes || []).slice(0, 6).flatMap(c => c.titles.map(t => "• " + t.replace(/^\w+ /, "").slice(0, 200))).slice(0, 30);
     const parts = Object.entries(book.files).filter(([, f]) => f.purpose).map(([n, f]) => n.split("/").pop() + ": " + f.purpose.slice(0, 160));
     return ("LATEST CHANGES TO THE APP (newest first; plan on these, they are how Habit works now):\n" + (recent.join("\n") || "(none recorded yet)") +
-      "\n\nWHAT EACH PART IS FOR (from Habit's code book, read " + (book.at || "").slice(0, 10) + "):\n" + parts.join("\n")).slice(0, max);
+      "\n\nWHAT EACH PART IS FOR (from Habit's code book, read " + (book.at || "").slice(0, 10) + "):\n" + parts.join("\n")).slice(0, max).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");   // (a cut emoji breaks the brain's request)
   }
 
   /** Where a word, a screen text, a server path or a function is. */

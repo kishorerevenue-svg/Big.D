@@ -91,7 +91,7 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
   }
   /** The latest notes, short, for the Lab's planning. */
   function digest(n = 8, max = 4000) {
-    return notes.slice(0, n).map(x => "• " + x.title + ": " + x.inside.slice(0, 260) + (x.forHabit.length ? " → for Habit: " + x.forHabit.slice(0, 2).join("; ").slice(0, 260) : "")).join("\n").slice(0, max);
+    return notes.slice(0, n).map(x => "• " + x.title + ": " + x.inside.slice(0, 260) + (x.forHabit.length ? " → for Habit: " + x.forHabit.slice(0, 2).join("; ").slice(0, 260) : "")).join("\n").slice(0, max).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
   }
   return { study, digest, list: () => notes.slice(0, 30) };
 };

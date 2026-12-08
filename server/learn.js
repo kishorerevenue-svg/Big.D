@@ -1,6 +1,9 @@
 // Habit AI learning: knowledge the OWNER teaches (files, text, web links),
 // plus the shared call to Claude with live internet search.
 const fs = require("fs");
+// a long text cut in the middle of an emoji leaves half of it ("\ud83d" alone): the brains refuse the whole request
+// ("unexpected end of hex escape"), so lone halves are dropped from every request body
+const toJson = o => JSON.stringify(o).replace(/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f][0-9a-f]{2})/gi, "").replace(/(?<!\\ud[89ab][0-9a-f]{2})\\ud[c-f][0-9a-f]{2}/gi, "");
 const path = require("path");
 const crypto = require("crypto");
 const os = require("os");
@@ -264,7 +267,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         const r = await fetch(API_BASE + "/v1/messages", {
           method: "POST",
           headers: { "x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-          body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs)
+          body: toJson(body), signal: AbortSignal.timeout(timeoutMs)
         });
         const data = await r.json().catch(() => ({}));
         if (r.ok) { clearOut(); return data; }
@@ -393,7 +396,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     const tryOnce = async (model, extra) => {
       const body = Object.assign({ model, messages: [{ role: "system", content: String(system || "") }].concat(messages), tools, tool_choice: "required", max_tokens: maxTokens + 4000, temperature: 0.2 }, extra);
       gem.minute.push(Date.now()); gem.used++; jg.used++;
-      const r = await fetch(url, { method: "POST", headers: { authorization: "Bearer " + geminiKey(), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(180000) });
+      const r = await fetch(url, { method: "POST", headers: { authorization: "Bearer " + geminiKey(), "content-type": "application/json" }, body: toJson(body), signal: AbortSignal.timeout(180000) });
       const data = await r.json().catch(() => ({}));
       const d0 = Array.isArray(data) ? data[0] : data;
       if (!r.ok) throw Object.assign(new Error(String((d0 && d0.error && d0.error.message) || "gemini " + r.status).slice(0, 300)), { status: r.status });
@@ -447,7 +450,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     const go = async thinking => {
       const b = thinking ? Object.assign({}, body, { generationConfig: Object.assign({}, body.generationConfig, { maxOutputTokens: body.generationConfig.maxOutputTokens + (deep ? 4096 : 0), thinkingConfig: { thinkingLevel: deep ? "high" : "low" } }) }) : body;
       const r = await fetch(url, { method: "POST", headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
-        body: JSON.stringify(b), signal: AbortSignal.timeout(deadline ? Math.max(3000, deadline - Date.now()) : 60000 + (Number(maxTokens) || 1500) * 15) });
+        body: toJson(b), signal: AbortSignal.timeout(deadline ? Math.max(3000, deadline - Date.now()) : 60000 + (Number(maxTokens) || 1500) * 15) });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw Object.assign(new Error((data.error && data.error.message) || "gemini_error " + r.status), { status: r.status });
       return data;
