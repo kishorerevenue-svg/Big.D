@@ -31,6 +31,7 @@ class CodeActivity : Activity() {
                 .putExtra("title", a.optString("title", "Code").take(80))
                 .putExtra("code", a.optString("code").take(60_000))
                 .putExtra("explain", a.optString("explain").take(4000))
+                .putExtra("noSave", a.optBoolean("noSave"))           // (a Model box design is only tried, not added to My programs)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             true
         } catch (e: Exception) { false }
@@ -65,7 +66,7 @@ class CodeActivity : Activity() {
         val data = JSONObject().put("lang", lang).put("title", intent.getStringExtra("title").orEmpty())
             .put("code", intent.getStringExtra("code").orEmpty()).put("explain", intent.getStringExtra("explain").orEmpty())
             .put("te", Store(this).lang == "te")
-        ProgramPage.remember(this, data.optString("title"), lang, data.optString("code"), data.optString("explain"))   // 📂 My programs (Program tab)
+        if (!intent.getBooleanExtra("noSave", false)) ProgramPage.remember(this, data.optString("title"), lang, data.optString("code"), data.optString("explain"))   // 📂 My programs (Program tab)
         web = WebView(this)
         web.settings.apply {
             javaScriptEnabled = true
