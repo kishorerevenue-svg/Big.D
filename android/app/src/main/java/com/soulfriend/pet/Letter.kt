@@ -946,9 +946,9 @@ class LetterHelper(private val m: MainActivity) {
     private fun pickPdf() {
         if (roomFor() <= 0) return
         m.leavingForSystemScreen = true
-        try { m.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), MainActivity.REQ_LETTER_PDF) }
+        try { m.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, !forExample), MainActivity.REQ_LETTER_PDF) }
         catch (e: Exception) {
-            try { m.startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), MainActivity.REQ_LETTER_PDF) }
+            try { m.startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, !forExample), MainActivity.REQ_LETTER_PDF) }
             catch (e2: Exception) { m.leavingForSystemScreen = false; m.toast("Couldn't open your files.") }
         }
     }
@@ -1039,7 +1039,7 @@ class LetterHelper(private val m: MainActivity) {
             if (uri.scheme == "file") name = (uri.lastPathSegment ?: name).substringAfter('_')
             // PowerPoint (.pptx): its words are read here on the phone (a deck with pictures is often big) and go as text
             if (!forExample && (name.endsWith(".pptx", true) || (m.contentResolver.getType(uri) ?: "") == "application/vnd.openxmlformats-officedocument.presentationml.presentation")) {
-                val text = try { m.contentResolver.openInputStream(uri)?.use { pptxText(it) } } catch (e: Exception) { null }
+                val text = OfficeText.read(m, uri, name)
                 m.runOnUiThread {
                     addingPaper = false
                     when {
