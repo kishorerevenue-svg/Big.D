@@ -143,6 +143,13 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
         if (studyLater(g, g.title + ": " + (g.need || g.why || ""))) continue;
         g.status = "to learn"; g.result = g.need || g.why; continue;
       }
+      // already in Habit? (8 Dec: it planned a "document generator" and a "panchangam screen", which Habit has): the code
+      // book finds the existing page, and the goal becomes "improve that" instead of building a second one
+      if (codeBook && g.type === "new") {
+        const keys = (g.title.toLowerCase().match(/[a-z]{5,}/g) || []).filter(w => !/^(habit|screen|simple|button|create|telugu|english|quick|local|official|today|users?)$/.test(w));
+        const have = [...new Set(keys.flatMap(k => codeBook.find(k).filter(x => /^[^: ]+ — /.test(x))))].slice(0, 3);
+        if (have.length) { g.type = "improve"; g.task = "Habit ALREADY HAS this (from its code book): " + have.join(" | ") + ". IMPROVE that existing page/part instead of making a new one: " + g.task; g.path = (g.path ? g.path + " · " : "") + "found in the code book: improve, don't duplicate"; }
+      }
       if (waiting >= 4 && !g.fromOwner) { g.status = "not started: the junior is busy"; g.result = "the junior already has " + waiting + " jobs; the next round decides again"; continue; }
       waiting++;
       const r = junior.addRequest("🧪 Lab goal (Habit's own idea): " + g.title + "\n" + g.task + (g.path ? "\n(Tried before; this time: " + g.path + ")" : ""), { change: true });
