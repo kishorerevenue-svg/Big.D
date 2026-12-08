@@ -101,7 +101,7 @@ function read(text) {
   }
   // 🎵 play: "play Rathinamo song", "వెంకటేశ్వర స్వామి పాటలు పెట్టు"
   m = q.match(/^(?:please\s+)?play\s+(.{2,60})$/i) || q.match(/^(.{2,60}?)\s*(?:ప్లే చెయ్యి|ప్లే చేయి|పెట్టు|వినిపించు|చూపించు|ఆడించు|వేయి|వెయ్యి|మోగించు)$/);
-  if (m && /song|video|trailer|teaser|comedy|bhajan|speech|music|పాట|వీడియో|ట్రైలర్|టీజర్|కామెడీ|భజన|కీర్తన|ప్రసంగ|సంగీత|మ్యూజిక్/i.test(q)) {
+  if (m && (/^(?:please\s+)?play\s/i.test(q) && !/\b(game|quiz|cricket|chess|with me)\b/i.test(q) || /song|beats|music|playlist|lo-?fi|radio|podcast|video|trailer|teaser|comedy|bhajan|speech|music|పాట|వీడియో|ట్రైలర్|టీజర్|కామెడీ|భజన|కీర్తన|ప్రసంగ|సంగీత|మ్యూజిక్/i.test(q))) {
     return [{ type: "play", q: clean(m[1].replace(/ట్రైలర్/g, "trailer").replace(/టీజర్/g, "teaser")), short: /shorts?|reels?|షార్ట్స్|రీల్స్/i.test(q) }];
   }
   return [];
