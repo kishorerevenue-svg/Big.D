@@ -240,6 +240,10 @@ class ProgramPage(private val m: MainActivity) {
         m.add(thin.row("🏫", t("Code School", "కోడ్ స్కూల్"), t("25 lessons", "25 పాఠాలు"),
             t("25 short lessons: HTML (7), JavaScript (10), Python (8). Each task checks itself, and you can ask the teacher.",
               "25 చిన్న పాఠాలు: HTML (7), JavaScript (10), Python (8). ప్రతి టాస్క్ తనంతట తానే చెక్ అవుతుంది, టీచర్‌ని అడగొచ్చు."), "›") { SchoolActivity.open(m) }, 8)
+        // 🧩 the Model box: what Habit learned, as small designs that really work: try one, or "make me an app like this"
+        m.add(thin.window("prog:models", "🧩", t("Model box", "మోడల్ బాక్స్"), models?.length()?.takeIf { it > 0 }?.toString() ?: "",
+            t("Small working app designs Habit makes from what it learns, a new one every 2 hours. Tap ▶ to try one, or 🛠 to get your own app like it.",
+              "Habit నేర్చుకున్న దాని నుంచి తయారుచేసే చిన్న, పనిచేసే యాప్ డిజైన్లు; ప్రతి 2 గంటలకి కొత్తది. ▶ నొక్కి ప్రయత్నించండి, 🛠 నొక్కితే అలాంటి యాప్ మీకు చేస్తుంది.")) { body -> modelsBody(body) }, 8)
         if (store.teamKey.isNotBlank()) m.add(thin.window("prog:room", "👨‍💻", t("Programmer room", "ప్రోగ్రామర్ గది"), "●",
             t("Only you see this: what the team is building, testing and updating now, newest first.",
               "మీకు మాత్రమే: టీమ్ ఇప్పుడు ఏం కడుతోంది, పరీక్షిస్తోంది, అప్‌డేట్ చేస్తోంది, కొత్తది ముందు.")) { body -> roomBody(body) }, 8)
@@ -397,6 +401,77 @@ class ProgramPage(private val m: MainActivity) {
             m.render()
         }, onError = { err -> busy = false; m.toast(err); m.render() }, photo = example, local = false)
         if (docs.isNotEmpty()) docs.clear()
+    }
+
+    // ---------- 🧩 the Model box ----------
+    private var models: JSONArray? = null
+    private var modelsOwner = false
+    private var modelsAt = 0L
+    private fun loadModels(force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - modelsAt < 60_000) return
+        modelsAt = System.currentTimeMillis()
+        m.io.execute {
+            val r = Net.get(store, "/api/models", if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap())
+            if (r.ok) m.runOnUiThread { models = r.json.optJSONArray("items") ?: JSONArray(); modelsOwner = r.json.optBoolean("owner"); m.render() }
+        }
+    }
+    private fun modelsBody(body: LinearLayout) {
+        loadModels()
+        val list = models
+        if (list == null) { body.addView(ui.text(t("Loading…", "తెస్తోంది…"), 13f, Ui.MUTED)); return }
+        if (list.length() == 0) body.addView(ui.text(t("No models yet: Habit makes a new one every 2 hours from what it learns.", "ఇంకా మోడల్స్ లేవు: Habit నేర్చుకున్న దాని నుంచి ప్రతి 2 గంటలకి ఒకటి తయారుచేస్తుంది."), 13f, Ui.MUTED))
+        for (i in 0 until list.length()) { val o = list.optJSONObject(i) ?: continue; body.addView(modelRow(o), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == 0) 0 else 8) }) }
+        if (modelsOwner) body.addView(ui.button(t("➕ Ask Habit for a model", "➕ ఒక మోడల్ అడుగు"), "ghost") { askModel() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+    }
+    private fun modelRow(o: JSONObject): View = LinearLayout(m).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(m.dp(12), m.dp(10), m.dp(12), m.dp(10))
+        background = ui.round(Ui.SURFACE, 14, Ui.LINE)
+        val st = o.optString("status")
+        addView(ui.text((if (modelsOwner) when (st) { "ok" -> "✅ "; "no" -> "❌ "; else -> "🆕 " } else "🧩 ") + o.optString("title"), 14.5f, Ui.INK, bold = true))
+        o.optString("idea").takeIf { it.isNotBlank() }?.let { addView(ui.text(it, 12.5f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(3) }) }
+        if (modelsOwner) addView(ui.text("🎨 " + o.optString("look") + " · 🧠 " + o.optString("think") + (o.optString("ownerNote").let { if (it.isBlank()) "" else "\n📝 $it" }), 11f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+        addView(LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val gap = { k: Int -> LinearLayout.LayoutParams(-2, -2).apply { if (k > 0) marginStart = m.dp(6) } }
+            addView(ui.chip("▶ " + t("Try", "ప్రయత్నించు"), false) { withModel(o) { html -> CodeActivity.open(m, JSONObject().put("lang", "html").put("title", o.optString("title")).put("code", html).put("explain", o.optString("idea")).put("noSave", true)) } }, gap(0))
+            addView(ui.chip("🛠 " + t("Make me one like this", "ఇలాంటిది నాకు చేయి"), false) { withModel(o) { html ->
+                docs.add(o.optString("title") + " (model).html" to html)
+                write(t("Make me an app like this model design, with the same look and parts (the model's code is attached): ", "ఈ మోడల్ డిజైన్ లాగా, అదే రూపం, అవే భాగాలతో నాకు ఒక యాప్ చేయి (మోడల్ కోడ్ జత చేశాను): ") + o.optString("title"))
+            } }, gap(1))
+            if (modelsOwner) {
+                addView(ui.chip("✅", st == "ok") { markModel(o, true) }, gap(2))
+                addView(ui.chip("❌", st == "no") { markModel(o, false) }, gap(3))
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+    }
+    private fun withModel(o: JSONObject, use: (String) -> Unit) {
+        m.toast(t("Opening…", "తెరుస్తోంది…"))
+        m.io.execute {
+            val r = Net.get(store, "/api/models/item?id=" + o.optString("id"), if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap())
+            m.runOnUiThread { val html = if (r.ok) r.json.optString("html") else ""; if (html.isBlank()) m.toast(r.error(t("Couldn't open it now.", "ఇప్పుడు తెరవలేకపోయాను."))) else use(html) }
+        }
+    }
+    /** The owner's ✅ / ❌ with a word: the word teaches Habit's next models (like a teacher's correction). */
+    private fun markModel(o: JSONObject, ok: Boolean) {
+        val box = android.widget.EditText(m).apply { hint = t("One word for Habit (optional): what to keep or change", "Habit కి ఒక మాట (ఐచ్ఛికం): ఏది ఉంచాలి, ఏది మార్చాలి") }
+        android.app.AlertDialog.Builder(m).setTitle((if (ok) "✅ " else "❌ ") + o.optString("title")).setView(box)
+            .setPositiveButton(t("Save", "సేవ్")) { _, _ ->
+                m.io.execute {
+                    val r = Net.post(store, "/api/models/mark", JSONObject().put("id", o.optString("id")).put("ok", ok).put("note", box.text.toString().trim()), mapOf("X-Admin-Key" to store.teamKey))
+                    m.runOnUiThread { m.toast(if (r.ok) t("✓ Saved: the next models learn from it.", "✓ సేవ్ అయింది: తర్వాతి మోడల్స్ దీని నుంచి నేర్చుకుంటాయి.") else r.error("")); loadModels(true) }
+                }
+            }.setNegativeButton(t("Cancel", "వద్దు"), null).show()
+    }
+    private fun askModel() {
+        val box = android.widget.EditText(m).apply { hint = t("e.g. a ration card status checker", "ఉదా: రేషన్ కార్డ్ స్టేటస్ చూసే యాప్") }
+        android.app.AlertDialog.Builder(m).setTitle(t("➕ Which model should Habit make?", "➕ Habit ఏ మోడల్ తయారుచేయాలి?")).setView(box)
+            .setPositiveButton(t("Make it", "తయారుచేయి")) { _, _ ->
+                val w = box.text.toString().trim(); if (w.length < 3) return@setPositiveButton
+                m.io.execute {
+                    val r = Net.post(store, "/api/models/make", JSONObject().put("what", w), mapOf("X-Admin-Key" to store.teamKey))
+                    m.runOnUiThread { m.toast(if (r.ok) t("✓ Habit is making it: it shows here in a few minutes.", "✓ Habit తయారుచేస్తోంది: కొన్ని నిమిషాల్లో ఇక్కడ కనిపిస్తుంది.") else r.error("")) }
+                }
+            }.setNegativeButton(t("Cancel", "వద్దు"), null).show()
     }
 
     // ---------- 📂 my programs: one thin line each ----------
