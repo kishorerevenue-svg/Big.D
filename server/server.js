@@ -351,6 +351,23 @@ function keepPlayPromise(q, p, messages) {
   return Object.assign(p, { actions: [{ type: "play", q: words, short: false }] });
 }
 
+// ✅ the promise check, for EVERY kind of work (the owner, 8 Dec: "when the brain switches, all the work must switch, not
+// only the talking"). Claude, Gemini and the open brains all get the same instructions; a stand-in brain sometimes says
+// "reminder set / playing it / saved / calling" but forgets the "actions" that make the phone do it. Then the same
+// brain is asked once more, only for the missing actions, so the work really happens whichever brain answered.
+const PROMISE = /సెట్ చేశా|సెట్ చేస్త|పెట్టాను|పెట్టా\b|గుర్తు చేస్తా|గుర్తుచేస్తా|ప్లే చేస్త|ఓపెన్ చేస్త|తెరుస్త|కాల్ చేస్త|పంపుతా|పంపిస్తా|పంపాను|సేవ్ చేశా|సేవ్ చేస్త|రాసుకున్నా|నోట్ చేశా|నోట్ చేస్త|జోడించా|చేర్చా|తీసేశా|మార్చా|పెడుతున్నా|వినిపిస్తా|చూపిస్తా|ఇదిగో|ఇదో|\b(i'?ve set|i set|set (a|an|the|your)|i'?ll remind|reminder (is )?set|alarm (is )?set|timer (is )?set|saved|noted|added|removed|playing|opening|calling|sending|here it is|done!)\b/i;
+async function fixActions(system, messages, said, p, askedAt) {
+  if (!PROMISE.test(String(p.reply || "")) || (askedAt && Date.now() - askedAt > 33000)) return p;
+  try {
+    const out = await learn.callClaude({ system, maxTokens: 1500, model: MODEL, deadline: askedAt ? askedAt + 45000 : 0,
+      messages: messages.concat([{ role: "assistant", content: String(said || "").slice(0, 3000) },
+        { role: "user", content: "(Habit's own check, not the person: your reply above says you are doing something — setting, playing, opening, saving, calling, sending or changing something — but it has no \"actions\", so nothing happens on the phone. Answer again with the SAME reply plus the \"actions\" that really do it, in the JSON your instructions describe. If nothing needs doing on the phone, give \"actions\": [].)" }]) });
+    const again = parsePet(out.text);
+    if (again.actions.length) { p.actions = again.actions; console.log("Pet: the stand-in brain forgot to do the work; the promise check added " + again.actions.map(a => a.type).join(", ")); }
+  } catch (e) { console.error("Pet: the promise check couldn't run:", e.status || "", String(e.message || "").slice(0, 80)); }
+  return p;
+}
+
 async function askPet(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
@@ -373,7 +390,9 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
       const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + 45000 });
       ownBrain.claudeWorked();
-      const p = keepPlayPromise(q, parsePet(out.text), messages);
+      let p = parsePet(out.text);
+      if (out.via && !hasImage && !p.actions.length) p = await fixActions(system, messages, out.text, p, askedAt);   // (a stand-in brain answered)
+      p = keepPlayPromise(q, p, messages);
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
       if (!hasImage && p.everyone && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
       delete p.everyone;
