@@ -49,10 +49,17 @@ module.exports = function makeModels({ dataDir, learn, study }) {
 - inline CSS and JavaScript only: no outside files, no fonts or images from the internet, no network calls, no external libraries; keep data in the page (localStorage only if useful);
 - it must really work when opened (buttons do things, lists add and remove, numbers calculate), with realistic sample data;
 - labels in Telugu and English together (short), large enough to tap; mobile first (width 360px);
-- under 25 KB; no names, logos or designs of real companies.
+- under 25 KB; NEVER a real company or product name (no Gemini, ChatGPT, Google, Meta, WhatsApp, Copilot, Alexa, Truecaller, DigiLocker, UMANG…) anywhere: it is Habit's own design;
+- it runs inside the Habit app's page runner (an Android WebView): there is NO browser speech recognition, NO microphone or camera, and the clipboard may fail. For voice, camera or sharing, SIMULATE them with a clear demo (sample words appearing word by word, a drawn sample picture, a "copied" message);
+- everything fits a 360px-wide screen with no sideways scrolling: * { box-sizing: border-box }, inputs width:100% and min-width:0, rows with flex-wrap, buttons that wrap;
+- do EVERY part the request asks for (each feature named in it).
 Design look this time: ${look}. Way of thinking this time: ${think}.
 ${lessons ? "What the owner taught about earlier models (follow it):\n" + lessons + "\n" : ""}Reply with JSON only: {"title":"<2-6 words>","idea":"<one sentence: what it shows and what to learn from it>","html":"<!DOCTYPE html>..."}`;
 
+  const BRANDS = /\b(Google Gemini|Gemini|ChatGPT|OpenAI|Meta AI|WhatsApp|Microsoft Copilot|Copilot|Google Assistant|Google Lens|Alexa|Truecaller|DigiLocker|UMANG|Replika|Character\.AI|Sarvam|Krutrim)\b/g;
+  const CHECK = `You check a small model app page made for Habit AI, like a strict teacher, against the request. Problems to look for:
+1) a part the REQUEST asks for is missing or doesn't work; 2) anything wider than a 360px screen (a button or input pushed off the side, no flex-wrap, inputs without width:100%/min-width:0); 3) browser speech recognition, microphone, camera or anything the Android WebView page runner doesn't have (it must be simulated instead); 4) a real company or product name; 5) a JavaScript mistake that would stop a button working; 6) labels not in Telugu and English.
+If there are problems, return the WHOLE fixed page. Reply with JSON only: {"problems":["…"],"html":"<!DOCTYPE html>… (only when you fixed something)"}`;
   const pj = t => { try { return JSON.parse((String(t || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { return null; } };
   function safe(html) {
     html = String(html || "").trim();
@@ -74,11 +81,25 @@ ${lessons ? "What the owner taught about earlier models (follow it):\n" + lesson
     else { const left = WANTED.filter(w => !done.has("want:" + w)); want = left.length ? left[0] : WANTED[k % WANTED.length]; from = "want:" + want; }   // (in order: other apps' features first)
     const lessons = st.notes.slice(0, 8).map(n => "• " + n).join("\n");
     const out = await learn.callClaude({ system: PROMPT(look, think, lessons), maxTokens: 9000, bulk: true, search: false, messages: [{ role: "user", content: "Make a model app: " + want }] });
-    const j = pj(out.text), html = j && safe(j.html);
+    const j = pj(out.text);
+    let html = j && safe(j.html);
     if (!html) throw new Error("the model page didn't come out right");
+    // ✅ checked like a teacher before anyone sees it (Claude's live test, 8 Dec: a button off the screen, a part of the
+    // request missing, browser voice that the app doesn't have, a real company's name): what is wrong is fixed once
+    let checked = "";
+    try {
+      const c = await learn.callClaude({ system: CHECK, maxTokens: 9000, bulk: true, search: false,
+        messages: [{ role: "user", content: "THE REQUEST: " + want + "\n\nTHE PAGE:\n" + html }] });
+      const k2 = pj(c.text);
+      const problems = (k2 && Array.isArray(k2.problems) ? k2.problems : []).map(x => String(x).slice(0, 200)).filter(Boolean);
+      const fixed = k2 && k2.html ? safe(k2.html) : null;
+      if (problems.length && fixed) { html = fixed; checked = "fixed: " + problems.slice(0, 4).join("; "); }
+      else if (!problems.length) checked = "checked: all parts there";
+    } catch (e) { }
+    if (BRANDS.test(html.replace(/<[^>]+>/g, " "))) html = html.replace(BRANDS, "Habit");   // (never a real company's name)
     const id = crypto.randomBytes(4).toString("hex");
     fs.writeFileSync(path.join(DIR, id + ".html"), html);
-    const it = { id, at: new Date().toISOString(), title: String(j.title || want).slice(0, 80), idea: String(j.idea || "").slice(0, 300), look, think, from, by: out.model || out.via || "", status: "new", bytes: html.length };
+    const it = { id, at: new Date().toISOString(), checked, title: String(j.title || want).replace(BRANDS, "Habit").slice(0, 80), idea: String(j.idea || "").slice(0, 300), look, think, from, by: out.model || out.via || "", status: "new", bytes: html.length };
     st.items.unshift(it); st.items = st.items.slice(0, 300); save();
     console.log("Model box: made “" + it.title + "” (" + look.split(",")[0] + ")");
     return it;
