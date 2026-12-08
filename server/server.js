@@ -53,6 +53,8 @@ const codeBook = require("./codebook.js")({ dataDir: DATA_DIR, repoDir: path.joi
 const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn, health, codeBook });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
+const drill = require("./switchdrill.js")({ dataDir: DATA_DIR, lists, health });   // 🔁 the brain-switch drill: Habit finds its own gaps
+drill.setAsk((...a) => askPet(...a));
 const study = require("./study.js")({ dataDir: DATA_DIR, learn, lists });   // 📖 Habit studies topics from public sources and keeps tech notes
 const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports, codeBook, study, lists });
 const models = require("./models.js")({ dataDir: DATA_DIR, learn, study, lists });   // 🧩 the Model box: what Habit learned, as small working designs
@@ -68,7 +70,7 @@ study.setSignals(() => {
 });   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
 let hear = null;   // 🎙 smart listening (hear.js), made at first use
 const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists });   // 👨‍💻 the Programmer room (owner only)
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
@@ -719,7 +721,7 @@ const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody,
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
-  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists });
+  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -1343,6 +1345,11 @@ Reply with JSON only: {"text":"the fixed message"}`;
     return send(res, 200, { about: "Added by the server: grows by itself as Habit studies.", groups: {
       studied: g("What Habit studied (apps and technology)", "హ్యాబిట్ చదువుకున్నవి", studied),
       modelapps: g("Small apps the owner liked", "యజమానికి నచ్చిన చిన్న యాప్‌లు", apps) } }, origin);
+  }
+  if (url.pathname === "/api/drill") {
+    if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the owner." }, origin);
+    if (req.method === "POST") { drill.run(12, "owner").catch(() => {}); return send(res, 200, { ok: true, note: "started: the result comes in a few minutes" }, origin); }
+    return send(res, 200, drill.report(), origin);
   }
   if (url.pathname.startsWith("/api/models")) {
     const owner = ownerOrTeach(req);

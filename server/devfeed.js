@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -138,6 +138,11 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         const lastWk = P.last && P.last.result ? "\nLast week: kept " + P.last.result.kept + " of " + P.last.result.of + " promises." : "";
         ev.unshift({ at: now, kind: "test", icon: who === "junior" ? "🎓" : "🧭", title: (who === "junior" ? "Junior programmer: " : "Habit Lab: ") + L.name, detail: nums + "\nNow it can: " + L.gets + next + prom + lastWk, state: "" });
       }
+      if (drill) { const D = drill.report(), L = D.last;
+        ev.unshift({ at: now, kind: "test", icon: "🔁", title: "Brain-switch drill (Habit checks itself): " + (L ? "big brains " + L.paths.big.ok + "/" + L.paths.big.of + " · own brain " + L.paths.own.ok + "/" + L.paths.own.of : "first run at 7:10 tomorrow morning"),
+          detail: "Every morning the same everyday requests go through every brain (" + D.cases + " requests in the list, growing by itself): did the phone really do it, did it promise without doing, did it answer in the right language?" +
+            (L && L.misses.length ? "\nMisses found (the Lab plans the fixes):\n" + L.misses.slice(0, 8).map(m => "• " + (m.path === "own" ? "own brain" : "big brain") + " · “" + m.q.slice(0, 50) + "” → " + m.miss.join("; ")).join("\n") : L ? "\nNo misses in the last run. ✅" : "") +
+            (D.trend.length > 1 ? "\nLast days: " + D.trend.map(t => t.day.slice(5) + " big " + t.big + " own " + t.own).join(" · ") : ""), state: "" }); }
       if (lists) { const S = lists.stats(), names = { "model-features": "app features to model", "model-wanted": "apps people want", "design-looks": "design looks", "design-thinking": "design thinking ways", "study-apps": "apps to study", "study-areas": "technologies to study", "lab-thinking": "Lab thinking ways", "joke-worlds": "joke worlds" };
         ev.unshift({ at: now, kind: "update", icon: "🌱", title: "Growing idea lists: " + Object.values(S).reduce((a, x) => a + x.items, 0) + " ideas, never closed",
           detail: Object.entries(S).map(([n, x]) => "• " + (names[n] || n) + ": " + x.items + (x.grown ? " (+" + x.grown + " grown by itself)" : "") + " · used " + x.used + " times").join("\n") + "\nEach list grows by about 10 new ideas every 6 hours while the free brains have room.", state: "" }); }
