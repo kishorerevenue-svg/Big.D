@@ -22,7 +22,8 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
   const NEEDS_OWNER = /\bowner\b|ask (him|the owner)|from the office|his (papers|files)|యజమాని|ఆఫీస్ నుంచి/i;
   let studying = 0;
   function studyLater(x, topic, round) {
-    if (!study || studying >= 2 || NEEDS_OWNER.test(topic)) return false;
+    if (!study || NEEDS_OWNER.test(topic)) return false;
+    if (studying >= 2) { study.ask(topic); x.status = "to learn"; x.result = "queued: Habit studies it first, within the hour"; return true; }
     studying++; x.status = "studying"; x.result = "reading public sources…";
     study.study(topic, "lab").then(n => { x.status = "done: learned"; x.note = n.id; x.result = (n.title + " — " + (n.forHabit[0] || n.inside)).slice(0, 300); })
       .catch(e => { x.status = "to learn"; x.result = "couldn't study now (" + String(e.message || e).slice(0, 60) + "); the next round tries again"; })

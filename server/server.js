@@ -50,7 +50,15 @@ const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __di
 const study = require("./study.js")({ dataDir: DATA_DIR, learn });   // 📖 Habit studies topics from public sources and keeps tech notes
 const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports, codeBook, study });
 const career = require("./career.js")({ dataDir: DATA_DIR, junior, selfBuild, lab });   // 🎓 junior → senior → … → pro; Lab learner → … → visionary
-junior.setCareer(career); lab.setCareer(career);   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
+junior.setCareer(career); lab.setCareer(career);
+// 📖 what Habit needs right now decides what it studies first: the owner's reports, jobs that failed, the Lab's missions
+study.setSignals(() => {
+  const parts = [];
+  try { parts.push(...ownerReports.list().items.slice(0, 10).map(r => r.text)); } catch (e) { }
+  try { parts.push(...(junior.list().items || []).filter(i => i.status === "failed").slice(0, 10).map(i => i.error)); } catch (e) { }
+  try { parts.push(...lab.missions().filter(m => m.status === "active" || m.status === "to plan").map(m => m.title + " " + (m.theme || "").slice(0, 300))); } catch (e) { }
+  return parts.join("\n").slice(0, 8000);
+});   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
 let hear = null;   // 🎙 smart listening (hear.js), made at first use
 const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
 const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study });   // 👨‍💻 the Programmer room (owner only)

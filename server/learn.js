@@ -326,7 +326,11 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     if (now < gem.pausedUntil) return false;
     gem.minute = gem.minute.filter(t => now - t < 60e3);
     if (gem.minute.length >= GEM_RPM() || gem.used >= GEM_DAILY()) return false;
-    if (bulk && (gem.bulk >= GEM_BULK() || gem.used >= GEM_DAILY() * 0.7)) return false;   // feeds never take the last 30%
+    // background work (feeds, the Lab, studying) gets whatever PEOPLE don't need (the owner, 8 Dec: "only I use it now:
+    // use more now; it will come down by itself when more people come"): it always leaves room for twice what people
+    // used so far today, and at least 10% of the day; with few people, that is most of the day's share
+    const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * 0.1, people * 2 + 20);
+    if (bulk && gem.used + keep >= GEM_DAILY()) return false;
     gem.minute.push(now); gem.used++; if (bulk) gem.bulk++;
     return true;
   }

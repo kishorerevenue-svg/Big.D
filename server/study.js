@@ -60,9 +60,10 @@ module.exports = function makeStudy({ dataDir, learn }) {
 1. "inside": how it works INSIDE — the architecture, the pipeline step by step, the models or algorithms, the tricks for speed, memory and safety (only what the sources support; say "not in the sources" otherwise);
 2. "others": how known apps or projects do it (named only as the sources name them);
 3. "forHabit": 3-6 concrete ideas for Habit, each on Habit's real parts (Kotlin app pages, Node server parts, the free brains Gemini/Groq/own Gemma, no GPU on the server, no money), smallest first;
-4. "next": 1-3 small tasks a junior programmer could build now.
+4. "next": 1-3 small tasks a junior programmer could build now;
+5. "deeper": 2-3 NEW, deeper topics to study next that these sources raised but didn't answer (each a short phrase, never the same topic again).
 Learn the idea; never copy names, logos or code. Simple English.
-Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit":["…"],"next":["…"],"sources":[<numbers of the sources you used>]}`;
+Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit":["…"],"next":["…"],"deeper":["…"],"sources":[<numbers of the sources you used>]}`;
 
   const pj = t => { try { return JSON.parse((String(t || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { return null; } };
   /** Studies one topic; returns the note (also kept). */
@@ -84,6 +85,7 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
       inside: String(j.inside || "").slice(0, 2500), others: String(j.others || "").slice(0, 1500),
       forHabit: (Array.isArray(j.forHabit) ? j.forHabit : []).map(x => String(x).slice(0, 300)).slice(0, 6),
       next: (Array.isArray(j.next) ? j.next : []).map(x => String(x).slice(0, 300)).slice(0, 3),
+      deeper: (Array.isArray(j.deeper) ? j.deeper : []).map(x => String(x).slice(0, 160)).filter(Boolean).slice(0, 3),
       sources: (used.length ? used : sources).map(s => ({ title: s.title.slice(0, 120), url: s.url })).slice(0, 8) };
     notes.unshift(note); save();
     console.log("Study: learned “" + note.title + "” from " + note.sources.length + " source(s)");
@@ -95,7 +97,7 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
   }
   // ---------- 🔁 always learning (the owner, 8 Dec: "not weekly either: improvement matters most, our free brains
   // have no credit worry") ----------
-  // Every hour one topic, from a list that never runs out: other apps (what they offer and how) × how assistants work
+  // Every 20 minutes (while the free brains have room) one topic, the most important first, never repeated: other apps (what they offer and how) × how assistants work
   // inside. A note older than 30 days is studied again ("is it still the same, or updated?"). The pace follows the
   // free brains: people's answers always come first, so it studies only while plenty of today's share is left.
   const APPS = ["Google Gemini app", "ChatGPT app", "Meta AI in WhatsApp", "Microsoft Copilot", "Google Assistant", "Sarvam AI", "Krutrim AI", "Bhashini", "Replika companion app", "Character.AI", "DigiLocker", "UMANG app", "Truecaller", "Google Lens", "Alexa"];
@@ -108,18 +110,39 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
   let plan = { k: 0, last: 0, fails: 0, restUntil: 0 };
   try { plan = Object.assign(plan, JSON.parse(fs.readFileSync(SP, "utf8"))); } catch (e) { }
   const savePlan = () => { try { fs.writeFileSync(SP, JSON.stringify(plan)); } catch (e) { } };
+  // which topic next: the most IMPORTANT one, never one studied in the last 30 days (the owner, 8 Dec: "detect what is
+  // priority and keep doing that; does it go to new subjects or repeat?"). Candidates: the 15 apps and 12 inside-areas,
+  // the deeper questions each note raised (so it goes deeper and never runs out), and what Habit needs right now.
+  // Score: words shared with today's needs (the owner's reports, failed jobs, problems, the Lab's missions) count most.
+  let signals = () => "";
+  const wordsOf = t => new Set((String(t).toLowerCase().match(/[a-z\u0C00-\u0C7F]{4,}/g) || []).filter(w => !/^(with|that|this|from|habit|what|when|have|they|their|about|into|does|work|works|inside|other|apps?)$/.test(w)));
+  const studiedLately = t => notes.some(n => n.topic.toLowerCase() === t.toLowerCase() && Date.now() - Date.parse(n.at) < 30 * 86400e3);
   function nextTopic() {
     const old = notes.find(n => n.from === "always" && Date.now() - Date.parse(n.at) > 30 * 86400e3 && !notes.some(m => m !== n && m.topic === n.topic && Date.parse(m.at) > Date.parse(n.at)));
-    if (old) return { topic: old.topic, recheck: true };
-    const k = plan.k++;
-    const topic = k % 2 === 0 ? "How AI assistants do " + AREAS[(k / 2) % AREAS.length] + ": how it works inside, open-source projects and research"
-      : APPS[((k - 1) / 2) % APPS.length] + ": its features people love, and how it works inside";
-    return { topic, recheck: false };
+    if (old) return { topic: old.topic, recheck: true, why: "30 days old: is it still the same?" };
+    const need = wordsOf(signals());
+    const cands = [];
+    for (const a of AREAS) cands.push({ topic: "How AI assistants do " + a + ": how it works inside, open-source projects and research", base: 1, why: "how assistants work inside" });
+    for (const a of APPS) cands.push({ topic: a + ": its features people love, and how it works inside", base: 0.8, why: "another app" });
+    for (const n of notes.slice(0, 60)) for (const d of n.deeper || []) cands.push({ topic: d, base: 1.3, why: "a deeper question from “" + n.title.slice(0, 50) + "”" });
+    for (const q of plan.asked || []) cands.push({ topic: q, base: 9, why: "the Lab or the owner needs it" });
+    let best = null, bs = -1;
+    for (const c of cands) {
+      if (studiedLately(c.topic)) continue;
+      const w = wordsOf(c.topic); let hit = 0; for (const x of w) if (need.has(x)) hit++;
+      const sc = c.base + hit * 1.5;
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    if (best) plan.asked = (plan.asked || []).filter(q => q !== best.topic);
+    return best ? Object.assign(best, { recheck: false, score: Math.round(bs * 10) / 10 }) : null;
   }
+  /** Something Habit must learn soon (from the Lab or the owner): studied first. */
+  function ask(topic) { topic = String(topic || "").trim().slice(0, 300); if (topic.length > 6) { plan.asked = [topic].concat((plan.asked || []).filter(q => q !== topic)).slice(0, 30); savePlan(); } }
   function roomToStudy() {
     try {
       const s = learn.aiStatus(), g = s.geminiToday || {};
-      const gemOk = g.limit && g.used < g.limit * 0.6 && !g.restingUntil;      // (40% of Gemini's day stays for people)
+      const people = (g.used || 0) - (g.bulk || 0), keep = Math.max((g.limit || 0) * 0.1, people * 2 + 20);
+      const gemOk = g.limit && g.used + keep < g.limit && !g.restingUntil;      // (people's share always kept)
       return gemOk || (learn.open && learn.open.on && learn.open.on());
     } catch (e) { return false; }
   }
@@ -128,11 +151,12 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
     if (busy || Date.now() < plan.restUntil || process.env.STUDY === "0" || !roomToStudy()) return;
     busy = true;
     const t = nextTopic();
-    try { const n = await study(t.topic, "always"); if (t.recheck) n.title = "🔄 " + n.title; plan.fails = 0; }
-    catch (e) { plan.fails++; if (plan.fails >= 3) { plan.restUntil = Date.now() + 3 * 3600e3; plan.fails = 0; } if (!t.recheck) plan.k--; }   // (the topic is tried again)
+    if (!t) { busy = false; return; }
+    try { const n = await study(t.topic, "always"); n.why = t.why + (t.score ? " · priority " + t.score : ""); if (t.recheck) n.title = "🔄 " + n.title; save(); plan.fails = 0; }
+    catch (e) { plan.fails++; if (plan.fails >= 3) { plan.restUntil = Date.now() + 3 * 3600e3; plan.fails = 0; } if (t.why === "the Lab or the owner needs it") ask(t.topic); }   // (tried again later)
     plan.last = Date.now(); savePlan(); busy = false;
   }
   setTimeout(() => tick().catch(() => { }), 5 * 60000);
-  setInterval(() => tick().catch(() => { }), 60 * 60000).unref();
-  return { study, digest, list: () => notes.slice(0, 30), count: () => notes.length, tick };
+  setInterval(() => tick().catch(() => { }), 20 * 60000).unref();   // (every 20 minutes while the free brains have room)
+  return { study, digest, list: () => notes.slice(0, 30), count: () => notes.length, tick, ask, setSignals: f => { signals = f; }, peek: () => { const a = plan.asked; const t = nextTopic(); plan.asked = a; return t; } };
 };
