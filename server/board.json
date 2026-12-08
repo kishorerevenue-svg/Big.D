@@ -19,6 +19,22 @@
    ]
   },
   {
+   "id": "o-modelbox",
+   "who": "owner",
+   "prio": "now",
+   "title": "🧩 Try the Model box and teach it (✅ / ❌ with one word)",
+   "why": "Seeing a model run shows what Habit learned; your one word steers the next models.",
+   "steps": [
+    "Update the app (Home → Check for updates).",
+    "Work → + → New program (కొత్త ప్రోగ్రామ్) → open '🧩 Model box' (మోడల్ బాక్స్).",
+    "Tap ▶ ప్రయత్నించు on a model → it opens and works → press back.",
+    "Tap ✅ if it is good or ❌ if not → write one word (e.g. 'buttons too small', 'nice colours') → Save.",
+    "Only the ✅ ones are shown to other people.",
+    "Want a model of something? Tap ➕ ఒక మోడల్ అడుగు → write it (e.g. 'ration card status checker') → it comes in a few minutes.",
+    "Like one? Tap 🛠 ఇలాంటిది నాకు చేయి → Habit makes your own app in that design."
+   ]
+  },
+  {
    "id": "o-library-folders",
    "who": "owner",
    "prio": "now",
@@ -487,7 +503,10 @@
     "🎓 Career ladder: junior → senior → super senior → professor → pro, and Lab learner → explorer → planner → architect → visionary; earned by numbers (working changes, your releases, no update going back); each level gets more (10 more steps per level now); shown at the top of the Programmer room with 'when, at this speed'",
     "🗣 Weekly promises: every Monday the junior and the Lab promise the week's work; the next Monday it is counted (kept X of Y)",
     "📚 Habit's code book: reads its 138 pages and parts (functions, server paths, screen texts in Telugu and English) after every update and writes down what changed; the junior and the Lab plan on it",
-    "🔍 Monthly Lab mission: compare Habit with other apps (Gemini, ChatGPT, Meta AI, Sarvam, DigiLocker, UMANG…) and plan what we miss"
+    "🔍 Monthly Lab mission: compare Habit with other apps (Gemini, ChatGPT, Meta AI, Sarvam, DigiLocker, UMANG…) and plan what we miss",
+    "📖 Always learning: a topic every 20 minutes, the most important first, never repeated within 30 days, each note opens deeper topics; background work takes what people don't need",
+    "🧩 Model box (New Program page): small working designs made from what Habit learned and from apps people want; ▶ try, 🛠 make me one like this; owner ✅/❌ with a word teaches the next ones; design look and way of thinking change each time",
+    "🧠 The Lab's way of thinking changes every 3 hours"
    ]
   },
   {
