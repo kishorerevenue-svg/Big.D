@@ -49,6 +49,7 @@ const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, 
 const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
 const study = require("./study.js")({ dataDir: DATA_DIR, learn });   // 📖 Habit studies topics from public sources and keeps tech notes
 const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports, codeBook, study });
+const models = require("./models.js")({ dataDir: DATA_DIR, learn, study });   // 🧩 the Model box: what Habit learned, as small working designs
 const career = require("./career.js")({ dataDir: DATA_DIR, junior, selfBuild, lab });   // 🎓 junior → senior → … → pro; Lab learner → … → visionary
 junior.setCareer(career); lab.setCareer(career);
 // 📖 what Habit needs right now decides what it studies first: the owner's reports, jobs that failed, the Lab's missions
@@ -1323,6 +1324,21 @@ Reply with JSON only: {"text":"the fixed message"}`;
     return send(res, 200, { ok: true }, origin);
   }
   // 🛠 the owner tells the pet about a problem in the app: it becomes a fix request for the junior programmer
+  // 🧩 the Model box: everyone sees the approved models; the owner sees all, marks ✅ / ❌ with a word, or asks for one
+  if (url.pathname.startsWith("/api/models")) {
+    const owner = ownerOrTeach(req);
+    if (req.method === "GET" && url.pathname === "/api/models") return send(res, 200, { items: models.list(owner), owner }, origin);
+    if (req.method === "GET" && url.pathname === "/api/models/item") { const it = models.get(url.searchParams.get("id"), owner); return it ? send(res, 200, it, origin) : send(res, 404, { error: "Not found." }, origin); }
+    if (req.method === "POST" && (url.pathname === "/api/models/mark" || url.pathname === "/api/models/make")) {
+      if (!owner) return send(res, 403, { error: "Only the app's owner." }, origin);
+      let b; try { b = await readBody(req, 16 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+      if (url.pathname === "/api/models/mark") { const r = models.mark(b.id, !!b.ok, b.note); return send(res, r.status || 200, r, origin); }
+      models.make(String(b.what || "")).catch(e => console.error("Model box: couldn't make the asked one (" + String(e.message || e).slice(0, 80) + ")"));
+      return send(res, 200, { ok: true, started: true }, origin);
+    }
+    return send(res, 404, { error: "Not found." }, origin);
+  }
+
   if (req.method === "POST" && url.pathname === "/api/workshop/request") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the app's owner can ask for code changes." }, origin);
     let b; try { b = await readBody(req, 14 * 1024 * 1024); } catch (e) { return send(res, 400, { error: "The pictures are too big." }, origin); }
