@@ -224,11 +224,11 @@
    "who": "claude",
    "prio": "now",
    "title": "Junior: too many jobs fail ('ran out of steps', Gemini busy)",
-   "why": "6 Dec count: 2 of 17 jobs finished this week. Search budget added 6 Dec; next: queue cleaner and brain waiting (plan A4, I6).",
+   "why": "Review 8 Dec: of the last 14 jobs only 3 made a fix. Causes: 5 ran out of steps while still searching, 3 stopped when Gemini's share was used, 2 broken tool calls (fixed 7 Dec), and some Lab tasks asked for old designs.",
    "steps": [
-    "Find why it wanders (searching instead of editing)",
-    "Teach lessons; smaller tasks; better brain use",
-    "Measure: finished jobs per day"
+    "Done 8 Dec: the files a task names are outlined in the task; 55 steps; a change that passes the check is kept; the open brain carries on when Gemini's share is used",
+    "Next (Claude): watch the next 10 jobs; target 6 of 10 with a fix",
+    "Owner: nothing to do; the Programmer room shows each request's state (Your request: … ⏳ / ✓ / ✖)"
    ]
   },
   {
