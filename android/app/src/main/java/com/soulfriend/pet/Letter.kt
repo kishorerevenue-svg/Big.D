@@ -1139,6 +1139,7 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     private fun buildQuestions() {
+        thread()
         if (ownSkill.isNotBlank()) ownNote(false)
         m.add(ui.card(Ui.SUN_SOFT).apply {
             addView(ui.text("📝 $title", 19f, Ui.INK, bold = true))
