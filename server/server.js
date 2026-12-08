@@ -1332,6 +1332,17 @@ Reply with JSON only: {"text":"the fixed message"}`;
   }
   // 🛠 the owner tells the pet about a problem in the app: it becomes a fix request for the junior programmer
   // 🧩 the Model box: everyone sees the approved models; the owner sees all, marks ✅ / ❌ with a word, or asks for one
+  // Topic NAMES for the own brain (habit-gemma): what Habit studied and the Model-box apps the owner marked ✅.
+  // Only names go out: Big Gemma (the teacher) writes its own lessons about them, so nobody else's words are trained on.
+  if (req.method === "GET" && url.pathname === "/api/brain/topics-extra") {
+    const clean = t => String(t || "").replace(/[\uD800-\uDFFF]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
+    const studied = (study.topics ? study.topics() : []).map(clean).filter(Boolean);
+    const apps = models.list(false).map(m => clean(m.title)).filter(Boolean);
+    const g = (en, te, arr) => ({ en, te, topics: [...new Set(arr)].map(t => [t, t]) });
+    return send(res, 200, { about: "Added by the server: grows by itself as Habit studies.", groups: {
+      studied: g("What Habit studied (apps and technology)", "హ్యాబిట్ చదువుకున్నవి", studied),
+      modelapps: g("Small apps the owner liked", "యజమానికి నచ్చిన చిన్న యాప్‌లు", apps) } }, origin);
+  }
   if (url.pathname.startsWith("/api/models")) {
     const owner = ownerOrTeach(req);
     if (req.method === "GET" && url.pathname === "/api/models") return send(res, 200, { items: models.list(owner), owner }, origin);

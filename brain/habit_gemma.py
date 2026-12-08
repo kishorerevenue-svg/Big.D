@@ -197,6 +197,20 @@ def files(cfg):
     import habit_exam
     cfg.exam = json.load(open(os.path.join(BIG, "exam.json"), encoding="utf-8"))
     cfg.topics = json.load(open(os.path.join(BIG, "topics.json"), encoding="utf-8"))
+    # Topic names that grow by themselves: what Habit studied, and the Model-box apps the owner liked (names only).
+    try:
+        extra = requests.get(os.environ.get("HABIT_EXTRA", "https://bigdai.tech/api/brain/topics-extra"), timeout=30).json()
+        have = {t[0].lower() for g in cfg.topics["groups"].values() for t in g["topics"]}
+        added = 0
+        for gk, g in extra.get("groups", {}).items():
+            new = [t for t in g.get("topics", []) if t and t[0].lower() not in have]
+            if new:
+                cfg.topics["groups"][gk] = {"en": g.get("en", gk), "te": g.get("te", gk), "topics": new}
+                added += len(new)
+        if added:
+            say(f"➕ {added} new topics from what Habit studied lately.")
+    except Exception as e:
+        say("(couldn't get the new topics from the server now: " + str(e)[:80] + ")")
     cfg.check = habit_exam
     say(f"Exam: {len(cfg.exam['items'])} questions. Topics: {sum(len(g['topics']) for g in cfg.topics['groups'].values())}.")
 

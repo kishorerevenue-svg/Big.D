@@ -167,5 +167,5 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
   }
   setTimeout(() => tick().catch(() => { }), 5 * 60000);
   setInterval(() => tick().catch(() => { }), 20 * 60000).unref();   // (every 20 minutes while the free brains have room)
-  return { study, digest, list: () => notes.slice(0, 30), count: () => notes.length, tick, ask, setSignals: f => { signals = f; }, peek: () => { const a = plan.asked; const t = nextTopic(); plan.asked = a; return t; } };
+  return { study, digest, list: () => notes.slice(0, 30), topics: () => [...new Set(notes.map(n => String(n.topic || n.title || "").trim()).filter(Boolean))], count: () => notes.length, tick, ask, setSignals: f => { signals = f; }, peek: () => { const a = plan.asked; const t = nextTopic(); plan.asked = a; return t; } };
 };
