@@ -37,7 +37,8 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
   /** One task: returns { ok, diff, files, summary, cause, fix, risk, steps, why, tokens }. */
   async function work(task, opts = {}) {
     const big = open.room() > 30000;                       // the paid plan: whole files, more steps
-    const MAX_STEPS = big ? 55 : 35, READ_MAX = big ? 700 : 70, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
+    // (+10 steps per career level: senior, super senior, professor, pro)
+    const MAX_STEPS = (big ? 55 : 35) + Math.max(0, Math.min(40, Number(opts.extraSteps) || 0)), READ_MAX = big ? 700 : 70, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
@@ -206,7 +207,9 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     // task names are outlined right in the task, so the junior starts at the right lines
     const named = [...new Set((String(task).match(/(?:android\/app\/src\/main\/java\/com\/soulfriend\/pet\/\w+\.kt|server\/[\w-]+\.js|brain\/[\w-]+\.(?:py|json))/g) || []))].slice(0, 3);
     const start = named.map(f => { try { return tools.outline({ file: f }); } catch (e) { return ""; } }).filter(x => x && !/^(No such|Not allowed)/.test(x));
-    const TASK = "TASK from the app's owner:\n" + String(task).slice(0, big ? 8000 : 4000) + (start.length ? "\n\nTHE FILES THIS TASK NAMES (outlined for you; read only the lines you need, then change them):\n" + start.join("\n\n").slice(0, big ? 12000 : 3000) : "");
+    // 📚 the code book: what each named file is for, and the latest changes (so it works on the app as it is now)
+    const book = opts.codeBook ? (() => { try { const s = opts.codeBook.summary(big ? 5000 : 1200); return s; } catch (e) { return ""; } })() : "";
+    const TASK = "TASK from the app's owner:\n" + String(task).slice(0, big ? 8000 : 4000) + (book ? "\n\nFROM HABIT'S CODE BOOK:\n" + book : "") + (start.length ? "\n\nTHE FILES THIS TASK NAMES (outlined for you; read only the lines you need, then change them):\n" + start.join("\n\n").slice(0, big ? 12000 : 3000) : "");
     const head = { role: "user", content: TASK };
     const remake = () => { head.content = TASK + (notes.length ? "\n\nYOUR NOTEBOOK:\n" + notes.map((x, i) => "(" + (i + 1) + ") " + x).join("\n") : "") + (journal.length ? "\n\nWHAT YOU DID SO FAR (results may be dropped):\n" + journal.slice(-30).join("\n") : "") + (staged.size ? "\nFiles changed so far: " + [...staged.keys()].join(", ") : ""); };
     const log = [];                                          // the conversation after the task: assistant tool calls and their results

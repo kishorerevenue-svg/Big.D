@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -125,6 +125,23 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     const when = x => Date.parse(x.at) || 0;
     ev.sort((a, b) => when(b) - when(a));
     if (labTop) { ev.unshift(...(labTop.missions || [])); ev.unshift(labTop); }
+    // 🎓 the career ladder (junior and Lab), their promise for this week, and the code book: always on top
+    try { if (career) {
+      career.sync();
+      const now = new Date().toISOString(), pct = x => Math.round(x * 100) + "%";
+      for (const who of ["lab", "junior"]) {
+        const L = career.level(who), P = career.promises(who), n = L.numbers;
+        const nums = who === "junior" ? "Jobs " + n.jobs + " · made a working change " + n.made + " · success (last 20) " + pct(n.rate) + " · released by you " + n.released
+          : "Goals tried " + n.tried + " · done " + n.done + " · your ✅ " + n.right + " / ❌ " + n.wrong + " · success " + pct(n.rate);
+        const next = L.next ? "\n\nNext: " + L.next.name + " — needs " + (L.next.needs.join(", ") || "nothing more") + ". When: " + L.next.eta + ".\nThen it gets: " + L.next.gets : "\n\nTop of the ladder.";
+        const prom = P.now && P.now.items.length ? "\n\n🗣 This week I promise:\n" + P.now.items.map(i => (i.kept ? "✅ " : "⬜ ") + i.text).join("\n") : "\n\n🗣 This week: nothing waiting to promise.";
+        const lastWk = P.last && P.last.result ? "\nLast week: kept " + P.last.result.kept + " of " + P.last.result.of + " promises." : "";
+        ev.unshift({ at: now, kind: "test", icon: who === "junior" ? "🎓" : "🧭", title: (who === "junior" ? "Junior programmer: " : "Habit Lab: ") + L.name, detail: nums + "\nNow it can: " + L.gets + next + prom + lastWk, state: "" });
+      }
+      if (codeBook) { const b = codeBook.stats(), c = (codeBook.changes() || [])[0];
+        ev.unshift({ at: now, kind: "update", icon: "📚", title: "Habit's code book: " + b.files + " pages and parts read · " + b.functions + " functions · " + b.words + " screen texts",
+          detail: "Read again after every update (last: " + String(b.at || "").slice(0, 16).replace("T", " ") + " UTC, version " + b.head + "). The junior and the Lab plan on it, so they always know the app as it is now." + (c ? "\nLatest changes it learned: " + c.titles.slice(0, 5).map(t => t.replace(/^\w+ /, "").slice(0, 120)).join(" · ") : ""), state: "" }); }
+    } } catch (e) { }
     try { if (training) ev.unshift(training.feedItem()); } catch (e) { }   // 🎓 today's training, always first
     const v = await git(["log", "-1", "--format=%h %cI"]);
     return { version: v.trim(), items: ev.slice(0, limit) };

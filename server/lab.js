@@ -15,7 +15,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 
-module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports }) {
+module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports, codeBook }) {
   const FILE = path.join(dataDir, "lab.json");
   let st = { journal: [] };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -181,7 +181,7 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   · Files: OfficeText.kt reads Word, PowerPoint, Excel and text files on the phone; every chat page's 📎 takes photos and files. Letters: Letter.kt + server extras.js (kind of document worked out, office files as the format example, every office draft checked against the person's words and fixed), formats.js, files.js.
   · Memory: Diary.kt (each talk, 👍/👎 marks) + server /api/pet/memory (likes, plans, humour taste); opt-in backup. The floating pet has a pocket (double-tap).
   · Other: VoicePrint.kt, HandsFree.kt, VoiceCheck.kt, ScamCheck.kt. Subjects: Know.kt, GovtPage.kt, SchoolActivity.kt, server skills.js, school.js, localfacts.js, offices.js.
-Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.`;
+Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.` + (codeBook ? "\n\n" + (() => { try { return codeBook.summary(7000); } catch (e) { return ""; } })() : "");
   }
   const MISSION = `You are Habit AI (a Telugu + English AI friend app: Android app in Kotlin + a Node.js server, for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). The owner gave you a MISSION: a big theme to master. This is the experiment period: think BIG, no limits (only: no changing keys/passwords or the release button, no spending money).
 Think deeply, in MANY different ways, like a team of experts each looking from their own side. First list 8-12 ANGLES (ways of thinking about the theme). Examples for a voice theme: how to LISTEN (noise, accents, slow/fast speech, Telugu-English mix); how to IDENTIFY who is speaking and what kind of person (child, elder, farmer, officer) and their mood; how to UNDERSTAND what they really want (the need behind the words); how to ANALYSE (facts, missing details, what to ask back); how to RESOLVE (steps, documents, offices, numbers); how the PUBLIC thinks and speaks (local words, respect, fears); how to ANSWER smartly (short, warm, in their language, spoken well); how to DETECT problems (scam, danger, emergency, wrong hearing); how to TEST and MEASURE it; how to LEARN from every talk. Choose the angles that fit THIS theme; each angle has its own large thinking.
@@ -290,6 +290,13 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     st.missionsSeeded = true;
     addMission("Voice: understand people and answer smartly", "Master voice conversations with ordinary people: how to listen well (accents, Telugu-English mix, noise, slow or fast speech), how to identify who is speaking and their mood, how to understand what they really need, how to analyse and resolve their problem, how the public thinks and speaks, how to give smart, short, warm spoken answers, how to detect wrong hearing, scams, danger and emergencies, and how to test and keep improving all of this.", "owner");
     addMission("Deep thinking for every subject", "For every subject people ask about (programming and coding, medical and health, education and exams, legal and land/revenue law, public services and documents, money, farming), build its own expert way of thinking: how an expert in that subject listens to the question, which facts to check, which details to ask back, how to reason step by step, how to answer safely and usefully, and how to check the answer before giving it.", "owner");
+  }
+  // 🔍 every month a fresh look at other apps (the owner, 8 Dec: "check other apps, what features they have, what we
+  // miss, learn from their websites"): a mission of its own, planned like the others
+  {
+    const month = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 7);
+    const title = "Compare Habit with other apps (" + month + ")";
+    if (!(st.missions || []).some(m => m.title === title)) addMission(title, "Look at the apps people in Andhra Pradesh use instead of Habit or next to it: AI assistants (Google Gemini, ChatGPT, Meta AI in WhatsApp, Microsoft Copilot, Google Assistant), Indian-language AI (Sarvam, Krutrim, Bhashini), companion and pet apps, and helpful public apps (DigiLocker, UMANG, Mana Mitra WhatsApp governance, Meeseva, Truecaller). For each: the features people love (from its official website, help pages, Play Store page and release notes), what Habit already does better, and what Habit is MISSING. Then plan the missing ones that matter most for Habit's people (Telugu, voice, office work, farmers, elders) as small parts, each built on Habit's real code; and 'knowledge' parts that read the official developer guides (Android, Node.js) for how to build them. Never copy another app's name, logo or design; learn the idea, make it Habit's own. Rules: no spending money, no keys or release button.", "owner");
   }
   // 🧪 the owner's test panel: pause / resume, and ✅ right / ❌ wrong on each goal (the marks go into the next round's thinking)
   function pause() { st.paused = true; save(); return { ok: true, paused: true }; }

@@ -11,7 +11,8 @@ const os = require("os");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
 
-module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
+module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBook }) {
+  let career = null;
   const FILE = path.join(dataDir, "junior.json");
   const REPO = path.resolve(serverDir, "..");
   let st = { items: [], lastRun: "" };
@@ -244,7 +245,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
             jb = jb || brainForJunior(); j3 = j3 || require("./junior3.js")({ repo: REPO, open: jb, lessonsFor, appMap: APP_MAP, review: seniorReview });
             r.status = "working"; r.steps = []; save();
             const hint = candidates(u, r.text, 3).map(w => w.file.split("/").pop() + ":" + w.line).join(", ");
-            const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); } });
+            const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); }, extraSteps: career ? career.extraSteps() : 0, codeBook });
             st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: "request " + r.id, error: "Owner's request: " + u.summary, file: res.file || "", line: 0, times: 1, request: r.text,
               cause: res.cause || res.why || "", fix: res.fix || res.summary || "", risk: res.risk || "?", by: "junior v3 (" + jb.label() + ")", tested: !!res.ok, test: res.ok ? res.why : res.why,
               diff: String(res.diff || "").slice(0, 60000), files: res.files || [], steps: res.steps || [], tokens: res.tokens || 0, status: res.ok ? "new" : "failed", v: 3, senior: res.review || "" });
@@ -414,5 +415,5 @@ function brainForJunior() {
     if (ist.getUTCHours() === 3 && ist.getUTCMinutes() >= 10 && ranDay !== istDay()) { ranDay = istDay(); run().catch(() => {}); }
   }, 60e3).unref();
 
-  return { run, list, mark, errors, test, addRequest, findCode, addLesson, lessonsFor, review };
+  return { run, list, mark, errors, test, addRequest, findCode, addLesson, lessonsFor, review, setCareer: c => { career = c; } };
 };
