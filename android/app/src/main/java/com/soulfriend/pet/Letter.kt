@@ -991,6 +991,24 @@ class LetterHelper(private val m: MainActivity) {
         BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = 8 })
     } catch (e: Throwable) { null }
 
+    /** The words of a PowerPoint deck, slide by slide (read from its XML, no AI). */
+    private fun pptxText(inp: java.io.InputStream): String {
+        val slides = sortedMapOf<Int, String>()
+        val esc = { t: String -> t.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&") }
+        java.util.zip.ZipInputStream(inp).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                val n = Regex("^ppt/slides/slide(\\d+)\\.xml$").find(e.name)?.groupValues?.get(1)?.toIntOrNull()
+                if (n != null && slides.size < 300) {
+                    val xml = z.readBytes().toString(Charsets.UTF_8)
+                    val paras = Regex("<a:p>([\\s\\S]*?)</a:p>").findAll(xml).map { p -> Regex("<a:t>([^<]*)</a:t>").findAll(p.groupValues[1]).joinToString("") { esc(it.groupValues[1]) }.trim() }.filter { it.isNotBlank() }
+                    slides[n] = paras.joinToString("\n")
+                }
+            }
+        }
+        return slides.entries.filter { it.value.isNotBlank() }.joinToString("\n\n") { "Slide ${it.key}:\n${it.value}" }.take(60_000)
+    }
+
     private fun docMime(name: String, uri: Uri): String? {
         val t = m.contentResolver.getType(uri) ?: ""
         return when {
@@ -1019,6 +1037,24 @@ class LetterHelper(private val m: MainActivity) {
             var name = "Document.pdf"
             try { m.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0)?.let { name = it } } } catch (e: Exception) { }
             if (uri.scheme == "file") name = (uri.lastPathSegment ?: name).substringAfter('_')
+            // PowerPoint (.pptx): its words are read here on the phone (a deck with pictures is often big) and go as text
+            if (!forExample && (name.endsWith(".pptx", true) || (m.contentResolver.getType(uri) ?: "") == "application/vnd.openxmlformats-officedocument.presentationml.presentation")) {
+                val text = try { m.contentResolver.openInputStream(uri)?.use { pptxText(it) } } catch (e: Exception) { null }
+                m.runOnUiThread {
+                    addingPaper = false
+                    when {
+                        text.isNullOrBlank() -> m.toast(tt("No words could be read from that PowerPoint. Save it as PDF and attach the PDF.", "ఆ PowerPoint లో మాటలు చదవలేకపోయాను. PDF గా సేవ్ చేసి పంపండి."))
+                        papers.size >= MAX_PAPERS -> m.toast(tt("5 papers at most.", "గరిష్ఠం 5 పేపర్లు."))
+                        else -> { papers.add(Paper(name, "text/plain", text.toByteArray(Charsets.UTF_8), null)); docsId = "" }
+                    }
+                    m.render()
+                }
+                return@execute
+            }
+            if (!forExample && Regex("\\.(doc|ppt|xls)$", RegexOption.IGNORE_CASE).containsMatchIn(name)) {   // the old Office files can't be read
+                m.runOnUiThread { addingPaper = false; m.toast(tt("That is an old Office file (.doc/.ppt/.xls). Open it and save it as .docx/.pptx/.xlsx or PDF, then attach it.", "అది పాత Office ఫైల్ (.doc/.ppt/.xls). దాన్ని తెరిచి .docx/.pptx/.xlsx లేదా PDF గా సేవ్ చేసి జత చేయండి.")); m.render() }
+                return@execute
+            }
             val bytes: ByteArray? = try {
                 m.contentResolver.openInputStream(uri)?.use { inp ->
                     val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(64 * 1024); var total = 0
