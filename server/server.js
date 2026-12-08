@@ -29,6 +29,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_MODEL, WEB_SEARCH });
 // learning answers to common questions, and our own brain (an open model on this server) for when Claude can't answer
 const answers = require("./answers.js")({ DATA_DIR, learn });
+const ownHands = require("./ownhands.js");   // 🤲 phone actions for our own brains' replies
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
 const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
 const homeRelay = require("./homerelay.js")({ dataDir: DATA_DIR, port: Number(process.env.PORT || 3000) });   // 🏠 the PC helper
@@ -439,14 +440,14 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   }
   // 1. the self brain, when it knows (at once); 2. our own brain (slow on a small server); 3. the self brain's best try
   const fast = await selfBrain.answer(q, lang, sctx, { strong: true, info });
-  if (fast) return fast;
+  if (fast) return ownHands.give(q, fast);
   // the phone has its own brain (Habit Brain): it answers there, for free, and the server's small brain stays free for others
   if (ctx.phone) return { reply: "", emotion: "happy", actions: [], usePhone: true, why };
   if (await ownBrain.ready()) {
-    try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy); return keepPlayPromise(q, strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean }), messages); }
+    try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy); return keepPlayPromise(q, ownHands.give(q, strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean })), messages); }
     catch (e) { console.error("Our own brain couldn't answer:", e.message); }
   }
-  return await selfBrain.answer(q, lang, sctx, { strong: false, info });
+  return ownHands.give(q, await selfBrain.answer(q, lang, sctx, { strong: false, info }));
 }
 
 // ---------- simple per-device rate limit ----------

@@ -1492,6 +1492,80 @@
      "ప్రభుత్వ కార్యాలయ పని: ఫైళ్ళు, నోటింగ్"
     ]
    ]
+  },
+  "skills": {
+   "en": "Habit's skills, one by one",
+   "te": "హ్యాబిట్ నైపుణ్యాలు, ఒక్కొక్కటిగా",
+   "topics": [
+    [
+     "playful role-play when someone jokes",
+     "ఎవరైనా సరదాగా మాట్లాడితే ఆటలో కలిసిపోవడం"
+    ],
+    [
+     "funny replies that fit the moment",
+     "సందర్భానికి తగ్గ సరదా జవాబులు"
+    ],
+    [
+     "Telugu wordplay and rhymes",
+     "తెలుగు పదాల ఆట, ప్రాసలు"
+    ],
+    [
+     "understanding Godavari, Rayalaseema, Telangana and Uttarandhra ways of speaking",
+     "గోదావరి, రాయలసీమ, తెలంగాణ, ఉత్తరాంధ్ర మాటతీరు అర్థం చేసుకోవడం"
+    ],
+    [
+     "comforting someone who is sad",
+     "బాధలో ఉన్నవారికి ధైర్యం చెప్పడం"
+    ],
+    [
+     "an office letter in Telugu",
+     "తెలుగులో ఆఫీస్ లేఖ"
+    ],
+    [
+     "an endorsement on an RTI application",
+     "RTI దరఖాస్తు మీద ఎండార్స్‌మెంట్"
+    ],
+    [
+     "a short summary of an office paper",
+     "ఆఫీస్ కాగితానికి చిన్న సారాంశం"
+    ],
+    [
+     "a reply to a petition from the public",
+     "ప్రజల అర్జీకి జవాబు"
+    ],
+    [
+     "checking a letter for mistakes",
+     "లేఖలో తప్పులు చూడటం"
+    ],
+    [
+     "translating between Telugu and English",
+     "తెలుగు ఇంగ్లీష్ మధ్య అనువాదం"
+    ],
+    [
+     "explaining a photo of a paper in simple words",
+     "కాగితం ఫోటోను సులభంగా వివరించడం"
+    ],
+    [
+     "asking one short question when the request is not clear",
+     "అడిగింది స్పష్టంగా లేకపోతే ఒక చిన్న ప్రశ్న అడగడం"
+    ],
+    [
+     "saying honestly when you cannot do something",
+     "చేయలేనిది నిజాయితీగా చెప్పడం"
+    ],
+    [
+     "explaining simple code to a beginner",
+     "కొత్తవారికి చిన్న కోడ్ వివరించడం"
+    ],
+    [
+     "finding the mistake in a small piece of code",
+     "చిన్న కోడ్‌లో తప్పు కనిపెట్టడం"
+    ],
+    [
+     "planning a small app feature step by step",
+     "చిన్న యాప్ ఫీచర్‌ని దశలవారీగా ప్లాన్ చేయడం"
+    ]
+   ]
   }
  }
 }
