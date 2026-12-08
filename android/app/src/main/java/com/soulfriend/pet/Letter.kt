@@ -163,7 +163,7 @@ class LetterHelper(private val m: MainActivity) {
         when (stage) {
             "planning" -> m.add(busy(if (papers.isNotEmpty()) "📄 Reading your papers and planning the questions… (up to a minute)" else "🐾 Thinking about what your letter needs…"), 12)
             "making" -> m.add(busy("✍️ Writing your letter… this can take up to a minute."), 12)
-            "drafting" -> m.add(busy(if (papers.isNotEmpty() || docsId.isNotBlank()) "📄 Reading your papers and writing the rough copy… (up to a minute)" else "✍️ Writing the rough copy… (up to a minute; when Habit's own brain writes it, 2–4 minutes)"), 12)
+            "drafting" -> { thread(); m.add(busy(if (papers.isNotEmpty() || docsId.isNotBlank()) "📄 Reading your papers and writing the rough copy, then checking it against your words… (1–2 minutes)" else "✍️ Writing the rough copy, then checking it against your words… (1–2 minutes)"), 12) }
             "finishing" -> m.add(busy("📄 Making the final Word file…"), 12)
             "rough" -> { buildRough(); composer("change") }
             "questions" -> buildQuestions()
@@ -1426,9 +1426,35 @@ class LetterHelper(private val m: MainActivity) {
         }
     }
 
+    // the conversation so far, like a chat (the owner, 8 Dec: "the files I attached don't show in the flow"): your words,
+    // your attached files and every change you asked, above the rough copy, so the whole matter stays in view
+    private val changesAsked = mutableListOf<String>()
+    private fun thread() {
+        if (pieces.isEmpty() && papers.isEmpty() && changesAsked.isEmpty()) return
+        if (pieces.isNotEmpty() || papers.isNotEmpty()) m.add(bubble(true, full = true) {
+            pieces.forEachIndexed { i, piece -> addView(ui.text(piece, 14f, Ui.INK).apply { setLineSpacing(0f, 1.12f); setTextIsSelectable(true) }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(6) }) }
+            papers.forEachIndexed { i, p ->
+                val kind = when { p.mime == "application/pdf" -> "PDF"; p.mime.contains("word") -> "Word"; p.mime.contains("sheet") -> "Excel"; p.name.endsWith(".pptx", true) -> "PowerPoint"; p.mime.startsWith("text/") -> "Text"; else -> tt("Photo", "ఫోటో") }
+                val icon = when (kind) { "Word" -> "📝"; "Excel" -> "📊"; "PowerPoint" -> "📽"; "PDF" -> "📄"; "Text" -> "📄"; else -> "🖼" }
+                addView(LinearLayout(m).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(m.dp(10), m.dp(8), m.dp(10), m.dp(8))
+                    background = ui.round(Ui.SURFACE, 12, Ui.LINE)
+                    addView(ui.text(icon, 20f), LinearLayout.LayoutParams(-2, -2))
+                    addView(LinearLayout(m).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(ui.text(p.name, 13.5f, Ui.INK, bold = true).apply { maxLines = 2 })
+                        addView(ui.text("$kind · " + kb(p.data.size) + " · " + tt("attached", "జత చేశారు"), 11.5f, Ui.MUTED))
+                    }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(10) })
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == 0 && pieces.isEmpty()) 0 else 8) })
+            }
+        }, 10)
+        changesAsked.forEach { c -> m.add(bubble(true) { addView(ui.text("✏️ $c", 14f, Ui.INK).apply { setTextIsSelectable(true) }) }, 8) }
+    }
+
     private fun buildRough() {
         val r = rough ?: run { stage = "start"; buildChat(); return }
         val lines = r.optJSONArray("lines") ?: JSONArray()
+        thread()
         m.add(ui.card(Ui.SUN_SOFT).apply {
             addView(ui.text("📝 Rough copy · రఫ్ కాపీ", 19f, Ui.INK, bold = true))
             put(ui.text(r.optString("title", "Letter") + " · the line numbers are only here, not in the final letter", 13f, Ui.MUTED), 4)
@@ -1465,7 +1491,7 @@ class LetterHelper(private val m: MainActivity) {
             m.runOnUiThread {
                 stage = "rough"
                 if (!x.ok || x.json.optJSONArray("lines") == null) { error = x.error("Couldn't make the change. Please try again."); m.render(); return@runOnUiThread }
-                rough = x.json; change = ""; m.render(); m.scrollTop()
+                changesAsked.add(change.trim().take(400)); rough = x.json; change = ""; m.render(); m.scrollTop()
                 m.toast("✓ Changed. Read it once more.")
             }
         }
@@ -1599,7 +1625,7 @@ class LetterHelper(private val m: MainActivity) {
     private fun reset0() {
         m.stopListening(); m.stopTalking()
         stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
-        pieces.clear(); rough = null; change = ""; editingAt = 0L
+        pieces.clear(); rough = null; change = ""; editingAt = 0L; changesAsked.clear()
         voiceAll = false; listeningId = ""
         papers.clear(); docsId = ""; notes = ""; summary = ""; officeType = ""; showNotes = false
     }
@@ -1607,7 +1633,7 @@ class LetterHelper(private val m: MainActivity) {
     private fun reset() {
         m.stopListening(); m.stopTalking()
         stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
-        pieces.clear(); rough = null; change = ""; editingAt = 0L
+        pieces.clear(); rough = null; change = ""; editingAt = 0L; changesAsked.clear()
         voiceAll = false; listeningId = ""
         papers.clear(); docsId = ""; notes = ""; summary = ""; officeType = ""; showNotes = false
         m.render(); m.scrollTop()
