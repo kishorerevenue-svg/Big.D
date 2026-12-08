@@ -37,7 +37,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
   /** One task: returns { ok, diff, files, summary, cause, fix, risk, steps, why, tokens }. */
   async function work(task, opts = {}) {
     const big = open.room() > 30000;                       // the paid plan: whole files, more steps
-    const MAX_STEPS = big ? 40 : 30, READ_MAX = big ? 700 : 70, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
+    const MAX_STEPS = big ? 55 : 35, READ_MAX = big ? 700 : 70, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
@@ -202,7 +202,11 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       ["give_up", "Stop when it truly can't be done; say why.", { why: { type: "string" } }, ["why"]],
     ].map(([name, description, properties, required]) => ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } }));
     const SYS = SYSTEM.replace(/Each turn reply with JSON only:[^\n]*\n/, "Each turn call ONE tool. Your room is small: older tool results are DROPPED, so after reading something important call note with the exact lines (and line numbers) you will need. Use outline before reading a big file. To change code, edit (exact text) or replace_lines (line numbers).\n").replace(/Tools: search[^\n]*\n/, "");
-    const TASK = "TASK from the app's owner:\n" + String(task).slice(0, 4000);
+    // a head start (review 8 Dec: 5 of 14 jobs "ran out of steps" while still searching and re-reading): the files the
+    // task names are outlined right in the task, so the junior starts at the right lines
+    const named = [...new Set((String(task).match(/(?:android\/app\/src\/main\/java\/com\/soulfriend\/pet\/\w+\.kt|server\/[\w-]+\.js|brain\/[\w-]+\.(?:py|json))/g) || []))].slice(0, 3);
+    const start = named.map(f => { try { return tools.outline({ file: f }); } catch (e) { return ""; } }).filter(x => x && !/^(No such|Not allowed)/.test(x));
+    const TASK = "TASK from the app's owner:\n" + String(task).slice(0, big ? 8000 : 4000) + (start.length ? "\n\nTHE FILES THIS TASK NAMES (outlined for you; read only the lines you need, then change them):\n" + start.join("\n\n").slice(0, big ? 12000 : 3000) : "");
     const head = { role: "user", content: TASK };
     const remake = () => { head.content = TASK + (notes.length ? "\n\nYOUR NOTEBOOK:\n" + notes.map((x, i) => "(" + (i + 1) + ") " + x).join("\n") : "") + (journal.length ? "\n\nWHAT YOU DID SO FAR (results may be dropped):\n" + journal.slice(-30).join("\n") : "") + (staged.size ? "\nFiles changed so far: " + [...staged.keys()].join(", ") : ""); };
     const log = [];                                          // the conversation after the task: assistant tool calls and their results
@@ -281,7 +285,11 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
         if (final) break;
       }
     }
-    if (!final) return { ok: false, why: "ran out of steps (" + MAX_STEPS + ")", steps, tokens };
+    if (!final && staged.size) {
+      try { if (!checked) checked = await checkAll(); } catch (e) { checked = null; }
+      if (checked && checked.ok) { final = { summary: "Made the change (the steps ran out before the junior wrote its summary).", cause: "", fix: "See the change.", risk: "medium", review: "" }; steps.push("⏱ steps ran out after the change: kept, because the check passes"); }
+    }
+    if (!final) return { ok: false, why: "ran out of steps (" + MAX_STEPS + ")" + (staged.size ? " — the change didn't pass the check" : ""), steps, tokens };
     const d = await diff();
     const files = [...staged.keys()];
     return { ok: true, learned: final && /^OK/.test(final.review || "") ? firstProblems : [], diff: d, files, file: files.find(f => f.endsWith(".kt")) || files[0], app: files.some(f => f.startsWith("android/")), ...final, steps, tokens, why: checked ? checked.report.replace(/\n/g, " · ").slice(0, 400) : "" };

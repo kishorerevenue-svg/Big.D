@@ -71,7 +71,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health }) {
   // ---------- 1b. the owner's own problem reports ("Habit, there's a problem: …"), from the owner's phone only ----------
   /** A request from the owner. [change]: it came from 🛠 Improve Habit, so it is a change to the app by definition (never "just a question"). */
   function addRequest(text, opts = {}) {
-    const t = scrub(String(text || "").trim()).slice(0, 2400);
+    const t = scrub(String(text || "").trim()).slice(0, 8000);   // (room for the words of files attached in Improve Habit)
     if (t.length < 8) return { status: 400, error: "Say what the problem is." };
     const id = crypto.randomBytes(5).toString("hex");
     st.requests = (st.requests || []).concat([{ id, at: new Date().toISOString(), text: t, status: "new", change: !!opts.change }]).slice(-50);
@@ -373,6 +373,11 @@ function brainForJunior() {
           const rest = (learn.juniorGem().restingUntil || 0) - Date.now();
           // Google "too busy" (500/503): it passes in minutes, so wait (1, 2, 3, 4, 5 minutes) instead of losing the work so far
           if ((e.status === 500 || e.status === 503) && k < 5) { console.log("Junior: Gemini is busy; the task waits " + (k + 1) + " min"); await new Promise(r => setTimeout(r, (k + 1) * 60000)); continue; }
+          // Gemini's share for the junior is used up: the open brain carries on with the same work (review 8 Dec: jobs
+          // stopped halfway with "Gemini is resting"), so the task doesn't fail for it
+          if ((e.status === 429 || e.gemBudget) && open.on() && (k >= 2 || learn.juniorGem().used >= learn.juniorGem().daily)) {
+            console.log("Junior: Gemini's share is used; the open brain carries on with the task"); b.mode = "open"; return open.chatTools(o);
+          }
           if (!(e.status === 429 || e.gemBudget) || k >= 2 || learn.juniorGem().used >= learn.juniorGem().daily) { if (e.status === 429 || e.gemBudget) e.message = "Gemini is resting (" + e.message + ")"; throw e; }
           console.log("Junior: Gemini rests " + Math.round(Math.max(rest, 60000) / 60000) + " min; the task waits");
           await new Promise(r => setTimeout(r, Math.min(Math.max(rest, 60000), 16 * 60000) + 5000));
