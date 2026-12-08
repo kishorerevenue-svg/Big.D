@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -138,6 +138,10 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         const lastWk = P.last && P.last.result ? "\nLast week: kept " + P.last.result.kept + " of " + P.last.result.of + " promises." : "";
         ev.unshift({ at: now, kind: "test", icon: who === "junior" ? "🎓" : "🧭", title: (who === "junior" ? "Junior programmer: " : "Habit Lab: ") + L.name, detail: nums + "\nNow it can: " + L.gets + next + prom + lastWk, state: "" });
       }
+      if (study) { const ns = study.list().slice(0, 4);
+        ev.unshift({ at: now, kind: "update", icon: "📖", title: "What Habit studied by itself: " + study.list().length + " tech note(s)",
+          detail: ns.length ? ns.map(n => "• " + n.title + " (" + n.at.slice(0, 10) + ")\n  Inside: " + n.inside.slice(0, 220) + "\n  For Habit: " + (n.forHabit[0] || "").slice(0, 200) + "\n  From: " + n.sources.map(x => x.title).slice(0, 3).join(", ")).join("\n\n")
+            : "Nothing yet: the Lab's 'knowledge' parts are now studied from open-source projects, research papers and Wikipedia; notes appear here.", state: "" }); }
       if (codeBook) { const b = codeBook.stats(), c = (codeBook.changes() || [])[0];
         ev.unshift({ at: now, kind: "update", icon: "📚", title: "Habit's code book: " + b.files + " pages and parts read · " + b.functions + " functions · " + b.words + " screen texts",
           detail: "Read again after every update (last: " + String(b.at || "").slice(0, 16).replace("T", " ") + " UTC, version " + b.head + "). The junior and the Lab plan on it, so they always know the app as it is now." + (c ? "\nLatest changes it learned: " + c.titles.slice(0, 5).map(t => t.replace(/^\w+ /, "").slice(0, 120)).join(" · ") : ""), state: "" }); }

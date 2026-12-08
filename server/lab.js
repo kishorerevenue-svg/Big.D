@@ -15,7 +15,20 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 
-module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports, codeBook }) {
+module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports, codeBook, study }) {
+  let career = null;
+  // 📖 knowledge work is really studied now (study.js: Wikipedia, open-source projects on GitHub, research papers), not
+  // just written down; only what truly needs the owner (his papers, his office facts) waits for him
+  const NEEDS_OWNER = /\bowner\b|ask (him|the owner)|from the office|his (papers|files)|యజమాని|ఆఫీస్ నుంచి/i;
+  let studying = 0;
+  function studyLater(x, topic, round) {
+    if (!study || studying >= 2 || NEEDS_OWNER.test(topic)) return false;
+    studying++; x.status = "studying"; x.result = "reading public sources…";
+    study.study(topic, "lab").then(n => { x.status = "done: learned"; x.note = n.id; x.result = (n.title + " — " + (n.forHabit[0] || n.inside)).slice(0, 300); })
+      .catch(e => { x.status = "to learn"; x.result = "couldn't study now (" + String(e.message || e).slice(0, 60) + "); the next round tries again"; })
+      .finally(() => { studying--; save(); });
+    return true;
+  }
   const FILE = path.join(dataDir, "lab.json");
   let st = { journal: [] };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -127,6 +140,7 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
         const w = t => new Set(String(t).toLowerCase().match(/[a-z\u0C00-\u0C7F]{4,}/g) || []);
         const mine = w(g.title), seen = st.journal.slice(-20).flatMap(e => (e.goals || []).filter(x => x !== g && x.status === "to learn"));
         if (seen.some(x => { const o = w(x.title); let n = 0; for (const k of mine) if (o.has(k)) n++; return n >= Math.max(2, Math.ceil(mine.size / 2)); })) { g.status = "already asked"; g.result = "the same question is already waiting for the owner"; continue; }
+        if (studyLater(g, g.title + ": " + (g.need || g.why || ""))) continue;
         g.status = "to learn"; g.result = g.need || g.why; continue;
       }
       if (waiting >= 4 && !g.fromOwner) { g.status = "not started: the junior is busy"; g.result = "the junior already has " + waiting + " jobs; the next round decides again"; continue; }
@@ -181,7 +195,7 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   · Files: OfficeText.kt reads Word, PowerPoint, Excel and text files on the phone; every chat page's 📎 takes photos and files. Letters: Letter.kt + server extras.js (kind of document worked out, office files as the format example, every office draft checked against the person's words and fixed), formats.js, files.js.
   · Memory: Diary.kt (each talk, 👍/👎 marks) + server /api/pet/memory (likes, plans, humour taste); opt-in backup. The floating pet has a pocket (double-tap).
   · Other: VoicePrint.kt, HandsFree.kt, VoiceCheck.kt, ScamCheck.kt. Subjects: Know.kt, GovtPage.kt, SchoolActivity.kt, server skills.js, school.js, localfacts.js, offices.js.
-Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.` + (codeBook ? "\n\n" + (() => { try { return codeBook.summary(7000); } catch (e) { return ""; } })() : "");
+Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.` + (study && study.digest() ? "\n\nWHAT HABIT HAS STUDIED (its tech notes; use these ideas):\n" + study.digest() : "") + (codeBook ? "\n\n" + (() => { try { return codeBook.summary(7000); } catch (e) { return ""; } })() : "");
   }
   const MISSION = `You are Habit AI (a Telugu + English AI friend app: Android app in Kotlin + a Node.js server, for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). The owner gave you a MISSION: a big theme to master. This is the experiment period: think BIG, no limits (only: no changing keys/passwords or the release button, no spending money).
 Think deeply, in MANY different ways, like a team of experts each looking from their own side. First list 8-12 ANGLES (ways of thinking about the theme). Examples for a voice theme: how to LISTEN (noise, accents, slow/fast speech, Telugu-English mix); how to IDENTIFY who is speaking and what kind of person (child, elder, farmer, officer) and their mood; how to UNDERSTAND what they really want (the need behind the words); how to ANALYSE (facts, missing details, what to ask back); how to RESOLVE (steps, documents, offices, numbers); how the PUBLIC thinks and speaks (local words, respect, fears); how to ANSWER smartly (short, warm, in their language, spoken well); how to DETECT problems (scam, danger, emergency, wrong hearing); how to TEST and MEASURE it; how to LEARN from every talk. Choose the angles that fit THIS theme; each angle has its own large thinking.
@@ -253,7 +267,10 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
       const p = m.parts.find(x => x.status === "planned");
       if (!p) { m.status = "done"; m.doneAt = new Date().toISOString(); out.push("🏁 mission “" + m.title + "”: every part tried"); continue; }
       p.startedAt = new Date().toISOString(); p.round = entry.id;
-      if (p.type === "knowledge" || p.task.length < 20) { p.status = "to learn"; p.result = p.task; out.push("📚 " + m.title + " · " + p.title); continue; }
+      if (p.type === "knowledge" || p.task.length < 20) {
+        if (studyLater(p, p.title + ": " + p.task)) { out.push("📖 studying: " + m.title + " · " + p.title); continue; }
+        p.status = "to learn"; p.result = p.task; out.push("📚 " + m.title + " · " + p.title); continue;
+      }
       const r = junior.addRequest("🎯 Mission “" + m.title + "” · " + p.angle + " · " + p.title + "\n" + p.task + (p.check ? "\nHow we'll know it works: " + p.check : "") + "\n(Mission: " + (m.summary || m.theme).slice(0, 400) + ")", { change: true });
       if (r && r.ok) { p.request = r.id; p.status = "with the junior"; started++; waiting++; out.push("➡️ " + m.title + " · " + p.title); }
       else { p.status = "not started"; p.result = (r && r.error) || ""; }
@@ -291,13 +308,22 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     addMission("Voice: understand people and answer smartly", "Master voice conversations with ordinary people: how to listen well (accents, Telugu-English mix, noise, slow or fast speech), how to identify who is speaking and their mood, how to understand what they really need, how to analyse and resolve their problem, how the public thinks and speaks, how to give smart, short, warm spoken answers, how to detect wrong hearing, scams, danger and emergencies, and how to test and keep improving all of this.", "owner");
     addMission("Deep thinking for every subject", "For every subject people ask about (programming and coding, medical and health, education and exams, legal and land/revenue law, public services and documents, money, farming), build its own expert way of thinking: how an expert in that subject listens to the question, which facts to check, which details to ask back, how to reason step by step, how to answer safely and usefully, and how to check the answer before giving it.", "owner");
   }
-  // 🔍 every month a fresh look at other apps (the owner, 8 Dec: "check other apps, what features they have, what we
-  // miss, learn from their websites"): a mission of its own, planned like the others
-  {
-    const month = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 7);
-    const title = "Compare Habit with other apps (" + month + ")";
-    if (!(st.missions || []).some(m => m.title === title)) addMission(title, "Look at the apps people in Andhra Pradesh use instead of Habit or next to it: AI assistants (Google Gemini, ChatGPT, Meta AI in WhatsApp, Microsoft Copilot, Google Assistant), Indian-language AI (Sarvam, Krutrim, Bhashini), companion and pet apps, and helpful public apps (DigiLocker, UMANG, Mana Mitra WhatsApp governance, Meeseva, Truecaller). For each: the features people love (from its official website, help pages, Play Store page and release notes), what Habit already does better, and what Habit is MISSING. Then plan the missing ones that matter most for Habit's people (Telugu, voice, office work, farmers, elders) as small parts, each built on Habit's real code; and 'knowledge' parts that read the official developer guides (Android, Node.js) for how to build them. Never copy another app's name, logo or design; learn the idea, make it Habit's own. Rules: no spending money, no keys or release button.", "owner");
+  // 🔍 other apps: their features AND how they work inside (the owner, 8 Dec: "while it is starting, more homework: every
+  // week; and not only their pages: their internal technology, how they react, their ideas"). Every week while the Lab
+  // is young (below 🧭 Planner), then every month. Two missions: what they offer, and how it is built inside.
+  function seedCompare() {
+    const ist = new Date(Date.now() + 5.5 * 3600e3);
+    const young = !career || career.level("lab").level < 2;
+    const monday = new Date(ist - ((ist.getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10);
+    const when = young ? "week of " + monday : ist.toISOString().slice(0, 7);
+    const t1 = "Compare Habit with other apps (" + when + ")", t2 = "How other apps work inside (" + when + ")";
+    // (the monthly one made before the owner asked for weekly homework is replaced by the weekly one)
+    if (young) for (const m of st.missions || []) if (/^Compare Habit with other apps \(\d{4}-\d\d\)$/.test(m.title) && m.status !== "dropped" && !(m.parts || []).some(p => p.status !== "planned")) m.status = "dropped";
+    if (!(st.missions || []).some(m => m.title === t1)) addMission(t1, "Look at the apps people in Andhra Pradesh use instead of Habit or next to it: AI assistants (Google Gemini, ChatGPT, Meta AI in WhatsApp, Microsoft Copilot, Google Assistant), Indian-language AI (Sarvam, Krutrim, Bhashini), companion and pet apps, and helpful public apps (DigiLocker, UMANG, Mana Mitra WhatsApp governance, Meeseva, Truecaller). For each: the features people love (official website, help pages, Play Store page, release notes), what Habit already does better, and what Habit is MISSING. Plan the missing ones that matter most for Habit's people (Telugu, voice, office work, farmers, elders) as small parts on Habit's real code. Never copy another app's name, logo or design; learn the idea, make it Habit's own. No money, no keys, no release button.", "owner");
+    if (!(st.missions || []).some(m => m.title === t2)) addMission(t2, "Study HOW the best assistants work INSIDE, not just their screens, and grasp the technology as Habit's own: the voice pipeline (wake word, voice activity detection, streaming speech recognition, interrupting, text-to-speech that starts before the answer is finished), how they answer fast (streaming, caching, small-then-big models, routing questions to the right model), how they remember (memory, retrieval of documents, personal facts with consent), how they use tools and act on the phone (function calling, checking the action happened), how they stay safe (filters, checks, refusals), how they learn from feedback, how they run on phones without internet (small on-device models), and how they react to errors and slow networks. Use 'knowledge' parts for each (Habit studies them from open-source projects, research papers and Wikipedia and writes tech notes), then plan 'improve'/'new' parts that bring the best ideas into Habit's real code with the free brains. No money, no keys, no release button.", "owner");
   }
+  seedCompare();
+  setInterval(() => { try { seedCompare(); } catch (e) { } }, 12 * 3600e3).unref();
   // 🧪 the owner's test panel: pause / resume, and ✅ right / ❌ wrong on each goal (the marks go into the next round's thinking)
   function pause() { st.paused = true; save(); return { ok: true, paused: true }; }
   function resume() { st.paused = false; save(); return { ok: true, paused: false }; }
@@ -359,5 +385,5 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
   /** The journal for the owner and the principal: newest first. */
   function missions() { syncMissions(); return (st.missions || []).filter(m => m.status !== "dropped"); }
   function report(n = 7) { sync(); syncMissions(); return { missions: missions(), running, paused: !!st.paused || process.env.LAB === "0", lastRun: st.lastRun || "", roundsToday: st.rounds || 0, maxRounds: Number(process.env.LAB_ROUNDS || 4), goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
-  return { run, report, observe, pause, resume, mark, addMission, missionAct, missions };
+  return { run, report, observe, pause, resume, mark, addMission, missionAct, missions, setCareer: c => { career = c; try { seedCompare(); } catch (e) { } } };
 };

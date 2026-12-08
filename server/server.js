@@ -47,12 +47,13 @@ const codeBook = require("./codebook.js")({ dataDir: DATA_DIR, repoDir: path.joi
 const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn, health, codeBook });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
-const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports, codeBook });
+const study = require("./study.js")({ dataDir: DATA_DIR, learn });   // 📖 Habit studies topics from public sources and keeps tech notes
+const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports, codeBook, study });
 const career = require("./career.js")({ dataDir: DATA_DIR, junior, selfBuild, lab });   // 🎓 junior → senior → … → pro; Lab learner → … → visionary
-junior.setCareer(career);   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
+junior.setCareer(career); lab.setCareer(career);   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
 let hear = null;   // 🎙 smart listening (hear.js), made at first use
 const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook });   // 👨‍💻 the Programmer room (owner only)
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
