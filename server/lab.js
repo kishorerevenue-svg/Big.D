@@ -15,7 +15,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 
-module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports, codeBook, study }) {
+module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports, codeBook, study, lists }) {
   let career = null;
   // 📖 knowledge work is really studied now (study.js: Wikipedia, open-source projects on GitHub, research papers), not
   // just written down; only what truly needs the owner (his papers, his office facts) waits for him
@@ -196,6 +196,14 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
     "the opposite: what if Habit did this the other way round from every other app?", "borrow from another field (a good teacher, a doctor's triage, a post office, a bank counter)",
     "remove before adding: what can be made simpler, smaller or faster?", "the worst case: no internet, a cheap phone, noise, a wrong word heard — make it work there first",
     "measure first: which number shows the problem, and which change moves it most?", "learn from the last mistakes: the failed jobs and the owner's ❌ — what pattern do they share?"];
+  // 🌱 the ways of thinking grow too: a new one every 3 hours, the least used first
+  function thinkWay() {
+    if (!lists) return THINK_WAYS[Math.floor(Date.now() / (3 * 3600e3)) % THINK_WAYS.length];
+    const slot = Math.floor(Date.now() / (3 * 3600e3));
+    if (st.thinkSlot !== slot || !st.thinkWay) { st.thinkSlot = slot; st.thinkWay = lists.pick("lab-thinking") || THINK_WAYS[0]; save(); }
+    return st.thinkWay;
+  }
+  if (lists) lists.seed("lab-thinking", THINK_WAYS, "ways of thinking for improving a product (methods of inventors, engineers, designers, scientists, teachers, doctors)");
   function codeMap() {
     const ls = (d, re) => { try { return fs.readdirSync(path.resolve(__dirname, "..", d)).filter(f => re.test(f)).join(" "); } catch (e) { return ""; } };
     return `YOUR REAL CODE (build ON these; name the real file in every task):
@@ -208,7 +216,7 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   · Files: OfficeText.kt reads Word, PowerPoint, Excel and text files on the phone; every chat page's 📎 takes photos and files. Letters: Letter.kt + server extras.js (kind of document worked out, office files as the format example, every office draft checked against the person's words and fixed), formats.js, files.js.
   · Memory: Diary.kt (each talk, 👍/👎 marks) + server /api/pet/memory (likes, plans, humour taste); opt-in backup. The floating pet has a pocket (double-tap).
   · Other: VoicePrint.kt, HandsFree.kt, VoiceCheck.kt, ScamCheck.kt. Subjects: Know.kt, GovtPage.kt, SchoolActivity.kt, server skills.js, school.js, localfacts.js, offices.js.
-Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.\n\nYOUR WAY OF THINKING THIS TIME (it changes every few hours, so you never get stuck in one way): ` + THINK_WAYS[Math.floor(Date.now() / (3 * 3600e3)) % THINK_WAYS.length] + (study && study.digest() ? "\n\nWHAT HABIT HAS STUDIED (its tech notes; use these ideas):\n" + study.digest() : "") + (codeBook ? "\n\n" + (() => { try { return codeBook.summary(7000); } catch (e) { return ""; } })() : "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.\n\nYOUR WAY OF THINKING THIS TIME (it changes every few hours, so you never get stuck in one way): ` + thinkWay() + (study && study.digest() ? "\n\nWHAT HABIT HAS STUDIED (its tech notes; use these ideas):\n" + study.digest() : "") + (codeBook ? "\n\n" + (() => { try { return codeBook.summary(7000); } catch (e) { return ""; } })() : "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
   }
   const MISSION = `You are Habit AI (a Telugu + English AI friend app: Android app in Kotlin + a Node.js server, for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). The owner gave you a MISSION: a big theme to master. This is the experiment period: think BIG, no limits (only: no changing keys/passwords or the release button, no spending money).
 Think deeply, in MANY different ways, like a team of experts each looking from their own side. First list 8-12 ANGLES (ways of thinking about the theme). Examples for a voice theme: how to LISTEN (noise, accents, slow/fast speech, Telugu-English mix); how to IDENTIFY who is speaking and what kind of person (child, elder, farmer, officer) and their mood; how to UNDERSTAND what they really want (the need behind the words); how to ANALYSE (facts, missing details, what to ask back); how to RESOLVE (steps, documents, offices, numbers); how the PUBLIC thinks and speaks (local words, respect, fears); how to ANSWER smartly (short, warm, in their language, spoken well); how to DETECT problems (scam, danger, emergency, wrong hearing); how to TEST and MEASURE it; how to LEARN from every talk. Choose the angles that fit THIS theme; each angle has its own large thinking.

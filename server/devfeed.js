@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -138,6 +138,9 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         const lastWk = P.last && P.last.result ? "\nLast week: kept " + P.last.result.kept + " of " + P.last.result.of + " promises." : "";
         ev.unshift({ at: now, kind: "test", icon: who === "junior" ? "🎓" : "🧭", title: (who === "junior" ? "Junior programmer: " : "Habit Lab: ") + L.name, detail: nums + "\nNow it can: " + L.gets + next + prom + lastWk, state: "" });
       }
+      if (lists) { const S = lists.stats(), names = { "model-features": "app features to model", "model-wanted": "apps people want", "design-looks": "design looks", "design-thinking": "design thinking ways", "study-apps": "apps to study", "study-areas": "technologies to study", "lab-thinking": "Lab thinking ways", "joke-worlds": "joke worlds" };
+        ev.unshift({ at: now, kind: "update", icon: "🌱", title: "Growing idea lists: " + Object.values(S).reduce((a, x) => a + x.items, 0) + " ideas, never closed",
+          detail: Object.entries(S).map(([n, x]) => "• " + (names[n] || n) + ": " + x.items + (x.grown ? " (+" + x.grown + " grown by itself)" : "") + " · used " + x.used + " times").join("\n") + "\nEach list grows by about 10 new ideas every 6 hours while the free brains have room.", state: "" }); }
       if (study) { const ns = study.list().slice(0, 4);
         ev.unshift({ at: now, kind: "update", icon: "📖", title: "What Habit studied by itself: " + study.list().length + " tech note(s)",
           detail: ns.length ? ns.map(n => "• " + n.title + " (" + n.at.slice(0, 10) + ")\n  Inside: " + n.inside.slice(0, 220) + "\n  For Habit: " + (n.forHabit[0] || "").slice(0, 200) + "\n  From: " + n.sources.map(x => x.title).slice(0, 3).join(", ")).join("\n\n")

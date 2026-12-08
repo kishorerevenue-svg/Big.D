@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-module.exports = function makeModels({ dataDir, learn, study }) {
+module.exports = function makeModels({ dataDir, learn, study, lists }) {
   const DIR = path.join(dataDir, "models"), INDEX = path.join(DIR, "index.json");
   try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
   let st = { items: [], k: 0, notes: [] };
@@ -44,6 +44,17 @@ module.exports = function makeModels({ dataDir, learn, study }) {
   const THINK = ["first principles: what is the one job of this screen?", "the user's story: a farmer / an elder / an office clerk uses it today",
     "remove everything not needed: the fewest taps", "the opposite of the usual app: what if it worked the other way?", "learn from a real-world object people already trust",
     "make it work offline and on a slow phone first", "make mistakes impossible: guide, check and undo"];
+  // 🌱 none of these lists is closed: they are only the seeds, and they grow by themselves (growlists.js)
+  const MORE_FEATURES = ["UPI-style payment request screen with a QR code drawn in the page (demo)", "a 'scan a bill and split it' screen (demo with sample items)", "a live cricket score card with ball-by-ball updates (sample data)",
+    "a ride booking screen: pickup, drop, fare estimate, driver card (demo)", "a short-video feed with swipe up, like and comment counters (drawn cards)", "a stories bar with rings and a viewer",
+    "a translation screen: two languages side by side with swap and a conversation mode", "a voice note with a waveform and play speed 1x/1.5x/2x (simulated)", "an offline maps style 'nearby places' list with distance and directions steps",
+    "a fitness step counter ring with daily goal and history", "a medicine scanner result card: name, uses, warnings (sample)", "a crop disease 'photo diagnosis' result card with steps (sample)",
+    "a news reader with read-aloud, font size and Telugu/English switch", "a homework helper: type a sum, see the steps one by one", "an exam countdown with a study planner",
+    "a family location 'safe arrival' check-in board (demo)", "an SOS screen: hold to send, contacts list, countdown to cancel", "a job alerts board with filters and 'apply' steps",
+    "a mandi price comparison across nearby markets", "a weather alert banner with crop advice", "a temple/festival calendar with reminders", "a digital ration card with monthly entitlement",
+    "a land record (adangal) view card with survey number, extent and owner (sample)", "a grievance status tracker with a timeline", "a pension status checker with steps",
+    "a bus ticket with QR and a live 'where is my bus' line", "a smart reminder that understands '9 next Monday' typed in Telugu or English", "a notes app with tags, pin and search",
+    "a habit tracker with streaks", "a shared shopping list for the family with ticks"];
 
   const PROMPT = (look, think, lessons) => `You are Habit AI's designer. Make ONE small, WORKING model app as a single self-contained HTML page for a phone screen:
 - inline CSS and JavaScript only: no outside files, no fonts or images from the internet, no network calls, no external libraries; keep data in the page (localStorage only if useful);
@@ -60,6 +71,12 @@ ${lessons ? "What the owner taught about earlier models (follow it):\n" + lesson
   const CHECK = `You check a small model app page made for Habit AI, like a strict teacher, against the request. Problems to look for:
 1) a part the REQUEST asks for is missing or doesn't work; 2) anything wider than a 360px screen (a button or input pushed off the side, no flex-wrap, inputs without width:100%/min-width:0); 3) browser speech recognition, microphone, camera or anything the Android WebView page runner doesn't have (it must be simulated instead); 4) a real company or product name; 5) a JavaScript mistake that would stop a button working; 6) labels not in Telugu and English.
 If there are problems, return the WHOLE fixed page. Reply with JSON only: {"problems":["…"],"html":"<!DOCTYPE html>… (only when you fixed something)"}`;
+  if (lists) {
+    lists.seed("model-features", FEATURES.concat(MORE_FEATURES), "features people love in popular apps (AI assistants, messengers, payments, maps, government, farming, health, education, shopping, entertainment, safety) that a small Telugu + English phone app could show as a working demo, described as the feature (never the company's name)");
+    lists.seed("model-wanted", WANTED.filter(w => !FEATURES.includes(w)), "small apps ordinary people in Andhra Pradesh would want (farmers, elders, students, shopkeepers, office staff, women's self-help groups, auto drivers, teachers, health workers)");
+    lists.seed("design-looks", LOOKS, "distinct visual design looks for a small phone app screen (layouts, colours, shapes, metaphors)");
+    lists.seed("design-thinking", THINK, "different ways of thinking when designing an app screen (methods designers and inventors use)");
+  }
   const pj = t => { try { return JSON.parse((String(t || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { return null; } };
   function safe(html) {
     html = String(html || "").trim();
@@ -74,9 +91,10 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     const done = new Set(st.items.map(i => i.from));
     const note = study ? study.list().find(n => !done.has("note:" + n.id) && (n.forHabit || []).length) : null;
     const k = st.k++;
-    const look = LOOKS[k % LOOKS.length], think = THINK[(k * 3) % THINK.length];
+    const look = lists ? lists.pick("design-looks") : LOOKS[k % LOOKS.length], think = lists ? lists.pick("design-thinking") : THINK[(k * 3) % THINK.length];
     let want, from;
     if (what) { want = String(what).slice(0, 300); from = "asked:" + want; }
+    else if (lists && !(note && k % 3 === 0)) { const f = k % 3 === 1; want = lists.pick(f ? "model-features" : "model-wanted"); from = (f ? "feature:" : "want:") + want; }
     else if (note && k % 2 === 0) { want = "a small working demo of this idea Habit learned: " + note.forHabit[0] + " (from its study: " + note.title + ")"; from = "note:" + note.id; }
     else { const left = WANTED.filter(w => !done.has("want:" + w)); want = left.length ? left[0] : WANTED[k % WANTED.length]; from = "want:" + want; }   // (in order: other apps' features first)
     const lessons = st.notes.slice(0, 8).map(n => "• " + n).join("\n");

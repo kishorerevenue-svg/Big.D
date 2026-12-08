@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 
-module.exports = function makeStudy({ dataDir, learn }) {
+module.exports = function makeStudy({ dataDir, learn, lists }) {
   const FILE = path.join(dataDir, "technotes.json");
   let notes = [];
   try { notes = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (e) { }
@@ -106,6 +106,15 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
     "retrieval augmented generation over documents", "tool use and function calling to act on the phone", "safety filters and checking answers",
     "learning from user feedback and ratings", "small on-device language models running offline on phones", "handling errors and slow networks in mobile AI apps",
     "Indian language speech and text (Telugu) in AI assistants", "multi-step agents that plan and check their own work", "AI companion characters and emotional conversation"];
+  if (lists) {   // 🌱 seeds only: both lists grow by themselves (growlists.js)
+    lists.seed("study-apps", APPS.concat(["PhonePe / Google Pay (UPI)", "Paytm", "Swiggy / Zomato", "YouTube", "Instagram", "Telegram", "Signal", "Google Maps", "Rapido / Ola / Uber", "Byju's / Khan Academy", "Duolingo",
+      "Practo", "Aarogya Setu / ABHA", "eNAM / Kisan apps", "Plantix", "IRCTC", "mParivahan", "Google Translate", "Microsoft Lens", "Snapchat", "ShareChat", "Moj / Josh", "Spotify / JioSaavn", "Kuku FM (audio stories)"]),
+      "apps and services people in India use every day that an AI friend app could learn from (features, design, how they work)");
+    lists.seed("study-areas", AREAS.concat(["push notifications that people don't switch off", "low-data and low-memory phones", "accessibility for blind and elderly users", "privacy and on-phone encryption",
+      "recommendation feeds (what to show next)", "search inside an app (typo-tolerant, Telugu and English)", "offline-first sync", "app start-up speed and battery use", "testing apps automatically",
+      "A/B testing and measuring what people like", "speech synthesis that sounds natural in Telugu", "OCR of Telugu documents", "spam and scam detection", "agents that use phone apps for people"]),
+      "technical areas of how AI assistants and mobile apps work inside (pipelines, algorithms, infrastructure, design methods)");
+  }
   const SP = path.join(dataDir, "study-plan.json");
   let plan = { k: 0, last: 0, fails: 0, restUntil: 0 };
   try { plan = Object.assign(plan, JSON.parse(fs.readFileSync(SP, "utf8"))); } catch (e) { }
@@ -122,8 +131,8 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
     if (old) return { topic: old.topic, recheck: true, why: "30 days old: is it still the same?" };
     const need = wordsOf(signals());
     const cands = [];
-    for (const a of AREAS) cands.push({ topic: "How AI assistants do " + a + ": how it works inside, open-source projects and research", base: 1, why: "how assistants work inside" });
-    for (const a of APPS) cands.push({ topic: a + ": its features people love, and how it works inside", base: 0.8, why: "another app" });
+    for (const a of (lists ? lists.all("study-areas") : AREAS)) cands.push({ topic: "How AI assistants do " + a + ": how it works inside, open-source projects and research", base: 1, why: "how assistants work inside" });
+    for (const a of (lists ? lists.all("study-apps") : APPS)) cands.push({ topic: a + ": its features people love, and how it works inside", base: 0.8, why: "another app" });
     for (const n of notes.slice(0, 60)) for (const d of n.deeper || []) cands.push({ topic: d, base: 1.3, why: "a deeper question from “" + n.title.slice(0, 50) + "”" });
     for (const q of plan.asked || []) cands.push({ topic: q, base: 9, why: "the Lab or the owner needs it" });
     let best = null, bs = -1;

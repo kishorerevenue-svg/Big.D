@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -177,7 +177,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
     { name: "habit_study", description: "What Habit studied by itself (tech notes: inside, others, ideas for Habit, sources), newest first; with topic: study that topic now (1-2 minutes).", inputSchema: { type: "object", properties: { topic: { type: "string" } } },
       fn: async a => { if (!study) return "Studying isn't on."; if (a.topic) { try { return await study.study(a.topic, "claude"); } catch (e) { return "Couldn't study it: " + e.message; } } return study.list(); } },
     { name: "habit_career", description: "The junior's and the Lab's career levels, numbers, next level and promises; and the code book's numbers.", inputSchema: { type: "object", properties: {} },
-      fn: async () => ({ junior: career && career.level("junior"), lab: career && career.level("lab"), promises: career && { junior: career.promises("junior"), lab: career.promises("lab") }, codeBook: codeBook && codeBook.stats() }) },
+      fn: async () => ({ junior: career && career.level("junior"), lab: career && career.level("lab"), promises: career && { junior: career.promises("junior"), lab: career.promises("lab") }, codeBook: codeBook && codeBook.stats(), lists: lists && lists.stats() }) },
     { name: "habit_run_selftest", description: "Run the self-test now (about 10-30 s): every brain gets one small question; weather, panchangam and news sources are read once.", inputSchema: { type: "object", properties: {} },
       fn: async () => health.selfTest() },
     { name: "habit_run_exam", description: "Run the subject exam now (1-4 minutes): every brain answers 12 questions (maths, Telugu, science, GK, AP, land records, programming, health); scores and wrong answers.", inputSchema: { type: "object", properties: {} },
