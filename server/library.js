@@ -8,10 +8,12 @@
 // library in full, and the titles of people's own files (to remove misuse), not what they say.
 const crypto = require("crypto");
 
-module.exports = function makeLibrary({ learn, formats, social, h }) {
+module.exports = function makeLibrary({ learn, formats, social, h, MODEL }) {
   const { send, readBody, allowed, clientIp } = h;
   const MAX_FILE = 15 * 1024 * 1024;
   const str = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  // 📂 a folder in My files: papers of one matter shared one by one (WhatsApp shares one file at a time) stay together
+  const folderOf = v => str(String(v == null ? "" : v).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " "), 80);
 
   // ID / phone / bank numbers: such a file is not put in the public library until the owner has looked at it
   const ID_RE = [
@@ -32,7 +34,7 @@ module.exports = function makeLibrary({ learn, formats, social, h }) {
     return learn.fileToTextVia(name || "file", type, data);
   }
   const hashOf = t => crypto.createHash("sha1").update(String(t).replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
-  const view = (it, full = false) => ({ id: it.id, title: it.title, added: it.added, chars: it.chars, by: it.byName || "",
+  const view = (it, full = false) => ({ id: it.id, title: it.title, added: it.added, chars: it.chars, by: it.byName || "", ...(it.folder ? { folder: it.folder } : {}),
     ...(full ? { scope: learn.scopeOf(it), held: !!it.held, byUid: it.by || "", via: learn.viaOf(it) } : {}) });
   const isPublic = it => it && learn.scopeOf(it) === "public";
   const isMine = (it, uid) => it && uid && it.scope === "my:" + uid;
@@ -67,9 +69,14 @@ module.exports = function makeLibrary({ learn, formats, social, h }) {
       return { status: 200, item: view(it), held };
     }
     const scope = "my:" + who.uid;
+    const folder = folderOf(body.folder);
     const same = learn.listKnowledge().find(k => k.hash === h && k.scope === scope);
-    if (same) return { status: 200, item: view(same), same: true };
-    const it = learn.addKnowledge(title, "my:" + name, text.slice(0, 500_000), via, { scope, by: who.uid, byName: who.name, hash: h });
+    if (same) {
+      // already there: it only moves into the folder asked for now
+      if (folder && same.folder !== folder) learn.updateKnowledge(same.id, { folder });
+      return { status: 200, item: view(same), same: true, text: text.slice(0, 500_000) };
+    }
+    const it = learn.addKnowledge(title, "my:" + name, text.slice(0, 500_000), via, { scope, by: who.uid, byName: who.name, hash: h, ...(folder ? { folder } : {}) });
     return { status: 200, item: view(it), text: text.slice(0, 500_000) };
   }
 
@@ -139,6 +146,38 @@ module.exports = function makeLibrary({ learn, formats, social, h }) {
       const r = await add(req, body, who, "mine");
       if (r.error) return no(r.status, r.error), true;
       return ok({ item: r.item, same: !!r.same, text: r.text || "" }), true;
+    }
+    // 📂 move one of their files into a folder ("" takes it out of any folder)
+    if (p === "/api/library/my-folder") {
+      const it = learn.itemOf(str(body.id, 40));
+      if (!isMine(it, who.uid)) return no(404, "That file is not yours."), true;
+      const folder = folderOf(body.folder);
+      return ok({ item: view(learn.updateKnowledge(it.id, { folder: folder || undefined })) }), true;
+    }
+    // 📂 read every paper in one folder together: the main points of the whole matter, or an answer to their question
+    if (p === "/api/library/my-folder-explain") {
+      const folder = folderOf(body.folder);
+      const its = learn.listKnowledge().filter(it => isMine(it, who.uid) && (it.folder || "") === folder);
+      if (!folder || !its.length) return no(404, "There are no files in that folder."), true;
+      if (tooMany("fx:" + who.uid, 300)) return no(429, "That's a lot for one day. Try again tomorrow."), true;
+      const te = str(body.lang, 4) !== "en";
+      const q = str(body.q, 600);
+      const room = Math.max(3000, Math.floor(60000 / its.length));
+      const papers = its.map((it, k) => `=== Paper ${k + 1}: ${it.title} ===\n` + learn.readKnowledge(it.id).slice(0, room)).join("\n\n");
+      const system = `You help an officer in a Tahsildar (revenue) office in Andhra Pradesh, and ordinary people, understand a set of related papers (GOs, circulars, letters, court papers, notices) kept together in one folder named "${folder}". Read ALL the papers together as one matter.
+${q ? "Answer their question from these papers only." : `Explain the whole matter simply, in short points:
+1. What this matter is about (2-3 lines).
+2. The main points and decisions, paper by paper where it helps (GO/letter numbers and dates exactly as written).
+3. Who has to do what, and by when (deadlines, the action needed from the Tahsildar's office).
+4. What is useful for the public (who benefits, how to apply), if anything.`}
+Use only what the papers say; never make up numbers, dates or names. If a paper looks unrelated to the others, say so in one line.
+Write in ${te ? "simple Telugu (Telugu script), keeping GO numbers, dates and official terms as they are" : "simple English"}. Short headings and bullet points, no long paragraphs.`;
+      try {
+        const out = await learn.callClaude({ system, messages: [{ role: "user", content: (q ? `Question: ${q}\n\n` : "") + `<<<\n${papers}\n>>>` }], maxTokens: 2500, search: false, model: MODEL, deadline: Date.now() + 110000 });
+        const t = str(out.text, 12000);
+        if (!t) return no(502, "Couldn't read the folder now. Please try again."), true;
+        return ok({ text: t, files: its.length }), true;
+      } catch (e) { return no(502, "The AI is busy right now. Please try again in a minute."), true; }
     }
     if (p === "/api/library/my-list") {
       const items = learn.listKnowledge().filter(it => isMine(it, who.uid)).map(it => view(it));

@@ -101,7 +101,7 @@ class WorkPage(private val m: MainActivity) {
         pm.setOnMenuItemClickListener { it2 -> items.getOrNull(it2.itemId)?.second?.invoke(); true }
         pm.show()
     }
-    private fun openLetterPanel(p: String, office: Boolean?) {
+    internal fun openLetterPanel(p: String, office: Boolean?) {
         if (office == true) store.letterMode = "office"
         m.letter.panel = p; view = "letter"; m.render(); m.scrollTop()
     }

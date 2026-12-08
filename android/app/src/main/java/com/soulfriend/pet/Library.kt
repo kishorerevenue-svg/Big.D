@@ -70,7 +70,10 @@ class LibraryHelper(private val m: MainActivity) {
                 val old = myList(); val have = HashMap<String, JSONObject>()
                 for (i in 0 until old.length()) old.optJSONObject(i)?.let { have[it.optString("id")] = it }
                 val now = JSONArray()
-                for (i in 0 until items.length()) items.optJSONObject(i)?.let { now.put(have[it.optString("id")] ?: it) }
+                for (i in 0 until items.length()) items.optJSONObject(i)?.let { srv ->
+                    // (a folder set on the web or another phone moves it here too)
+                    now.put(have[srv.optString("id")]?.also { o -> srv.optString("folder").let { f -> if (f.isBlank()) o.remove("folder") else o.put("folder", f) } } ?: srv)
+                }
                 // (files only on this phone, never sent: kept)
                 for (o in have.values) if (o.optBoolean("phoneOnly")) now.put(o)
                 mine = now; saveMine(); if (m.tab == "files") m.render()
@@ -114,7 +117,24 @@ class LibraryHelper(private val m: MainActivity) {
             listOf(t("➕ Add my file", "➕ నా ఫైల్ చేర్చు") to { pick("my") },
                 t("🌐 Open on the web", "🌐 వెబ్‌లో తెరువు") to { try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(store.server + "/library#my"))) } catch (e: Exception) { } })) { body ->
             if (a.length() == 0) body.addView(ui.text("—", 13f, Ui.MUTED))
-            for (i in a.length() - 1 downTo 0) a.optJSONObject(i)?.let { o -> body.addView(itemRow(o, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == a.length() - 1) 0 else 6) }) }
+            // 📂 folders first (papers of one matter together), then the files in no folder
+            val byFolder = LinkedHashMap<String, MutableList<JSONObject>>()
+            val loose = ArrayList<JSONObject>()
+            for (i in a.length() - 1 downTo 0) a.optJSONObject(i)?.let { o -> val f = o.optString("folder"); if (f.isBlank()) loose.add(o) else byFolder.getOrPut(f) { ArrayList() }.add(o) }
+            var first = true
+            fun gap(): Int = if (first) { first = false; 0 } else 6
+            for ((f, files) in byFolder) {
+                body.addView(folderRow(f, files), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(gap()) })
+                if (openFolder == f) {
+                    body.addView(LinearLayout(m).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        addView(ui.button(t("🧠 Main points of all", "🧠 అన్నింటి ముఖ్య విషయాలు"), "primary") { folderExplain(f, "") }, LinearLayout.LayoutParams(0, -2, 1f))
+                        addView(ui.button(t("❓ Ask", "❓ అడుగు"), "ghost") { folderAsk(f) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = m.dp(8) })
+                    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6); marginStart = m.dp(14) })
+                    for (o in files) body.addView(itemRow(o, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6); marginStart = m.dp(14) })
+                }
+            }
+            for (o in loose) body.addView(itemRow(o, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(gap()) })
         }, 8)
     }
 
@@ -130,6 +150,68 @@ class LibraryHelper(private val m: MainActivity) {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         if (my) addView(ui.button("🗑", "ghost") { removeMine(o) })
         setOnClickListener { open(o, my) }
+        if (my && !o.optBoolean("phoneOnly")) setOnLongClickListener { moveTo(o); true }
+    }
+
+    private fun folderRow(f: String, files: List<JSONObject>) = LinearLayout(m).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(m.dp(12), m.dp(11), m.dp(12), m.dp(11)); background = ui.round(Ui.TEAL_SOFT, 12, Ui.LINE)
+        addView(ui.text("📂 $f", 14.5f, Ui.INK, bold = true).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(ui.text(t("${files.size} files", "${files.size} ఫైళ్లు") + if (openFolder == f) "  ▲" else "  ▼", 12.5f, Ui.MUTED))
+        setOnClickListener { openFolder = if (openFolder == f) "" else f; m.render() }
+    }
+
+    /** Long-press a file in My files: put it in a folder (or take it out). */
+    private fun moveTo(o: JSONObject) {
+        val have = folders()
+        val name = ui.input(t("Folder name", "ఫోల్డర్ పేరు"), o.optString("folder")).apply { setSingleLine(true) }
+        val col = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(m.dp(20), m.dp(6), m.dp(20), 0); addView(name) }
+        if (have.isNotEmpty()) col.addView(android.widget.HorizontalScrollView(m).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(m).apply { have.forEach { f -> addView(ui.chip("📂 $f", false) { name.setText(f) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(6) }) } })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+        AlertDialog.Builder(m).setTitle(t("📂 Put \"${o.optString("title")}\" in a folder", "📂 \"${o.optString("title")}\" ని ఫోల్డర్‌లో పెట్టు"))
+            .setView(col)
+            .setPositiveButton(t("Save", "సేవ్")) { _, _ -> setFolder(o, name.text.toString().replace(Regex("\\s+"), " ").trim().take(80)) }
+            .setNeutralButton(t("No folder", "ఫోల్డర్ వద్దు")) { _, _ -> setFolder(o, "") }
+            .setNegativeButton(t("Cancel", "వద్దు"), null).show()
+    }
+    private fun setFolder(o: JSONObject, f: String) {
+        if (f.isBlank()) o.remove("folder") else o.put("folder", f)
+        saveMine(); if (f.isNotBlank()) openFolder = f; m.render()
+        m.io.execute {
+            val r = Net.post(store, "/api/library/my-folder", JSONObject().put("id", o.optString("id")).put("folder", f), emptyMap(), 20_000)
+            if (!r.ok) m.runOnUiThread { m.toast(r.error(t("Saved on this phone; the server didn't take it now.", "ఈ ఫోన్‌లో సేవ్ అయింది; సర్వర్‌కి ఇప్పుడు వెళ్లలేదు."))) }
+        }
+    }
+
+    /** 🧠 Habit reads every paper in the folder together: the main points of the whole matter (or answers a question). */
+    private fun folderExplain(f: String, q: String) {
+        busy = t("Reading all the papers in 📂 $f… (up to a minute)", "📂 $f లోని పేపర్లన్నీ చదువుతున్నాను… (ఒక నిమిషం వరకు)"); m.render()
+        m.io.execute {
+            val r = Net.post(store, "/api/library/my-folder-explain", JSONObject().put("folder", f).put("q", q).put("lang", store.lang), emptyMap(), 120_000)
+            m.runOnUiThread {
+                busy = ""; m.render()
+                val text = r.json.optString("text")
+                if (!r.ok || text.isBlank()) { m.toast(r.error(t("Couldn't read the folder now. Please try again.", "ఇప్పుడు ఫోల్డర్ చదవలేకపోయాను. మళ్లీ ప్రయత్నించండి."))); return@runOnUiThread }
+                val v = TextView(m).apply { this.text = text; textSize = 15f; setTextColor(Ui.INK); setTextIsSelectable(true); setPadding(m.dp(18), m.dp(8), m.dp(18), m.dp(8)) }
+                AlertDialog.Builder(m).setTitle((if (q.isBlank()) "🧠 " else "❓ ") + f + " · " + t("${r.json.optInt("files")} papers", "${r.json.optInt("files")} పేపర్లు"))
+                    .setView(ScrollView(m).apply { addView(v) })
+                    .setPositiveButton(t("🔊 Listen", "🔊 విను")) { _, _ -> m.speakOut(text) }
+                    .setNeutralButton(t("📋 Copy", "📋 కాపీ")) { _, _ ->
+                        (m.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(f, text))
+                        m.toast(t("Copied", "కాపీ అయింది"))
+                    }
+                    .setNegativeButton(t("Close", "మూసేయి"), null).show()
+            }
+        }
+    }
+    private fun folderAsk(f: String) {
+        val q = ui.input(t("e.g. Who is eligible? What must the Tahsildar do?", "ఉదా: ఎవరు అర్హులు? తహసీల్దార్ ఏం చేయాలి?"), multi = true)
+        AlertDialog.Builder(m).setTitle("❓ 📂 $f")
+            .setView(LinearLayout(m).apply { setPadding(m.dp(20), m.dp(6), m.dp(20), 0); addView(q, LinearLayout.LayoutParams(-1, -2)) })
+            .setPositiveButton(t("Ask", "అడుగు")) { _, _ -> q.text.toString().trim().takeIf { it.length > 2 }?.let { folderExplain(f, it) } }
+            .setNegativeButton(t("Cancel", "వద్దు"), null).show()
     }
 
     private fun search() {
@@ -239,21 +321,71 @@ class LibraryHelper(private val m: MainActivity) {
         return out
     }
 
+    // ---------- 📂 folders in My files ----------
+    private val prefs by lazy { m.getSharedPreferences("habit_library", 0) }
+    /** Folders they already have, the newest first. */
+    private fun folders(): List<String> {
+        val a = myList(); val out = LinkedHashSet<String>()
+        for (i in a.length() - 1 downTo 0) a.optJSONObject(i)?.optString("folder")?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        return out.toList()
+    }
+    private var openFolder = ""
+
+    /** Shared from another app (Share › Give to Habit): tick every box it should go in (My files and the public library
+     *  together), and a folder, so papers of one matter shared one by one from WhatsApp stay together. The ticks and the
+     *  folder are remembered: the next paper of the same matter is just Share › Give to Habit › Keep. */
     private fun choose(uris: List<Uri>) {
-        val boxes = mutableListOf(t("💬 Open in chat: tell Habit what to do with it", "💬 చాట్‌లో తెరువు: దీనితో ఏం చేయాలో చెప్తాను") to "ask",
-            t("📁 My files (only me)", "📁 నా ఫైళ్లు (నాకు మాత్రమే)") to "my", t("🌐 Public library (everyone)", "🌐 పబ్లిక్ గ్రంథాలయం (అందరికీ)") to "public")
+        val boxes = mutableListOf(t("📁 My files (only me)", "📁 నా ఫైళ్లు (నాకు మాత్రమే)") to "my",
+            t("🌐 Public library (everyone)", "🌐 పబ్లిక్ గ్రంథాలయం (అందరికీ)") to "public")
         if (store.officeCode.isNotBlank()) boxes.add(t("🏛 Our office files", "🏛 మా ఆఫీస్ ఫైళ్లు") to "office")
-        AlertDialog.Builder(m).setTitle(t("Where should Habit keep ${if (uris.size == 1) "it" else "these ${uris.size} files"}?", "హ్యాబిట్ ఎక్కడ ఉంచాలి?"))
-            .setItems(boxes.map { it.first }.toTypedArray()) { _, k ->
-                when (val w = boxes[k].second) { "ask" -> m.letter.takeShared(uris); "office" -> m.letter.onOfficeFiles(uris); else -> add(uris, w) }
-            }.setNegativeButton(t("Cancel", "వద్దు"), null).show()
+        val was = (prefs.getString("boxes", "my") ?: "my").split(",").toSet()
+        val recent = System.currentTimeMillis() - prefs.getLong("folderAt", 0) < 6 * 3600e3
+        val pad = m.dp(20)
+        val col = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, m.dp(6), pad, 0) }
+        val ticks = boxes.map { (label, key) ->
+            android.widget.CheckBox(m).apply { text = label; textSize = 15.5f; setTextColor(Ui.INK); isChecked = key in was; setPadding(m.dp(6), m.dp(8), 0, m.dp(8)) }
+                .also { col.addView(it) }
+        }
+        col.addView(ui.text(t("📂 Folder (papers of one matter together)", "📂 ఫోల్డర్ (ఒకే విషయం పేపర్లు ఒకచోట)"), 13.5f, Ui.MUTED, bold = true),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(12) })
+        val name = ui.input(t("e.g. Assignment lands GO 59", "ఉదా: అసైన్‌మెంట్ భూములు GO 59"), if (recent) prefs.getString("folder", "") ?: "" else "").apply { setSingleLine(true) }
+        col.addView(name, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+        val have = folders().take(8)
+        if (have.isNotEmpty()) col.addView(android.widget.HorizontalScrollView(m).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                (listOf(t("✕ No folder", "✕ ఫోల్డర్ వద్దు") to "") + have.map { "📂 $it" to it }).forEach { (label, f) ->
+                    addView(ui.chip(label, false) { name.setText(f); name.setSelection(f.length) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(6) })
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+        col.addView(ui.text(t("Files in one folder can be read together: “🧠 Main points of the whole folder”.",
+            "ఒకే ఫోల్డర్‌లోని ఫైళ్లన్నీ కలిపి చదివి “🧠 మొత్తం ఫోల్డర్ ముఖ్య విషయాలు” చెబుతుంది."), 12f, Ui.MUTED),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+
+        AlertDialog.Builder(m).setTitle(t("Where should Habit keep ${if (uris.size == 1) "it" else "these ${uris.size} files"}?", "హ్యాబిట్ ఎక్కడ ఉంచాలి? (ఎన్నైనా టిక్ చేయండి)"))
+            .setView(android.widget.ScrollView(m).apply { addView(col) })
+            .setPositiveButton(t("✓ Keep", "✓ ఉంచు")) { _, _ ->
+                val picked = boxes.indices.filter { ticks[it].isChecked }.map { boxes[it].second }
+                if (picked.isEmpty()) { m.toast(t("Tick at least one box.", "కనీసం ఒక బాక్స్ టిక్ చేయండి.")); choose(uris); return@setPositiveButton }
+                val folder = name.text.toString().replace(Regex("\\s+"), " ").trim().take(80)
+                prefs.edit().putString("boxes", picked.joinToString(",")).putString("folder", folder).putLong("folderAt", System.currentTimeMillis()).apply()
+                if ("office" in picked) m.letter.onOfficeFiles(uris)
+                val rest = picked.filter { it != "office" }
+                if (rest.isNotEmpty()) addTo(uris, rest, folder)
+            }
+            .setNeutralButton(t("💬 Open in chat", "💬 చాట్‌లో తెరువు")) { _, _ -> m.letter.takeShared(uris) }
+            .setNegativeButton(t("Cancel", "వద్దు"), null).show()
     }
 
     /** Keeps files in a box without asking (from the letter chat's "📁 Just keep it"). */
     fun keep(uris: List<Uri>, where: String) = add(uris, where)
 
-    private fun add(uris: List<Uri>, where: String) {
-        if (uris.isEmpty()) return
+    private fun add(uris: List<Uri>, where: String) = addTo(uris, listOf(where), "")
+
+    private fun addTo(uris: List<Uri>, boxes: List<String>, folder: String) {
+        if (uris.isEmpty() || boxes.isEmpty()) return
         busy = t("Adding 1 of ${uris.size}…", "${uris.size} లో 1 చేరుస్తున్నాను…"); m.render()
         m.io.execute {
             var added = 0; var same = 0; var held = 0; var bad = 0; var why = ""
@@ -266,24 +398,37 @@ class LibraryHelper(private val m: MainActivity) {
                 if (type.isBlank() && name.endsWith(".pdf", true)) type = "application/pdf"
                 val bytes = try { m.contentResolver.openInputStream(uri)?.use { inp -> val b = inp.readBytes(); if (b.size > 15 * 1024 * 1024) null else b } } catch (e: Throwable) { null }
                 if (bytes == null) { bad++; why = t("too big or couldn't be opened", "చాలా పెద్దది లేదా తెరవలేదు"); continue }
-                val r = Net.post(store, if (where == "public") "/api/library/add" else "/api/library/my-add",
-                    JSONObject().put("name", name).put("mediaType", type).put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)), emptyMap(), 300_000)
-                when {
-                    r.ok && r.json.optBoolean("same") -> same++
-                    r.ok -> {
-                        if (r.json.optBoolean("held")) held++ else added++
-                        if (where != "public") r.json.optJSONObject("item")?.let { m.runOnUiThread { keepLocal(it, r.json.optString("text")) } }
+                val data = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                var stop = false
+                for (where in boxes) {
+                    val r = Net.post(store, if (where == "public") "/api/library/add" else "/api/library/my-add",
+                        JSONObject().put("name", name).put("mediaType", type).put("data", data).put("folder", if (where == "public") "" else folder), emptyMap(), 300_000)
+                    when {
+                        r.ok -> {
+                            if (r.json.optBoolean("same")) same++ else if (r.json.optBoolean("held")) held++ else added++
+                            if (where != "public") r.json.optJSONObject("item")?.let { o -> val tx = r.json.optString("text"); m.runOnUiThread { keepLocal(o, tx.ifBlank { localText(o.optString("id")) ?: "" }) } }
+                        }
+                        else -> { bad++; why = r.error(t("couldn't be read", "చదవలేకపోయాను")); if (r.code == 401) stop = true }
                     }
-                    else -> { bad++; why = r.error(t("couldn't be read", "చదవలేకపోయాను")); if (r.code == 401) break }
+                    if (stop) break
                 }
+                if (stop) break
             }
             m.runOnUiThread {
                 busy = ""
-                m.toast(listOfNotNull(t("✓ $added added", "✓ $added చేర్చాను"),
+                val where = listOfNotNull(if ("my" in boxes) t("My files", "నా ఫైళ్లు") + (if (folder.isNotBlank()) " › 📂 $folder" else "") else null,
+                    if ("public" in boxes) t("Public library", "పబ్లిక్ గ్రంథాలయం") else null).joinToString(" + ")
+                if (folder.isNotBlank() && "my" in boxes) {
+                    // show the folder at once: Work › 📚 Library › 📁 My files, opened at this folder
+                    openFolder = folder
+                    try { ChatDb.get(m).setKv("set:win:lib:my", "1") } catch (e: Exception) { }
+                    if (bad < uris.size) m.work.openLetterPanel("library", office = null)
+                }
+                m.toast(listOfNotNull(t("✓ $added added", "✓ $added చేర్చాను") + " ($where)",
                     if (same > 0) t("$same were already there", "$same ముందే ఉన్నాయి") else null,
                     if (held > 0) t("⏳ $held wait for the owner (ID/phone/bank numbers)", "⏳ $held ఓనర్ చూసే వరకు ఆగుతాయి") else null,
                     if (bad > 0) "✕ $bad: $why" else null).joinToString(" · "))
-                if (where == "public") { pubQ = ""; search() } else m.render()
+                if ("public" in boxes) { pubQ = ""; search() } else m.render()
             }
         }
     }
