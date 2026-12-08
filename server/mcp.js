@@ -147,7 +147,19 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
     { name: "habit_lab_run", description: "Start a Habit Lab round now (it looks at itself, plans its own goals with deep thinking and gives code goals to its junior). Takes 1-3 minutes to plan; the junior's work follows.", inputSchema: { type: "object", properties: {} },
       fn: async () => lab ? lab.run("asked by Claude") : "The lab is not on this server." },
     { name: "habit_lab_mission", description: "Give Habit Lab a MISSION: a big theme it thinks through in many ways (8-12 angles), splits into small parts and builds part by part across rounds (it re-plans after every 4 parts). Without a title: lists the missions and their progress.", inputSchema: { type: "object", properties: { title: { type: "string" }, theme: { type: "string", description: "what to master, in a few sentences" }, id: { type: "string", description: "a mission's id, with act" }, act: { type: "string", enum: ["pause", "resume", "drop", "replan"] } } },
-      fn: async a => !lab ? "The lab is not on this server." : a.id && a.act ? lab.missionAct(a.id, a.act) : a.title ? lab.addMission(a.title, a.theme, "owner (via Claude)") : lab.missions() },
+      fn: async a => {
+        // (the connector keeps the old list of tools: the Model box and the study notes are reached through this tool's
+        // id too: "models" lists, "model:<id>" gives one page, "model-make:<words>" makes one, "model-mark:<id>:ok|no:<note>",
+        // "study" lists notes, "study:<topic>" studies now, "career" the levels)
+        const id = String(a.id || "");
+        if (/^(models?|study|career)/.test(id) && !a.act) {
+          const call = TOOLS.find(t => t.name === (id === "models" ? "habit_models" : id.startsWith("model:") ? "habit_model_get" : id.startsWith("model-make:") ? "habit_model_make" : id.startsWith("model-mark:") ? "habit_model_mark" : id.startsWith("study") ? "habit_study" : "habit_career"));
+          const rest = id.replace(/^[a-z-]+:?/, "");
+          if (id.startsWith("model-mark:")) { const [mid, ok, ...note] = rest.split(":"); return call.fn({ id: mid, ok: ok === "ok", note: note.join(":") }); }
+          return call.fn(id.startsWith("model:") ? { id: rest } : id.startsWith("model-make:") ? { what: rest } : id.startsWith("study:") ? { topic: rest } : {});
+        }
+        return !lab ? "The lab is not on this server." : a.id && a.act ? lab.missionAct(a.id, a.act) : a.title ? lab.addMission(a.title, a.theme, "owner (via Claude)") : lab.missions();
+      } },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
     { name: "habit_owner_report_shots", description: "The screenshots the owner attached to a problem report (📎 in Improve Habit), as pictures.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
