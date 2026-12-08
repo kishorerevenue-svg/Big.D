@@ -112,6 +112,7 @@ class MainActivity : Activity() {
         const val REQ_LETTER_CAMERA = 4408
         const val REQ_LETTER_PHOTOS = 4409
         const val REQ_HABIT_SHOTS = 4471          // 🛠 Improve Habit: screenshots of the problem
+        const val REQ_PROGRAM_FILES = 4473        // 📎 New Program / Improve Habit: Word, PDF, Excel, PowerPoint, text files
         const val REQ_LETTER_PDF = 4410
         const val REQ_MSG_CAMERA = 4411
         const val REQ_MSG_PHOTO = 4412
@@ -2572,7 +2573,20 @@ class MainActivity : Activity() {
                 if (list.isEmpty()) data.data?.let { list.add(it) }
                 findCards(list)
             }
-            REQ_LETTER_PDF -> { if (resultCode == RESULT_OK) data?.data?.let { letter.onPdf(it) } }
+            REQ_LETTER_PDF -> {     // (several files at once, like the photos)
+                if (resultCode != RESULT_OK || data == null) return
+                val list = ArrayList<Uri>()
+                data.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { list.add(it) } }
+                if (list.isEmpty()) data.data?.let { list.add(it) }
+                list.take(5).forEach { letter.onPdf(it) }
+            }
+            REQ_PROGRAM_FILES -> {
+                if (resultCode != RESULT_OK || data == null) return
+                val list = ArrayList<Uri>()
+                data.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { list.add(it) } }
+                if (list.isEmpty()) data.data?.let { list.add(it) }
+                if (list.isNotEmpty()) program.onFiles(list)
+            }
             REQ_LIB_FILES -> {
                 if (resultCode != RESULT_OK || data == null) { render(); return }
                 val list = ArrayList<Uri>()
