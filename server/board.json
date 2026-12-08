@@ -1,7 +1,26 @@
 {
- "updated": "2026-12-07 16:00",
+ "updated": "2026-12-08 15:15",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-library-folders",
+   "who": "owner",
+   "prio": "now",
+   "title": "📂 Try the new Give to Habit: tick boxes + folders (app 1.0.398)",
+   "why": "One paper can go to My files and the Public library together, and papers of one matter shared one by one from WhatsApp stay in one folder, read together.",
+   "steps": [
+    "Habit app → హోమ్ → Check for updates → install 1.0.398 or newer.",
+    "WhatsApp → open the chat with the GO/paper → long-press the file → Share (↗ arrow at the top) → 'Give to Habit (files)'.",
+    "In 'హ్యాబిట్ ఎక్కడ ఉంచాలి?': tick ☑ నా ఫైళ్లు and ☑ పబ్లిక్ గ్రంథాలయం (both).",
+    "In the 📂 ఫోల్డర్ box type the matter's name, e.g. 'Assignment GO 59' → tap ✓ ఉంచు.",
+    "Next paper of the same matter: long-press → Share → Give to Habit (files) → the ticks and folder name are already filled → just tap ✓ ఉంచు. Repeat for every paper.",
+    "Habit opens పని › గ్రంథాలయం › 📁 నా ఫైళ్లు at your folder (later: పని → ⋮ top right → 📚 గ్రంథాలయం → 📁 నా ఫైళ్లు → tap 📂 the folder).",
+    "Tap '🧠 అన్నింటి ముఖ్య విషయాలు' → wait up to a minute → all papers explained together in Telugu → 🔊 విను or 📋 కాపీ.",
+    "Or tap '❓ అడుగు' → type a question (e.g. 'తహసీల్దార్ ఏం చేయాలి?') → అడుగు.",
+    "A file kept earlier without a folder: long-press it in 📁 నా ఫైళ్లు → pick or type the folder → సేవ్.",
+    "If something doesn't work: shake the phone on that screen (📸 Shake to report) and say what went wrong."
+   ]
+  },
   {
    "id": "o-review-check",
    "who": "owner",
@@ -563,6 +582,12 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-08",
+   "items": [
+    "📂 Give to Habit: tick several boxes at once (My files + Public library + Office); folders in My files, remembered for the next share; '🧠 Main points of all' reads every paper in a folder together; '❓ Ask' about a folder; long-press a file to move it to a folder"
+   ]
+  },
   {
    "date": "2026-12-07",
    "items": [
