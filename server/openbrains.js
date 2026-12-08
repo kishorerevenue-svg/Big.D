@@ -5,7 +5,10 @@
 // Free limits (Groq's Free Plan, per model): about 30 a minute, 1,000 a day, 8,000 tokens a minute, 200,000 tokens a day.
 // Each request must fit in 8,000 tokens (question + answer + thinking), so long prompts are shortened here.
 // (a text cut in the middle of an emoji leaves half of it: the brain refuses the whole request, so lone halves go)
-const toJson = o => JSON.stringify(o).replace(/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f][0-9a-f]{2})/gi, "").replace(/(?<!\\ud[89ab][0-9a-f]{2})\\ud[c-f][0-9a-f]{2}/gi, "");
+// lone halves of emoji (from text cut in the middle) are dropped from every string BEFORE it becomes JSON; the old way
+// (a pattern on the finished JSON) also cut text that only looked like one ("\\ud83d" written in code), breaking the body
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const toJson = o => JSON.stringify(o, (k, v) => typeof v === "string" ? v.replace(LONE, "") : v);
 module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   const fetch_ = fetchImpl || fetch;
   const key = () => String(process.env.GROQ_API_KEY || "").trim();

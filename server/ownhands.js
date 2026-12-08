@@ -60,6 +60,15 @@ function read(text) {
     const c = clock(q); if (!c) return [];
     return [{ type: "alarm", hour: c.h, minute: c.m, label: "Habit" }];
   }
+  // 🔔 reminder after a while: "3 నిమిషాల తర్వాత గుర్తు చెయ్యి", "remind me in 10 minutes to call mom"
+  if (/remind|గుర్తు చెయ్|గుర్తు చేయ|గుర్తుచెయ్|గుర్తు పెట్టు|రిమైండర్/i.test(q) && /(నిమిషాల|నిమిషా|గంటల|గంట)\S*\s*(తర్వాత|తరువాత)|(నిమిషాల|గంటల)్?లో|\b(in|after)\s+\S+\s*(minutes?|mins?|hours?|hrs?)\b/i.test(q)) {
+    const n = num(q); if (!n) return [];
+    const ms = (/గంట|hour|hr/i.test(q) ? 3600e3 : 60e3) * n;
+    const at = new Date(Date.now() + ms + 5.5 * 3600e3).toISOString().slice(0, 16) + ":00+05:30";
+    const what = clean(q.replace(/(please )?remind me|\bin\s+\d+\s*(minutes?|mins?|hours?)|\bafter\s+\d+\s*(minutes?|mins?|hours?)|^\s*to\s+/gi, " ")
+      .replace(/(\d+|[\u0C00-\u0C7F]+)\s*(నిమిషాల|నిమిషా|గంటల|గంట)\S*\s*(తర్వాత|తరువాత|లో)?|నాకు|అని|మని|గుర్తు\s*(చెయ్యి|చేయి|చెయ్|చేయండి|పెట్టు)|రిమైండర్\s*(పెట్టు)?/g, " ")).replace(/^to\s+/i, "");
+    return [{ type: "reminder", at, text: what || "Habit reminder" }];
+  }
   // 🔔 reminder with a clear time: "remind me at 7 pm to take tablets", "రాత్రి 9 గంటలకు మందులు వేసుకోమని గుర్తు చెయ్యి"
   if (/remind|గుర్తు చెయ్|గుర్తు చేయ|గుర్తుచెయ్|గుర్తు పెట్టు|రిమైండర్/i.test(q)) {
     const c = clock(q); if (!c) return [];
@@ -91,8 +100,8 @@ function read(text) {
     return [{ type: "open_app", name: APP_TE[name] || name }];
   }
   // 🎵 play: "play Rathinamo song", "వెంకటేశ్వర స్వామి పాటలు పెట్టు"
-  m = q.match(/^(?:please\s+)?play\s+(.{2,60})$/i) || q.match(/^(.{2,60}?)\s*(?:ప్లే చెయ్యి|ప్లే చేయి|పెట్టు|వినిపించు|చూపించు)$/);
-  if (m && /song|video|trailer|teaser|comedy|bhajan|speech|music|పాట|వీడియో|ట్రైలర్|టీజర్|కామెడీ|భజన|కీర్తన|ప్రసంగ|సంగీత/i.test(q)) {
+  m = q.match(/^(?:please\s+)?play\s+(.{2,60})$/i) || q.match(/^(.{2,60}?)\s*(?:ప్లే చెయ్యి|ప్లే చేయి|పెట్టు|వినిపించు|చూపించు|ఆడించు|వేయి|వెయ్యి|మోగించు)$/);
+  if (m && /song|video|trailer|teaser|comedy|bhajan|speech|music|పాట|వీడియో|ట్రైలర్|టీజర్|కామెడీ|భజన|కీర్తన|ప్రసంగ|సంగీత|మ్యూజిక్/i.test(q)) {
     return [{ type: "play", q: clean(m[1].replace(/ట్రైలర్/g, "trailer").replace(/టీజర్/g, "teaser")), short: /shorts?|reels?|షార్ట్స్|రీల్స్/i.test(q) }];
   }
   return [];

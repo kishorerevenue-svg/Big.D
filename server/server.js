@@ -416,6 +416,9 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       let p = parsePet(out.text);
       if (out.via && !hasImage && !p.actions.length) p = await fixActions(system, messages, out.text, p, askedAt);   // (a stand-in brain answered)
       p = keepPlayPromise(q, p, messages);
+      // the safety net (the drill found a big brain skipping "సంగీతం ఆడించు"): a clear everyday command with no action gets
+      // its action from the words themselves; a call is left to the brain (it may be asking "which Ravi?")
+      if (!hasImage && !p.actions.length) { const a = ownHands.read(q).filter(x => x.type !== "call"); if (a.length) { p.actions = a; console.log("Own hands: the big brain forgot " + a.map(x => x.type).join(", ") + "; added from the words"); } }
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
       if (!hasImage && p.everyone && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
       delete p.everyone;

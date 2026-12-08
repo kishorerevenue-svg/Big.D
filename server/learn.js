@@ -3,7 +3,10 @@
 const fs = require("fs");
 // a long text cut in the middle of an emoji leaves half of it ("\ud83d" alone): the brains refuse the whole request
 // ("unexpected end of hex escape"), so lone halves are dropped from every request body
-const toJson = o => JSON.stringify(o).replace(/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f][0-9a-f]{2})/gi, "").replace(/(?<!\\ud[89ab][0-9a-f]{2})\\ud[c-f][0-9a-f]{2}/gi, "");
+// lone halves of emoji (from text cut in the middle) are dropped from every string BEFORE it becomes JSON; the old way
+// (a pattern on the finished JSON) also cut text that only looked like one ("\\ud83d" written in code), breaking the body
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const toJson = o => JSON.stringify(o, (k, v) => typeof v === "string" ? v.replace(LONE, "") : v);
 const path = require("path");
 const crypto = require("crypto");
 const os = require("os");
