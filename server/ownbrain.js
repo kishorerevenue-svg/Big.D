@@ -284,6 +284,20 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       if (!r.ok) throw Object.assign(new Error(j.error || "own brain error " + r.status), { status: 502 });
       let text = String((j.message || {}).content || "").trim();
       if (!text) throw Object.assign(new Error("own brain gave no answer"), { status: 502 });
+      // asked in Telugu, answered in English (the brain-switch drill found this, 9 Dec): ask once more, plainly, in Telugu;
+      // still English → the self brain answers instead (it always answers in the asked language)
+      const replyOf = t => { try { return String(JSON.parse(t).reply || ""); } catch (e) { return t; } };
+      if (/[\u0C00-\u0C7F]/.test(question) && !/[\u0C00-\u0C7F]/.test(replyOf(text)) && !photo) {
+        if (Date.now() - t0 < 45000) {
+          try {
+            const again = Object.assign({}, body, { messages: body.messages.concat([{ role: "assistant", content: text }, { role: "user", content: "తెలుగు లిపిలో మాత్రమే మళ్ళీ చెప్పు. (Say the same again, only in Telugu script, same JSON.)" }]) });
+            const r2 = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", headers: { "x-habit-priority": "pet" }, body: JSON.stringify(again), signal: AbortSignal.timeout(here ? 80000 : 120000) });
+            const t2 = String(((await r2.json()).message || {}).content || "").trim();
+            if (/[\u0C00-\u0C7F]/.test(replyOf(t2))) { text = t2; stats.relanged = (stats.relanged || 0) + 1; }
+          } catch (e) { }
+        }
+        if (!/[\u0C00-\u0C7F]/.test(replyOf(text))) throw Object.assign(new Error("own brain answered a Telugu question in English"), { status: 502 });
+      }
       // think twice (the home PC only; the brain here is too slow for two passes): a hard question's first answer is
       // checked for mistakes and made better, like a person reading their answer again before saying it
       if (atHome && !photo && HARD.test(question)) {

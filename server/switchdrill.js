@@ -44,7 +44,7 @@ module.exports = function makeDrill({ dataDir, lists, health }) {
     else if (!acts.includes(c.want)) miss.push("no " + c.want + " action" + (acts.length ? " (gave " + acts.join(",") + ")" : ""));
     if (!acts.length && PROMISE.test(reply)) miss.push("promised in words, did nothing");
     if (reply && TE.test(c.q) && !TE.test(reply)) miss.push("asked in Telugu, answered in English letters");
-    if (reply && !TE.test(c.q) && /^[\x00-\x7F\s]+$/.test(c.q) && TE.test(reply) && !/telugu|తెలుగు/i.test(c.q)) miss.push("asked in English, answered in Telugu");
+    if (reply && !TE.test(c.q) && /^[\x00-\x7F\s]+$/.test(c.q) && TE.test(reply) && !/telugu|తెలుగు/i.test(c.q + " " + reply.slice(0, 120))) miss.push("asked in English, answered in Telugu");
     return miss;
   }
 

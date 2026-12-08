@@ -245,7 +245,9 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
       if (!list.length) return null;
       const it = pick(fresh(list.slice(0, 60), dev));
       told(dev, it);
-      return R(skill, `${emoji} ${String(it.title).replace(/^[^\p{L}\p{N}]+/u, "")}\n${clip(it.body, max)}`, emotion, Object.assign({ sources: srcOf(it) }, extra));
+      // (Habit Media's stories and jokes are in Telugu: to someone who asked in English, say so first, honestly)
+      const tel = /[\u0C00-\u0C7F]/.test(it.title + it.body) && !te ? "Here's one in Telugu, from Habit Media (ask me \"in English\" when a big brain is back):\n" : "";
+      return R(skill, `${tel}${emoji} ${String(it.title).replace(/^[^\p{L}\p{N}]+/u, "")}\n${clip(it.body, max)}`, emotion, Object.assign({ sources: srcOf(it) }, extra));
     };
     const latest = (skill, list, head, foot, emotion = "thinking") => list.length ? R(skill, `${head}\n${listTitles(list, 3)}${foot ? "\n" + foot : ""}`, emotion, { sources: srcOf(list[0]) }) : null;
     // news (on a topic, if they named one)
