@@ -18,11 +18,25 @@ module.exports = function makeModels({ dataDir, learn, study }) {
   const save = () => { try { fs.writeFileSync(INDEX, JSON.stringify(st)); } catch (e) { } };
 
   // what people often want to see as an app (a design to start from)
-  const WANTED = ["attendance register for a small office", "daily to-do list with reminders", "monthly family expense tracker", "Telugu quiz for students",
+  // the features people love in other apps (the owner, 8 Dec: "put those features in our programming too, so we see live
+  // how they work"): made first, as Habit's own designs (never their names, logos or looks)
+  const FEATURES = ["a live voice conversation screen: a big animated listening orb, the words appear while you talk, and you can interrupt the answer",
+    "an assistant memory manager: 'what I remember about you' cards you can edit, switch off or delete",
+    "an AI chat with quick-reply chips and a typing indicator inside a messenger-style chat",
+    "a document wallet: ID cards and certificates as cards with expiry dates and a share button",
+    "an incoming-caller information card with a spam warning and 'block' / 'report' buttons",
+    "a 'point the camera and read' screen: a photo area with the found text below and a translate button (demo with a sample picture drawn in the page)",
+    "a daily briefing card stack: weather, tasks, news headlines, a thought for the day, swipe to the next",
+    "a companion mood check-in: pick how you feel, a short kind reply, and a 7-day mood chart",
+    "a government services finder: search box, category tiles, each service with the documents needed and steps",
+    "a smart reply suggestions panel for messages: three suggested replies in Telugu and English",
+    "a home-screen widgets board: small cards for reminders, weather, a quick note and a mic button",
+    "an AI image description screen for blind users: large text, read-aloud button, simple controls"];
+  const WANTED = FEATURES.concat(["attendance register for a small office", "daily to-do list with reminders", "monthly family expense tracker", "Telugu quiz for students",
     "crop price board for farmers", "land record search form (Sy.No., village)", "grievance / petition tracker", "appointment booking for a clinic",
     "shop bill / receipt maker", "school timetable", "Telugu–English flashcards", "water and electricity bill reminder", "medicine time reminder for elders",
     "simple chat screen with an AI pet", "voice notes recorder screen", "village notice board", "loan EMI calculator", "health record card",
-    "weather card for farmers", "photo gallery album", "tea shop menu with orders", "bus timetable finder", "self-help group savings register", "exam marks report card"];
+    "weather card for farmers", "photo gallery album", "tea shop menu with orders", "bus timetable finder", "self-help group savings register", "exam marks report card"]);
   // the way of designing and the way of thinking change each time (the owner: "styles and thinking styles keep changing")
   const LOOKS = ["clean minimal cards with lots of white space", "big bold buttons and large text for elders", "dark dashboard with numbers and small charts",
     "step-by-step wizard, one question per screen", "chat-style conversation", "voice-first: one big microphone button", "newspaper / magazine layout",
@@ -57,7 +71,7 @@ ${lessons ? "What the owner taught about earlier models (follow it):\n" + lesson
     let want, from;
     if (what) { want = String(what).slice(0, 300); from = "asked:" + want; }
     else if (note && k % 2 === 0) { want = "a small working demo of this idea Habit learned: " + note.forHabit[0] + " (from its study: " + note.title + ")"; from = "note:" + note.id; }
-    else { const left = WANTED.filter(w => !done.has("want:" + w)); want = (left.length ? left : WANTED)[k % (left.length || WANTED.length)]; from = "want:" + want; }
+    else { const left = WANTED.filter(w => !done.has("want:" + w)); want = left.length ? left[0] : WANTED[k % WANTED.length]; from = "want:" + want; }   // (in order: other apps' features first)
     const lessons = st.notes.slice(0, 8).map(n => "• " + n).join("\n");
     const out = await learn.callClaude({ system: PROMPT(look, think, lessons), maxTokens: 9000, bulk: true, search: false, messages: [{ role: "user", content: "Make a model app: " + want }] });
     const j = pj(out.text), html = j && safe(j.html);

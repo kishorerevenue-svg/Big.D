@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -154,6 +154,18 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async a => { const s = ownerReports.shots(a.id); return s.length ? { _content: s.map(d => ({ type: "image", data: d, mimeType: "image/jpeg" })) } : "No screenshots for that report."; } },
     { name: "habit_owner_report_mark", description: "Mark an owner's problem report as fixed or dropped after Claude handled it.", inputSchema: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["fixed", "dropped", "new"] } }, required: ["id", "status"] },
       fn: async a => ownerReports.mark(a.id, a.status) },
+    { name: "habit_models", description: "The Model box: Habit's small working app designs (title, idea, design look, way of thinking, status new/ok/no, the owner's word).", inputSchema: { type: "object", properties: {} },
+      fn: async () => models ? models.list(true).slice(0, 60) : "The Model box isn't on." },
+    { name: "habit_model_get", description: "One Model box design with its full HTML page, so Claude can open and test it.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+      fn: async a => (models && models.get(a.id, true)) || "Not found." },
+    { name: "habit_model_make", description: "Ask Habit to make a Model box design now (by words), waiting for it (1-3 minutes). Returns the new model (without its HTML; read it with habit_model_get).", inputSchema: { type: "object", properties: { what: { type: "string" } }, required: ["what"] },
+      fn: async a => { if (!models) return "The Model box isn't on."; try { return await models.make(a.what); } catch (e) { return "Couldn't make it: " + e.message; } } },
+    { name: "habit_model_mark", description: "Mark a Model box design ✅ (ok) or ❌ (no) with a teaching note: the note steers the next designs.", inputSchema: { type: "object", properties: { id: { type: "string" }, ok: { type: "boolean" }, note: { type: "string" } }, required: ["id", "ok"] },
+      fn: async a => models ? models.mark(a.id, !!a.ok, a.note || "") : "The Model box isn't on." },
+    { name: "habit_study", description: "What Habit studied by itself (tech notes: inside, others, ideas for Habit, sources), newest first; with topic: study that topic now (1-2 minutes).", inputSchema: { type: "object", properties: { topic: { type: "string" } } },
+      fn: async a => { if (!study) return "Studying isn't on."; if (a.topic) { try { return await study.study(a.topic, "claude"); } catch (e) { return "Couldn't study it: " + e.message; } } return study.list(); } },
+    { name: "habit_career", description: "The junior's and the Lab's career levels, numbers, next level and promises; and the code book's numbers.", inputSchema: { type: "object", properties: {} },
+      fn: async () => ({ junior: career && career.level("junior"), lab: career && career.level("lab"), promises: career && { junior: career.promises("junior"), lab: career.promises("lab") }, codeBook: codeBook && codeBook.stats() }) },
     { name: "habit_run_selftest", description: "Run the self-test now (about 10-30 s): every brain gets one small question; weather, panchangam and news sources are read once.", inputSchema: { type: "object", properties: {} },
       fn: async () => health.selfTest() },
     { name: "habit_run_exam", description: "Run the subject exam now (1-4 minutes): every brain answers 12 questions (maths, Telugu, science, GK, AP, land records, programming, health); scores and wrong answers.", inputSchema: { type: "object", properties: {} },
