@@ -178,6 +178,11 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   function exampleFor(body) {
     const mine = readPapers(body.example ? [body.example] : []);
     if (mine.length) return { file: mine, text: "The LAST attached file is an EXAMPLE of the format to follow (not a paper about this matter): follow its layout, the order of its parts, headings, the way it addresses and signs off, reference/date lines, numbering and tone. Do NOT copy its facts, names, numbers, dates or places." };
+    // the owner's own office files (uploaded to "Our office files") come first for the owner too
+    if (body._owner && body._office && offices) {
+      const e = offices.example(body._office.office.id, str(body.docType, 60), str(body.request, 3000));
+      if (e && e.own && String(e.text || "").trim()) return { file: [], text: `EXAMPLE FORMAT (an earlier ${e.kind || "document"} of this office). Follow its format closely: its layout, the order of its parts, its headings, the way it addresses and signs off, its reference/date lines, numbering and tone. Do NOT copy its facts, names, numbers, dates or places: those come only from the matter and the papers.\n<<<\n${String(e.text).slice(0, 8000)}\n>>>` };
+    }
     if (!body._owner && offices) {
       // a member: their own office's closest letter; anyone else: another office's, with names and numbers hidden
       const e = offices.example(body._office ? body._office.office.id : null, str(body.docType, 60), str(body.request, 3000));
@@ -426,6 +431,45 @@ Reply with JSON only:
     return out;
   }
 
+  // 🗂 which kind of document the matter needs, worked out from their words and papers (the owner, 8 Dec: "an RTI reply is
+  // an endorsement, but it made a letter: it changes with the file, it must see that by itself")
+  function inferKind(text) {
+    const t = String(text || "");
+    if (/\bRTI\b|right to information|సమాచార హక్కు|ఆర్టీఐ|ఆర్ టి ఐ|ఆర్\.టి\.ఐ/i.test(t) && !/first appeal|appellate authority.*(order|decision)|అప్పీలు.*ఉత్తర్వు/i.test(t))
+      return { kind: "ENDORSEMENT (reply to an RTI application)", rule: `An RTI reply from the Public Information Officer is an ENDORSEMENT, not a letter: {"head":"ENDORSEMENT"} (Telugu: పృష్ఠాంకనం), the office line, {"right":"<Rc.No.>\\nDate: <date>"}, {"sub":"Right to Information Act, 2005 – Application of Sri/Smt <applicant> – Information furnished – Reg."}, {"ref":"Application dated <date>, received on <date>"} (as given), then "The applicant is informed that…" with a point-wise answer to EVERY question of the application (a {"table":[["Sl.No.","Information sought","Information furnished"],…]} when there are two or more points or when a table is asked), then the appeal line "If not satisfied with this reply, the applicant may prefer a first appeal to the First Appellate Authority (<designation, if given>) within 30 days of receipt of this endorsement.", {"sign":"Public Information Officer &\\n<designation>\\n<office>"}, then To: the applicant (name and address) and Copy to, if given. No "From/To" letter blocks and no "Sir," salutation.` };
+    if (/show.?cause|షోకాజ్|సంజాయిషీ/i.test(t)) return { kind: "SHOW CAUSE NOTICE", rule: "" };
+    if (/proceedings|ప్రొసీడింగ్స్|ఉత్తర్వులు జారీ|\border\b.*(pass|issue)/i.test(t)) return { kind: "PROCEEDINGS / ORDER", rule: "" };
+    if (/endorsement|ఎండార్స్|ఎండార్స్‌మెంట్|పృష్ఠాంకన/i.test(t)) return { kind: "ENDORSEMENT", rule: "" };
+    if (/\bmemo\b|మెమో/i.test(t)) return { kind: "MEMO", rule: "" };
+    if (/\bminutes\b|మినిట్స్/i.test(t)) return { kind: "MINUTES", rule: "" };
+    return null;
+  }
+
+  // Telugu office words the brains get wrong (ప్రేక్షకులు = "audience" was written for "From")
+  const TE_WORDS = "Telugu office words (use exactly these): From = ప్రేషకులు (NEVER ప్రేక్షకులు, which means 'audience'); To = స్వీకర్త; Sir = అయ్యా; Subject = విషయం; Reference = సూచిక; Read = చదువబడినవి; Enclosures = జతపరచినవి; Copy to = నకలు; Yours faithfully = భవదీయుడు; Endorsement = పృష్ఠాంకనం; Proceedings = ఉత్తర్వులు / ప్రొసీడింగ్స్; Applicant = దరఖాస్తుదారు; Petitioner = అర్జీదారు; Tahsildar = తహశీల్దారు; Revenue Divisional Officer = రెవెన్యూ డివిజనల్ అధికారి; Public Information Officer = పౌర సమాచార అధికారి; First Appellate Authority = మొదటి అప్పీలు అధికారి; Sy.No. = సర్వే నెం.; Ac. = ఎకరాలు; Rc.No. stays Rc.No.";
+  function mendTelugu(content) {
+    const fix = v => typeof v === "string" ? v.replace(/ప్రేక్షకులు(\s*[:,]|\s*\n|$)/g, "ప్రేషకులు$1").replace(/ప్రేక్షకుడు(\s*[:,]|\s*\n|$)/g, "ప్రేషకుడు$1") : v;
+    const walk = x => Array.isArray(x) ? x.map(walk) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)])) : fix(x);
+    return walk(content);
+  }
+
+  // ✅ the check after writing (the owner, 8 Dec: "if it doesn't do what I said, do it again; verify everything"): a second
+  // look compares the document with every instruction in their words; what was missed is fixed once, at once
+  const CHECK_PROMPT = `You check a document that was just written for a government office, against the person's own instructions.
+List ONLY real problems, each one short and exact, for example: "the table they asked for is missing", "they asked for Telugu but it is in English", "it is a letter but an RTI reply must be an ENDORSEMENT", "line 4 says ప్రేక్షకులు (audience) but should say ప్రేషకులు (From)", "the enclosures they listed are missing", "the date of the application is wrong (papers say 12-11-2026)".
+Check: every instruction in their words (each asked part, table, language, points, enclosures, copy to, the addressee); the kind of document; wrong words or spellings; facts, names, numbers and dates against their words and papers. Do NOT list style preferences or things they didn't ask for.
+Write each problem in the same language as their instructions (Telugu if they wrote Telugu).
+Reply with only a JSON object: {"problems":["..."]} (an empty list when it is right).`;
+  async function checkDoc(body, o, papers, office) {
+    try {
+      const lines = roughLines(o.content);
+      const out = await learn.callClaude({ private: !!office, system: CHECK_PROMPT, maxTokens: 1500, search: false, model: MODEL,
+        messages: [{ role: "user", content: withPapers(papers, "Their instructions (their own words, in pieces):\n<<<\n" + str(body.request, 6000) + "\n>>>\n\nThe document as numbered lines:\n" + lines.map((l, i) => `${i + 1}. ${l}`).join("\n").slice(0, 20000)) }] });
+      const j = parseJson(out.text);
+      return (j && Array.isArray(j.problems) ? j.problems : []).map(x => str(x, 300)).filter(Boolean).slice(0, 8);
+    } catch (e) { return []; }
+  }
+
   async function letterDraft(body) {
     if (isCourt(body)) return courtDraft(body);      // ⚖️ written instructions on a writ petition: its own careful way
     const lang = langOf(body);
@@ -433,9 +477,14 @@ Reply with JSON only:
     const lines = [];
     if (office && body.docType) lines.push("Type of document: " + str(body.docType, 60));
     lines.push("Everything the person wrote about the matter (in their own words, in pieces):\n" + str(body.request, 8000));
+    const t0 = Date.now();
+    const papersEarly = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
+    const kind = office ? inferKind(str(body.request, 8000) + " " + str(body.docType, 60) + " " + papersEarly.filter(d => d.type === "text/plain").map(d => Buffer.from(d.data, "base64").toString("utf8").slice(0, 3000)).join(" ")) : null;
+    if (kind) { lines.push("Type of document (worked out from their words and papers; their own words win if they name another): " + kind.kind + (kind.rule ? "\n" + kind.rule : "")); if (!body.docType) body.docType = kind.kind.split(" (")[0].toLowerCase(); }
+    if (lang !== "en") lines.push(TE_WORDS);
     const od = office ? officeLine(body.office) : "";
     if (od) lines.push("Their office: " + od);
-    const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
+    const papers = papersEarly;
     if (papers.length) lines.push(`Their ${papers.length} paper(s) about the matter are attached above (a report, an earlier letter, an order, a petition): take the references, numbers, dates, names, extents and facts from them.`);
     const ex = exampleFor(body);
     if (ex.text) lines.push(ex.text);
@@ -450,7 +499,37 @@ Reply with JSON only:
     try { o = parseJson((await ask(SMART_MODEL || MODEL)).text); } catch (e) { if (e.user || !SMART_MODEL || SMART_MODEL === MODEL) throw e; }
     if ((!o || !okContent(o.content)) && SMART_MODEL && SMART_MODEL !== MODEL) o = parseJson((await ask(MODEL)).text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
-    return Object.assign(roughOut(o), { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) ? body.docsId : keepPapers(papers)) : "" });
+    o.content = mendTelugu(o.content);
+    // ✅ checked against their words; what was missed is fixed at once (one more pass), and they are told what was fixed
+    let checked = "";
+    if (office && Date.now() - t0 < 150000) {
+      const problems = await checkDoc(body, o, papers, office);
+      if (problems.length) {
+        try {
+          const fixed = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems that a check found (keep everything else as it is):\n" + problems.map((x, i) => `${i + 1}. ${x}`).join("\n") });
+          if (fixed && okContent(fixed.content)) { o = Object.assign(fixed, { title: fixed.title || o.title }); o.content = mendTelugu(o.content); checked = (lang === "en" ? "✅ Checked against your words and fixed: " : "✅ మీ మాటలతో సరిచూసి సరిచేశాను: ") + problems.slice(0, 4).join("; "); }
+        } catch (e) { console.error("Letter check: couldn't fix (" + (e.status || "") + " " + String(e.message || "").slice(0, 60) + ")"); }
+      } else checked = lang === "en" ? "✅ Checked against your words: all done as asked." : "✅ మీ మాటలతో సరిచూశాను: అడిగినవన్నీ ఉన్నాయి.";
+      console.log("Letter check: " + problems.length + " problem(s)" + (problems.length ? " — " + problems.join(" | ").slice(0, 200) : ""));
+    }
+    const r = roughOut(o);
+    if (checked) r.say = checked + (r.say ? "\n" + r.say : "");
+    return Object.assign(r, { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) ? body.docsId : keepPapers(papers)) : "" });
+  }
+
+  // one change to a document (used by the check above): the same way as a change they ask for
+  async function reviseContent({ body, o, papers, lang, office, change }) {
+    const now = roughLines(o.content);
+    const od = office ? officeLine(body.office) : "";
+    const user = [od ? "Their office: " + od : "",
+      "Their instructions (their own words):\n<<<\n" + str(body.request, 6000) + "\n>>>",
+      "The document now (JSON):\n" + JSON.stringify({ title: str(o.title, 80), format: o.format === "xlsx" ? "xlsx" : "docx", content: o.content }),
+      "The same document as numbered lines:\n" + now.map((l, i) => `${i + 1}. ${l}`).join("\n"),
+      change + "\nThen return the WHOLE updated document in the same JSON format.", lang !== "en" ? TE_WORDS : ""].filter(Boolean).join("\n\n");
+    const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
+    const out = await learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+      messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
+    return parseJson(out.text);
   }
 
   // ---------- the owner's old office files: search by Sy.No., village or name (no AI, only for the owner) ----------
@@ -623,13 +702,15 @@ Reply with JSON only:
       "The document now (JSON):\n" + JSON.stringify({ title: str(body.title, 80), format: body.format === "xlsx" ? "xlsx" : "docx", content: body.content }),
       "The person sees it as these numbered lines:\n" + now.map((l, i) => `${i + 1}. ${l}`).join("\n"),
       "The change they want (line numbers refer to the list above; they may speak Telugu or English):\n<<<\n" + change + "\n>>>",
-      "Make exactly that change (and only what it needs: keep every other line as it is, word for word). Then return the WHOLE updated document in the same JSON format."
+      "Make exactly that change (and only what it needs: keep every other line as it is, word for word). Then return the WHOLE updated document in the same JSON format.",
+      lang !== "en" ? TE_WORDS : ""
     ].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
     const out = await learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
     const o = parseJson(out.text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
+    o.content = mendTelugu(o.content);
     return roughOut(o);
   }
 
