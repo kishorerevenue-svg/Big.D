@@ -315,22 +315,22 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     addMission("Voice: understand people and answer smartly", "Master voice conversations with ordinary people: how to listen well (accents, Telugu-English mix, noise, slow or fast speech), how to identify who is speaking and their mood, how to understand what they really need, how to analyse and resolve their problem, how the public thinks and speaks, how to give smart, short, warm spoken answers, how to detect wrong hearing, scams, danger and emergencies, and how to test and keep improving all of this.", "owner");
     addMission("Deep thinking for every subject", "For every subject people ask about (programming and coding, medical and health, education and exams, legal and land/revenue law, public services and documents, money, farming), build its own expert way of thinking: how an expert in that subject listens to the question, which facts to check, which details to ask back, how to reason step by step, how to answer safely and usefully, and how to check the answer before giving it.", "owner");
   }
-  // 🔍 other apps: their features AND how they work inside (the owner, 8 Dec: "while it is starting, more homework: every
-  // week; and not only their pages: their internal technology, how they react, their ideas"). Every week while the Lab
-  // is young (below 🧭 Planner), then every month. Two missions: what they offer, and how it is built inside.
+  // 🔍 other apps and their technology, ALWAYS (the owner, 8 Dec: "weekly isn't right either: improvement matters most").
+  // Habit studies one topic every hour (study.js); this one standing mission turns what it learned into parts and is
+  // planned again every day with the newest notes, so a new idea reaches the junior the next day, not next week.
+  const GROW = "Grow beyond other apps (always on)";
   function seedCompare() {
-    const ist = new Date(Date.now() + 5.5 * 3600e3);
-    const young = !career || career.level("lab").level < 2;
-    const monday = new Date(ist - ((ist.getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10);
-    const when = young ? "week of " + monday : ist.toISOString().slice(0, 7);
-    const t1 = "Compare Habit with other apps (" + when + ")", t2 = "How other apps work inside (" + when + ")";
-    // (the monthly one made before the owner asked for weekly homework is replaced by the weekly one)
-    if (young) for (const m of st.missions || []) if (/^Compare Habit with other apps \(\d{4}-\d\d\)$/.test(m.title) && m.status !== "dropped" && !(m.parts || []).some(p => p.status !== "planned")) m.status = "dropped";
-    if (!(st.missions || []).some(m => m.title === t1)) addMission(t1, "Look at the apps people in Andhra Pradesh use instead of Habit or next to it: AI assistants (Google Gemini, ChatGPT, Meta AI in WhatsApp, Microsoft Copilot, Google Assistant), Indian-language AI (Sarvam, Krutrim, Bhashini), companion and pet apps, and helpful public apps (DigiLocker, UMANG, Mana Mitra WhatsApp governance, Meeseva, Truecaller). For each: the features people love (official website, help pages, Play Store page, release notes), what Habit already does better, and what Habit is MISSING. Plan the missing ones that matter most for Habit's people (Telugu, voice, office work, farmers, elders) as small parts on Habit's real code. Never copy another app's name, logo or design; learn the idea, make it Habit's own. No money, no keys, no release button.", "owner");
-    if (!(st.missions || []).some(m => m.title === t2)) addMission(t2, "Study HOW the best assistants work INSIDE, not just their screens, and grasp the technology as Habit's own: the voice pipeline (wake word, voice activity detection, streaming speech recognition, interrupting, text-to-speech that starts before the answer is finished), how they answer fast (streaming, caching, small-then-big models, routing questions to the right model), how they remember (memory, retrieval of documents, personal facts with consent), how they use tools and act on the phone (function calling, checking the action happened), how they stay safe (filters, checks, refusals), how they learn from feedback, how they run on phones without internet (small on-device models), and how they react to errors and slow networks. Use 'knowledge' parts for each (Habit studies them from open-source projects, research papers and Wikipedia and writes tech notes), then plan 'improve'/'new' parts that bring the best ideas into Habit's real code with the free brains. No money, no keys, no release button.", "owner");
+    // the dated missions made before (monthly / weekly) give way to the standing one, if nothing in them started yet
+    for (const m of st.missions || []) if (/^(Compare Habit with other apps|How other apps work inside) \(/.test(m.title) && m.status !== "dropped" && !(m.parts || []).some(p => p.status !== "planned")) m.status = "dropped";
+    let m = (st.missions || []).find(x => x.title === GROW && x.status !== "dropped");
+    if (!m) { addMission(GROW, "Make Habit better than the apps people use next to it (Google Gemini, ChatGPT, Meta AI, Copilot, Google Assistant, Sarvam, Krutrim, Bhashini, companion apps, DigiLocker, UMANG, Truecaller) for Habit's own people (Telugu, voice, office work, farmers, elders): (1) what they offer that Habit is missing or does worse, and (2) how they work INSIDE (voice pipeline, speed, memory, retrieval, tools on the phone, safety, learning from feedback, on-device models, error handling). Use WHAT HABIT HAS STUDIED (its tech notes, new every hour) and plan the best ideas as small parts on Habit's real code with the free brains; add 'knowledge' parts for what is still unknown (Habit studies them by itself). Never copy names, logos, designs or code; learn the idea and make it Habit's own. No money, no keys, no release button.", "owner"); return; }
+    // planned again every day from the newest notes (keeping what is already done or with the junior)
+    if (m.status === "active" && Date.now() - Date.parse(m.planned || m.at) > 24 * 3600e3 && !(m.parts || []).some(p => p.status === "with the junior" || p.status === "working" || p.status === "studying")) {
+      m.parts = (m.parts || []).filter(p => p.status !== "planned"); m.status = "to plan"; m.real = 0; save();
+    }
   }
   seedCompare();
-  setInterval(() => { try { seedCompare(); } catch (e) { } }, 12 * 3600e3).unref();
+  setInterval(() => { try { seedCompare(); } catch (e) { } }, 3600e3).unref();
   // 🧪 the owner's test panel: pause / resume, and ✅ right / ❌ wrong on each goal (the marks go into the next round's thinking)
   function pause() { st.paused = true; save(); return { ok: true, paused: true }; }
   function resume() { st.paused = false; save(); return { ok: true, paused: false }; }

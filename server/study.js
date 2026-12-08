@@ -93,5 +93,46 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
   function digest(n = 8, max = 4000) {
     return notes.slice(0, n).map(x => "• " + x.title + ": " + x.inside.slice(0, 260) + (x.forHabit.length ? " → for Habit: " + x.forHabit.slice(0, 2).join("; ").slice(0, 260) : "")).join("\n").slice(0, max).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
   }
-  return { study, digest, list: () => notes.slice(0, 30) };
+  // ---------- 🔁 always learning (the owner, 8 Dec: "not weekly either: improvement matters most, our free brains
+  // have no credit worry") ----------
+  // Every hour one topic, from a list that never runs out: other apps (what they offer and how) × how assistants work
+  // inside. A note older than 30 days is studied again ("is it still the same, or updated?"). The pace follows the
+  // free brains: people's answers always come first, so it studies only while plenty of today's share is left.
+  const APPS = ["Google Gemini app", "ChatGPT app", "Meta AI in WhatsApp", "Microsoft Copilot", "Google Assistant", "Sarvam AI", "Krutrim AI", "Bhashini", "Replika companion app", "Character.AI", "DigiLocker", "UMANG app", "Truecaller", "Google Lens", "Alexa"];
+  const AREAS = ["voice pipeline: wake word, voice activity detection, streaming speech recognition, barge-in, text to speech",
+    "answering fast: streaming replies, caching, routing between small and big models", "long-term memory and personalisation of an assistant",
+    "retrieval augmented generation over documents", "tool use and function calling to act on the phone", "safety filters and checking answers",
+    "learning from user feedback and ratings", "small on-device language models running offline on phones", "handling errors and slow networks in mobile AI apps",
+    "Indian language speech and text (Telugu) in AI assistants", "multi-step agents that plan and check their own work", "AI companion characters and emotional conversation"];
+  const SP = path.join(dataDir, "study-plan.json");
+  let plan = { k: 0, last: 0, fails: 0, restUntil: 0 };
+  try { plan = Object.assign(plan, JSON.parse(fs.readFileSync(SP, "utf8"))); } catch (e) { }
+  const savePlan = () => { try { fs.writeFileSync(SP, JSON.stringify(plan)); } catch (e) { } };
+  function nextTopic() {
+    const old = notes.find(n => n.from === "always" && Date.now() - Date.parse(n.at) > 30 * 86400e3 && !notes.some(m => m !== n && m.topic === n.topic && Date.parse(m.at) > Date.parse(n.at)));
+    if (old) return { topic: old.topic, recheck: true };
+    const k = plan.k++;
+    const topic = k % 2 === 0 ? "How AI assistants do " + AREAS[(k / 2) % AREAS.length] + ": how it works inside, open-source projects and research"
+      : APPS[((k - 1) / 2) % APPS.length] + ": its features people love, and how it works inside";
+    return { topic, recheck: false };
+  }
+  function roomToStudy() {
+    try {
+      const s = learn.aiStatus(), g = s.geminiToday || {};
+      const gemOk = g.limit && g.used < g.limit * 0.6 && !g.restingUntil;      // (40% of Gemini's day stays for people)
+      return gemOk || (learn.open && learn.open.on && learn.open.on());
+    } catch (e) { return false; }
+  }
+  let busy = false;
+  async function tick() {
+    if (busy || Date.now() < plan.restUntil || process.env.STUDY === "0" || !roomToStudy()) return;
+    busy = true;
+    const t = nextTopic();
+    try { const n = await study(t.topic, "always"); if (t.recheck) n.title = "🔄 " + n.title; plan.fails = 0; }
+    catch (e) { plan.fails++; if (plan.fails >= 3) { plan.restUntil = Date.now() + 3 * 3600e3; plan.fails = 0; } if (!t.recheck) plan.k--; }   // (the topic is tried again)
+    plan.last = Date.now(); savePlan(); busy = false;
+  }
+  setTimeout(() => tick().catch(() => { }), 5 * 60000);
+  setInterval(() => tick().catch(() => { }), 60 * 60000).unref();
+  return { study, digest, list: () => notes.slice(0, 30), count: () => notes.length, tick };
 };
