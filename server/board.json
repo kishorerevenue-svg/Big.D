@@ -1,7 +1,21 @@
 {
- "updated": "2026-12-08 15:15",
+ "updated": "2026-12-09",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-drill",
+   "who": "owner",
+   "prio": "now",
+   "title": "🔁 See Habit checking itself (the brain-switch drill)",
+   "why": "Habit now finds its own gaps every morning, without anyone asking. You can watch the numbers.",
+   "steps": [
+    "Open the Habit app.",
+    "Home → tap your picture (KK) at the top right → 👨‍💻 Programmer room (owner only).",
+    "Scroll to the card '🔁 Brain-switch drill (Habit checks itself)'.",
+    "Read the two numbers: 'big brains x/y' and 'own brain x/y'. Both should reach all-correct.",
+    "Under 'Misses found' you see what failed; the Lab plans those fixes by itself. Nothing to do unless a miss looks wrong to you — then tell Claude."
+   ]
+  },
   {
    "id": "o-check-dec8",
    "who": "owner",
@@ -482,6 +496,15 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-09",
+   "items": [
+    "🔁 Brain-switch drill: every morning Habit sends the same everyday requests (call, alarm, reminder, play, open, questions…) through the big brains AND our own brains, and checks itself: did the phone really do it, did it promise without doing, right language? Misses go to the problem diary the Lab reads. The request list grows by itself. First run found 3 gaps by itself (big brains 12/12, own brain 9/12).",
+    "🤲 Own hands: when our own brains answer, the phone still really calls, sets alarms/timers/reminders, opens apps and Habit pages, plays songs, starts games, adds to-dos and notes (questions like 'how do I call?' never dial)",
+    "🗣 Own brain answering Telugu questions in English (found by the drill): it is asked once more in Telugu; if still English, the self brain answers in Telugu",
+    "🧠 Own brain (habit-gemma) lessons grow by themselves: topic names from what Habit studied + Model-box apps you marked ✅, plus a new 'skills one by one' group (humour, dialects, letters, RTI endorsement, summaries, translation, small code) — from Saturday's run"
+   ]
+  },
   {
    "date": "2026-12-08",
    "items": [
