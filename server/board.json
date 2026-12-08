@@ -38,6 +38,19 @@
    ]
   },
   {
+   "id": "o-career",
+   "who": "owner",
+   "prio": "now",
+   "title": "🎓 See the junior's and the Lab's career cards (Programmer room)",
+   "why": "The ladder, the numbers, 'when at this speed', and the promise for this week.",
+   "steps": [
+    "Habit app → Home → your picture (KK) at the top right → 👨‍💻 Programmer room (owner only).",
+    "At the top: 📚 Code book, 🎓 Junior programmer and 🧭 Habit Lab cards.",
+    "Each card: its level, its numbers, what the next level needs and when, and '🗣 This week I promise' with ✅/⬜.",
+    "Nothing to press: read it once a week (Monday); tell Claude if a promise looks wrong."
+   ]
+  },
+  {
    "id": "c-self-correct",
    "who": "claude",
    "prio": "next",
@@ -470,7 +483,11 @@
     "📰 News, channels and Trending feed the pet's own answers (the self brain reads Habit's Media posts) — done",
     "❓ Questions nobody could answer are studied every 10 minutes from free sources (self study) and answered next time — done",
     "👎 answers come to the Teach page: turn one into a lesson or skip it — done",
-    "📝 The exam checks every brain (12 questions) and the scores are in the health report — done"
+    "📝 The exam checks every brain (12 questions) and the scores are in the health report — done",
+    "🎓 Career ladder: junior → senior → super senior → professor → pro, and Lab learner → explorer → planner → architect → visionary; earned by numbers (working changes, your releases, no update going back); each level gets more (10 more steps per level now); shown at the top of the Programmer room with 'when, at this speed'",
+    "🗣 Weekly promises: every Monday the junior and the Lab promise the week's work; the next Monday it is counted (kept X of Y)",
+    "📚 Habit's code book: reads its 138 pages and parts (functions, server paths, screen texts in Telugu and English) after every update and writes down what changed; the junior and the Lab plan on it",
+    "🔍 Monthly Lab mission: compare Habit with other apps (Gemini, ChatGPT, Meta AI, Sarvam, DigiLocker, UMANG…) and plan what we miss"
    ]
   },
   {

@@ -27,10 +27,10 @@ if ! python3 -c "import PIL" >/dev/null 2>&1; then
 fi
 
 # the video studio (explainer videos) needs numpy (installed once)
-if ! python3 -c "import numpy" >/dev/null 2>&1; then
+if ! python3 -c "import numpy, scipy" >/dev/null 2>&1; then
   echo "installing numpy for the video studio..."
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-numpy >/dev/null 2>&1 || { DEBIAN_FRONTEND=noninteractive apt-get update -y -q >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-numpy >/dev/null 2>&1; }
-  python3 -c "import numpy" >/dev/null 2>&1 && echo "numpy installed" || echo "numpy install failed (will try again next time)"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-numpy python3-scipy >/dev/null 2>&1 || { DEBIAN_FRONTEND=noninteractive apt-get update -y -q >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-numpy python3-scipy >/dev/null 2>&1; }
+  python3 -c "import numpy, scipy" >/dev/null 2>&1 && echo "numpy and scipy installed" || echo "numpy install failed (will try again next time)"
 fi
 
 # reading files for free (no AI): PDFs with text, and Telugu + English OCR for photos and scanned pages (installed once)
