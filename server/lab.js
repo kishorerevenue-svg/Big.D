@@ -175,7 +175,12 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
 - Android app: Kotlin with classic Android Views (NO Jetpack Compose), files in android/app/src/main/java/com/soulfriend/pet/: ${ls("android/app/src/main/java/com/soulfriend/pet", /\.kt$/)}
 - Server: Node.js (no frameworks), files in server/: ${ls("server", /\.js$/)}. Data is kept in JSON / JSONL files in the data folder: NO database (no MongoDB, no SQL), no React, no Slack, no paid outside services.
 - Brains are reached over the internet (Claude, Groq gpt-oss/qwen, Gemini, the owner's home PC Gemma, a tiny Gemma on the server). The server has NO GPU: never train models on the server or the phone. Habit's own model (habit-gemma) is trained separately on Kaggle from topic lists and lessons: a mission can ADD topics or lessons for it (brain/topics.json), not train it here.
-- Voice already exists: Ears.kt (Android SpeechRecognizer, Telugu/English), Voice.kt and Talk.kt (speaking), VoicePrint.kt, WakeWord.kt, HandsFree.kt, VoiceCheck.kt, ScamCheck.kt; server voice.js, freevoice.js, talkskills.js. Letters: Letter.kt + server extras.js/formats.js/files.js. Subjects: Know.kt, GovtPage.kt, SchoolActivity.kt, server skills.js, school.js, localfacts.js, offices.js.
+- HOW HABIT WORKS NOW (Dec 2026; plan on THIS, never on the old ways):
+  · Listening: SmartEar (in Ears.kt) records the voice itself with a live level bar, no beeps; the server's hear.js writes the words (Gemini audio, then Groq Whisper; Telugu kept in Telugu letters). Every screen and the floating pet (PetService.kt) use it; Android SpeechRecognizer is only the backup, so don't build on SpeechRecognizer callbacks or its confidence scores. WakeWord.kt wakes the pet by name.
+  · Speaking: Voice.kt and Talk.kt; server voice.js, freevoice.js. Pet answers: server.js askPet with the promise check (a stand-in brain that forgets the action is asked again) and talkskills.js; the brains switch by themselves (learn.js callClaude: Claude, then Gemini, then Groq open brains, then Habit's own brain).
+  · Files: OfficeText.kt reads Word, PowerPoint, Excel and text files on the phone; every chat page's 📎 takes photos and files. Letters: Letter.kt + server extras.js (kind of document worked out, office files as the format example, every office draft checked against the person's words and fixed), formats.js, files.js.
+  · Memory: Diary.kt (each talk, 👍/👎 marks) + server /api/pet/memory (likes, plans, humour taste); opt-in backup. The floating pet has a pocket (double-tap).
+  · Other: VoicePrint.kt, HandsFree.kt, VoiceCheck.kt, ScamCheck.kt. Subjects: Know.kt, GovtPage.kt, SchoolActivity.kt, server skills.js, school.js, localfacts.js, offices.js.
 Prefer IMPROVING these over new heavy systems; a new screen or server file only when nothing fits.`;
   }
   const MISSION = `You are Habit AI (a Telugu + English AI friend app: Android app in Kotlin + a Node.js server, for ordinary people in Andhra Pradesh; the owner works in a Tahsildar revenue office). The owner gave you a MISSION: a big theme to master. This is the experiment period: think BIG, no limits (only: no changing keys/passwords or the release button, no spending money).
@@ -274,6 +279,11 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     addMission("Weekly post plan for Habit's own pages", "Every week Habit plans 7 posts for its OWN pages inside the app (Trending / social / news feed): useful Telugu tips, festival wishes, government scheme news, safety warnings, small lessons. The owner sees the whole week in one list and approves each post (or all) with one tap, and can edit or drop any. After approval a post is NOT posted at once: it waits and goes out at its own set time, one by one with a gap between them (a time delay), and until that time the owner can still stop it. After posting, Habit counts how people liked each post (views, likes, shares, ratings), shows the best ones to the owner, and plans the next week with more of what worked best. Rules: only Habit's own pages in the app; no AI videos uploaded to YouTube; nothing goes out without the owner's approval; no money spent.", "owner");
   }
   // plans made before Habit knew its real code (they invented MongoDB, React, GPU training): think them through again, keeping tried parts
+  if ((st.designSeen || 0) < 2) {   // (8 Dec: listening, files and letters changed: open parts planned on the old ways are planned again)
+    st.designSeen = 2;
+    for (const m of st.missions || []) if (m.status === "active") { m.parts = (m.parts || []).filter(p => p.status !== "planned"); m.status = "to plan"; m.real = 0; }
+    save();
+  }
   for (const m of st.missions || []) if (m.status === "active" && !m.real) { m.parts = (m.parts || []).filter(p => p.status !== "planned"); m.status = "to plan"; }
   // the owner's first missions (his own words, 2026-12-05): voice, and deep thinking for every subject
   if (!st.missionsSeeded) {
