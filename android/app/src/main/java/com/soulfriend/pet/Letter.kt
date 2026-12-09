@@ -370,7 +370,8 @@ class LetterHelper(private val m: MainActivity) {
         barFor = forId
         val want = if (forId == "change") change else request
         if (box.text.toString() != want) { box.setText(want); box.setSelection(box.text.length) }     // (cleared after sending, or filled by a quick idea)
-        box.hint = if (forId == "change") tt("What to change? e.g. “line 5: the date is 12-11-2026”", "ఏం మార్చాలి? ఉదా: “5వ లైన్: తేదీ 12-11-2026”")
+        box.hint = if (forId == "change" && stage == "done") tt("Ask for a change… e.g. “add that notice was served on 06-12”", "ఏం మార్చాలో చెప్పండి… ఉదా: “06-12న నోటీసు ఇచ్చినట్టు చేర్చు”")
+            else if (forId == "change") tt("What to change? e.g. “line 5: the date is 12-11-2026”", "ఏం మార్చాలి? ఉదా: “5వ లైన్: తేదీ 12-11-2026”")
             else tt("Write or speak the matter…", "విషయం రాయండి లేదా మాట్లాడండి…")
         fields[forId] = box
         val mic = barMic ?: ui.text("🎤", 18f, Ui.INK).apply {
