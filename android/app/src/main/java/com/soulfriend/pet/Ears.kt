@@ -213,6 +213,8 @@ class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Un
     @Volatile private var finishNow = false
     private var thread: Thread? = null
     private var ended = false
+    /** The microphone gave only pure silence (some phones quiet an app in the background). */
+    @Volatile var silent = false
 
     @android.annotation.SuppressLint("MissingPermission")
     fun start(): Boolean {
@@ -245,7 +247,7 @@ class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Un
                     while (i + 1 < n) { val s = ((frame[i].toInt() and 0xFF) or (frame[i + 1].toInt() shl 8)).toShort().toDouble(); sum += s * s; i += 2 }
                     val rms = Math.sqrt(sum / maxOf(1, n / 2))
                     if (rms == 0.0) zeros++
-                    if (frames == 100 && zeros >= 98) break                     // 2 s of pure silence: the microphone gives nothing
+                    if (frames == 100 && zeros >= 98) { silent = true; break }   // 2 s of pure silence: the microphone gives nothing
                     if (floor < 0 || (frames <= 10 && rms < floor)) floor = rms
                     val speech = frames > 5 && rms > maxOf(floor * 2.6, 220.0)
                     if (!talked) {
