@@ -3,6 +3,22 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-buildkey",
+   "who": "owner",
+   "prio": "soon",
+   "title": "🔑 New build key for Habit's self-build (GitHub says 401)",
+   "why": "Since 9 Dec GitHub refuses the build key (401 = the key expired or was removed), so Habit can't start its own test-app builds; the Junior's changes can't be built by themselves.",
+   "steps": [
+    "Chrome › github.com › sign in › your picture (top right) › Settings",
+    "Left side, at the bottom › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token",
+    "Token name: Habit build · Expiration: 1 year (or No expiration) · Repository access: Only select repositories › Big.D",
+    "Permissions › Repository permissions › Actions › Read and write (nothing else)",
+    "Generate token › Copy (don't send it to anyone, not even Claude)",
+    "Black screen: bash /root/Big.D/server/set-key.sh BUILD_TOKEN (paste when asked)",
+    "Tell Claude 'build key done' — Claude checks that Habit's self-build starts again"
+   ]
+  },
+  {
    "id": "o-big-pdf",
    "who": "owner",
    "prio": "now",
@@ -542,6 +558,17 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-10",
+   "items": [
+    "🔁 Junior never waits for the night: every 15 minutes it picks up waiting jobs as soon as a brain has room (it worked only at 3:10 am or when the Lab handed a goal at a busy moment)",
+    "⚖️ Fair share of the free brains: study, growing lists and the Model box use Gemini's background share first and leave half of the open brains' day for the Junior, the Lab and you (on 9 Dec they used it up and the Junior got nothing)",
+    "📝 Letters: an answer with a stray quote or line break is mended and read (two Telugu endorsements were thrown away on 9 Dec)",
+    "📰 Media: when the search brains are busy, free news headlines take over (sections were stopping with an error)",
+    "🧪 Lab: its planning requests no longer break on half-emoji in names (the 'hex escape' error)",
+    "📖 Study: near-same topics count as studied (one was studied 3 times in a day)"
+   ]
+  },
   {
    "date": "2026-12-09",
    "items": [
