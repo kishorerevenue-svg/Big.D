@@ -169,6 +169,31 @@ Reply with only a JSON object, no other text:
 {"posts":[{"title":"<Telugu title, at most 12 words>","body":"<Telugu text, 50 to 110 words>","emoji":"<one emoji that fits>","src":<page number or 0>,"video":<page number or 0>,"mood":"<one of: ${MOODS.join(", ")}>","issue":"<what it is mainly about, one of: ${ISSUES.join(", ")}>","scene":"<2-4 English words to find a stock video that fits, no names>"}]}`;
   }
 
+  // 📰 Free news (no key, no limit that matters): Google News headlines and their short descriptions, Telugu first.
+  const NEWS_Q = { news: ["ఆంధ్రప్రదేశ్", "తెలంగాణ", "India"], movies: ["Telugu movie review", "Tollywood"], crypto: ["crypto India"],
+    realestate: ["real estate Hyderabad", "Visakhapatnam real estate"], jobs: ["AP government jobs notification", "Telangana jobs notification"],
+    devotional: ["Tirumala", "temple festival Andhra"], farming: ["Andhra Pradesh farmers", "agriculture Telangana"], facts: ["ISRO", "science discovery"] };
+  async function freeNews(key) {
+    const qs = NEWS_Q[key] || [CATS[key].en + " India"];
+    const pages = [], notes = [];
+    for (const q of qs) for (const [hl, ceid] of [["te", "IN:te"], ["en-IN", "IN:en"]]) {
+      try {
+        const r = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:2d")}&hl=${hl}&gl=IN&ceid=${ceid}`, { signal: AbortSignal.timeout(15000), headers: { "user-agent": "Mozilla/5.0 HabitAI" } });
+        if (!r.ok) continue;
+        const xml = await r.text();
+        for (const it of xml.split("<item>").slice(1, 9)) {
+          const tag = t => { const m = it.match(new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">")); return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim() : ""; };
+          const title = tag("title"), url = tag("link"), src = tag("source"), when = tag("pubDate");
+          if (!title || !url || pages.some(p => p.title === title)) continue;
+          pages.push({ url, title: title.slice(0, 160) });
+          notes.push(`[${pages.length}] ${title} (${src}, ${when})${tag("description") && tag("description") !== title ? ": " + tag("description").slice(0, 300) : ""}`);
+        }
+      } catch (e) { }
+      if (pages.length >= 24) break;
+    }
+    return { pages: pages.slice(0, 24), text: notes.length ? "Today's headlines (only these facts; a headline alone is all that is known, so write only what it says):\n" + notes.slice(0, 24).join("\n") : "" };
+  }
+
   async function generate(key, n) {
     const c = CATS[key];
     if (!c || !API_KEY) return 0;
@@ -181,6 +206,8 @@ Reply with only a JSON object, no other text:
     if (c.search) {
       const r1 = await claude(researchPrompt(key, n, recent), `Find ${n + 2} ${c.en} stories for today.`, c.search, 6000);
       pages = r1.pages.slice(0, 40);
+      // no paid/limited web search left today (Claude's credit out, Gemini's search share used): the free news headlines
+      if (!pages.length) { const f = await freeNews(key); if (f.pages.length) { pages = f.pages; r1.text = f.text; r1.stop = "free news"; console.log(`Media: ${key}: web search unavailable, using ${pages.length} free news headlines`); } }
       if (!pages.length || r1.text.length < 40) { console.log(`Media: added 0 ${key} post(s) · the search found nothing (stop: ${r1.stop})`); return 0; }
       const list = pages.map((p, i) => `${i + 1}. ${p.title} — ${p.url}`).join("\n");
       const r2 = await claude(writePrompt(key, n, recent, true), `Numbered page list:\n${list}\n\nResearch notes:\n${r1.text.slice(0, 12000)}`, 0);

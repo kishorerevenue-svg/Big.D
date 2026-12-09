@@ -61,7 +61,7 @@ module.exports = function makeStudy({ dataDir, learn, lists }) {
 2. "others": how known apps or projects do it (named only as the sources name them);
 3. "forHabit": 3-6 concrete ideas for Habit, each on Habit's real parts (Kotlin app pages, Node server parts, the free brains Gemini/Groq/own Gemma, no GPU on the server, no money), smallest first;
 4. "next": 1-3 small tasks a junior programmer could build now;
-5. "deeper": 2-3 NEW, deeper topics to study next that these sources raised but didn't answer (each a short phrase, never the same topic again).
+5. "deeper": 2-3 NEW, deeper topics to study next that these sources raised but didn't answer: PRACTICAL ones that would help build a real app feature (how something is built, made fast, made reliable, made easy to use) — never pure mathematics or theory (each a short phrase, never the same topic again).
 Learn the idea; never copy names, logos or code. Simple English.
 Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit":["…"],"next":["…"],"deeper":["…"],"sources":[<numbers of the sources you used>]}`;
 
@@ -133,7 +133,9 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
     const cands = [];
     for (const a of (lists ? lists.all("study-areas") : AREAS)) cands.push({ topic: "How AI assistants do " + a + ": how it works inside, open-source projects and research", base: 1, why: "how assistants work inside" });
     for (const a of (lists ? lists.all("study-apps") : APPS)) cands.push({ topic: a + ": its features people love, and how it works inside", base: 0.8, why: "another app" });
-    for (const n of notes.slice(0, 60)) for (const d of n.deeper || []) cands.push({ topic: d, base: 1.3, why: "a deeper question from “" + n.title.slice(0, 50) + "”" });
+    // (9 Dec: the chain of deeper questions drifted into pure theory — privacy maths, encryption proofs. Each step deeper now
+    // weighs less, so it goes deep only while it stays useful; nothing is cut off)
+    for (const n of notes.slice(0, 60)) for (const d of n.deeper || []) { const depth = (n.depth || 0) + 1; cands.push({ topic: d, base: 1.3 * Math.pow(0.6, depth - 1), depth, why: "a deeper question (step " + depth + ") from “" + n.title.slice(0, 50) + "”" }); }
     for (const q of plan.asked || []) cands.push({ topic: q, base: 9, why: "the Lab or the owner needs it" });
     let best = null, bs = -1;
     for (const c of cands) {
@@ -161,11 +163,11 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
     busy = true;
     const t = nextTopic();
     if (!t) { busy = false; return; }
-    try { const n = await study(t.topic, "always"); n.why = t.why + (t.score ? " · priority " + t.score : ""); if (t.recheck) n.title = "🔄 " + n.title; save(); plan.fails = 0; }
+    try { const n = await study(t.topic, "always"); n.depth = t.depth || 0; n.why = t.why + (t.score ? " · priority " + t.score : ""); if (t.recheck) n.title = "🔄 " + n.title; save(); plan.fails = 0; }
     catch (e) { plan.fails++; if (plan.fails >= 3) { plan.restUntil = Date.now() + 3 * 3600e3; plan.fails = 0; } if (t.why === "the Lab or the owner needs it") ask(t.topic); }   // (tried again later)
     plan.last = Date.now(); savePlan(); busy = false;
   }
   setTimeout(() => tick().catch(() => { }), 5 * 60000);
   setInterval(() => tick().catch(() => { }), 20 * 60000).unref();   // (every 20 minutes while the free brains have room)
-  return { study, digest, list: () => notes.slice(0, 30), topics: () => [...new Set(notes.map(n => String(n.topic || n.title || "").trim()).filter(Boolean))], count: () => notes.length, tick, ask, setSignals: f => { signals = f; }, peek: () => { const a = plan.asked; const t = nextTopic(); plan.asked = a; return t; } };
+  return { study, digest, list: () => notes.slice(0, 30), topics: () => [...new Set(notes.filter(n => (n.depth || 0) <= 1).map(n => String(n.title || n.topic || "").trim()).filter(Boolean))], count: () => notes.length, tick, ask, setSignals: f => { signals = f; }, peek: () => { const a = plan.asked; const t = nextTopic(); plan.asked = a; return t; } };
 };
