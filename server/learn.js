@@ -6,7 +6,11 @@ const fs = require("fs");
 // lone halves of emoji (from text cut in the middle) are dropped from every string BEFORE it becomes JSON; the old way
 // (a pattern on the finished JSON) also cut text that only looked like one ("\\ud83d" written in code), breaking the body
 const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-const toJson = o => JSON.stringify(o, (k, v) => typeof v === "string" ? v.replace(LONE, "") : v);
+// …and, to be watertight, any lone half still written as an escape (from a name, not a value) is dropped from the finished
+// JSON by reading its escapes in order (so a "\\ud83d" written in code text stays as it is)
+const ESC = /\\(u[dD][89abAB][0-9a-fA-F]{2}(?:\\u[dD][c-fC-F][0-9a-fA-F]{2})?|u[dD][c-fC-F][0-9a-fA-F]{2}|.)/g;
+const toJson = o => JSON.stringify(o, (k, v) => typeof v === "string" ? v.replace(LONE, "") : v)
+  .replace(ESC, (m, x) => /^u[dD][89abAB]/.test(x) ? (x.length > 5 ? m : "") : /^u[dD][c-fC-F]/.test(x) ? "" : m);
 const path = require("path");
 const crypto = require("crypto");
 const os = require("os");
@@ -249,7 +253,9 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); }
       }
       // Gemini rests (or isn't set up): the open brain writes the public things too, but not the many bulk feed posts
-      if (!g && opts.gemini !== "bulk" && open.on()) {
+      // (9 Dec: Gemini said "high demand" all day and Media made nothing) bulk posts may use the open brains too while more
+      // than half of their day is left; the rest stays for the junior, the Lab and people
+      if (!g && (opts.gemini !== "bulk" || (open.dayLeft && open.dayLeft() > 0.5)) && open.on()) {
         try { g = await open.call({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens }); stats.open = (stats.open || 0) + 1; }
         catch (e3) { console.error("AI: open brain backup failed:", e3.status || "", e3.message); }
       }
@@ -511,7 +517,15 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       // (long documents, like a letter in Telugu, never go to the open brains first: they can write only ~3,500 tokens and
       // the letter gets cut in the middle; Gemini writes them, with a second try when it is busy for a moment)
       const long = Number(o.maxTokens || 0) > 6000;
-      if ((hard && !long) || o.bulk) { const out = await tryOpen(); if (out) return out; }
+      // (9 Dec: study, growing lists and the Model box used most of the free open brains' day, and the junior and the Lab
+      // found no room.) Low-priority background work (o.low) goes to Gemini's background share first, and to the open
+      // brains only while more than half of their day is left: the rest is kept for the junior, the Lab and people.
+      const openRoomy = () => !o.low || !open.dayLeft || open.dayLeft() > 0.5;
+      if (o.low && geminiKey() && !late()) {
+        try { const out = await callGemini(o, true); stats.gemini++; return out; } catch (e) { console.error("AI: Gemini (background) failed:", e.status || "", String(e.message).slice(0, 100)); }
+      }
+      if (((hard && !long) || o.bulk) && openRoomy()) { const out = await tryOpen(); if (out) return out; }
+      if (o.low && !openRoomy()) throw Object.assign(new Error("background work waits: the free brains' room is kept for the junior, the Lab and people"), { status: 429 });
       for (let t = 0; t < (long ? 2 : 1) && geminiKey() && !late(); t++) {
         try { const out = await callGemini(o, !!o.bulk); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
         catch (e) {

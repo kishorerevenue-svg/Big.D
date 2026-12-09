@@ -8,7 +8,11 @@
 // lone halves of emoji (from text cut in the middle) are dropped from every string BEFORE it becomes JSON; the old way
 // (a pattern on the finished JSON) also cut text that only looked like one ("\\ud83d" written in code), breaking the body
 const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-const toJson = o => JSON.stringify(o, (k, v) => typeof v === "string" ? v.replace(LONE, "") : v);
+// …and, to be watertight, any lone half still written as an escape (from a name, not a value) is dropped from the finished
+// JSON by reading its escapes in order (so a "\\ud83d" written in code text stays as it is)
+const ESC = /\\(u[dD][89abAB][0-9a-fA-F]{2}(?:\\u[dD][c-fC-F][0-9a-fA-F]{2})?|u[dD][c-fC-F][0-9a-fA-F]{2}|.)/g;
+const toJson = o => JSON.stringify(o, (k, v) => typeof v === "string" ? v.replace(LONE, "") : v)
+  .replace(ESC, (m, x) => /^u[dD][89abAB]/.test(x) ? (x.length > 5 ? m : "") : /^u[dD][c-fC-F]/.test(x) ? "" : m);
 module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   const fetch_ = fetchImpl || fetch;
   const key = () => String(process.env.GROQ_API_KEY || "").trim();
@@ -178,8 +182,10 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     throw last || Object.assign(new Error("the open brains' free limit for today is used"), { status: 429 });
   }
 
+  /** How much of today's free open-brain room is left (0–1), across the free models. */
+  function dayLeft() { const ms = MODELS().filter(m => !paid(m)); if (!ms.length) return 1; return Math.max(...ms.map(m => Math.max(0, 1 - of(m).tokens / TPD()))); }
   function status() {
     return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
-  return { on, call, chat, chatTools, room, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
+  return { on, call, chat, chatTools, room, dayLeft, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
 };

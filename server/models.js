@@ -98,7 +98,7 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     else if (note && k % 2 === 0) { want = "a small working demo of this idea Habit learned: " + note.forHabit[0] + " (from its study: " + note.title + ")"; from = "note:" + note.id; }
     else { const left = WANTED.filter(w => !done.has("want:" + w)); want = left.length ? left[0] : WANTED[k % WANTED.length]; from = "want:" + want; }   // (in order: other apps' features first)
     const lessons = st.notes.slice(0, 8).map(n => "• " + n).join("\n");
-    const out = await learn.callClaude({ system: PROMPT(look, think, lessons), maxTokens: 9000, bulk: true, search: false, messages: [{ role: "user", content: "Make a model app: " + want }] });
+    const out = await learn.callClaude({ system: PROMPT(look, think, lessons), maxTokens: 9000, bulk: true, low: true, search: false, messages: [{ role: "user", content: "Make a model app: " + want }] });
     const j = pj(out.text);
     let html = j && safe(j.html);
     if (!html) throw new Error("the model page didn't come out right");
@@ -106,7 +106,7 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     // request missing, browser voice that the app doesn't have, a real company's name): what is wrong is fixed once
     let checked = "";
     try {
-      const c = await learn.callClaude({ system: CHECK, maxTokens: 9000, bulk: true, search: false,
+      const c = await learn.callClaude({ system: CHECK, maxTokens: 9000, bulk: true, low: true, search: false,
         messages: [{ role: "user", content: "THE REQUEST: " + want + "\n\nTHE PAGE:\n" + html }] });
       const k2 = pj(c.text);
       const problems = (k2 && Array.isArray(k2.problems) ? k2.problems : []).map(x => String(x).slice(0, 200)).filter(Boolean);

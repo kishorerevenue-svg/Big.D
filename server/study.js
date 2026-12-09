@@ -71,12 +71,12 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
     topic = String(topic || "").replace(/\s+/g, " ").trim().slice(0, 600);
     if (topic.length < 6) throw new Error("no topic");
     let q = null;
-    try { q = pj((await learn.callClaude({ system: PLAN, maxTokens: 300, bulk: true, search: false, messages: [{ role: "user", content: topic }] })).text); } catch (e) { }
+    try { q = pj((await learn.callClaude({ system: PLAN, maxTokens: 300, bulk: true, low: true, search: false, messages: [{ role: "user", content: topic }] })).text); } catch (e) { }
     const words = topic.replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(w => w.length > 3).slice(0, 5).join(" ");
     const [w, g, a] = await Promise.all([wikipedia((q && q.wiki) || words), github((q && q.github) || words), arxiv((q && q.arxiv) || words)]);
     const sources = w.concat(g, a);
     if (!sources.length) throw new Error("no sources could be read now");
-    const out = await learn.callClaude({ system: WRITE, maxTokens: 2500, bulk: true, search: false,
+    const out = await learn.callClaude({ system: WRITE, maxTokens: 2500, bulk: true, low: true, search: false,
       messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nSOURCES:\n" + sources.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.text}`).join("\n\n").slice(0, 24000) }] });
     const j = pj(out.text);
     if (!j || !j.inside) throw new Error("the notes didn't come out");

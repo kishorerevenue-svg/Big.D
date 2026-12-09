@@ -414,6 +414,14 @@ function brainForJunior() {
     const ist = new Date(Date.now() + 5.5 * 3600e3);
     if (ist.getUTCHours() === 3 && ist.getUTCMinutes() >= 10 && ranDay !== istDay()) { ranDay = istDay(); run().catch(() => {}); }
   }, 60e3).unref();
+  // 🔁 Always working (the owner, 9 Dec: "the principal relaxed, so they relaxed too?"): the junior used to work only at
+  // night and when the Lab handed it a goal — when the free brains were busy at that moment, the goals just waited for the
+  // next night. Now every 15 minutes it picks up any waiting job, as soon as a brain has room.
+  setInterval(() => {
+    if (busy || !(st.requests || []).some(x => x.status === "new")) return;
+    if (!learn.open.on() && !(learn.juniorGemOk && learn.juniorGemOk())) return;
+    run(0).then(r => { if (r && !r.busy) console.log("Junior: picked up waiting jobs" + (r.made != null ? " (" + r.made + " made)" : "")); }).catch(() => {});
+  }, 15 * 60e3).unref();
 
   return { run, list, mark, errors, test, addRequest, findCode, addLesson, lessonsFor, review, setCareer: c => { career = c; } };
 };

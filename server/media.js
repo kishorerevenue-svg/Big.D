@@ -204,7 +204,9 @@ Reply with only a JSON object, no other text:
 
     let pages = [], obj = null, info = "";
     if (c.search) {
-      const r1 = await claude(researchPrompt(key, n, recent), `Find ${n + 2} ${c.en} stories for today.`, c.search, 6000);
+      // (9 Dec: when every paid/limited brain was busy, the whole section stopped with an error; now the free news takes over)
+      let r1; try { r1 = await claude(researchPrompt(key, n, recent), `Find ${n + 2} ${c.en} stories for today.`, c.search, 6000); }
+      catch (e) { console.log(`Media: ${key}: the web search brains are busy (${String(e.message).slice(0, 60)}); trying the free news`); r1 = { text: "", pages: [], stop: "error" }; }
       pages = r1.pages.slice(0, 40);
       // no paid/limited web search left today (Claude's credit out, Gemini's search share used): the free news headlines
       if (!pages.length) { const f = await freeNews(key); if (f.pages.length) { pages = f.pages; r1.text = f.text; r1.stop = "free news"; console.log(`Media: ${key}: web search unavailable, using ${pages.length} free news headlines`); } }
