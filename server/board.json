@@ -3,6 +3,20 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-big-pdf",
+   "who": "owner",
+   "prio": "now",
+   "title": "📄 Attach the big PDF again (1.0.417)",
+   "why": "On 9 Dec a big PDF got 'too big (more than 8 MB)'.",
+   "steps": [
+    "Habit app → Home → Check for updates → install 1.0.417 (or newer).",
+    "Tap పని (Work) → open the letter with VRO_Report.docx.",
+    "Tap 📎 at the bottom left → 'PDF / పత్రం' → choose the same big PDF.",
+    "Wait a few seconds: the message 'పెద్ద PDF: … తేలిక చేశాను (N పేజీలు)' comes and the PDF appears under the Word file.",
+    "Tap '✨ రఫ్ కాపీ తయారు చేయి'. If a message still says it can't be attached, send a screenshot of it."
+   ]
+  },
+  {
    "id": "o-letter-chat",
    "who": "owner",
    "prio": "now",
@@ -531,6 +545,7 @@
   {
    "date": "2026-12-09",
    "items": [
+    "📄 Files: a big scanned PDF (over 8 MB) is made lighter on the phone and attached, instead of 'too big'; clear messages for files still in Drive/WhatsApp; up to 10 papers — 1.0.417",
     "💬 Files/letter page works like a chat to the end: the rough copy and the finished letter are Habit's replies (Word file card + the letter as a page inside), the message bar stays; a change asked on the finished file comes back straight away as a new version of the file (v2, v3…) — 1.0.415",
     "🎙 Floating pet: no more tick-tick — one failed try used to lock it on the phone's voice typing until the phone restarted; now every tap starts with the quiet smart ear (a busy mic waits and retries, a silenced mic asks Android again)",
     "▁ Pocket line: sits fully above the ◁ ▢ ≡ buttons with a finger-sized touch area (a tap used to press Home and open Gemini)",
