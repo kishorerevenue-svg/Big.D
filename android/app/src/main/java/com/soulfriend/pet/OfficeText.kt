@@ -141,4 +141,57 @@ object OfficeText {
         } catch (e: Exception) { } finally { try { r?.close() } catch (e: Exception) { }; try { pfd?.close() } catch (e: Exception) { } }
         return out
     }
+
+    /** A big PDF (scanned pages are often 10–50 MB) made light enough to send: every page drawn as a JPEG picture and put
+     *  in a new small PDF, trying smaller pictures until it fits [budget]. Null when the PDF can't be opened at all
+     *  (locked with a password, damaged, or still in the cloud). The answer's second part is the number of pages. */
+    fun shrinkPdf(ctx: Context, uri: Uri, budget: Int): Pair<ByteArray, Int>? {
+        for ((w, q) in listOf(1240 to 72, 1050 to 62, 880 to 54, 720 to 46, 600 to 40)) {
+            val pages = ArrayList<IntArray>(); val jpgs = ArrayList<ByteArray>(); var total = 0; var over = false
+            var pfd: ParcelFileDescriptor? = null; var r: PdfRenderer? = null
+            try {
+                pfd = ctx.contentResolver.openFileDescriptor(uri, "r") ?: return null
+                r = PdfRenderer(pfd)
+                for (i in 0 until r.pageCount) {
+                    val page = r.openPage(i)
+                    try {
+                        val h = (w.toFloat() * page.height / maxOf(1, page.width)).toInt().coerceIn(1, 4000)
+                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                        val bo = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, q, bo); bmp.recycle()
+                        val b = bo.toByteArray(); total += b.size + 400
+                        jpgs.add(b); pages.add(intArrayOf(w, h, page.width, page.height))
+                    } finally { page.close() }
+                    if (total > budget) { over = true; break }
+                }
+            } catch (e: Throwable) { return null } finally { try { r?.close() } catch (e: Exception) { }; try { pfd?.close() } catch (e: Exception) { } }
+            if (!over && jpgs.isNotEmpty()) return jpegPdf(jpgs, pages) to jpgs.size
+        }
+        return null
+    }
+
+    /** A plain PDF whose pages are JPEG pictures (each page keeps its own size). */
+    private fun jpegPdf(jpgs: List<ByteArray>, dims: List<IntArray>): ByteArray {
+        val out = ByteArrayOutputStream(); val at = ArrayList<Int>()
+        fun w(t: String) = out.write(t.toByteArray(Charsets.ISO_8859_1))
+        fun obj(n: Int, body: () -> Unit) { while (at.size < n) at.add(0); at[n - 1] = out.size(); w("$n 0 obj\n"); body(); w("\nendobj\n") }
+        w("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n")
+        val n = jpgs.size
+        obj(1) { w("<</Type/Catalog/Pages 2 0 R>>") }
+        obj(2) { w("<</Type/Pages/Count $n/Kids[" + (0 until n).joinToString(" ") { "${3 + it * 3} 0 R" } + "]>>") }
+        for (i in 0 until n) {
+            val (pw, ph, ptw, pth) = dims[i].let { listOf(it[0], it[1], it[2], it[3]) }
+            val pg = 3 + i * 3
+            obj(pg) { w("<</Type/Page/Parent 2 0 R/MediaBox[0 0 $ptw $pth]/Resources<</XObject<</Im0 ${pg + 2} 0 R>>>>/Contents ${pg + 1} 0 R>>") }
+            val c = "q $ptw 0 0 $pth 0 0 cm /Im0 Do Q"
+            obj(pg + 1) { w("<</Length ${c.length}>>\nstream\n$c\nendstream") }
+            obj(pg + 2) { w("<</Type/XObject/Subtype/Image/Width $pw/Height $ph/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpgs[i].size}>>\nstream\n"); out.write(jpgs[i]); w("\nendstream") }
+        }
+        val xref = out.size()
+        w("xref\n0 ${at.size + 1}\n0000000000 65535 f \n")
+        at.forEach { w(String.format("%010d 00000 n \n", it)) }
+        w("trailer\n<</Size ${at.size + 1}/Root 1 0 R>>\nstartxref\n$xref\n%%EOF\n")
+        return out.toByteArray()
+    }
 }

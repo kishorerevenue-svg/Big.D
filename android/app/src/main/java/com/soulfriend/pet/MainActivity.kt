@@ -2579,7 +2579,7 @@ class MainActivity : Activity() {
                 val list = ArrayList<Uri>()
                 data.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { list.add(it) } }
                 if (list.isEmpty()) data.data?.let { list.add(it) }
-                list.take(5).forEach { letter.onPdf(it) }
+                list.take(10).forEach { letter.onPdf(it) }
             }
             REQ_PROGRAM_FILES -> {
                 if (resultCode != RESULT_OK || data == null) return

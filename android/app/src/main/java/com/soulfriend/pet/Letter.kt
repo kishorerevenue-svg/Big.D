@@ -38,7 +38,7 @@ class LetterHelper(private val m: MainActivity) {
     private class Paper(val name: String, val mime: String, val data: ByteArray, val thumb: Bitmap?)
 
     companion object {
-        private const val MAX_PAPERS = 5
+        private const val MAX_PAPERS = 10      // (the server reads up to 10; the real limit is the size together)
         private const val MAX_PDF = 8 * 1024 * 1024
         private const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -1060,7 +1060,7 @@ class LetterHelper(private val m: MainActivity) {
                     addingPaper = false
                     when {
                         text.isNullOrBlank() -> m.toast(tt("No words could be read from that PowerPoint. Save it as PDF and attach the PDF.", "ఆ PowerPoint లో మాటలు చదవలేకపోయాను. PDF గా సేవ్ చేసి పంపండి."))
-                        papers.size >= MAX_PAPERS -> m.toast(tt("5 papers at most.", "గరిష్ఠం 5 పేపర్లు."))
+                        papers.size >= MAX_PAPERS -> m.toast(tt("$MAX_PAPERS papers at most.", "గరిష్ఠం $MAX_PAPERS పేపర్లు."))
                         else -> { papers.add(Paper(name, "text/plain", text.toByteArray(Charsets.UTF_8), null)); docsId = "" }
                     }
                     m.render()
@@ -1071,27 +1071,39 @@ class LetterHelper(private val m: MainActivity) {
                 m.runOnUiThread { addingPaper = false; m.toast(tt("That is an old Office file (.doc/.ppt/.xls). Open it and save it as .docx/.pptx/.xlsx or PDF, then attach it.", "అది పాత Office ఫైల్ (.doc/.ppt/.xls). దాన్ని తెరిచి .docx/.pptx/.xlsx లేదా PDF గా సేవ్ చేసి జత చేయండి.")); m.render() }
                 return@execute
             }
-            val bytes: ByteArray? = try {
+            var tooBig = false
+            var bytes: ByteArray? = try {
                 m.contentResolver.openInputStream(uri)?.use { inp ->
                     val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(64 * 1024); var total = 0
-                    while (true) { val n = inp.read(buf); if (n < 0) break; total += n; if (total > MAX_PDF) return@use null; out.write(buf, 0, n) }
+                    while (true) { val n = inp.read(buf); if (n < 0) break; total += n; if (total > MAX_PDF) { tooBig = true; return@use null }; out.write(buf, 0, n) }
                     out.toByteArray()
                 }
             } catch (e: Exception) { null }
+            // (9 Dec: a big scanned PDF was simply refused.) A big PDF is made lighter here: its pages as pictures in a small PDF
+            var shrunk = 0
+            val isPdf = name.endsWith(".pdf", true) || (m.contentResolver.getType(uri) ?: "") == "application/pdf"
+            if (tooBig && isPdf) {
+                val room = (if (forExample) MAX_PDF else MAX_ALL - papers.sumOf { it.data.size }).coerceAtLeast(1024 * 1024)
+                OfficeText.shrinkPdf(m, uri, minOf(room, MAX_PDF))?.let { (b, pages) -> bytes = b; shrunk = pages }
+            }
+            val got = bytes
             m.runOnUiThread {
                 addingPaper = false
+                if (shrunk > 0) m.toast(tt("Big PDF: I made it lighter ($shrunk pages) so it can be read.", "పెద్ద PDF: చదవడానికి వీలుగా తేలిక చేశాను ($shrunk పేజీలు)."))
                 when {
-                    bytes == null -> m.toast("This PDF is too big (more than 8 MB) or couldn't be opened. Take photos of the pages instead.")
-                    bytes.size >= 5 && String(bytes, 0, 5, Charsets.ISO_8859_1) != "%PDF-" && docMime(name, uri) != null && !forExample -> {
+                    got == null && tooBig && isPdf -> m.toast(tt("“$name” is too big even after making it lighter. Remove another paper first, or attach fewer pages.", "“$name” తేలిక చేసినా పెద్దగానే ఉంది. ముందు వేరే పేపర్ తీసేయండి, లేదా తక్కువ పేజీలు జత చేయండి."))
+                    got == null && tooBig -> m.toast(tt("“$name” is very big (more than 8 MB). Save it as PDF and attach that.", "“$name” చాలా పెద్దది (8 MB కంటే ఎక్కువ). PDF గా సేవ్ చేసి జత చేయండి."))
+                    got == null -> m.toast(tt("Couldn't open “$name”. If it is in Drive or WhatsApp, download it to the phone first, then attach it.", "“$name” తెరవలేకపోయాను. Drive లేదా WhatsApp లో ఉంటే ముందు ఫోన్‌లోకి డౌన్‌లోడ్ చేసి, తర్వాత జత చేయండి."))
+                    got.size >= 5 && String(got, 0, 5, Charsets.ISO_8859_1) != "%PDF-" && docMime(name, uri) != null && !forExample -> {
                         // a Word, Excel or text file: the server reads its text
-                        if (papers.size >= MAX_PAPERS) m.toast(tt("5 papers at most.", "గరిష్ఠం 5 పేపర్లు."))
-                        else if (papers.sumOf { it.data.size } + bytes.size > MAX_ALL) m.toast("That's too much together. Remove a paper first.")
-                        else { papers.add(Paper(name, docMime(name, uri)!!, bytes, null)); docsId = "" }
+                        if (papers.size >= MAX_PAPERS) m.toast(tt("$MAX_PAPERS papers at most.", "గరిష్ఠం $MAX_PAPERS పేపర్లు."))
+                        else if (papers.sumOf { it.data.size } + got.size > MAX_ALL) m.toast("That's too much together. Remove a paper first.")
+                        else { papers.add(Paper(name, docMime(name, uri)!!, got, null)); docsId = "" }
                     }
-                    bytes.size < 5 || String(bytes, 0, 5, Charsets.ISO_8859_1) != "%PDF-" -> m.toast(tt("That file can't be read here. Use a PDF, Word, Excel or text file, or photos.", "ఆ ఫైల్ చదవలేను. PDF, Word, Excel, టెక్స్ట్ ఫైల్ లేదా ఫోటోలు వాడండి."))
-                    forExample -> setExample(Paper(name, "application/pdf", bytes, null))
-                    papers.sumOf { it.data.size } + bytes.size > MAX_ALL -> m.toast("That's too much together. Remove a paper first.")
-                    else -> { papers.add(Paper(name, "application/pdf", bytes, null)); docsId = "" }
+                    got.size < 5 || String(got, 0, 5, Charsets.ISO_8859_1) != "%PDF-" -> m.toast(tt("That file can't be read here. Use a PDF, Word, Excel or text file, or photos.", "ఆ ఫైల్ చదవలేను. PDF, Word, Excel, టెక్స్ట్ ఫైల్ లేదా ఫోటోలు వాడండి."))
+                    forExample -> setExample(Paper(name, "application/pdf", got, null))
+                    papers.sumOf { it.data.size } + got.size > MAX_ALL -> m.toast("That's too much together. Remove a paper first.")
+                    else -> { papers.add(Paper(name, "application/pdf", got, null)); docsId = "" }
                 }
                 forExample = false
                 m.render()
