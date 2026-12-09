@@ -3,6 +3,22 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-ear-411",
+   "who": "owner",
+   "prio": "now",
+   "title": "🎙 Check the pet listens without tick-tick, and the bottom line (1.0.411)",
+   "why": "Your video of 9 Dec: tick-tick while listening, and tapping the bottom line opened Gemini.",
+   "steps": [
+    "Habit app → Home → Check for updates → install 1.0.411 (or newer).",
+    "Open the pet settings: Home → your picture (KK) at the top right → మీ పెట్ సెట్టింగ్స్ → under the pocket choices tap '_ కింది లైన్'.",
+    "Tap 'Show my pet on screen', then press the phone's Home button.",
+    "Tap the pet once and speak: you should see ▁▃▅ bars while you talk and hear NO tick sound.",
+    "Double-tap the pet: it goes away and a thin coloured line appears near the bottom, above the ◁ ▢ ≡ buttons.",
+    "Tap that line (or swipe it up): the pet comes back and listens. Gemini must NOT open.",
+    "If tick-tick still comes, or Gemini opens, send a short screen recording like today's."
+   ]
+  },
+  {
    "id": "o-drill",
    "who": "owner",
    "prio": "now",
@@ -499,6 +515,10 @@
   {
    "date": "2026-12-09",
    "items": [
+    "🎙 Floating pet: no more tick-tick — one failed try used to lock it on the phone's voice typing until the phone restarted; now every tap starts with the quiet smart ear (a busy mic waits and retries, a silenced mic asks Android again)",
+    "▁ Pocket line: sits fully above the ◁ ▢ ≡ buttons with a finger-sized touch area (a tap used to press Home and open Gemini)",
+    "📰 Media: free news headlines when web search is used up (all sections were adding 0 posts while Claude's credit was out)",
+    "📖 Study: deeper questions weigh less at each step and must stay practical (it had drifted into privacy maths and encryption proofs)",
     "🔁 Brain-switch drill: every morning Habit sends the same everyday requests (call, alarm, reminder, play, open, questions…) through the big brains AND our own brains, and checks itself: did the phone really do it, did it promise without doing, right language? Misses go to the problem diary the Lab reads. The request list grows by itself. First run found 3 gaps by itself (big brains 12/12, own brain 9/12).",
     "🤲 Own hands: when our own brains answer, the phone still really calls, sets alarms/timers/reminders, opens apps and Habit pages, plays songs, starts games, adds to-dos and notes (questions like 'how do I call?' never dial)",
     "🗣 Own brain answering Telugu questions in English (found by the drill): it is asked once more in Telugu; if still English, the self brain answers in Telugu",
