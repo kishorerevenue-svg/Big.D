@@ -193,6 +193,19 @@ class LetterHelper(private val m: MainActivity) {
         else -> if (papers.isNotEmpty()) "📎 " + papers.size + " " + tt("paper(s) added", "పేపర్లు") else tt("You", "మీరు") + ": " + (pieces.lastOrNull() ?: request).take(60)
     }
     fun isOffice() = office
+    /** For the test build's screenshots only: a made-up letter at the rough-copy or the finished step. */
+    internal fun demo(at: String) {
+        val lines = JSONArray(listOf("From: Tahsildar, Pendurthi Mandal", "To: The Revenue Divisional Officer, Visakhapatnam", "Sir,", "Sub: Encroachment in Sy.No.43/4 – report – reg.",
+            "Ref: Your Lr.No.B/123/2026, dt.01-12-2026.", "With reference to the above, the land in Sy.No.43/4 was inspected on 05-12-2026 and the encroachment is confirmed.", "Yours faithfully,", "Tahsildar"))
+        pieces.clear(); pieces.add("Reply to the RDO on the encroachment in Sy.No.43/4, inspected on 05-12-2026")
+        rough = JSONObject().put("title", "Reply to RDO – Sy.No.43/4").put("format", "docx").put("lines", lines).put("content", JSONObject())
+        changesAsked.clear()
+        if (at == "done") {
+            changesAsked.add("line 6: add that notice was served on 06-12-2026")
+            result = JSONObject().put("name", "Reply_to_RDO_Sy43-4.docx").put("format", "docx").put("preview", (0 until lines.length()).joinToString("\n") { lines.optString(it) })
+            stage = "done"
+        } else stage = "rough"
+    }
     fun where() = (if (office) "office" else "public") + ", step: " + stage + (if (panel.isNotEmpty()) ", ⋮ screen: $panel" else "") + (if (rough != null && stage == "rough") ", rough copy: " + rough?.optString("title") else "")
     /** A new letter conversation (the one in progress is kept only if it's empty). */
     fun newLetter(mode: String) {

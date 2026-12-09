@@ -226,6 +226,7 @@ class MainActivity : Activity() {
     private fun handleIntent(i: Intent?) {
         if (i == null) return
         if (i.getBooleanExtra("officeChat", false)) letter.openOffice("")     // (opens the office letter's chat in Work)
+        i.getStringExtra("letterDemo")?.let { letter.demo(it); render() }      // (test build screenshots)
         i.getStringExtra("tab")?.let { setTab(it) }
         if (i.getBooleanExtra("mirror", false)) { pendingMirror = true; i.removeExtra("mirror") }
         i.getStringExtra("letter")?.let { tab = "files"; pendingLetter = it; i.removeExtra("letter") }
