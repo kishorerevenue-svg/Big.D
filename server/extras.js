@@ -24,10 +24,29 @@ module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODE
   const langOf = b => askedLang(b) || (["te", "en"].includes(b && b.lang) ? b.lang : "auto");
 
   // (a letter in Telugu takes many more tokens than in English: the limits above are big for that)
+  /** Mends the usual slips of a brain writing JSON: raw line breaks or tabs inside a text, a " inside a text that isn't
+   *  its end (a quote is the end only when , } ] or : comes next), and a comma before } or ]. */
+  function mendJson(t) {
+    let out = "", inStr = false;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (!inStr) { out += c; if (c === '"') inStr = true; continue; }
+      if (c === "\\") { out += c + (t[i + 1] || ""); i++; continue; }
+      if (c === '"') {
+        let j = i + 1; while (j < t.length && /\s/.test(t[j])) j++;
+        if (j >= t.length || /[,}\]:]/.test(t[j])) { out += c; inStr = false; } else out += '\\"';
+        continue;
+      }
+      out += c === "\n" ? "\\n" : c === "\r" ? "" : c === "\t" ? "\\t" : c;
+    }
+    return out.replace(/,\s*([}\]])/g, "$1");
+  }
   function parseJson(text) {
     try { return JSON.parse(text); } catch (e) { }
     const a = String(text).indexOf("{"), b = String(text).lastIndexOf("}");
     if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { } }
+    // (9 Dec: whole Telugu letters were lost for one stray quote or a line break inside a text) mend them and read again
+    if (a >= 0 && b > a) { try { return JSON.parse(mendJson(text.slice(a, b + 1))); } catch (e) { } }
     console.error("Letter: the AI's answer wasn't complete (" + String(text || "").length + " characters, ends: " + JSON.stringify(String(text || "").slice(-60)) + ")");
     return null;
   }
