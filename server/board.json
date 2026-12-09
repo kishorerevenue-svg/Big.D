@@ -3,6 +3,22 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-letter-chat",
+   "who": "owner",
+   "prio": "now",
+   "title": "💬 Try the new chat-style letter page (1.0.415)",
+   "why": "You said the Files page still looked like the old small model.",
+   "steps": [
+    "Habit app → Home → Check for updates → install 1.0.415 (or newer).",
+    "Tap పని (Work) at the bottom → open or start an office letter.",
+    "Write the matter in the box at the bottom and tap ➤, then tap '✨ రఫ్ కాపీ తయారు చేయి'.",
+    "The rough copy comes as Habit's reply. Tap '✅ Word ఫైల్ తయారు చేయి'.",
+    "The finished letter comes as a Word file card (tap it to open) with the letter shown below it.",
+    "Now type a change in the bottom box (e.g. 'నోటీసు ఇచ్చిన తేదీ చేర్చు') and tap ➤ — a new version (v2) of the file should come by itself.",
+    "If anything looks old or wrong, send a screenshot."
+   ]
+  },
+  {
    "id": "o-ear-411",
    "who": "owner",
    "prio": "now",
@@ -515,6 +531,7 @@
   {
    "date": "2026-12-09",
    "items": [
+    "💬 Files/letter page works like a chat to the end: the rough copy and the finished letter are Habit's replies (Word file card + the letter as a page inside), the message bar stays; a change asked on the finished file comes back straight away as a new version of the file (v2, v3…) — 1.0.415",
     "🎙 Floating pet: no more tick-tick — one failed try used to lock it on the phone's voice typing until the phone restarted; now every tap starts with the quiet smart ear (a busy mic waits and retries, a silenced mic asks Android again)",
     "▁ Pocket line: sits fully above the ◁ ▢ ≡ buttons with a finger-sized touch area (a tap used to press Home and open Gemini)",
     "📰 Media: free news headlines when web search is used up (all sections were adding 0 posts while Claude's credit was out)",
