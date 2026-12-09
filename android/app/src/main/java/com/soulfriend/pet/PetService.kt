@@ -375,7 +375,11 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         val params: WindowManager.LayoutParams
         if (bar) {
             box.addView(line, android.widget.FrameLayout.LayoutParams(dp(120), dp(5), Gravity.CENTER))
-            params = overlayParams(dp(170), dp(30)).apply { x = (screenW - dp(170)) / 2; y = screenH - dp(34) }
+            // (9 Dec video: the touch area hung under the phone's ◁ ▢ ≡ buttons, so a tap pressed Home and Gemini opened)
+            // a finger-sized area, wholly above the navigation buttons; the overlay's 0 is under the status bar
+            val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
+            val sb = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)
+            params = overlayParams(dp(200), dp(44)).apply { x = (screenW - dp(200)) / 2; y = (screenH - sb - dp(44) - dp(14)).coerceAtLeast(dp(60)) }
             box.contentDescription = "Habit is in its pocket. Tap or swipe up to bring it back."
         } else {
             box.addView(line, android.widget.FrameLayout.LayoutParams(dp(7), dp(60), Gravity.CENTER_VERTICAL or (if (right) Gravity.END else Gravity.START)))
@@ -1120,6 +1124,10 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         // voice-typing beeps and no "error 11" (the phone's voice typing losing its server, the most common voice problem).
         // The phone's voice typing stays for the wake word's turn, the music player's commands, and when this fails.
         val phoneEar = usePhoneEar; usePhoneEar = false
+        // (9 Dec, the owner: "still tick tick"): one failed try used to lock the pet on the phone's ticking voice typing
+        // until the phone restarted. Now every new tap starts with the quiet smart ear again; the voice typing is only
+        // the backup for that one turn.
+        if (!again) smartFails = 0
         if (ear == null && !voiceMode && !thinkingEars && !phoneEar && smartFails < 3 && store.server.isNotBlank()) { petSmartListen(); return }
         lookToken++
         readyAt = System.currentTimeMillis(); heardNow = false
@@ -1270,6 +1278,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private var smartToken = 0
     private var smartFails = 0
     private var usePhoneEar = false
+    private var micRetried = false
+    private val lastEarSilent get() = petSmartLast?.silent == true
+    private var petSmartLast: SmartEar? = null
 
     private fun petSmartListen() {
         endEar()
@@ -1294,14 +1305,27 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 if (heardNow) showBubble("🎙 " + wave.joinToString("") { bars[it].toString() }, 0)
             }
         }, onEnd = { pcm -> petHeard(token, pcm, te) })
-        petSmart = ear
-        if (!ear.start()) { petSmart = null; smartFails = 3; usePhoneEar = true; setListening(false); startListening(again = true) }
+        petSmart = ear; petSmartLast = ear
+        if (!ear.start()) {
+            // the microphone is busy this moment (another app): wait a breath and try the quiet ear once more before the backup
+            petSmart = null; setListening(false)
+            if (smartFails++ == 0) main.postDelayed({ if (smartToken == token && !listening) petSmartListen() }, 600)
+            else { usePhoneEar = true; startListening(again = true) }
+        }
     }
 
     private fun petHeard(token: Int, pcm: ByteArray?, te: Boolean) {
         if (smartToken != token) return
         petSmart = null
         setListening(false)
+        if (lastEarSilent && !micRetried) {
+            // the phone gave the pet only silence (it quiets apps in the background): ask for the microphone again, retry quietly
+            micRetried = true
+            try { goForeground() } catch (e: Exception) { }
+            main.postDelayed({ if (smartToken == token) petSmartListen() }, 300); return
+        }
+        if (lastEarSilent) { micRetried = false; usePhoneEar = true; startListening(again = true); return }   // still silent: the backup, this turn only
+        micRetried = false
         if (pcm == null || pcm.size < 16000) { heardNothing(SpeechRecognizer.ERROR_SPEECH_TIMEOUT); return }   // nobody talked
         pet.mood = PuppyView.Mood.THINKING
         showBubble(if (te) "⏳ రాస్తున్నాను…" else "⏳ Writing it down…", 0)
