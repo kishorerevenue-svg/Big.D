@@ -163,11 +163,12 @@ class LetterHelper(private val m: MainActivity) {
         when (stage) {
             "planning" -> m.add(busy(if (papers.isNotEmpty()) "📄 Reading your papers and planning the questions… (up to a minute)" else "🐾 Thinking about what your letter needs…"), 12)
             "making" -> m.add(busy("✍️ Writing your letter… this can take up to a minute."), 12)
-            "drafting" -> { thread(); m.add(busy(if (papers.isNotEmpty() || docsId.isNotBlank()) "📄 Reading your papers and writing the rough copy, then checking it against your words… (1–2 minutes)" else "✍️ Writing the rough copy, then checking it against your words… (1–2 minutes)"), 12) }
-            "finishing" -> m.add(busy("📄 Making the final Word file…"), 12)
+            "drafting" -> { thread(); typing(if (papers.isNotEmpty() || docsId.isNotBlank()) tt("📄 Reading your papers, writing, then checking it against your words… (1–2 minutes)", "📄 మీ పేపర్లు చదివి రాస్తున్నాను, మీ మాటలతో సరిచూస్తున్నాను… (1–2 నిమిషాలు)")
+                else tt("✍️ Writing, then checking it against your words… (1–2 minutes)", "✍️ రాస్తున్నాను, మీ మాటలతో సరిచూస్తున్నాను… (1–2 నిమిషాలు)")) }
+            "finishing" -> { thread(); typing(tt("📄 Making the Word file…", "📄 Word ఫైల్ తయారు చేస్తున్నాను…")) }
             "rough" -> { buildRough(); composer("change") }
             "questions" -> buildQuestions()
-            "done" -> buildDone()
+            "done" -> { buildDone(); if (rough != null) composer("change") }
             else -> { buildChat(); composer("request") }
         }
     }
@@ -343,7 +344,8 @@ class LetterHelper(private val m: MainActivity) {
     private var barBox: EditText? = null
     private var barMic: TextView? = null
     private var barClip: TextView? = null
-    private var barFor = ""                  // what the bar writes now: "request" (the matter) or "change" (a change to the rough copy)
+    private var barFor = ""
+    private var fromDone = false             // a change asked on the finished file: make the new file right after                  // what the bar writes now: "request" (the matter) or "change" (a change to the rough copy)
 
     private fun composer(forId: String) {
         val box = barBox ?: EditText(m).apply {
@@ -407,7 +409,7 @@ class LetterHelper(private val m: MainActivity) {
     private fun send() {
         m.stopListening(); listeningId = ""
         val t = (barBox?.text?.toString() ?: "").trim()
-        if (barFor == "change") { change = t; if (t.length < 2) { m.toast(tt("Write or speak what to change first.", "ఏం మార్చాలో ముందు చెప్పండి.")); return }; revise(); return }
+        if (barFor == "change") { change = t; if (t.length < 2) { m.toast(tt("Write or speak what to change first.", "ఏం మార్చాలో ముందు చెప్పండి.")); return }; fromDone = stage == "done"; revise(); return }
         if (t.isEmpty()) { if (pieces.isNotEmpty() || papers.isNotEmpty()) draft() else m.toast(tt("Write or speak something first.", "ముందు ఏదైనా రాయండి లేదా మాట్లాడండి.")); return }
         pieces.add(t); request = ""; touchedAt = System.currentTimeMillis()
         error = ""; m.render(); m.scrollToEnd()
@@ -1342,28 +1344,66 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     // ---------------- 4. ready ----------------
+    /** Habit is working: a small "typing" bubble under the conversation (like a chat), not a big card. */
+    private fun typing(text: String) = m.add(bubble(false) {
+        addView(ui.text(text, 14.5f, Ui.TEAL_DARK, bold = true).apply { setLineSpacing(0f, 1.12f) })
+        addView(ui.text(tt("You can keep using your phone.", "మీరు ఫోన్ వాడుకోవచ్చు."), 12f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+    }, 10)
+
+    /** The finished file as a card (like a chat file): tap to open in Word; 📤 to share. */
+    private fun fileCard(name: String, xl: Boolean, ver: Int) = LinearLayout(m).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(m.dp(10), m.dp(10), m.dp(6), m.dp(10)); background = ui.round(Ui.FIELD, 14, Ui.LINE)
+        addView(ui.text(if (xl) "📊" else "📝", 22f).apply { gravity = Gravity.CENTER; background = ui.round(if (xl) 0xFF1D6F42.toInt() else 0xFF2B579A.toInt(), 10) },
+            LinearLayout.LayoutParams(m.dp(46), m.dp(46)))
+        addView(LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ui.text(name, 14f, Ui.INK, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
+            addView(ui.text((if (xl) "Excel · XLSX" else tt("Word document · DOCX", "Word ఫైల్ · DOCX")) + (if (ver > 1) " · v$ver" else "") + " · " + tt("tap to open", "తెరవడానికి నొక్కండి"), 12f, Ui.MUTED))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(12) })
+        addView(ui.text("📤", 19f).apply { gravity = Gravity.CENTER; contentDescription = "Share"; setOnClickListener { share(xl) } }, LinearLayout.LayoutParams(m.dp(42), m.dp(42)))
+        setOnClickListener { open(xl) }
+    }
+
+    /** A document as a printed page: white, the letter's own lines (numbered only in the rough copy). */
+    private fun page(lines: List<String>, numbered: Boolean) = LinearLayout(m).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(m.dp(16), m.dp(18), m.dp(14), m.dp(20))
+        background = ui.round(Color.WHITE, 8, Ui.LINE)
+        if (!numbered) addView(ui.text(lines.joinToString("\n"), 14.5f, 0xFF1E1E1E.toInt()).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.18f) })
+        else lines.forEachIndexed { i, l ->
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(ui.text("${i + 1}", 11.5f, 0xFF9AA0A6.toInt()).apply { gravity = Gravity.END; setPadding(0, m.dp(2), m.dp(10), 0) }, LinearLayout.LayoutParams(m.dp(28), -2))
+                addView(ui.text(l, 14.5f, 0xFF1E1E1E.toInt()).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.18f) }, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(5) })
+        }
+    }
+    private fun small(label: String, onClick: () -> Unit) = ui.text(label, 13f, Ui.TEAL_DARK, bold = true).apply { setPadding(m.dp(2), m.dp(8), m.dp(14), m.dp(8)); setOnClickListener { onClick() } }
+
     private fun buildDone() {
         val r = result ?: run { stage = "start"; buildStart(); return }
         val name = r.optString("name", "Letter")
         val xl = r.optString("format") == "xlsx"
+        val ver = changesAsked.size + 1
+        thread()
         if (r.optBoolean("own")) ownNote(true)
-        m.add(ui.card(Ui.TEAL_SOFT).apply {
-            addView(ui.text("✅ " + (if (xl) tt("Your Excel file is ready", "మీ ఎక్సెల్ ఫైల్ సిద్ధం") else tt("Final letter ready", "ఫైనల్ లేఖ సిద్ధం")), 18f, Ui.TEAL_DARK, bold = true))
-            put(ui.text(name + " · " + tt("also saved in Downloads › Habit AI and in your letters", "Downloads › Habit AI లో, మీ లేఖల్లో కూడా సేవ్ అయింది"), 12.5f, Ui.MUTED), 4)
-            put(ui.row(ui.button("📄 " + tt("Open in Word", "Word లో తెరువు"), "primary") { open(xl) }, ui.button("📤 " + tt("Share", "షేర్")) { share(xl) }), 12)
-        }, 12)
-        // the finished letter itself, like a printed page (no line numbers)
-        val preview = r.optString("preview")
-        if (preview.isNotBlank()) m.add(ui.text(preview, 14.5f, 0xFF1E1E1E.toInt()).apply {
-            setTextIsSelectable(true); setLineSpacing(0f, 1.15f)
-            setPadding(m.dp(18), m.dp(20), m.dp(18), m.dp(24)); background = ui.round(android.graphics.Color.WHITE, 6, Ui.LINE)
-        }, 12)
-        if (rough != null) m.add(ui.button("✏️ Change this letter · ఈ లేఖ మార్చు", "primary") { stage = "rough"; result = null; m.render(); m.scrollTop() }, 12)
-        else m.add(ui.button("✏️ Change my answers and make it again") { stage = "questions"; result = null; m.render(); m.scrollTop() }, 12)
-        m.add(ui.button("➕ New letter", "ghost") { reset() }, 8)
-        m.add(ui.text("🚩 Something wrong or offensive in this letter? Report it", 13f, Ui.MUTED).apply {
-            setPadding(0, m.dp(6), 0, m.dp(6)); setOnClickListener { m.reportAi("letter helper", preview.ifBlank { name }, request) }
-        }, 14)
+        // Habit's reply: the file (as a card), the letter itself as a page, and what next — the message bar stays below
+        m.add(bubble(false, full = true) {
+            addView(ui.text("✅ " + (if (xl) tt("Your Excel file is ready", "మీ ఎక్సెల్ ఫైల్ సిద్ధం") else if (ver > 1) tt("Done — here is the new version", "మార్చాను — ఇదిగో కొత్త వెర్షన్") else tt("Your letter is ready", "మీ లేఖ సిద్ధం")), 15.5f, Ui.INK, bold = true))
+            addView(fileCard(name, xl, ver), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            val preview = r.optString("preview")
+            if (preview.isNotBlank()) addView(page(preview.split("\n"), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(ui.text(if (rough != null) tt("Want a change? Tell me below (write or 🎤 speak) — I'll make a new version of the file.", "ఏదైనా మార్చాలా? కింద చెప్పండి (రాయండి లేదా 🎤 మాట్లాడండి) — ఫైల్ కొత్త వెర్షన్ తయారు చేస్తాను.")
+                else tt("Saved in Downloads › Habit AI and in your letters.", "Downloads › Habit AI లో, మీ లేఖల్లో సేవ్ అయింది."), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                if (rough == null) addView(small("✏️ " + tt("Change my answers", "నా జవాబులు మార్చు")) { stage = "questions"; result = null; m.render(); m.scrollTop() })
+                addView(small("➕ " + tt("New letter", "కొత్త లేఖ")) { reset() })
+                addView(small("🚩 " + tt("Report", "రిపోర్ట్")) { m.reportAi("letter helper", preview.ifBlank { name }, request) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+        }, 10)
+        if (error.isNotBlank()) habitSays("⚠️ $error", Ui.DANGER)
     }
 
     // ---------------- one box for the matter (➕ add more, as many times as needed) ----------------
@@ -1456,26 +1496,22 @@ class LetterHelper(private val m: MainActivity) {
         val r = rough ?: run { stage = "start"; buildChat(); return }
         val lines = r.optJSONArray("lines") ?: JSONArray()
         thread()
-        m.add(ui.card(Ui.SUN_SOFT).apply {
-            addView(ui.text("📝 Rough copy · రఫ్ కాపీ", 19f, Ui.INK, bold = true))
-            put(ui.text(r.optString("title", "Letter") + " · the line numbers are only here, not in the final letter", 13f, Ui.MUTED), 4)
+        m.add(bubble(false, full = true) {
+            addView(ui.text("📝 " + (if (changesAsked.isEmpty()) tt("Here is the rough copy", "ఇదిగో రఫ్ కాపీ") else tt("Changed — read it once more", "మార్చాను — ఒకసారి చదవండి")) + " · " + r.optString("title", "Letter"), 15.5f, Ui.INK, bold = true))
             // Habit's note on how it was written (e.g. "the photo couldn't be read now: written from your words")
-            r.optString("say").takeIf { it.isNotBlank() }?.let { put(ui.text("ℹ️ $it", 13f, Ui.TEAL_DARK, bold = true), 8) }
-        }, 12)
-        m.add(ui.card().apply {
-            for (i in 0 until lines.length()) {
-                put(LinearLayout(m).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    addView(ui.text("${i + 1}", 13f, Ui.TEAL_DARK, bold = true).apply { gravity = Gravity.END; setPadding(0, m.dp(1), m.dp(10), 0) }, LinearLayout.LayoutParams(m.dp(38), -2))
-                    addView(ui.text(lines.optString(i), 14.5f, Ui.INK).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.15f) }, LinearLayout.LayoutParams(0, -2, 1f))
-                }, if (i == 0) 0 else 6)
-            }
+            r.optString("say").takeIf { it.isNotBlank() }?.let { addView(ui.text("ℹ️ $it", 13f, Ui.TEAL_DARK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) }) }
+            addView(page((0 until lines.length()).map { lines.optString(it) }, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(ui.text(tt("Anything to change? Tell me below with the line number. If it's right, make the file.", "ఏదైనా మార్చాలా? కింద లైన్ నంబర్‌తో చెప్పండి. సరిగ్గా ఉంటే ఫైల్ తయారు చేయండి.") + " " +
+                tt("(line numbers are only here, not in the file)", "(లైన్ నంబర్లు ఇక్కడే, ఫైల్‌లో ఉండవు)"), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(ui.button("✅ " + tt("Make the Word file", "Word ఫైల్ తయారు చేయి"), "primary") { finalCopy() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(small("➕ " + tt("Add to the matter", "విషయం చేర్చు")) { stage = "start"; m.render(); m.scrollTop() })
+                addView(small("↺ " + tt("Start over", "మళ్ళీ మొదలు")) { reset() })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
         }, 10)
-        // ✏️ the change is written or spoken in the message bar below (with the line number)
-        if (error.isNotBlank()) m.add(ui.text("⚠️ $error", 13.5f, Ui.DANGER), 10)
-        m.add(ui.button("✅ Final copy: make the Word file · ఫైనల్ కాపీ", "sun") { finalCopy() }, 14)
-        m.add(ui.button("← Add more to the matter and write it again", "ghost") { stage = "start"; m.render(); m.scrollTop() }, 8)
-        m.add(ui.button("↺ Start over", "ghost") { reset() }, 6)
+        if (error.isNotBlank()) habitSays("⚠️ $error", Ui.DANGER)
     }
 
     private fun revise() {
@@ -1490,10 +1526,11 @@ class LetterHelper(private val m: MainActivity) {
         m.io.execute {
             val x = Net.post(store, "/api/letter/revise", body, owner(), 320_000)
             m.runOnUiThread {
-                stage = "rough"
-                if (!x.ok || x.json.optJSONArray("lines") == null) { error = x.error("Couldn't make the change. Please try again."); m.render(); return@runOnUiThread }
-                changesAsked.add(change.trim().take(400)); rough = x.json; change = ""; m.render(); m.scrollTop()
-                m.toast("✓ Changed. Read it once more.")
+                stage = if (fromDone && result != null) "done" else "rough"
+                if (!x.ok || x.json.optJSONArray("lines") == null) { fromDone = false; error = x.error("Couldn't make the change. Please try again."); m.render(); return@runOnUiThread }
+                changesAsked.add(change.trim().take(400)); rough = x.json; change = ""
+                if (fromDone) { fromDone = false; finalCopy(); return@runOnUiThread }      // asked on the finished file: the new version of the file straight away
+                m.render(); m.scrollToEnd()
             }
         }
     }
@@ -1514,7 +1551,7 @@ class LetterHelper(private val m: MainActivity) {
                 keepLetter(r, x.json)
                 // the finished letter, here on this page (also saved in Downloads and in your letters); ✏️ Change or ➕ New letter from here
                 justMade = editingAt
-                stage = "done"; touchedAt = System.currentTimeMillis(); m.render(); m.scrollTop()
+                stage = "done"; touchedAt = System.currentTimeMillis(); m.render(); m.scrollToEnd()
             }
         }
     }
