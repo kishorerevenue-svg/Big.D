@@ -125,7 +125,11 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
   // Score: words shared with today's needs (the owner's reports, failed jobs, problems, the Lab's missions) count most.
   let signals = () => "";
   const wordsOf = t => new Set((String(t).toLowerCase().match(/[a-z\u0C00-\u0C7F]{4,}/g) || []).filter(w => !/^(with|that|this|from|habit|what|when|have|they|their|about|into|does|work|works|inside|other|apps?)$/.test(w)));
-  const studiedLately = t => notes.some(n => n.topic.toLowerCase() === t.toLowerCase() && Date.now() - Date.parse(n.at) < 30 * 86400e3);
+  // (9 Dec: "Quantize & prune speech models for <100 KB on-device" was studied 3 times in one day, each worded a little
+  // differently) a topic counts as studied when most of its words match one studied in the last 30 days
+  const words = t => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(w => w.length > 2 && !/^(the|and|for|with|from|into|how|what|on-?device|model|models)$/.test(w)));
+  const alike = (a, b) => { const A = words(a), B = words(b); if (!A.size || !B.size) return a.toLowerCase() === b.toLowerCase(); let k = 0; A.forEach(w => { if (B.has(w)) k++; }); return k / Math.min(A.size, B.size) >= 0.6; };
+  const studiedLately = t => notes.some(n => Date.now() - Date.parse(n.at) < 30 * 86400e3 && (alike(n.topic, t) || alike(n.title || "", t)));
   function nextTopic() {
     const old = notes.find(n => n.from === "always" && Date.now() - Date.parse(n.at) > 30 * 86400e3 && !notes.some(m => m !== n && m.topic === n.topic && Date.parse(m.at) > Date.parse(n.at)));
     if (old) return { topic: old.topic, recheck: true, why: "30 days old: is it still the same?" };
@@ -135,7 +139,7 @@ Reply with JSON only: {"title":"<short>","inside":"…","others":"…","forHabit
     for (const a of (lists ? lists.all("study-apps") : APPS)) cands.push({ topic: a + ": its features people love, and how it works inside", base: 0.8, why: "another app" });
     // (9 Dec: the chain of deeper questions drifted into pure theory — privacy maths, encryption proofs. Each step deeper now
     // weighs less, so it goes deep only while it stays useful; nothing is cut off)
-    for (const n of notes.slice(0, 60)) for (const d of n.deeper || []) { const depth = (n.depth || 0) + 1; cands.push({ topic: d, base: 1.3 * Math.pow(0.6, depth - 1), depth, why: "a deeper question (step " + depth + ") from “" + n.title.slice(0, 50) + "”" }); }
+    for (const n of notes.slice(0, 60)) for (const d of n.deeper || []) { const depth = Math.max((n.depth || 0) + 1, notes.slice(0, 8).filter(m => alike(m.topic, n.topic) || alike(m.title || "", n.topic)).length); cands.push({ topic: d, base: 1.3 * Math.pow(0.6, depth - 1), depth, why: "a deeper question (step " + depth + ") from “" + n.title.slice(0, 50) + "”" }); }
     for (const q of plan.asked || []) cands.push({ topic: q, base: 9, why: "the Lab or the owner needs it" });
     let best = null, bs = -1;
     for (const c of cands) {
