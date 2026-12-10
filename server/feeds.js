@@ -219,7 +219,10 @@ Reply only with JSON: {"title": "<Telugu title, at most 12 words>", "body": "<Te
       try { p = await write(cat, s, page); }
       catch (e) {
         if (e.reason === "busy") { console.log("Feeds: paused, the own brain is answering people while Claude rests"); break; }
-        console.error("Feeds: couldn't write a post:", e.message); continue;
+        // no brain could write (Claude's credit out and Gemini/open brains resting): the next stories would fail the same way
+        // within seconds and use up the free brains' share (10 Dec: this line came ~13 times in a row), so stop this round;
+        // the stories are not marked seen, so they are tried again next round
+        console.error("Feeds: couldn't write a post (trying again next round):", e.message); break;
       }
       mark();
       if (!p || p.skip) { count("skipped"); continue; }
