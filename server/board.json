@@ -18,6 +18,44 @@
    ]
   },
   {
+   "id": "c-skills-pending",
+   "who": "claude",
+   "prio": "now",
+   "title": "🧠 Habit's skills — what is learned and what is pending (11 Dec)",
+   "why": "Own brain (in its weights): 340 topics in 22 groups, 6,150 lessons, exam 83% (run #4). Pending for run #5+: the 17 new skills (humour, role-play, dialects, Telugu letter, RTI endorsement, summary, translation, small code…), the topics Habit studies every day (they keep growing), and the weak ones (English chat 7/10, emergency 6/10, health, govt). Not taught yet: phone-action commands from the own brain itself (the server does them meanwhile), big coding and Lab planning (need the bigger server). On the server (all brains): 19 letter types, 49 talk recipes, 14 own skills, 10 phone actions.",
+   "steps": [
+    "Run #5 on Sat 12 Dec writes what fits in 6 hours; the rest stays as balance for run #6 by itself",
+    "After each run: the exam marks per subject on this card"
+   ]
+  },
+  {
+   "id": "c-skills-roadmap",
+   "who": "claude",
+   "prio": "next",
+   "title": "🎓 Teach Habit the skills Claude has that nobody asked for yet (after 15 Dec)",
+   "why": "Owner, 11 Dec: 'don't teach only what I say — tell me everything you have'. Each skill is taught 3 ways: (A) a talk recipe on the server (works at once for every brain), (B) a topic name for the own brain (Big Gemma writes the lessons — Claude's words are never trained on), (C) a small feature when it needs one; plus exam questions so each skill's marks show. The list itself grows by itself (open list 'habit-skills').",
+   "steps": [
+    "TALKING: ask one short question when unclear · match the tone (officer, friend, elder, child) · say 'I'm not sure' and name the source · disagree politely when the person is wrong · listen first when someone is sad (no lecture) · explain with a village example · keep a long talk's thread and refer back",
+    "THINKING: step-by-step sums (EMI, interest, land units: acres-cents-guntas-sq.yards) · plans and schedules · pros and cons to decide · check its own answer before saying it · spot what doesn't add up in a paper (survey no., extents, dates)",
+    "WRITING: WhatsApp messages, invitations, condolence and greetings, speeches, press notes, social posts · proofread Telugu (spelling, sandhi, official words) · rewrite simpler / more formal · summarize long papers into points and 'what to do next'",
+    "TEACHING & FUN: tutor with hints and small quizzes · original stories and kids' stories with a moral · Telugu padyam-style lines · humour kinds (wordplay, situation, role-play worlds, movie-style punch lines in its own words — never copying film dialogues)",
+    "SEEING & PAPERS: read tables and handwriting in photos, medicine labels (safe), plant problems, fill forms with the person, list the documents needed for a service",
+    "ORDER: 16–18 Dec talk recipes + exam questions for TALKING and THINKING · 19–21 Dec WRITING and SEEING · own-brain topics added to each run · features (land-unit calculator, Telugu proofreading) after the owner says which first"
+   ]
+  },
+  {
+   "id": "o-skills-try",
+   "who": "owner",
+   "prio": "later",
+   "title": "🧪 Try each new skill with the pet and mark 👍 / 👎 (from 16 Dec)",
+   "why": "Your 👍 / 👎 go into Habit's memory and show which skill needs more teaching.",
+   "steps": [
+    "Open Habit → tap the pet (or the bottom line) and ask something from the day's skill list (Claude sends it each evening)",
+    "After the answer: Home → Chats → the pet's chat → press 👍 or 👎 under the answer",
+    "If an answer is wrong, write in one line what was wrong — Claude reads it in the nightly report"
+   ]
+  },
+  {
    "id": "o-smart-ear",
    "who": "owner",
    "prio": "now",
