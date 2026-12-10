@@ -27,6 +27,14 @@ flock -n 9 || exit 0
 # the job box (job-runner.sh) sets itself up here: Claude's on-demand jobs, every 5 minutes
 [ -f "$SERVER_DIR/job-runner.sh" ] && /bin/bash "$SERVER_DIR/job-runner.sh" --ensure-cron
 
+# what the server's own tools need and update.sh would install (10 Dec: the video studio failed 24 times without numpy,
+# because quick updates never ran update.sh): installed once, tried again at most once a day
+if ! python3 -c "import numpy, scipy, PIL" >/dev/null 2>&1 && [ "$(cat /root/.habit-pydeps-day 2>/dev/null)" != "$(date +%F)" ]; then
+  date +%F > /root/.habit-pydeps-day
+  ( DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-numpy python3-scipy python3-pil >/dev/null 2>&1 || { DEBIAN_FRONTEND=noninteractive apt-get update -y -q >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-numpy python3-scipy python3-pil >/dev/null 2>&1; }
+    python3 -c "import numpy, scipy, PIL" >/dev/null 2>&1 && echo "$(date '+%F %T') numpy, scipy and Pillow installed" || echo "$(date '+%F %T') numpy/scipy install failed (tomorrow again)" ) &
+fi
+
 cd "$REPO_DIR" || exit 1
 git fetch -q origin main 2>/dev/null || { echo "$(date '+%F %T') fetch failed"; exit 0; }
 old="$(git rev-parse HEAD)"; new="$(git rev-parse origin/main)"
