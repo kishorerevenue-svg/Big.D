@@ -354,6 +354,12 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private val tapLater = Runnable { if (!listening && !tucked) startListening() }
     private var tuck: View? = null
     private val tucked get() = tuck != null
+    // ✨ the live bar (the owner, 10 Dec): a tap on the pocket line keeps Habit in the pocket and talks through the line —
+    // it listens all the time, sends each finished question to the brain (smart cutting), answers above the line, and
+    // listens again. A tap on the line stops; a swipe up brings the pet back.
+    private var barLive = false
+    private var barLine: View? = null
+    private var tuckParams: WindowManager.LayoutParams? = null
     private var tuckY = -1
 
     /** The pet goes into its pocket: a little tab at the side of the screen, or a thin line at the bottom (like Gemini's). */
@@ -394,7 +400,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startY = params.y; dragged = false }
                 MotionEvent.ACTION_MOVE -> {
                     val dy = e.rawY - downY
-                    if (bar) { if (dy < -dp(24)) { untuck(listen = true); return@setOnTouchListener true } }   // swipe up
+                    if (bar) { if (dy < -dp(24)) { if (barLive) stopBarLive(); untuck(listen = true); return@setOnTouchListener true } }   // swipe up
                     else if (dragged || abs(dy) > slop) {                                              // the side tab slides up and down
                         dragged = true
                         params.y = (startY + dy).toInt().coerceIn(dp(40), maxOf(dp(40), screenH - dp(120)))
@@ -404,13 +410,15 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragged) tuckY = params.y
+                    else if (bar && barLive) stopBarLive()                                             // a tap on the live line: stop
+                    else if (bar && tucked) startBarLive()                                             // a tap on the line: talk through it
                     else if (tucked) untuck(listen = true)                                             // a tap: it comes out and listens
                 }
             }
             true
         }
         try { wm.addView(box, params) } catch (e: Exception) { return }
-        tuck = box
+        tuck = box; barLine = if (bar) line else null; tuckParams = params
         if (!bar) tuckY = params.y
         pet.visibility = View.INVISIBLE
         petParams.flags = petParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE   // taps go through to the app under it
@@ -421,7 +429,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     /** Out of the pocket: the full pet again (when it is called, tapped, or has something to say). */
     private fun untuck(listen: Boolean = false) {
         val box = tuck ?: return
-        tuck = null
+        tuck = null; barLive = false; barLine = null; tuckParams = null
         try { wm.removeView(box) } catch (e: Exception) { }
         if (store.tuckStyle != "bar" && tuckY >= 0) petParams.y = (tuckY + dp(40) - petParams.height / 2).coerceIn(0, maxOf(0, screenH - petParams.height))
         petParams.flags = petParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -430,6 +438,24 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         store.petX = petParams.x; store.petY = petParams.y
         wake(); pet.mood = PuppyView.Mood.HAPPY
         if (listen && !listening) main.postDelayed({ if (!listening && !tucked) startListening() }, 250)
+    }
+
+    private fun startBarLive() {
+        barLive = true
+        barLine?.animate()?.scaleX(1.25f)?.alpha(1f)?.setDuration(200)?.start()
+        convoStay = true; convoOn = true
+        if (!listening) startListening()
+    }
+    private fun stopBarLive() {
+        barLive = false
+        if (listening) quietStop()
+        endConvo(quiet = true); removeBubble()
+        barLine?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(0.9f)?.setDuration(200)?.start()
+    }
+    /** The live line moves with the voice: taller and brighter while someone speaks. */
+    private fun barLevel(lv: Int) {
+        val l = barLine ?: return
+        l.animate().scaleY(1f + lv * 0.45f).scaleX(1.25f + lv * 0.05f).alpha(0.7f + lv * 0.04f).setDuration(90).start()
     }
 
     // ---------------- drag to the ✕ to close ----------------
@@ -494,7 +520,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
 
     // ---------------- speech bubble ----------------
     private fun showBubble(text: String, keepMs: Long = 9000) {
-        if (tucked) untuck()
+        if (tucked && !barLive) untuck()
         main.removeCallbacks(hideBubble)
         val b = bubble ?: TextView(this).apply {
             setTextColor(Color.parseColor("#1C2140")); textSize = 15f
@@ -517,6 +543,12 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         val b = bubble ?: return; val p = bubbleParams ?: return
         val bw = b.width.takeIf { it > 0 } ?: dp(200); val bh = b.height.takeIf { it > 0 } ?: dp(60)
         p.x = (petParams.x + pet.width / 2 - bw / 2).coerceIn(dp(8), maxOf(dp(8), screenW - bw - dp(8)))
+        val tp = tuckParams
+        if (barLive && tp != null) {                                    // talking through the live line: the words sit just above it
+            p.x = ((screenW - bw) / 2).coerceAtLeast(dp(8)); p.y = (tp.y - bh - dp(4)).coerceAtLeast(dp(24))
+            try { wm.updateViewLayout(b, p) } catch (e: Exception) { }
+            return
+        }
         p.y = if (petParams.y - bh - dp(4) > dp(24)) petParams.y - bh - dp(4) else petParams.y + pet.height + dp(4)
         try { wm.updateViewLayout(b, p) } catch (e: Exception) { }
     }
@@ -570,7 +602,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private val voicePool = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     private fun speak(said: String) {
-        if (tucked) untuck()
+        if (tucked && !barLive) untuck()
         awake()
         stopWaking()
         hushBeeps(false)                                              // its voice is heard (the listening beeps were hushed)
@@ -735,8 +767,10 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private fun endConvo(quiet: Boolean = false, bye: Boolean = false) {
         val was = convoOn || convoStay
         convoOn = false; convoStay = false; convoAsking = false; afterSpeech = null; sparkUsed = false
+        val wasLive = barLive
+        if (barLive) { barLive = false; barLine?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(0.9f)?.setDuration(200)?.start() }
         if (was) Diary.tidy(this, afterTalk = true)          // the conversation is over: what mattered goes into the memory
-        if (quiet || GamesActivity.shown != null) return     // (over a game: no sleepy bubble on the board)
+        if (quiet || wasLive || GamesActivity.shown != null) return     // (over a game, or from the live line: no sleepy bubble)
         store.setSpeaker("")
         if (bye || was) {
             pet.mood = if (bye) PuppyView.Mood.HAPPY else PuppyView.Mood.SLEEPY
@@ -1100,7 +1134,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening(again: Boolean = false, ear: QuietEar? = null) {
-        if (tucked) untuck()
+        if (tucked && !barLive) untuck()
         awake()
         peakNow = -100f
         stopWaking()
@@ -1290,6 +1324,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         readyAt = System.currentTimeMillis(); heardNow = false
         setListening(true)
         if (gameSmall) toCorner()
+        if (barLive) removeBubble() else
         showBubble(when {
             gameSmall && unclearTries == 0 -> "🎙"
             unclearTries > 0 && !heardSpeech -> sayAgainText()
@@ -1304,6 +1339,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             if (smartToken == token && petSmart != null) {
                 if (lv > 0) { heardSpeech = true; heardNow = true }
                 wave.addLast(lv); while (wave.size > 7) wave.removeFirst()
+                if (barLive) { barLevel(if (heardNow) lv else 0); return@SmartEar }
                 if (heardNow) {
                     if (!waveOn || bubble?.compoundDrawablesRelative?.get(2) !== waveD) {
                         waveOn = true
@@ -1315,7 +1351,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                     waveD.invalidateSelf()
                 }
             }
-        }, onEnd = { pcm -> petHeard(token, pcm, te) })
+        }, onEnd = { pcm -> petHeard(token, pcm, te) }, judge = { snap -> smartJudge(snap, te) })
         petSmart = ear; petSmartLast = ear
         if (!ear.start()) {
             // the microphone is busy this moment (another app): wait a breath and try the quiet ear once more before the backup
@@ -1323,6 +1359,16 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             if (smartFails++ == 0) main.postDelayed({ if (smartToken == token && !listening) petSmartListen() }, 600)
             else { usePhoneEar = true; startListening(again = true) }
         }
+    }
+
+    /** 🧠 Smart cutting: at a short pause, is what they said so far a finished question or request? (The server writes it
+     *  down quickly and looks at how it ends.) */
+    private fun smartJudge(pcm: ByteArray, te: Boolean): Pair<Boolean, String>? {
+        val b64 = android.util.Base64.encodeToString(SmartEar.wav(pcm), android.util.Base64.NO_WRAP)
+        val r = Net.post(store, "/api/voice/hear", org.json.JSONObject().put("audio", b64).put("lang", if (te) "te-IN" else "en-IN")
+            .put("hint", "talking to the floating Habit pet").put("quick", true), timeoutMs = 8_000)
+        if (!r.ok) return null
+        return r.json.optBoolean("complete", false) to r.json.optString("text").trim()
     }
 
     private fun petHeard(token: Int, pcm: ByteArray?, te: Boolean) {
@@ -1338,6 +1384,8 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         if (lastEarSilent) { micRetried = false; usePhoneEar = true; startListening(again = true); return }   // still silent: the backup, this turn only
         micRetried = false
         if (pcm == null || pcm.size < 16000) { heardNothing(SpeechRecognizer.ERROR_SPEECH_TIMEOUT); return }   // nobody talked
+        // smart cutting already wrote the finished thought down: straight to the brain
+        petSmartLast?.judgedText?.takeIf { it.isNotBlank() }?.let { smartFails = 0; heardSpeech = true; heardWords(it); return }
         pet.mood = PuppyView.Mood.THINKING
         showBubble(if (te) "⏳ రాస్తున్నాను…" else "⏳ Writing it down…", 0)
         Thread {

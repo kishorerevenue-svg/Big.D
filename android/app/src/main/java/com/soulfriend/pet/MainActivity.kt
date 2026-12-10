@@ -2309,12 +2309,19 @@ class MainActivity : Activity() {
         val dot = { lv: Int -> if (lv <= 1) "·" else if (lv <= 4) "•" else "●" }
         s.shown = true
         s.onPartial(joinWords(s.text, if (te) "🎙️ వింటున్నాను… మాట్లాడండి" else "🎙️ Listening… speak"))
+        var me: SmartEar? = null
         val ear = SmartEar(s.continuous, onLevel = { lv ->
             if (voice === s) { s.onLevel?.invoke(lv / 7f); wave.addLast(lv); while (wave.size > 6) wave.removeFirst(); s.onPartial(joinWords(s.text, (if (te) "🎙️ వింటున్నాను " else "🎙️ Listening ") + wave.joinToString(" ") { dot(it) })) }
+        }, judge = { snap ->
+            // 🧠 smart cutting: at a short pause, is the thought finished? (then it goes at once; if not, it keeps listening)
+            val b64 = android.util.Base64.encodeToString(SmartEar.wav(snap), android.util.Base64.NO_WRAP)
+            val r = Net.post(store, "/api/voice/hear", org.json.JSONObject().put("audio", b64).put("lang", s.lang).put("hint", hint.take(300)).put("quick", true), timeoutMs = 8_000)
+            if (r.ok) r.json.optBoolean("complete", false) to r.json.optString("text").trim() else null
         }, onEnd = { pcm ->
             smart = null
             if (voice !== s) return@SmartEar
             if (pcm == null || pcm.size < 16000) { finishVoice(s); return@SmartEar }   // nobody talked (or less than half a second)
+            me?.judgedText?.takeIf { it.isNotBlank() }?.let { smartFails = 0; heardBySmartEar = true; s.text = joinWords(s.text, it); finishVoice(s); return@SmartEar }
             s.onPartial(joinWords(s.text, if (te) "⏳ రాస్తున్నాను…" else "⏳ Writing it down…"))
             Thread {
                 val b64 = android.util.Base64.encodeToString(SmartEar.wav(pcm), android.util.Base64.NO_WRAP)
@@ -2333,6 +2340,7 @@ class MainActivity : Activity() {
                 }
             }.start()
         })
+        me = ear
         smart = ear
         if (!ear.start()) { smart = null; smartFails = 3; if (SpeechRecognizer.isRecognitionAvailable(this)) { earNow = Ears.start(this); hushBeeps(true); startVoice(s) } else finishVoice(s) }
     }

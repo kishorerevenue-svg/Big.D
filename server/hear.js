@@ -34,23 +34,42 @@ module.exports = function makeHear({ learn }) {
     return clean(j.text);
   }
   /** b64: a WAV (16 kHz mono). Returns { text, via } or throws. */
-  async function hear(b64, lang, hint) {
+  // 🧠 Smart cutting (the owner, 10 Dec: "keep listening, and when it feels the question is complete, send it to the brain"):
+  // at a short pause the phone asks whether what was said so far is a finished thought. It is NOT finished when it ends
+  // in a joining word ("and", "అంటే", "ఇంకా", "ఎందుకంటే"…), is a bare one-word start, or trails off; otherwise it is.
+  const JOIN = /(?:^|\s)(and|or|but|so|because|then|the|a|an|to|of|in|on|for|with|about|like|that|which|if|when|um+|uh+|hmm+|మరియు|ఇంకా|అంటే|కానీ|ఎందుకంటే|అయితే|తర్వాత|తరువాత|లేదా|అని|అలాగే|మరి|ఆ|ఈ|అది|ఇది|అంటే\s*ఏంటంటే|ఏంటంటే|ఎలాగంటే|కూడా|ఉదాహరణకు|అంతే\s*కాకుండా)[\s,.…-]*$/i;
+  function complete(t) {
+    const s = String(t || "").replace(/\s+/g, " ").trim();
+    if (!s) return false;
+    if (/[?？!।]$/.test(s)) return true;
+    if (/(\.\.\.|…|,|-)$/.test(s)) return false;
+    if (JOIN.test(s)) return false;
+    const words = s.split(" ").length;
+    if (words < 2 && !/^(stop|ok|okay|yes|no|bye|hello|hi|చాలు|సరే|అవును|వద్దు|ఆపు|హలో|బై|thanks|థాంక్స్)$/i.test(s.replace(/[.!?]/g, ""))) return false;
+    return true;
+  }
+
+  async function hear(b64, lang, hint, quick) {
     today();
     const buf = Buffer.from(String(b64 || ""), "base64");
     if (buf.length < 16000 || buf.length > 4.5e6 || buf.slice(0, 4).toString() !== "RIFF") throw Object.assign(new Error("Bad sound."), { status: 400 });
     const errs = [];
-    if (learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
-      try { const t = await viaGemini(b64, lang, hint); v.gem++; return { text: t, via: "gemini" }; } catch (e) { errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
+    // (a quick look at a pause goes to Whisper first: fast, and it keeps Gemini's daily voice share for the real hearing)
+    if (!quick && learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
+      try { const t = await viaGemini(b64, lang, hint); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; } catch (e) { errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
     }
     try {
       let t = await viaGroq(buf, lang, hint); v.groq++;
       // Telugu said, but written in English letters ("letter ni PGRS ki reply rastu"): hear it again as Telugu
       const roman = (t.match(/\b(ki|ni|lo|ka|cheyi|cheyyi|chey|chesi|nunchi|varu|garu|rastu|raayi|kosam|ledu|undi|unnayi|ante|kuda|enti|naku|meeru|ivvu|istunnattu|cheppu|kavali|chudu|emaina|ippudu)\b/gi) || []).length;
       if (!/^te/i.test(lang) && roman >= 3) { try { const t2 = await viaGroq(buf, "te", hint); v.groq++; if (t2) t = t2; } catch (e) { } }
-      return { text: t, via: "whisper" };
+      return { text: t, via: "whisper", complete: complete(t) };
     } catch (e) { errs.push("Whisper: " + String(e.message || e).slice(0, 80)); }
+    if (quick && learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
+      try { const t = await viaGemini(b64, lang, hint); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; } catch (e) { errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
+    }
     console.error("Smart listening: couldn't write it down (" + errs.join("; ") + ")");
     throw Object.assign(new Error("Couldn't write it down just now."), { status: 503 });
   }
-  return { hear, status: () => (today(), { gemini: v.gem, whisper: v.groq }) };
+  return { hear, complete, status: () => (today(), { gemini: v.gem, whisper: v.groq }) };
 };

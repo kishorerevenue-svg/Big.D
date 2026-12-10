@@ -207,7 +207,14 @@ class QuietEar(val key: String, private val onTalk: () -> Unit, private val onDo
  * for the little moving bars. [onEnd]: the sound (16 kHz mono 16-bit, with a moment before the first word), or null when
  * nobody talked. The sound is only sent to be written down, never kept.
  */
-class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Unit, private val onEnd: (ByteArray?) -> Unit) {
+/** [judge] (smart cutting): asked at a short pause with the sound so far; it answers (finished thought?, the words) — when
+ *  the thought is finished and nothing more was said meanwhile, listening ends at once and [judgedText] holds the words. */
+class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Unit, private val onEnd: (ByteArray?) -> Unit,
+               private val judge: ((ByteArray) -> Pair<Boolean, String>?)? = null) {
+    /** The words, when smart cutting already wrote them down (no need to send the sound again). */
+    @Volatile var judgedText: String? = null
+    @Volatile private var epoch = 0
+    @Volatile private var checking = false
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var running = false
     @Volatile private var finishNow = false
@@ -232,7 +239,10 @@ class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Un
             val frame = ByteArray(640)                                         // 20 ms
             val out = java.io.ByteArrayOutputStream()
             val pre = java.util.ArrayDeque<ByteArray>()                         // 0.4 s before the first word
-            val endQuiet = if (continuous) 3_500 else 2_000                    // ms of quiet after talk = finished
+            // ms of quiet after talk = finished. With smart cutting a finished thought ends at the first short pause, so an
+            // unfinished one ("…అంటే", "and…") may pause longer while the person thinks
+            val endQuiet = if (judge != null) (if (continuous) 4_500 else 3_000) else if (continuous) 3_500 else 2_000
+            val pauseMs = 700
             val waitTalk = if (continuous) 12_000 else 8_000                    // nobody talked
             val maxMs = if (continuous) 120_000 else 45_000
             var floor = -1.0; var frames = 0; var loud = 0; var talked = false; var quietMs = 0; var zeros = 0; var lastLevel = 0L
@@ -256,7 +266,15 @@ class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Un
                         if (frames * 20 > waitTalk) break
                     } else {
                         out.write(frame, 0, n)
-                        if (speech) quietMs = 0 else { quietMs += 20; floor = floor * 0.98 + rms * 0.02 }
+                        if (speech) { if (quietMs >= 200) epoch++; quietMs = 0 } else { quietMs += 20; floor = floor * 0.98 + rms * 0.02 }
+                        if (judge != null && quietMs == pauseMs && !checking && out.size() > 16000) {
+                            checking = true; val snap = out.toByteArray(); val ep = epoch
+                            Thread {
+                                val r = try { judge.invoke(snap) } catch (e: Exception) { null }
+                                if (r != null && r.first && r.second.isNotBlank() && epoch == ep && running) { judgedText = r.second; finishNow = true }
+                                checking = false
+                            }.apply { isDaemon = true; start() }
+                        }
                         if (quietMs >= endQuiet || frames * 20 > maxMs) { result = out.toByteArray(); break }
                     }
                     if (finishNow) { if (talked) result = out.toByteArray(); break }

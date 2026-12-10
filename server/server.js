@@ -926,7 +926,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/api/voice/hear") {
     if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a moment." }, origin);
     let b; try { b = await readBody(req, 6 * 1024 * 1024); } catch (e) { return send(res, 413, { error: "Too long: speak a little shorter." }, origin); }
-    try { if (!hear) hear = require("./hear.js")({ learn }); return send(res, 200, await hear.hear(b.audio, String(b.lang || "").slice(0, 10), String(b.hint || "").slice(0, 300)), origin); }
+    try { if (!hear) hear = require("./hear.js")({ learn }); return send(res, 200, await hear.hear(b.audio, String(b.lang || "").slice(0, 10), String(b.hint || "").slice(0, 300), !!b.quick), origin); }
     catch (e) { return send(res, e.status || 500, { error: e.message || "Couldn't write it down." }, origin); }
   }
   // ✨ smart listening: the phone's voice typing often mis-hears Telugu-English talk (repeats, a word turned into another,
