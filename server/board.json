@@ -31,16 +31,14 @@
   {
    "id": "c-skills-roadmap",
    "who": "claude",
-   "prio": "next",
-   "title": "🎓 Teach Habit the skills Claude has that nobody asked for yet (after 15 Dec)",
+   "prio": "now",
+   "title": "🎓 Teach Habit the skills Claude has — STARTED 11 Dec (skill book + talk recipes + own-brain lessons + exam)",
    "why": "Owner, 11 Dec: 'don't teach only what I say — tell me everything you have'. Each skill is taught 3 ways: (A) a talk recipe on the server (works at once for every brain), (B) a topic name for the own brain (Big Gemma writes the lessons — Claude's words are never trained on), (C) a small feature when it needs one; plus exam questions so each skill's marks show. The list itself grows by itself (open list 'habit-skills').",
    "steps": [
-    "TALKING: ask one short question when unclear · match the tone (officer, friend, elder, child) · say 'I'm not sure' and name the source · disagree politely when the person is wrong · listen first when someone is sad (no lecture) · explain with a village example · keep a long talk's thread and refer back",
-    "THINKING: step-by-step sums (EMI, interest, land units: acres-cents-guntas-sq.yards) · plans and schedules · pros and cons to decide · check its own answer before saying it · spot what doesn't add up in a paper (survey no., extents, dates)",
-    "WRITING: WhatsApp messages, invitations, condolence and greetings, speeches, press notes, social posts · proofread Telugu (spelling, sandhi, official words) · rewrite simpler / more formal · summarize long papers into points and 'what to do next'",
-    "TEACHING & FUN: tutor with hints and small quizzes · original stories and kids' stories with a moral · Telugu padyam-style lines · humour kinds (wordplay, situation, role-play worlds, movie-style punch lines in its own words — never copying film dialogues)",
-    "SEEING & PAPERS: read tables and handwriting in photos, medicine labels (safe), plant problems, fill forms with the person, list the documents needed for a service",
-    "ORDER: 16–18 Dec talk recipes + exam questions for TALKING and THINKING · 19–21 Dec WRITING and SEEING · own-brain topics added to each run · features (land-unit calculator, Telugu proofreading) after the owner says which first"
+    "Done 11 Dec: 11 new talk recipes, 30 own-brain skill lessons, skills exam subject, open 'habit-skills' list, the shared skill book",
+    "Every night: the principal checks the skills Habit / Lab / junior wrote (in the nightly report)",
+    "Next: land-unit calculator and Telugu proofreading as features — owner says which first",
+    "Each own-brain run: the approved skills go in as lessons; exam marks per subject show here"
    ]
   },
   {
@@ -654,6 +652,9 @@
   {
    "date": "2026-12-11",
    "items": [
+    "📘 Skill book (unlimited, shared): Habit, the Lab and the junior each write what they learn from their own work every few hours, read each other's skills that fit their work, and the principal (Claude) checks every new one each night (✅ ok · ✏️ corrected · ❌ no); approved ones go into the own brain's lessons. Starts with the principal's 15 skills: talk, think, letters, code, sources, run, publish, ads, stories, creativity, learning",
+    "🗣 11 more talk recipes now (unclear requests, honest 'not sure', polite correction of rumours, officer tone, paper checking, Telugu proofreading, invitations/condolence, quiz, padyam, documents for a service, handwriting & tables in photos) — 60 in all",
+    "🧠 Own brain: 30 more skill lessons (47 in the skills group) + an open 'habit-skills' list that grows by itself + a 'skills' exam subject (12 questions: acres/guntas, interest, unclear requests, rumours, condolence, invitation, proofreading, quiz, documents, deciding, a moral story)",
     "📁 Office file grows without a ceiling: paper limits per document, the file's first and newest papers sent, every earlier document named for the brain — 1.0.425",
     "📖 Study, growing lists: told what Habit AI really is — its ideas were coming out as 'habit streaks' (the name was taken for a habit-tracker app)"
    ]
