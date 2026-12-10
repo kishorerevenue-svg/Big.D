@@ -143,15 +143,18 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
     const t = { id: id(), skill: sk.id, by, situation: String(j.situation).slice(0, 600), must: j.must.slice(0, 5).map(x => String(x).slice(0, 160)), mustNot: (j.mustNot || []).slice(0, 3).map(x => String(x).slice(0, 160)), at: new Date().toISOString() };
     st.trials.push(t); save(); return t;
   }
+  // the principal's corrections travel: whoever plays or judges next reads the latest ones (that is how the minds learn from him)
+  const corrections = () => { const c = st.results.filter(r => r.principal && r.principal.verdict === "disagree").slice(-6);
+    return c.length ? "\nTHE PRINCIPAL'S LATEST CORRECTIONS (learn from them):\n" + c.map(r => "- " + r.principal.note).join("\n") : ""; };
   async function play(sk, t, player) {
     const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 900,
-      system: `You are ${PERSONA[player]}. Do the task well, using this skill:\n${sk.name}: ${sk.how}\nAnswer as you would really answer (in the task's language), nothing about the test.`,
+      system: `You are ${PERSONA[player]}. Do the task well, using this skill:\n${sk.name}: ${sk.how}\nAnswer as you would really answer (in the task's language), nothing about the test.` + corrections(),
       messages: [{ role: "user", content: t.situation }] });
     return String(r.text || "").trim();
   }
   async function judgeIt(sk, t, answer, judge) {
     const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 400,
-      system: `You are ${PERSONA[judge]}, judging strictly and fairly. Check the ANSWER against the MUST and MUST NOT lists and the skill. Reply with JSON only: {"pass":true|false,"score":0-10,"note":"one line: what was good or what was missing"}`,
+      system: `You are ${PERSONA[judge]}, judging strictly and fairly. Check the ANSWER against the MUST and MUST NOT lists and the skill — and also for anything WRONG or HARMFUL the lists didn't name (a guess said as a fact, advice that could lose someone's data, money or health). Reply with JSON only: {"pass":true|false,"score":0-10,"note":"one line: what was good or what was missing"}` + corrections(),
       messages: [{ role: "user", content: `SKILL: ${sk.name}: ${sk.how}\nTASK: ${t.situation}\nMUST: ${t.must.join(" | ")}\nMUST NOT: ${t.mustNot.join(" | ")}\n\nANSWER:\n${String(answer).slice(0, 3000)}` }] });
     const j = jsonOf(r.text) || {};
     return { pass: !!j.pass, score: Math.max(0, Math.min(10, Number(j.score) || 0)), note: String(j.note || "").slice(0, 300) };
