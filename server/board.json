@@ -3,6 +3,21 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-office-file",
+   "who": "owner",
+   "prio": "now",
+   "title": "📁 Try one office file with two documents (new app version)",
+   "why": "10 Dec: a Collector's representation → memo to VRO → VRO's reply → detailed report to the Collector, all in one file.",
+   "steps": [
+    "Habit app → Home → Check for updates → install the newest version.",
+    "పని (Work) → కార్యాలయం → attach the Collector's representation with 📎 → write 'VRO కి మెమో' → ➤ → ✨ రఫ్ కాపీ తయారు చేయి → ✅ Word ఫైల్ తయారు చేయి.",
+    "When the memo file comes: tap 📎 at the bottom → attach the VRO's reply.",
+    "Write in the bottom box: 'కలెక్టర్‌కి వివరమైన నివేదిక' → ➤.",
+    "The report's rough copy comes, written from the representation, the memo and the VRO's reply together. Make the Word file.",
+    "Days later: పని → 📂 Your letters → '➡️ ఈ ఫైల్ కొనసాగించు' opens the same file with all its documents and papers."
+   ]
+  },
+  {
    "id": "o-smart-ear",
    "who": "owner",
    "prio": "now",
@@ -588,6 +603,7 @@
   {
    "date": "2026-12-10",
    "items": [
+    "📁 One office file, many documents: after a letter the same page goes on — attach the reply that came in, ask for the next document (e.g. report to the Collector) and it is written knowing every earlier document and paper of the file; kept on the phone and continued days later from 'Your letters' › ➡️ Continue this file",
     "🧠 Smart listening: at each short pause Habit checks whether your question is finished; a finished one goes to the brain at once, an unfinished one ('…అంటే', 'and…') keeps listening (app and pet)",
     "▁ Live pocket line: tap it → Habit stays in the pocket, listens all the time through the line (it glows and moves with your voice), answers above it, listens again; tap to stop, swipe up for the pet",
     "🎙 Listening bars: soft rounded bars (the ▁▃█ letters showed as dark boxes)",
