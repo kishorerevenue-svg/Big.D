@@ -140,6 +140,10 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
       }
       if (skillBook) { const S = skillBook.stats(); const fresh = skillBook.list().slice(0, 6);
         const W = { habit: "🐶 Habit", lab: "🧪 Lab", junior: "👨‍💻 Junior", claude: "🎓 Principal" };
+        const T = skillBook.trialStats();
+        const tl = Object.entries(T.by).map(([k, v]) => (W[k] || k) + " " + v.passed + "/" + v.tried).join(" · ");
+        ev.unshift({ at: now, kind: "test", icon: "🧪", title: "Skill trials: " + T.results + " done (" + T.today + " today)" + (tl ? " · passed: " + tl : ""),
+          detail: "Each skill is tried in practice by turns: one mind sets a real situation, another does it with the skill, the third judges; the principal (Claude) sets hard trials, has the final word (" + T.principalChecked + " checked) and takes tests himself, judged by the three. A skill that fails twice goes back to the principal.", state: "" });
         ev.unshift({ at: now, kind: "learn", icon: "📘", title: "Skill book: " + S.total + " skills · " + S.toReview + " waiting for the principal's check",
           detail: "Habit, the Lab and the junior write what they learn; each reads the skills that fit its work (its own and the others'); Claude checks every new one (✅ ok · ✏️ corrected · ❌ no). No limit.\n" +
             Object.entries(S.by).map(([k, v]) => (W[k] || k) + ": " + (v.ok || 0) + " ✅ · " + (v.new || 0) + " new" + (v.no ? " · " + v.no + " ❌" : "")).join("\n") +

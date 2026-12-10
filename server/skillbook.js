@@ -81,12 +81,13 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
     const hinted = new Set(Object.entries(AREA_HINTS).filter(([, re]) => re.test(String(text))).map(([a]) => a));
     const scored = st.skills.filter(s => s.status !== "no").map(s => {
       let k = 0; words(s.name + " " + s.how).forEach(w => { if (W.has(w)) k++; });
-      return { s, score: k * 2 + (hinted.has(s.area) && areas.includes(s.area) ? 5 : 0) + (areas.includes(s.area) ? 2 : 0) + (s.status === "ok" ? 1 : 0) + (s.who === "claude" ? 1 : 0) };
+      const rate = s.tried ? s.passed / s.tried : 0.5;
+      return { s, score: k * 2 + (hinted.has(s.area) && areas.includes(s.area) ? 5 : 0) + (areas.includes(s.area) ? 2 : 0) + (s.status === "ok" ? 1 : 0) + (s.who === "claude" ? 1 : 0) + Math.round((rate - 0.5) * 4) };
     }).filter(x => x.score >= 7).sort((a, b) => b.score - a.score).slice(0, n);
     if (!scored.length) return "";
     scored.forEach(x => { x.s.uses = (x.s.uses || 0) + 1; });
     return "FROM THE SKILL BOOK (how this is done well — written by the principal, Habit, the Lab and the junior; use what fits):\n" +
-      scored.map(x => `- ${x.s.name} [${WHO[x.s.who] || x.s.who}${x.s.status === "new" ? ", not yet checked" : ""}]: ${x.s.how}`).join("\n");
+      scored.map(x => `- ${x.s.name} [${WHO[x.s.who] || x.s.who}${x.s.status === "new" ? ", not yet checked" : ""}${x.s.tried ? ", trials " + x.s.passed + "/" + x.s.tried : ""}]: ${x.s.how}`).join("\n");
   }
 
   /** A mind looks at what just happened to it and writes new skills. */
@@ -119,6 +120,120 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
     finally { busy = false; }
   }, 20 * 60e3).unref();
 
+  // ───────── 🧪 SKILL TRIALS (the owner, 11 Dec: "test it yourself, test each other — and you, the principal, join too") ─────────
+  // Every skill is tried in practice, by turns, without end: one mind sets a real situation with what a good answer must
+  // and must not have; ANOTHER mind does it using the skill; the THIRD judges. The principal sets hard trials, gives the
+  // final word on the minds' judgements, and takes tests himself — which the three minds judge. A skill that fails twice
+  // goes back to the principal's table; the ones that pass are used first.
+  const ROLES = ["habit", "lab", "junior"];
+  const PERSONA = { habit: "Habit, the talking pet and helper (Telugu + English) of the Habit AI app for people in Andhra Pradesh",
+    lab: "Habit's Lab, which thinks and plans how Habit AI improves itself", junior: "Habit's junior programmer (Kotlin app + Node.js server)",
+    claude: "Claude, the principal who teaches Habit's three minds" };
+  st.trials = st.trials || [];       // { id, skill, by, situation, must:[], mustNot:[], at }
+  st.results = st.results || [];     // { id, trial, skill, player, judge, pass, score, note, answer, at, principal?: {verdict, note} }
+  const jsonOf = t => { try { return JSON.parse((String(t || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { return null; } };
+  const others = (...not) => ROLES.filter(r => !not.includes(r));
+
+  async function makeTrial(sk, by) {
+    const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 700,
+      system: `You are ${PERSONA[by]}. Set ONE practice trial for this skill: a real, everyday situation from Habit's world (people in Andhra Pradesh, Telugu or English, office work, farmers, elders, students, the app's own code) where the skill matters, and how to judge the answer. Reply with JSON only: {"situation":"the request or task, as a person would say it","must":["2-4 short things a good answer must do or contain"],"mustNot":["1-2 things it must not do"]}`,
+      messages: [{ role: "user", content: `SKILL: ${sk.name}\nHOW: ${sk.how}` }] });
+    const j = jsonOf(r.text);
+    if (!j || !j.situation || !Array.isArray(j.must)) return null;
+    const t = { id: id(), skill: sk.id, by, situation: String(j.situation).slice(0, 600), must: j.must.slice(0, 5).map(x => String(x).slice(0, 160)), mustNot: (j.mustNot || []).slice(0, 3).map(x => String(x).slice(0, 160)), at: new Date().toISOString() };
+    st.trials.push(t); save(); return t;
+  }
+  async function play(sk, t, player) {
+    const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 900,
+      system: `You are ${PERSONA[player]}. Do the task well, using this skill:\n${sk.name}: ${sk.how}\nAnswer as you would really answer (in the task's language), nothing about the test.`,
+      messages: [{ role: "user", content: t.situation }] });
+    return String(r.text || "").trim();
+  }
+  async function judgeIt(sk, t, answer, judge) {
+    const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 400,
+      system: `You are ${PERSONA[judge]}, judging strictly and fairly. Check the ANSWER against the MUST and MUST NOT lists and the skill. Reply with JSON only: {"pass":true|false,"score":0-10,"note":"one line: what was good or what was missing"}`,
+      messages: [{ role: "user", content: `SKILL: ${sk.name}: ${sk.how}\nTASK: ${t.situation}\nMUST: ${t.must.join(" | ")}\nMUST NOT: ${t.mustNot.join(" | ")}\n\nANSWER:\n${String(answer).slice(0, 3000)}` }] });
+    const j = jsonOf(r.text) || {};
+    return { pass: !!j.pass, score: Math.max(0, Math.min(10, Number(j.score) || 0)), note: String(j.note || "").slice(0, 300) };
+  }
+  function record(sk, t, player, judge, answer, v) {
+    const res = { id: id(), trial: t.id, skill: sk.id, player, judge, pass: v.pass, score: v.score, note: v.note, answer: String(answer).slice(0, 1500), at: new Date().toISOString() };
+    st.results.push(res);
+    sk.tried = (sk.tried || 0) + 1; sk.passed = (sk.passed || 0) + (v.pass ? 1 : 0);
+    // failed twice in a row (and not the principal's own): back to the principal's table
+    const mine = st.results.filter(x => x.skill === sk.id).slice(-2);
+    if (sk.who !== "claude" && mine.length === 2 && mine.every(x => !x.pass) && sk.status === "ok") { sk.status = "new"; sk.review = "failed its last two trials: " + v.note; }
+    save(); return res;
+  }
+
+  /** One trial round: the skill tried least gets its turn. */
+  async function trialRound() {
+    const pool = st.skills.filter(x => x.status !== "no");
+    if (!pool.length) return null;
+    const sk = pool.slice().sort((a, b) => (a.tried || 0) - (b.tried || 0) || (a.lastTrial || "").localeCompare(b.lastTrial || ""))[0];
+    sk.lastTrial = new Date().toISOString();
+    const writer = ROLES.includes(sk.who) ? sk.who : ROLES[Math.floor(Math.random() * 3)];
+    const by = others(writer)[Math.floor(Math.random() * 2)];                 // someone else sets the trial…
+    const t = st.trials.filter(x => x.skill === sk.id && x.by === "claude").pop()      // (the principal's hard trial first, when there is one)
+      || (Math.random() < 0.5 && st.trials.filter(x => x.skill === sk.id).pop()) || await makeTrial(sk, by);
+    if (!t) return null;
+    const player = sk.who === "claude" ? others(t.by)[0] : (writer === t.by ? others(t.by)[0] : writer);   // …the skill's own mind (or another) does it…
+    const judge = others(t.by === "claude" ? null : t.by, player)[0] || others(player)[0];              // …and a third judges
+    const answer = await play(sk, t, player);
+    if (!answer) return null;
+    const v = await judgeIt(sk, t, answer, judge);
+    const res = record(sk, t, player, judge, answer, v);
+    console.log(`Skill trial: “${sk.name}” — ${WHO[player]} did it, ${WHO[judge]} judged: ${v.pass ? "✅" : "❌"} ${v.score}/10 (${v.note.slice(0, 80)})`);
+    return res;
+  }
+  let trialBusy = false;
+  setInterval(async () => { if (trialBusy) return; trialBusy = true; try { await trialRound(); } catch (e) { } finally { trialBusy = false; } }, 30 * 60e3).unref();
+
+  // the principal joins: hard trials, the final word, and his own test (judged by the three minds)
+  function principalTrial(skillId, situation, must, mustNot) {
+    const sk = st.skills.find(x => x.id === skillId); if (!sk) return { ok: false, error: "no such skill" };
+    const t = { id: id(), skill: sk.id, by: "claude", situation: String(situation).slice(0, 800), must: String(must || "").split(";").map(x => x.trim()).filter(Boolean).slice(0, 6), mustNot: String(mustNot || "").split(";").map(x => x.trim()).filter(Boolean).slice(0, 4), at: new Date().toISOString() };
+    st.trials.push(t); save(); return { ok: true, trial: t };
+  }
+  function principalVerdict(resId, verdict, note) {
+    const r = st.results.find(x => x.id === resId); if (!r) return { ok: false, error: "no such result" };
+    r.principal = { verdict, note: String(note || "").slice(0, 300), at: new Date().toISOString() };
+    const sk = st.skills.find(x => x.id === r.skill);
+    if (sk && verdict === "disagree") { sk.passed = (sk.passed || 0) + (r.pass ? -1 : 1); r.pass = !r.pass; }
+    save(); return { ok: true, result: r };
+  }
+  /** A test for the principal: a trial set by one of the three minds, for one of the principal's skills. */
+  async function principalTest() {
+    const mine = st.skills.filter(x => x.who === "claude");
+    const sk = mine.slice().sort((a, b) => (a.principalTested || 0) - (b.principalTested || 0))[0];
+    const by = ROLES[Math.floor(Math.random() * 3)];
+    const t = await makeTrial(sk, by);
+    if (!t) return { ok: false, error: "no trial now" };
+    sk.principalTested = (sk.principalTested || 0) + 1; save();
+    return { ok: true, trial: t, skill: { id: sk.id, name: sk.name }, note: "Answer it with id principal-answer:<trial id>:<your answer>; " + WHO[others(by)[0]] + " will judge." };
+  }
+  async function principalAnswer(trialId, answer) {
+    const t = st.trials.find(x => x.id === trialId); if (!t) return { ok: false, error: "no such trial" };
+    const sk = st.skills.find(x => x.id === t.skill);
+    const judge = others(t.by)[0];
+    const v = await judgeIt(sk, t, answer, judge);
+    const res = record(sk, t, "claude", judge, answer, v);
+    console.log(`Skill trial: the principal took a test on “${sk.name}”, ${WHO[judge]} judged: ${v.pass ? "✅" : "❌"} ${v.score}/10`);
+    return { ok: true, result: res };
+  }
+  function trialsReview(n = 12) {
+    const recent = st.results.filter(r => !r.principal).slice(-60);
+    const pick = recent.filter(r => !r.pass).concat(recent.filter(r => r.pass)).slice(0, n);
+    return pick.map(r => { const t = st.trials.find(x => x.id === r.trial) || {}; const sk = st.skills.find(x => x.id === r.skill) || {};
+      return { result: r.id, skill: sk.name, skillId: sk.id, situation: t.situation, must: t.must, mustNot: t.mustNot, player: r.player, judge: r.judge, pass: r.pass, score: r.score, note: r.note, answer: r.answer }; });
+  }
+  function trialStats() {
+    const by = {}; for (const r of st.results) { const k = r.player; by[k] = by[k] || { tried: 0, passed: 0 }; by[k].tried++; if (r.pass) by[k].passed++; }
+    const today = new Date().toISOString().slice(0, 10);
+    return { trials: st.trials.length, results: st.results.length, today: st.results.filter(r => r.at.startsWith(today)).length, by,
+      principalChecked: st.results.filter(r => r.principal).length };
+  }
+
   /** The principal's check: ok, fix (with the corrected words), or no (with the reason). */
   function mark(sid, verdict, note, how) {
     const s = st.skills.find(x => x.id === sid); if (!s) return { ok: false, error: "no such skill" };
@@ -132,5 +247,6 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
     return { total: st.skills.length, toReview: st.skills.filter(s => s.status === "new").length, by };
   }
   function approvedNames() { return st.skills.filter(s => s.status === "ok").map(s => s.name); }
-  return { add, forRole, reflect, mark, list, stats, approvedNames, setMaterials: m => { materials = m; } };
+  return { add, forRole, reflect, mark, list, stats, approvedNames, setMaterials: m => { materials = m; },
+    trialRound, principalTrial, principalVerdict, principalTest, principalAnswer, trialsReview, trialStats };
 };

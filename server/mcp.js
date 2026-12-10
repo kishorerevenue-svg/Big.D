@@ -154,6 +154,12 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         const id = String(a.id || "");
         if (skillBook && (id === "skills" || id === "skills-new")) return { stats: skillBook.stats(), skills: skillBook.list(id === "skills-new" ? "new" : undefined).slice(0, 60) };
         if (skillBook && id.startsWith("skill-mark:")) { const [, sid, verdict, ...rest] = id.split(":"); const [note, how] = rest.join(":").split("|"); return skillBook.mark(sid, verdict, note, how); }
+        if (skillBook && id === "trials") return { stats: skillBook.trialStats(), review: skillBook.trialsReview(12) };
+        if (skillBook && id === "trial-round") return skillBook.trialRound();
+        if (skillBook && id.startsWith("trial-mark:")) { const [, rid, verdict, ...rest] = id.split(":"); return skillBook.principalVerdict(rid, verdict, rest.join(":")); }
+        if (skillBook && id.startsWith("trial-add:")) { const [, sid, ...rest] = id.split(":"); const [situation, must, mustNot] = rest.join(":").split("|"); return skillBook.principalTrial(sid, situation, must, mustNot); }
+        if (skillBook && id === "principal-test") return skillBook.principalTest();
+        if (skillBook && id.startsWith("principal-answer:")) { const [, tid, ...rest] = id.split(":"); return skillBook.principalAnswer(tid, rest.join(":")); }
         if (skillBook && id.startsWith("skill-reflect:")) { return skillBook.reflect(id.split(":")[1], id.split(":").slice(2).join(":")); }
         if (id === "drill" || id === "drill-run") { if (!drill) return "No drill on this server."; if (id === "drill-run") { drill.run(12, "claude").catch(() => {}); return "Drill started: ask with id \"drill\" in a few minutes."; } return drill.report(); }
         if (/^(models?|study|career)/.test(id) && !a.act) {
