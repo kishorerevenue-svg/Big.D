@@ -42,7 +42,7 @@ class DemoActivity : Activity() {
             "home", "tasks", "vault", "pet", "translate", "family", "govt" -> Intent(this, MainActivity::class.java).putExtra("tab", intent.getStringExtra("screen"))
             "files" -> { store.letterMode = "public"; Intent(this, MainActivity::class.java).putExtra("tab", "files") }
             "office" -> { store.letterMode = "office"; Intent(this, MainActivity::class.java).putExtra("tab", "files").putExtra("officeChat", true) }
-            "letter-rough", "letter-done" -> { store.letterMode = "office"; Intent(this, MainActivity::class.java).putExtra("tab", "files").putExtra("officeChat", true).putExtra("letterDemo", intent.getStringExtra("screen")!!.removePrefix("letter-")) }
+            "letter-rough", "letter-done", "letter-file" -> { store.letterMode = "office"; Intent(this, MainActivity::class.java).putExtra("tab", "files").putExtra("officeChat", true).putExtra("letterDemo", intent.getStringExtra("screen")!!.removePrefix("letter-")) }
             "feed" -> Intent(this, MainActivity::class.java).putExtra("tab", "feedback")
             "login" -> Intent(this, LoginActivity::class.java)
             "games" -> Intent(this, GamesActivity::class.java)

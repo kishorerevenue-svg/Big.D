@@ -200,6 +200,14 @@ class LetterHelper(private val m: MainActivity) {
         pieces.clear(); pieces.add("Reply to the RDO on the encroachment in Sy.No.43/4, inspected on 05-12-2026")
         rough = JSONObject().put("title", "Reply to RDO – Sy.No.43/4").put("format", "docx").put("lines", lines).put("content", JSONObject())
         changesAsked.clear()
+        if (at == "file") {        // a file with an earlier memo, the VRO's reply attached, the report being finished
+            history.clear(); history.add(JSONObject().put("title", "Memo to VRO – enquiry on Sy.No.43/4").put("day", "02-12-2026")
+                .put("preview", "From: Tahsildar, Pendurthi\nTo: VRO, Chinnamushidivada\nSub: Encroachment in Sy.No.43/4 – enquiry – reg.\nRef: Collector's Lr.No.C/55/2026, dt.28-11-2026.\nYou are directed to enquire and report within 3 days.")
+                .put("pieces", JSONArray(listOf("Collector's representation on Sy.No.43/4: send a memo to the VRO for enquiry"))).put("changes", JSONArray()).put("p0", 0).put("p1", 0))
+            pieces.clear(); pieces.add("VRO's report came: write a detailed report to the Collector")
+            result = JSONObject().put("name", "Report_to_Collector_Sy43-4.docx").put("format", "docx").put("preview", (0 until lines.length()).joinToString("\n") { lines.optString(it) })
+            donePapers = 0; stage = "done"; return
+        }
         if (at == "done") {
             changesAsked.add("line 6: add that notice was served on 06-12-2026")
             result = JSONObject().put("name", "Reply_to_RDO_Sy43-4.docx").put("format", "docx").put("preview", (0 until lines.length()).joinToString("\n") { lines.optString(it) })
@@ -287,6 +295,18 @@ class LetterHelper(private val m: MainActivity) {
         m.add(bubble(false) { addView(ui.text(text, 14.5f, color).apply { setLineSpacing(0f, 1.12f) }); more?.invoke(this) }, 10)
 
     private fun buildChat() {
+        if (history.isNotEmpty()) {
+            historyView()
+            habitSays(tt("This file has ${history.size} document(s). What next? Attach what came in (📎 the reply, a report) and tell me the next document — e.g. “detailed report to the Collector”. I'll use everything in this file.",
+                "ఈ ఫైల్‌లో ${history.size} పత్రం(లు) ఉన్నాయి. తర్వాత ఏం? వచ్చిన జవాబు / రిపోర్ట్ 📎 తో జత చేసి, తర్వాతి పత్రం చెప్పండి — ఉదా: “కలెక్టర్‌కి వివరమైన నివేదిక”. ఈ ఫైల్‌లోని అన్నీ వాడతాను.")) { }
+            pieces.forEachIndexed { i, piece -> m.add(bubble(true) { addView(ui.text(piece, 14.5f, Ui.INK).apply { setLineSpacing(0f, 1.12f); setTextIsSelectable(true) }) }, 8) }
+            papers.forEachIndexed { i, p -> if (i >= turnPaperStart) m.add(bubble(true, full = true) { addView(paperRow(p, i)) }, 8) }
+            if (pieces.isNotEmpty() || papers.size > turnPaperStart) habitSays(tt("Got it ✓ Add more, or I'll write it now.", "అర్థమైంది ✓ ఇంకా చేర్చండి, లేదా ఇప్పుడే రాస్తాను.")) {
+                addView(ui.button("✨ " + tt("Write the next document", "తర్వాతి పత్రం తయారు చేయి"), "primary") { draft() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            }
+            if (error.isNotBlank()) habitSays("⚠️ $error", Ui.DANGER)
+            return
+        }
         // Habit opens the conversation
         val privacy = tt("Papers you add are read by AI (Claude, or Gemini when Claude can't) only to write this document, and kept on the Habit server until it is made (at most 6 hours). Follow your office's rules on using AI tools.",
             "మీరు చేర్చే పేపర్లను ఈ లేఖ రాయడానికి మాత్రమే AI (Claude, లేదా Gemini) చదువుతుంది; లేఖ తయారయ్యే వరకు (గరిష్ఠం 6 గంటలు) మాత్రమే సర్వర్‌లో ఉంటాయి.")
@@ -370,7 +390,8 @@ class LetterHelper(private val m: MainActivity) {
         barFor = forId
         val want = if (forId == "change") change else request
         if (box.text.toString() != want) { box.setText(want); box.setSelection(box.text.length) }     // (cleared after sending, or filled by a quick idea)
-        box.hint = if (forId == "change" && stage == "done") tt("Ask for a change… e.g. “add that notice was served on 06-12”", "ఏం మార్చాలో చెప్పండి… ఉదా: “06-12న నోటీసు ఇచ్చినట్టు చేర్చు”")
+        box.hint = if (forId == "change" && stage == "done") (if (nextMode) tt("The next document… e.g. “detailed report to the Collector”", "తర్వాతి పత్రం… ఉదా: “కలెక్టర్‌కి వివరమైన నివేదిక”")
+                else tt("A change, or the next document in this file (📎 the reply)…", "మార్పు, లేదా ఇదే ఫైల్‌లో తర్వాతి పత్రం (📎 జవాబు జత చేయండి)…"))
             else if (forId == "change") tt("What to change? e.g. “line 5: the date is 12-11-2026”", "ఏం మార్చాలి? ఉదా: “5వ లైన్: తేదీ 12-11-2026”")
             else tt("Write or speak the matter…", "విషయం రాయండి లేదా మాట్లాడండి…")
         fields[forId] = box
@@ -416,13 +437,23 @@ class LetterHelper(private val m: MainActivity) {
     private fun refreshBar() {
         val on = listeningId.isNotEmpty() && listeningId == barFor
         barMic?.let { it.text = if (on) "⏹" else "🎤"; it.background = if (on) ui.round(Ui.DANGER_SOFT, 20) else null }
-        barClip?.visibility = if (barFor == "change") View.GONE else View.VISIBLE
+        barClip?.visibility = if (barFor == "change" && stage != "done") View.GONE else View.VISIBLE
     }
 
     /** ➤ : the matter goes into the chat (as your message); a change goes to the rough copy. */
     private fun send() {
         m.stopListening(); listeningId = ""
         val t = (barBox?.text?.toString() ?: "").trim()
+        if (barFor == "change" && stage == "done") {
+            val newPapers = donePapers in 0 until papers.size
+            if (t.length < 2 && !newPapers) { m.toast(tt("Write or speak first.", "ముందు చెప్పండి.")); return }
+            when {
+                nextMode || newPapers || (NEXT_WORDS.containsMatchIn(t) && !CHANGE_WORDS.containsMatchIn(t)) -> startNext(t)
+                CHANGE_WORDS.containsMatchIn(t) -> { change = t; fromDone = true; revise() }
+                else -> { whichAsk = t; barBox?.setText(""); m.render(); m.scrollToEnd() }      // not sure: ask once
+            }
+            return
+        }
         if (barFor == "change") { change = t; if (t.length < 2) { m.toast(tt("Write or speak what to change first.", "ఏం మార్చాలో ముందు చెప్పండి.")); return }; fromDone = stage == "done"; revise(); return }
         if (t.isEmpty()) { if (pieces.isNotEmpty() || papers.isNotEmpty()) draft() else m.toast(tt("Write or speak something first.", "ముందు ఏదైనా రాయండి లేదా మాట్లాడండి.")); return }
         pieces.add(t); request = ""; touchedAt = System.currentTimeMillis()
@@ -1461,10 +1492,26 @@ class LetterHelper(private val m: MainActivity) {
             addView(LinearLayout(m).apply {
                 orientation = LinearLayout.HORIZONTAL
                 if (rough == null) addView(small("✏️ " + tt("Change my answers", "నా జవాబులు మార్చు")) { stage = "questions"; result = null; m.render(); m.scrollTop() })
-                addView(small("➕ " + tt("New letter", "కొత్త లేఖ")) { reset() })
+                addView(small("➡️ " + tt("Next document in this file", "ఇదే ఫైల్‌లో తర్వాతి పత్రం")) { nextMode = true; m.render(); m.scrollToEnd(); barBox?.requestFocus() })
+                addView(small("➕ " + tt("New file", "కొత్త ఫైల్")) { reset() })
                 addView(small("🚩 " + tt("Report", "రిపోర్ట్")) { m.reportAi("letter helper", preview.ifBlank { name }, request) })
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+            }.let { row -> android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(row) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
         }, 10)
+        // what came in after it (the VRO's reply, a report…), for the next document in this file
+        if (donePapers in 0 until papers.size) {
+            for (i in donePapers until papers.size) m.add(bubble(true, full = true) { addView(paperRow(papers[i], i)) }, 8)
+            habitSays(tt("Got it ✓ Now tell me the next document below (e.g. “detailed report to the Collector”) and tap ➤ — I'll use this file's documents and all its papers.",
+                "అందింది ✓ ఇప్పుడు తర్వాతి పత్రం కింద చెప్పి ➤ నొక్కండి (ఉదా: “కలెక్టర్‌కి వివరమైన నివేదిక”) — ఈ ఫైల్‌లోని పత్రాలు, పేపర్లు అన్నీ వాడతాను.")) { }
+        }
+        // not sure what the words meant: ask once, with two buttons
+        if (whichAsk.isNotBlank()) {
+            m.add(bubble(true) { addView(ui.text(whichAsk, 14f, Ui.INK)) }, 8)
+            habitSays(tt("Is this a change to this letter, or the next document in this file?", "ఇది ఈ లేఖలో మార్పా, లేక ఇదే ఫైల్‌లో తర్వాతి పత్రమా?")) {
+                addView(ui.row(ui.button("✏️ " + tt("Change this", "ఇందులో మార్పు"), "soft") { val t = whichAsk; whichAsk = ""; change = t; fromDone = true; revise() },
+                    ui.button("➡️ " + tt("Next document", "తర్వాతి పత్రం"), "primary") { val t = whichAsk; whichAsk = ""; startNext(t) }, gap = 6),
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            }
+        }
         if (error.isNotBlank()) habitSays("⚠️ $error", Ui.DANGER)
     }
 
@@ -1513,6 +1560,7 @@ class LetterHelper(private val m: MainActivity) {
         stage = "drafting"; error = ""; m.render(); m.scrollTop()
         val body = JSONObject().put("request", Privacy.maybe(store, pieces.joinToString("\n") { "- $it" })).put("lang", letterLang.ifEmpty { store.lang }).put("mode", store.letterMode)
         if (office) { if (officeType.isNotEmpty()) body.put("docType", officeType); body.put("office", store.officeInfo) }
+        fileSoFar().takeIf { it.isNotBlank() }?.let { body.put("file", Privacy.maybe(store, it)) }
         docsBody(body)
         loadExample()
         example?.let { e -> body.put("example", JSONObject().put("name", e.name).put("mediaType", e.mime).put("data", Base64.encodeToString(e.data, Base64.NO_WRAP))) }
@@ -1532,11 +1580,104 @@ class LetterHelper(private val m: MainActivity) {
     // the conversation so far, like a chat (the owner, 8 Dec: "the files I attached don't show in the flow"): your words,
     // your attached files and every change you asked, above the rough copy, so the whole matter stays in view
     private val changesAsked = mutableListOf<String>()
-    private fun thread() {
-        if (pieces.isEmpty() && papers.isEmpty() && changesAsked.isEmpty()) return
-        if (pieces.isNotEmpty() || papers.isNotEmpty()) m.add(bubble(true, full = true) {
-            pieces.forEachIndexed { i, piece -> addView(ui.text(piece, 14f, Ui.INK).apply { setLineSpacing(0f, 1.12f); setTextIsSelectable(true) }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(6) }) }
+
+    // 📁 ONE OFFICE FILE, MANY DOCUMENTS (the owner, 10 Dec): a Collector's representation comes → a memo to the VRO → the
+    // VRO's reply comes → a detailed report to the Collector — all in the same file, on the same page, even days later.
+    // [history] holds the documents already made in this file; the papers stay with the file; the next document is written
+    // knowing all of them.
+    private val history = mutableListOf<JSONObject>()
+    private var turnPaperStart = 0          // the papers from here on came for the document being made now
+    private var donePapers = -1              // papers attached after the finished document (for the next one)
+    private var matterId = 0L                // the file's id (its papers and documents are kept on this phone)
+    private var whichAsk = ""                // words on a finished document: a change to it, or the next document? (asked once)
+    private var nextMode = false             // "➡️ next document in this file" was tapped
+    private val CHANGE_WORDS = Regex("(?i)(మార్చు|మార్చండి|మార్పు|సరిచేయ|సరి చేయ|తీసేయ|తొలగించ|చేర్చు|కలుపు|తప్పు|లైన్|line\\s*\\d|\\bchange|\\bcorrect|\\bfix|\\bremove|\\breplace|\\bdelete|\\badd\\b|instead|బదులు)")
+    private val NEXT_WORDS = Regex("(?i)(రిపోర్ట్|రిపోర్టు|నివేదిక|మెమో|ఎండార్స్|రిప్లై|జవాబు లేఖ|తర్వాతి|ఇప్పుడు .*(రాయి|కొట్టు|తయారు)|కొట్టు|\\breport\\b|\\bmemo\\b|endorse|\\breply\\b|next (letter|document)|now (write|prepare|draft)|letter to|కలెక్టర్‌కి|ఆర్డీఓ(కి|గారికి)|వీఆర్ఓ(కి|కు))")
+
+    /** The documents already made in this file, each with what was said and attached for it, folded as cards. */
+    private fun historyView() {
+        history.forEachIndexed { k, h ->
+            val ps = h.optJSONArray("pieces") ?: JSONArray(); val cs = h.optJSONArray("changes") ?: JSONArray()
+            val p0 = h.optInt("p0", 0); val p1 = h.optInt("p1", 0).coerceAtMost(papers.size)
+            if (ps.length() > 0 || p1 > p0) m.add(bubble(true, full = true) {
+                for (i in 0 until ps.length()) addView(ui.text(ps.optString(i), 14f, Ui.INK).apply { setLineSpacing(0f, 1.12f); setTextIsSelectable(true) }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(6) })
+                for (i in p0 until p1) addView(ui.text("📎 " + papers[i].name, 13f, Ui.INK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+            }, 8)
+            for (i in 0 until cs.length()) m.add(bubble(true) { addView(ui.text("✏️ " + cs.optString(i), 13.5f, Ui.INK)) }, 6)
+            m.add(bubble(false, full = true) {
+                addView(ui.text("📄 " + (k + 1) + ". " + h.optString("title", "Letter") + "  ·  " + h.optString("day"), 13.5f, Ui.MUTED, bold = true))
+                addView(docCard(h.optString("title", "Letter"), h.optString("preview").split("\n"), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+            }, 8)
+        }
+    }
+
+    /** The finished document goes into the file's history and the next one starts, knowing everything before it. */
+    private fun startNext(t: String) {
+        val r = result ?: return
+        history.add(turnEntry(r))
+        turnPaperStart = papers.size.coerceAtMost(if (donePapers >= 0) donePapers else papers.size)
+        pieces.clear(); changesAsked.clear(); rough = null; result = null; change = ""; docsId = ""; editingAt = 0L; fileId = -1L
+        whichAsk = ""; nextMode = false; donePapers = -1; officeType = ""
+        if (t.isNotBlank()) pieces.add(t)
+        barBox?.setText("")
+        draft()
+    }
+    private fun turnEntry(r: JSONObject) = JSONObject().put("title", rough?.optString("title")?.takeIf { it.isNotBlank() } ?: r.optString("name").substringBeforeLast('.'))
+        .put("preview", r.optString("preview")).put("name", r.optString("name")).put("format", r.optString("format", "docx"))
+        .put("pieces", JSONArray(pieces.toList())).put("changes", JSONArray(changesAsked.toList()))
+        .put("p0", turnPaperStart).put("p1", if (donePapers >= 0) donePapers else papers.size)
+        .put("day", java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale.ENGLISH).format(java.util.Date())).put("at", editingAt)
+
+    /** The file so far, for the brain: each earlier document in full (the newest first kept when it is long). */
+    private fun fileSoFar(): String {
+        if (history.isEmpty()) return ""
+        val parts = history.mapIndexed { i, h -> "${i + 1}. ${h.optString("title")} (made ${h.optString("day")}):\n" + h.optString("preview").take(4000) }
+        val out = ArrayList<String>(); var n = 0
+        for (p in parts.reversed()) { if (n + p.length > 8500 && out.isNotEmpty()) break; out.add(0, p); n += p.length }
+        return out.joinToString("\n\n")
+    }
+
+    /** Kept on this phone: the file's documents and papers, so it can be continued days later (from "Your letters"). */
+    private fun saveMatter() {
+        try {
+            if (matterId == 0L) matterId = System.currentTimeMillis()
+            val dir = java.io.File(m.filesDir, "matters/$matterId").apply { mkdirs() }
+            val ps = JSONArray()
             papers.forEachIndexed { i, p ->
+                val f = java.io.File(dir, "p$i"); if (!f.exists() || f.length() != p.data.size.toLong()) f.writeBytes(p.data)
+                ps.put(JSONObject().put("name", p.name).put("mime", p.mime).put("file", f.name))
+            }
+            val hs = JSONArray(); history.forEach { hs.put(it) }
+            result?.let { hs.put(turnEntry(it)) }            // the document just made is part of the file too
+            java.io.File(dir, "matter.json").writeText(JSONObject().put("id", matterId).put("mode", store.letterMode).put("history", hs).put("papers", ps).toString())
+        } catch (e: Exception) { }
+    }
+
+    /** Opens a kept file again: its documents and papers are back, ready for the next document. */
+    internal fun openMatter(id: Long) {
+        try {
+            val dir = java.io.File(m.filesDir, "matters/$id")
+            val j = JSONObject(java.io.File(dir, "matter.json").readText())
+            reset0()
+            matterId = id
+            if (j.optString("mode").isNotBlank()) store.letterMode = j.optString("mode")
+            val ps = j.optJSONArray("papers") ?: JSONArray()
+            for (i in 0 until ps.length()) { val o = ps.getJSONObject(i); val f = java.io.File(dir, o.optString("file")); if (f.exists()) papers.add(Paper(o.optString("name"), o.optString("mime"), f.readBytes(), null)) }
+            val hs = j.optJSONArray("history") ?: JSONArray()
+            for (i in 0 until hs.length()) history.add(hs.getJSONObject(i))
+            turnPaperStart = papers.size
+            stage = "start"; m.work.view = "letter"; m.render(); m.scrollToEnd()
+        } catch (e: Exception) { m.toast(tt("Couldn't open this file again.", "ఈ ఫైల్ మళ్ళీ తెరవలేకపోయాను.")) }
+    }
+    private fun hasMatter(id: Long) = id > 0 && java.io.File(m.filesDir, "matters/$id/matter.json").exists()
+
+    private fun thread() {
+        if (history.isNotEmpty()) historyView()
+        val mine = papers.withIndex().filter { it.index >= turnPaperStart && (donePapers < 0 || it.index < donePapers || stage != "done") }
+        if (pieces.isEmpty() && mine.isEmpty() && changesAsked.isEmpty()) return
+        if (pieces.isNotEmpty() || mine.isNotEmpty()) m.add(bubble(true, full = true) {
+            pieces.forEachIndexed { i, piece -> addView(ui.text(piece, 14f, Ui.INK).apply { setLineSpacing(0f, 1.12f); setTextIsSelectable(true) }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(6) }) }
+            mine.forEach { (i, p) ->
                 val kind = when { p.mime == "application/pdf" -> "PDF"; p.mime.contains("word") -> "Word"; p.mime.contains("sheet") -> "Excel"; p.name.endsWith(".pptx", true) -> "PowerPoint"; p.mime.startsWith("text/") -> "Text"; else -> tt("Photo", "ఫోటో") }
                 val icon = when (kind) { "Word" -> "📝"; "Excel" -> "📊"; "PowerPoint" -> "📽"; "PDF" -> "📄"; "Text" -> "📄"; else -> "🖼" }
                 addView(LinearLayout(m).apply {
@@ -1610,7 +1751,10 @@ class LetterHelper(private val m: MainActivity) {
                 val lines = r.optJSONArray("lines") ?: JSONArray()
                 result = JSONObject(x.json.toString()).put("preview", (0 until lines.length()).joinToString("\n") { lines.optString(it) })
                 fileId = Actions(m) { _, _ -> }.downloadFile(x.json.optString("url"), x.json.optString("name", "Letter.docx")) ?: -1L
+                if (matterId == 0L) matterId = System.currentTimeMillis()
+                donePapers = papers.size
                 keepLetter(r, x.json)
+                saveMatter()
                 // the finished letter, here on this page (also saved in Downloads and in your letters); ✏️ Change or ➕ New letter from here
                 justMade = editingAt
                 stage = "done"; touchedAt = System.currentTimeMillis(); m.render(); m.scrollToEnd()
@@ -1623,7 +1767,7 @@ class LetterHelper(private val m: MainActivity) {
         val at = if (editingAt > 0) editingAt else System.currentTimeMillis()
         val e = JSONObject().put("at", at).put("when", System.currentTimeMillis()).put("title", r.optString("title", "Letter")).put("format", r.optString("format", "docx"))
             .put("name", file.optString("name")).put("url", file.optString("url")).put("file", fileId).put("mode", store.letterMode)
-            .put("content", r.optJSONObject("content")).put("lines", r.optJSONArray("lines"))
+            .put("content", r.optJSONObject("content")).put("lines", r.optJSONArray("lines")).put("matter", matterId)
         val old = store.letters
         val list = JSONArray().put(e)
         for (i in 0 until old.length()) old.optJSONObject(i)?.let { if (it.optLong("at") != at && list.length() < 30) list.put(it) }
@@ -1652,6 +1796,8 @@ class LetterHelper(private val m: MainActivity) {
                     addView(ui.row(ui.button("📖 Open", "soft") { openSaved(e, share = false) }, ui.button("📤 Share", "soft") { openSaved(e, share = true) }, gap = 6),
                         LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
                     addView(ui.row(ui.button("✏️ Change", "primary") { changeSaved(e) }, ui.button("🗑 Remove", "ghost") { removeSaved(e) }, gap = 6),
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+                    if (hasMatter(e.optLong("matter"))) addView(ui.button("➡️ " + tt("Continue this file (next document)", "ఈ ఫైల్ కొనసాగించు (తర్వాతి పత్రం)"), "soft") { openMatter(e.optLong("matter")) },
                         LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
                 }, 8)
             }
@@ -1724,6 +1870,7 @@ class LetterHelper(private val m: MainActivity) {
 
     private fun reset0() {
         m.stopListening(); m.stopTalking()
+        history.clear(); turnPaperStart = 0; donePapers = -1; matterId = 0L; whichAsk = ""; nextMode = false
         stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
         pieces.clear(); rough = null; change = ""; editingAt = 0L; changesAsked.clear()
         voiceAll = false; listeningId = ""
@@ -1732,6 +1879,7 @@ class LetterHelper(private val m: MainActivity) {
 
     private fun reset() {
         m.stopListening(); m.stopTalking()
+        history.clear(); turnPaperStart = 0; donePapers = -1; matterId = 0L; whichAsk = ""; nextMode = false
         stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
         pieces.clear(); rough = null; change = ""; editingAt = 0L; changesAsked.clear()
         voiceAll = false; listeningId = ""

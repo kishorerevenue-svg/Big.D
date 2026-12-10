@@ -83,6 +83,7 @@ shot light office page-office
 shot light letter-rough letter-rough; adb shell input swipe 540 1700 540 500 300; snap letter-rough-2
 shot light letter-done letter-done; adb shell input swipe 540 1700 540 500 300; snap letter-done-2
 shot dark letter-done dark-letter-done te
+shot light letter-file letter-file te; adb shell input swipe 540 1700 540 500 300; snap letter-file-2
 shot dark office dark-page-office
 shot light home home-sheet0
 adb shell input tap 983 212; snap home-sheet
