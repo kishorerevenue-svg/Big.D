@@ -960,7 +960,7 @@ class LetterHelper(private val m: MainActivity) {
 
     private fun roomFor(): Int {
         if (forExample) return 1
-        val left = MAX_PAPERS - papers.size
+        val left = MAX_PAPERS - nowCount()
         if (left <= 0) m.toast("You can add up to $MAX_PAPERS papers. Remove one first.")
         return left
     }
@@ -1007,7 +1007,7 @@ class LetterHelper(private val m: MainActivity) {
         addPhotos(listOf(Uri.fromFile(f)))
     }
 
-    fun onPhotos(list: List<Uri>) = addPhotos(if (forExample) list.take(1) else list.take(maxOf(0, MAX_PAPERS - papers.size)))
+    fun onPhotos(list: List<Uri>) = addPhotos(if (forExample) list.take(1) else list.take(maxOf(0, MAX_PAPERS - nowCount())))
 
     private fun addPhotos(list: List<Uri>) {
         if (list.isEmpty()) return
@@ -1024,8 +1024,8 @@ class LetterHelper(private val m: MainActivity) {
                 }
                 var n = papers.count { it.mime != "application/pdf" }
                 for (b in made) {
-                    if (papers.size >= MAX_PAPERS) break
-                    if (papers.sumOf { it.data.size } + b.size > MAX_ALL) { m.toast("That's too much together. Remove a paper first."); break }
+                    if (nowCount() >= MAX_PAPERS) break
+                    if (nowBytes() + b.size > MAX_ALL) { m.toast("That's too much together. Remove a paper first."); break }
                     papers.add(Paper("Photo ${++n}.jpg", "image/jpeg", b, thumbOf(b))); docsId = ""
                 }
                 if (made.size < list.size) m.toast("Couldn't open some of the photos.")
@@ -1078,7 +1078,7 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     fun onPdf(uri: Uri) {
-        if (papers.size >= MAX_PAPERS && !forExample) return
+        if (nowCount() >= MAX_PAPERS && !forExample) return
         addingPaper = true; m.render()
         m.io.execute {
             var name = "Document.pdf"
@@ -1091,7 +1091,7 @@ class LetterHelper(private val m: MainActivity) {
                     addingPaper = false
                     when {
                         text.isNullOrBlank() -> m.toast(tt("No words could be read from that PowerPoint. Save it as PDF and attach the PDF.", "ఆ PowerPoint లో మాటలు చదవలేకపోయాను. PDF గా సేవ్ చేసి పంపండి."))
-                        papers.size >= MAX_PAPERS -> m.toast(tt("$MAX_PAPERS papers at most.", "గరిష్ఠం $MAX_PAPERS పేపర్లు."))
+                        nowCount() >= MAX_PAPERS -> m.toast(tt("$MAX_PAPERS papers at most.", "గరిష్ఠం $MAX_PAPERS పేపర్లు."))
                         else -> { papers.add(Paper(name, "text/plain", text.toByteArray(Charsets.UTF_8), null)); docsId = "" }
                     }
                     m.render()
@@ -1114,7 +1114,7 @@ class LetterHelper(private val m: MainActivity) {
             var shrunk = 0
             val isPdf = name.endsWith(".pdf", true) || (m.contentResolver.getType(uri) ?: "") == "application/pdf"
             if (tooBig && isPdf) {
-                val room = (if (forExample) MAX_PDF else MAX_ALL - papers.sumOf { it.data.size }).coerceAtLeast(1024 * 1024)
+                val room = (if (forExample) MAX_PDF else MAX_ALL - nowBytes()).coerceAtLeast(1024 * 1024)
                 OfficeText.shrinkPdf(m, uri, minOf(room, MAX_PDF))?.let { (b, pages) -> bytes = b; shrunk = pages }
             }
             val got = bytes
@@ -1127,13 +1127,13 @@ class LetterHelper(private val m: MainActivity) {
                     got == null -> m.toast(tt("Couldn't open “$name”. If it is in Drive or WhatsApp, download it to the phone first, then attach it.", "“$name” తెరవలేకపోయాను. Drive లేదా WhatsApp లో ఉంటే ముందు ఫోన్‌లోకి డౌన్‌లోడ్ చేసి, తర్వాత జత చేయండి."))
                     got.size >= 5 && String(got, 0, 5, Charsets.ISO_8859_1) != "%PDF-" && docMime(name, uri) != null && !forExample -> {
                         // a Word, Excel or text file: the server reads its text
-                        if (papers.size >= MAX_PAPERS) m.toast(tt("$MAX_PAPERS papers at most.", "గరిష్ఠం $MAX_PAPERS పేపర్లు."))
-                        else if (papers.sumOf { it.data.size } + got.size > MAX_ALL) m.toast("That's too much together. Remove a paper first.")
+                        if (nowCount() >= MAX_PAPERS) m.toast(tt("$MAX_PAPERS papers at most.", "గరిష్ఠం $MAX_PAPERS పేపర్లు."))
+                        else if (nowBytes() + got.size > MAX_ALL) m.toast("That's too much together. Remove a paper first.")
                         else { papers.add(Paper(name, docMime(name, uri)!!, got, null)); docsId = "" }
                     }
                     got.size < 5 || String(got, 0, 5, Charsets.ISO_8859_1) != "%PDF-" -> m.toast(tt("That file can't be read here. Use a PDF, Word, Excel or text file, or photos.", "ఆ ఫైల్ చదవలేను. PDF, Word, Excel, టెక్స్ట్ ఫైల్ లేదా ఫోటోలు వాడండి."))
                     forExample -> setExample(Paper(name, "application/pdf", got, null))
-                    papers.sumOf { it.data.size } + got.size > MAX_ALL -> m.toast("That's too much together. Remove a paper first.")
+                    nowBytes() + got.size > MAX_ALL -> m.toast("That's too much together. Remove a paper first.")
                     else -> { papers.add(Paper(name, "application/pdf", got, null)); docsId = "" }
                 }
                 forExample = false
@@ -1544,10 +1544,24 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     // ---------------- the rough copy (numbered lines) → changes → the final file ----------------
+    // (a file grows: the limits count the papers of the document being made now, not the whole file)
+    private fun nowCount() = (papers.size - turnPaperStart).coerceAtLeast(0)
+    private fun nowBytes() = papers.drop(turnPaperStart).sumOf { it.data.size }
+
+    /** The papers sent with a document: all of this document's papers, then the file's first paper (where it began) and
+     *  the newest earlier ones, as many as fit (the server reads 10; the earlier documents themselves go as text). */
+    private fun papersToSend(): List<Paper> {
+        val now = papers.drop(turnPaperStart)
+        val earlier = papers.take(turnPaperStart)
+        val pick = ArrayList(now); var bytes = now.sumOf { it.data.size }
+        val order = (listOfNotNull(earlier.firstOrNull()) + earlier.drop(1).reversed())
+        for (p in order) { if (pick.size >= MAX_PAPERS || bytes + p.data.size > MAX_ALL) continue; pick.add(p); bytes += p.data.size }
+        return pick
+    }
     private fun docsBody(body: JSONObject) {
         if (docsId.isNotBlank()) body.put("docsId", docsId)
         else if (papers.isNotEmpty()) body.put("docs", JSONArray().apply {
-            papers.forEach { p -> put(JSONObject().put("name", p.name).put("mediaType", p.mime).put("data", Base64.encodeToString(p.data, Base64.NO_WRAP))) }
+            papersToSend().forEach { p -> put(JSONObject().put("name", p.name).put("mediaType", p.mime).put("data", Base64.encodeToString(p.data, Base64.NO_WRAP))) }
         })
     }
 
@@ -1631,10 +1645,11 @@ class LetterHelper(private val m: MainActivity) {
     /** The file so far, for the brain: each earlier document in full (the newest first kept when it is long). */
     private fun fileSoFar(): String {
         if (history.isEmpty()) return ""
-        val parts = history.mapIndexed { i, h -> "${i + 1}. ${h.optString("title")} (made ${h.optString("day")}):\n" + h.optString("preview").take(4000) }
-        val out = ArrayList<String>(); var n = 0
-        for (p in parts.reversed()) { if (n + p.length > 8500 && out.isNotEmpty()) break; out.add(0, p); n += p.length }
-        return out.joinToString("\n\n")
+        // every document of the file is named (none is dropped, however long the file): the newest ones in full, the older
+        // ones by their head (from, to, subject, references — what the next document needs to cite them)
+        val n = history.size
+        val each = if (n <= 2) 4000 else maxOf(500, (8000 - 2 * 3000) / (n - 2))
+        return history.mapIndexed { i, h -> "${i + 1}. ${h.optString("title")} (made ${h.optString("day")}):\n" + h.optString("preview").take(if (i >= n - 2) 3000 else each) }.joinToString("\n\n")
     }
 
     /** Kept on this phone: the file's documents and papers, so it can be continued days later (from "Your letters"). */

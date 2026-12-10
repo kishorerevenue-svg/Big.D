@@ -515,7 +515,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     lines.push("Everything the person wrote about the matter (in their own words, in pieces):\n" + str(body.request, 8000));
     // 📁 one office file, many documents (the owner, 10 Dec: a Collector's representation → a memo to the VRO → the VRO's
     // reply → a detailed report to the Collector, all in the same file): the documents already made in this file
-    if (body.file) lines.push("THIS SAME OFFICE FILE SO FAR — the documents already made in it, oldest first (with the papers that came in, attached above):\n" + str(body.file, 9000) +
+    if (body.file) lines.push("THIS SAME OFFICE FILE SO FAR — the documents already made in it, oldest first (with the papers that came in, attached above):\n" + str(body.file, 16000) +
       "\nThe person now asks for the NEXT document in this file (their words above). Write THAT new document — not a copy of an earlier one. Take the facts, numbers, dates, names and the history of the case from the earlier documents and from ALL the papers (the newest papers are usually the reply that just came in); cite earlier letters as references (Ref: 1. … 2. …) the way offices do.");
     const t0 = Date.now();
     const papersEarly = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
