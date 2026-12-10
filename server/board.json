@@ -597,6 +597,19 @@
     "Minimise it (don't close). If the screen goes black while it works, tell Claude",
     "If Ollama ever loses the model: cd C:\\habit › ollama create habit-gemma -f Modelfile"
    ]
+  },
+  {
+   "id": "plan-video-studio",
+   "who": "claude",
+   "prio": "later",
+   "title": "🎬 Own video studio (after 15 Dec): animated videos made by code, for Habit Media reels and the YouTube channel",
+   "why": "Owner, 11 Dec, after the 'Animation Libraries Playbook' PDF: both — better Habit reels and our own YouTube videos, then promotion. Free libraries only (GSAP, Anime.js, Lottie, Rough Notation, Manim; Remotion only while we are ≤3 people).",
+   "steps": [
+    "Step 1 (Claude): the server's reel maker gets animated title cards, counters and hand-drawn underlines (GSAP/Anime.js in a page, recorded to MP4) — Telugu fonts checked",
+    "Step 2 (Claude): 9:16 Shorts templates: trending topic card, story with narration, chart explainer; safe zones for Reels/Shorts",
+    "Step 3 (owner): watch 3 sample videos and say which style is good",
+    "Step 4 (together): YouTube channel plan and posting by hand first; Habit's own promotion only when the app is launch-ready"
+   ]
   }
  ],
  "done": [
