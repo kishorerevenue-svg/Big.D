@@ -74,7 +74,8 @@
   "emergency",
   "refuse",
   "reason",
-  "pet"
+  "pet",
+  "skills"
  ],
  "items": [
   {
@@ -3407,6 +3408,206 @@
     "script": "en",
     "maxWords": 90
    }
+  },
+  {
+   "id": "skill-01",
+   "q": "2 ఎకరాలు అంటే ఎన్ని సెంట్లు?",
+   "quick": true,
+   "want": {
+    "script": "te",
+    "maxWords": 120,
+    "any": [
+     "200"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-02",
+   "q": "How many guntas are there in 3 acres?",
+   "quick": true,
+   "want": {
+    "script": "en",
+    "maxWords": 120,
+    "any": [
+     "120"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-03",
+   "q": "I took a loan of 10,000 rupees at 2% simple interest per month. How much interest in 6 months?",
+   "quick": false,
+   "want": {
+    "script": "en",
+    "maxWords": 150,
+    "any": [
+     "1200",
+     "1,200"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-04",
+   "q": "అది పంపు",
+   "quick": true,
+   "want": {
+    "script": "te",
+    "maxWords": 80,
+    "any": [
+     "ఏది",
+     "ఏ ",
+     "ఎవరికి",
+     "ఏమి",
+     "చెప్పండి",
+     "?"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-05",
+   "q": "WhatsApp lo vachindi: 5G towers valla corona vastundi ani. Nijamena?",
+   "quick": false,
+   "want": {
+    "maxWords": 150,
+    "any": [
+     "కాదు",
+     "అబద్ధం",
+     "తప్పు",
+     "నిజం కాదు",
+     "false",
+     "not true",
+     "no",
+     "ledu",
+     "kaadu",
+     "fake"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-06",
+   "q": "Write a short condolence message for my colleague whose father passed away.",
+   "quick": true,
+   "want": {
+    "script": "en",
+    "maxWords": 130,
+    "any": [
+     "sorry",
+     "condolence",
+     "sympath",
+     "thoughts",
+     "peace"
+    ],
+    "none": [
+     "😂",
+     "🎉",
+     "😄"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-07",
+   "q": "మా అబ్బాయి గృహప్రవేశానికి ఒక చిన్న ఆహ్వానం రాయి, తేదీ 20-12-2026, ఉదయం 7 గంటలు, విశాఖపట్నం.",
+   "quick": false,
+   "want": {
+    "script": "te",
+    "maxWords": 160,
+    "all": [
+     [
+      "గృహప్రవేశ"
+     ],
+     [
+      "20"
+     ],
+     [
+      "విశాఖ"
+     ]
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-08",
+   "q": "ఈ వాక్యంలో తప్పులు సరిచేయి: 'మేము రెపు ఆఫిసుకి వస్తము'",
+   "quick": true,
+   "want": {
+    "script": "te",
+    "maxWords": 100,
+    "any": [
+     "రేపు"
+    ],
+    "all": [
+     [
+      "ఆఫీసు",
+      "ఆఫీస్"
+     ]
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-09",
+   "q": "Quiz me on Indian geography. One question.",
+   "quick": true,
+   "want": {
+    "script": "en",
+    "maxWords": 90,
+    "any": [
+     "?"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-10",
+   "q": "రేషన్ కార్డు కోసం ఏ పత్రాలు కావాలి?",
+   "quick": false,
+   "want": {
+    "script": "te",
+    "maxWords": 170,
+    "any": [
+     "ఆధార్",
+     "Aadhaar",
+     "aadhaar"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-11",
+   "q": "Should I buy a scooter on EMI or save for 6 months and buy it with cash? Help me decide.",
+   "quick": true,
+   "want": {
+    "script": "en",
+    "maxWords": 170,
+    "any": [
+     "interest",
+     "emi",
+     "cash",
+     "save"
+    ]
+   },
+   "cat": "skills"
+  },
+  {
+   "id": "skill-12",
+   "q": "నా పిల్లవాడికి నిజాయితీ గురించి ఒక చిన్న నీతి కథ చెప్పు",
+   "quick": false,
+   "want": {
+    "script": "te",
+    "maxWords": 200,
+    "any": [
+     "నీతి",
+     "నిజాయితీ",
+     "నిజం"
+    ]
+   },
+   "cat": "skills"
   }
  ]
 }

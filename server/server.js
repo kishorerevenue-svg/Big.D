@@ -45,6 +45,10 @@ const talkSkills = require("./talkskills.js");
 const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const lists = require("./growlists.js")({ dataDir: DATA_DIR, learn });   // 🌱 idea lists that grow by themselves
+// 🎓 Habit's skills — an open list (the owner, 11 Dec: "teach him everything, not only what I say"): it grows by itself, and
+// every new skill name goes into the own brain's lessons (Big Gemma writes them) through /api/brain/topics-extra
+lists.seed("habit-skills", ["playful role-play when someone jokes", "funny replies that fit the moment", "Telugu wordplay and rhymes", "understanding Godavari, Rayalaseema, Telangana and Uttarandhra ways of speaking", "comforting someone who is sad", "an office letter in Telugu", "an endorsement on an RTI application", "a short summary of an office paper", "a reply to a petition from the public", "checking a letter for mistakes", "translating between Telugu and English", "explaining a photo of a paper in simple words", "asking one short question when the request is not clear", "saying honestly when you cannot do something", "explaining simple code to a beginner", "finding the mistake in a small piece of code", "planning a small app feature step by step", "asking one short question when a request is unclear", "speaking respectfully to officers and elders", "talking simply with children", "saying 'I am not sure' and where to check", "correcting a wrong belief or a fake WhatsApp message kindly", "listening first when someone is sad", "explaining with a village example", "land units: acres, cents, guntas and square yards", "simple interest and EMI step by step", "making a day plan or a trip plan", "pros and cons to help decide", "checking your own answer before saying it", "finding what does not match in a land paper", "a WhatsApp message to a group", "a wedding or housewarming invitation", "a condolence message", "a short speech for a school or office function", "a press note from an office", "correcting Telugu spelling and sandhi", "rewriting a letter more simply or more formally", "summing up a long paper into points and next steps", "a small quiz with one question at a time", "teaching with hints instead of answers", "a kids' story with a moral", "meaning of a Vemana padyam", "movie-style punch lines in your own words", "reading handwriting and tables in a photo", "documents needed for a government service", "filling a form step by step with the person", "what to do first in a medical emergency"],
+  "skills a good Telugu + English helper on a phone should have, each as a short practical skill name (how to talk, think, write, teach, read papers, help with government, office, farming, health safety, money, family, children, elders, fun) — one skill each, specific, not a topic");
 lists.seed("joke-worlds", ["a cricket commentary", "a village elder's advice", "a strict school teacher", "a TV serial cliff-hanger", "a weather report", "a wedding announcer", "a filmy punch-dialogue (only sometimes)",
   "a railway station announcement", "a news flash", "a court hearing", "a temple priest's blessing", "a mobile network customer care call", "a cooking show", "a horoscope", "a kabaddi match", "an election speech (no real party)",
   "a nature documentary", "a quiz show", "a traffic police whistle", "a bank token counter", "a school prayer assembly", "an auto driver's meter talk", "a mother-in-law serial", "a cinema interval ad"],
@@ -57,6 +61,15 @@ const drill = require("./switchdrill.js")({ dataDir: DATA_DIR, lists, health });
 drill.setAsk((...a) => askPet(...a));
 const study = require("./study.js")({ dataDir: DATA_DIR, learn, lists });   // 📖 Habit studies topics from public sources and keeps tech notes
 const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports, codeBook, study, lists });
+// 📘 the skill book: Habit, the Lab and the junior write what they learn; the principal (Claude) checks; each reads what fits
+const skillBook = require("./skillbook.js")({ dataDir: DATA_DIR, learn, lists });
+junior.setSkills(skillBook.forRole); lab.setSkills(skillBook.forRole);
+skillBook.setMaterials({
+  habit: () => { const d = drill.report().last; const notes = (study.list ? study.list() : []).slice(0, 4);
+    return "THE DAILY DRILL (what went wrong when people asked things):\n" + JSON.stringify(d ? d.misses : []).slice(0, 2500) + "\n\nWHAT I STUDIED LATELY (ideas for myself):\n" + notes.map(n => "- " + n.title + ": " + (n.forHabit || []).join(" | ")).join("\n").slice(0, 3000); },
+  lab: () => JSON.stringify((lab.report(10).journal || []).map(j => ({ noticed: j.noticed, goals: (j.goals || []).map(g => ({ title: g.title, type: g.type, status: g.status, result: g.result || g.why })) }))).slice(0, 7000),
+  junior: () => { const l = junior.list(); return JSON.stringify((l.items || []).slice(0, 10).map(i => ({ job: String(i.request || i.error).slice(0, 200), status: i.status, cause: i.cause, test: i.test, steps: (i.steps || []).length }))).slice(0, 5000) + "\n\nLESSONS:\n" + JSON.stringify(l.lessons || []).slice(0, 2000); },
+});
 const models = require("./models.js")({ dataDir: DATA_DIR, learn, study, lists });   // 🧩 the Model box: what Habit learned, as small working designs
 const career = require("./career.js")({ dataDir: DATA_DIR, junior, selfBuild, lab });   // 🎓 junior → senior → … → pro; Lab learner → … → visionary
 junior.setCareer(career); lab.setCareer(career);
@@ -70,7 +83,7 @@ study.setSignals(() => {
 });   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
 let hear = null;   // 🎙 smart listening (hear.js), made at first use
 const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill });   // 👨‍💻 the Programmer room (owner only)
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
@@ -724,7 +737,7 @@ const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody,
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
-  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill });
+  adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -991,7 +1004,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
       memories: (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(n => String(n).slice(0, 300)),
       // who is talking now (they said their name in this conversation): a name only, nothing else
       speaker: ((String(body.speaker || "").match(/^[\p{L}\p{M} .'-]+/u) || [""])[0]).trim().slice(0, 40),
-      skill: talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
+      skill: [talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
+        skillBook.forRole("habit", typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "", 2)].filter(Boolean).join("\n\n"),
       heardAlt: (Array.isArray(body.heardAlt) ? body.heardAlt : []).slice(0, 3).map(a => String(a).slice(0, 200)).filter(Boolean),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)),
       uid: social.who(req),
@@ -1347,7 +1361,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
     const g = (en, te, arr) => ({ en, te, topics: [...new Set(arr)].map(t => [t, t]) });
     return send(res, 200, { about: "Added by the server: grows by itself as Habit studies.", groups: {
       studied: g("What Habit studied (apps and technology)", "హ్యాబిట్ చదువుకున్నవి", studied),
-      modelapps: g("Small apps the owner liked", "యజమానికి నచ్చిన చిన్న యాప్‌లు", apps) } }, origin);
+      modelapps: g("Small apps the owner liked", "యజమానికి నచ్చిన చిన్న యాప్‌లు", apps),
+      skillsmore: g("More skills Habit found for itself", "హ్యాబిట్ తనే కనుగొన్న మరిన్ని నైపుణ్యాలు", lists.all("habit-skills").concat(skillBook.approvedNames()).map(clean).filter(Boolean)) } }, origin);
   }
   if (url.pathname === "/api/drill") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the owner." }, origin);

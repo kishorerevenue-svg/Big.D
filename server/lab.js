@@ -31,6 +31,7 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
     return true;
   }
   const FILE = path.join(dataDir, "lab.json");
+  let skillsFor = null;     // 📘 the skill book (how to think, plan and run well)
   let st = { journal: [] };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
   const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(st, null, 1)); } catch (e) { } };
@@ -93,7 +94,8 @@ Score down anything too big for one go (a whole new module or many screens). Ide
 Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","score":8,"reason":"..."}]}  (i = the idea's number as shown, starting from 0)`;
 
   async function think(o) {
-    const facts = codeMap() + "\n\nFACTS ABOUT YOURSELF (last days):\n" + JSON.stringify(o, null, 1).slice(0, 14000);
+    const book = skillsFor ? skillsFor("lab", JSON.stringify(o).slice(0, 4000), 6) : "";
+    const facts = codeMap() + "\n\nFACTS ABOUT YOURSELF (last days):\n" + JSON.stringify(o, null, 1).slice(0, 14000) + (book ? "\n\n" + book : "");
     const r = await learn.callClaude({ private: true, system: SYSTEM(Math.max(6, GOALS() * 2 + 2)), maxTokens: 6000, search: false, bulk: true,
       model: process.env.SMART_MODEL || "claude-sonnet-5-5", messages: [{ role: "user", content: facts }] });
     let j = null; try { j = JSON.parse((String(r.text || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { }
@@ -406,5 +408,5 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
   /** The journal for the owner and the principal: newest first. */
   function missions() { syncMissions(); return (st.missions || []).filter(m => m.status !== "dropped"); }
   function report(n = 7) { sync(); syncMissions(); return { missions: missions(), running, paused: !!st.paused || process.env.LAB === "0", lastRun: st.lastRun || "", roundsToday: st.rounds || 0, maxRounds: Number(process.env.LAB_ROUNDS || 4), goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
-  return { run, report, observe, pause, resume, mark, addMission, missionAct, missions, setCareer: c => { career = c; try { seedCompare(); } catch (e) { } } };
+  return { run, report, observe, pause, resume, mark, addMission, missionAct, missions, setCareer: c => { career = c; try { seedCompare(); } catch (e) { } }, setSkills: f => { skillsFor = f; } };
 };

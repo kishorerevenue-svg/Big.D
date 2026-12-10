@@ -15,6 +15,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
   let career = null;
   const FILE = path.join(dataDir, "junior.json");
   const REPO = path.resolve(serverDir, "..");
+  let skillsFor = null;     // 📘 the skill book: how to program well here (the principal's, its own, the Lab's)
   let st = { items: [], lastRun: "" };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
   for (const r of st.requests || []) if (r.status === "working") { r.status = "stopped"; (r.steps = r.steps || []).push("✖ stopped: the server restarted (send it again)"); }
@@ -245,7 +246,8 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
             jb = jb || brainForJunior(); j3 = j3 || require("./junior3.js")({ repo: REPO, open: jb, lessonsFor, appMap: APP_MAP, review: seniorReview });
             r.status = "working"; r.steps = []; save();
             const hint = candidates(u, r.text, 3).map(w => w.file.split("/").pop() + ":" + w.line).join(", ");
-            const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); }, extraSteps: career ? career.extraSteps() : 0, codeBook });
+            const book = skillsFor ? skillsFor("junior", r.text + " " + u.summary, 5) : "";
+            const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : "") + (book ? "\n\n" + book : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); }, extraSteps: career ? career.extraSteps() : 0, codeBook });
             // the free brains were resting for a long time: not the junior's failure — the job waits and is tried again later
             if (!res.ok && res.retryLater) { r.status = "new"; r.waits = (r.waits || 0) + 1; save(); console.log("Junior: the free brains are resting; job " + r.id + " waits (" + r.waits + ")"); break; }
             st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: "request " + r.id, error: "Owner's request: " + u.summary, file: res.file || "", line: 0, times: 1, request: r.text,
@@ -431,5 +433,5 @@ function brainForJunior() {
     run(0).then(r => { if (r && !r.busy) console.log("Junior: picked up waiting jobs" + (r.made != null ? " (" + r.made + " made)" : "")); }).catch(() => {});
   }, 15 * 60e3).unref();
 
-  return { run, list, mark, errors, test, addRequest, findCode, addLesson, lessonsFor, review, setCareer: c => { career = c; } };
+  return { run, list, mark, errors, test, addRequest, findCode, addLesson, lessonsFor, review, setCareer: c => { career = c; }, setSkills: f => { skillsFor = f; } };
 };

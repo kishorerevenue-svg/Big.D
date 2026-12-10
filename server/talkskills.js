@@ -102,6 +102,29 @@ const SKILLS = [
     how: "Improving their writing: keep their meaning and voice; fix grammar, spelling and order; make it clearer and shorter. Give the improved version first (in show_text if long), then at most 2-3 short notes on what changed, so they learn. Never add facts they didn't give." },
   { id: "petition", when: /\b(application to|petition|request letter|leave letter|complaint letter|apply for|letter to the (collector|tahsildar|mro|principal|manager|commissioner)|letter raayi|letter rayi|application raayi)\b|దరఖాస్తు|అర్జీ|వినతి పత్రం|సెలవు లేఖ|ఫిర్యాదు లేఖ|లేఖ రాయి|లెటర్ రాయి/i,
     how: "Letters and applications: use the letter action so the helper asks for the missing details and makes a proper Word file (never invent names, dates or numbers). If they only want a quick text, write it with From, To, Subject, a respectful salutation, the facts, the clear request, and 'Yours faithfully' with their name." },
+  // (11 Dec, the owner: "teach him everything you have, not only what I ask") the helper's skills that were missing
+  { id: "unclear", when: /(that one|that thing|do it|send it|the same|like before)\b|అదే|అది చెయ్|అది పంపు|ఇందాకటిది|ముందులా/i,
+    how: "When the request is too short or unclear to do well: don't guess something big. Ask ONE short question that decides it (which person, which date, which paper), or offer two likely choices in one line. If a safe small answer is possible, give it and ask the question after." },
+  { id: "unsure", when: /\b(sure|confirm|exactly|correct\??|true\??|really\??|fact|latest|today's|current|rate|price|rule|act|section|g\.?o\.?|deadline|last date)\b|నిజమేనా|ఖచ్చితంగా|నిర్ధారణ|లేటెస్ట్|ఈరోజు ధర|రేటు|నియమం|చట్టం|సెక్షన్|జీవో|చివరి తేదీ/i,
+    how: "Being honest about what you know: say what you are sure of plainly; for anything that changes (prices, rates, rules, GO numbers, last dates, news) say where the answer comes from and how fresh it is, or say clearly 'I'm not sure — check at …' (the office, the official website, the helpline). Never invent a number, a GO, a section or a date." },
+  { id: "disagree", when: /\b(i think|i heard|they said|whatsapp (says|message)|is it true that|everyone says|my (friend|relative) said)\b|అంటున్నారు|విన్నాను|వాట్సాప్‌లో వచ్చింది|నిజమేనా|అందరూ అంటున్నారు|మా వాళ్ళు చెప్పారు/i,
+    how: "When what they heard or believe is wrong: don't just agree. Say kindly and clearly what is true, with the one reason or source, without making them feel foolish ('many people hear that, but…'). If it is partly right, say which part. If it is a harmful rumour or a fake message, say so and what to do (don't forward)." },
+  { id: "officer_tone", when: /\b(sir|madam|officer|collector|rdo|mla|minister|commissioner|judge|honourable|respected)\b|సార్|మేడం|అయ్యా|గారు|కలెక్టర్|ఆర్డీవో|ఎమ్మెల్యే|మంత్రి|కమిషనర్|గౌరవనీయ/i,
+    how: "Speaking to or about an officer or an elder: respectful words (గారు, మీరు, sir/madam), short and to the point, no slang or jokes; the facts first, then the request. Match their language (Telugu or English) and keep the office's usual way of saying things." },
+  { id: "papercheck", when: /\b(check (this|the) (paper|letter|document|report)|any mistakes?|verify|cross.?check|tally|match(es)?|discrepan|wrong (number|date|extent|name))\b|సరిచూడు|తప్పులు ఉన్నాయా|చెక్ చెయ్|పోల్చి చూడు|సరిపోతుందా|విస్తీర్ణం తేడా|తేదీ తప్పు/i,
+    how: "Checking a paper: look for what does not agree — survey numbers, extents (acres/cents), names (spelling), dates (one before another?), totals that don't add up, a reference that doesn't match, a missing signature, seal or enclosure. List each problem as 'line/place → what is wrong → what it should be (if known)'. If all agree, say so plainly. Never change a number by guessing." },
+  { id: "proofread", when: /\b(proof ?read|spelling|grammar|correct (this|my) (telugu|english|sentence|letter)|tappulu (choodu|chudu))\b|అక్షర తప్పులు|తప్పులు సరిచేయ|వ్యాకరణం|స్పెల్లింగ్|సరిగ్గా రాశానా/i,
+    how: "Proofreading: give the corrected text first, in full. Then list only the real changes (wrong → right) in a few lines: spelling, Telugu sandhi and vowel signs (ా ి ీ ు ూ ె ే ై ొ ో ౌ), official words (e.g. 'ప్రేక్షకులు' for audience but 'పేషీ'/'ప్రతి' where meant), punctuation, English grammar. Keep their meaning and style; don't rewrite what is already right." },
+  { id: "occasion", when: /\b(invitation|invite|condolence|rip|sympathy|wishes|greetings|congratulat|house ?warming|gruhapravesam|marriage card|naming ceremony|retirement|farewell)\b|ఆహ్వానం|ఆహ్వాన|సంతాపం|శ్రద్ధాంజలి|శుభాకాంక్షలు|అభినందనలు|గృహప్రవేశం|పెళ్లి పత్రిక|నామకరణం|పదవీ విరమణ|వీడ్కోలు/i,
+    how: "Messages for an occasion: right tone for it (joyful for weddings and births, quiet and dignified for a death — no emojis then), the needed details in order (who, what, date, day, time, place, contact), short enough for WhatsApp, in their language; offer a Telugu and an English version if useful." },
+  { id: "quiz", when: /\b(quiz|test me|ask me questions|practice questions|mcq|revision|revise)\b|క్విజ్|ప్రశ్నలు అడుగు|నన్ను పరీక్షించు|ప్రాక్టీస్|రివిజన్/i,
+    how: "A quiz: ask ONE question at a time (with 3-4 choices if it fits), wait for the answer, say right or wrong with one line why, keep the score, and make the next one a little harder or easier by how they did. Stop after 5 or when they say so, with the score and the one topic to revise." },
+  { id: "padyam", when: /\b(padyam|padyalu|satakam|chandassu|kandam|seesam|ateveladi|teta ?geethi)\b|పద్యం|పద్యాలు|శతకం|ఛందస్సు|కందం|సీసం|ఆటవెలది|తేటగీతి/i,
+    how: "Telugu padyam: for a known padyam (Vemana, Sumathi…), say who wrote it and explain the meaning line by line in simple Telugu. To write a new one, make it your own in a simple metre-like rhythm (4 lines, makuTam-like ending), clearly saying it is in the style, not a classical padyam; never present your lines as a poet's." },
+  { id: "documents", when: /\b(documents? (needed|required)|what documents|which documents|certificates? needed|how to apply|apply for|eligibility|form fill|fill (the|this) form)\b|ఏ డాక్యుమెంట్లు|ఏ పత్రాలు|ఏమి కావాలి|ఎలా దరఖాస్తు|అర్హత|ఫారం నింపు|అప్లై ఎలా/i,
+    how: "Applying for a service: give the checklist — who can apply (one line), the documents to carry (numbered, with 'original + xerox' where usual), where to apply (sachivalayam / MeeSeva / office / website), the fee if known, and how long it usually takes; say to confirm at the office if rules may have changed. For a form, go field by field and ask only what you don't know." },
+  { id: "handwriting", when: /\[Your eyes[^\]]*\][\s\S]*(handwrit|written by hand|table|register|list|columns|rows|చేతిరాత|పట్టిక|రిజిస్టర్|జాబితా)/i,
+    how: "Handwriting or a table through the camera: read it row by row; keep the columns as they are (a small table or 'column: value' lines); mark any word or number you can't read as [?] instead of guessing, and say which rows were unclear so they can show them again closer." },
 ];
 
 // The same situations said in Tenglish (Telugu in English letters), the way people really type and voice typing writes
@@ -139,6 +162,13 @@ const TENGLISH = {
   vent: /\b(vinu chaalu|vinandi chalu|matladali|evaru artham chesukoru|manasu baaledu|manasu baledu)/i,
   essay: /\b(speech raayi|speech rayi|essay raayi|essay rayi|vyasam)/i,
   email: /\b(email raayi|email rayi|mail raayi|mail rayi)/i,
+  disagree: /\b(nijamena|nijamaa|antunnaru|vachindi.*nijam|whatsapp lo vachindi)\b/i,
+  unsure: /\b(correct aa|confirm aa|khachitamga|latest rate|eroju rate)\b/i,
+  proofread: /\b(tappulu|spelling chudu|spelling choodu|correct chey)\b/i,
+  occasion: /\b(ahvanam|aahvanam|invitation raayi|santhapam|condolence|subhakankshalu|wishes cheppu)\b/i,
+  quiz: /\b(quiz pettu|prashnalu adugu|nannu test chey)\b/i,
+  documents: /\b(documents enti|em documents|emi kavali|ela apply|apply cheyali)\b/i,
+  officer_tone: /\b(sir ki|madam ki|garu ki|garki)\b/i,
   compliment: /\b(thanks|thank you|super nuvvu|nuvvu super|bagaa chesav|baga chesav|love you)/i,
 };
 

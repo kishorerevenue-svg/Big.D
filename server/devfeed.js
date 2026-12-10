@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -138,6 +138,12 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         const lastWk = P.last && P.last.result ? "\nLast week: kept " + P.last.result.kept + " of " + P.last.result.of + " promises." : "";
         ev.unshift({ at: now, kind: "test", icon: who === "junior" ? "🎓" : "🧭", title: (who === "junior" ? "Junior programmer: " : "Habit Lab: ") + L.name, detail: nums + "\nNow it can: " + L.gets + next + prom + lastWk, state: "" });
       }
+      if (skillBook) { const S = skillBook.stats(); const fresh = skillBook.list().slice(0, 6);
+        const W = { habit: "🐶 Habit", lab: "🧪 Lab", junior: "👨‍💻 Junior", claude: "🎓 Principal" };
+        ev.unshift({ at: now, kind: "learn", icon: "📘", title: "Skill book: " + S.total + " skills · " + S.toReview + " waiting for the principal's check",
+          detail: "Habit, the Lab and the junior write what they learn; each reads the skills that fit its work (its own and the others'); Claude checks every new one (✅ ok · ✏️ corrected · ❌ no). No limit.\n" +
+            Object.entries(S.by).map(([k, v]) => (W[k] || k) + ": " + (v.ok || 0) + " ✅ · " + (v.new || 0) + " new" + (v.no ? " · " + v.no + " ❌" : "")).join("\n") +
+            (fresh.length ? "\nNewest:\n" + fresh.map(x => "• " + (W[x.who] || x.who) + " — " + x.name + (x.status === "new" ? " (to check)" : x.status === "no" ? " ❌" : " ✅")).join("\n") : ""), state: "" }); }
       if (drill) { const D = drill.report(), L = D.last;
         ev.unshift({ at: now, kind: "test", icon: "🔁", title: "Brain-switch drill (Habit checks itself): " + (L ? "big brains " + L.paths.big.ok + "/" + L.paths.big.of + " · own brain " + L.paths.own.ok + "/" + L.paths.own.of : "first run at 7:10 tomorrow morning"),
           detail: "Every morning the same everyday requests go through every brain (" + D.cases + " requests in the list, growing by itself): did the phone really do it, did it promise without doing, did it answer in the right language?" +
