@@ -3,6 +3,17 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "plan-stabilize",
+   "who": "claude",
+   "prio": "now",
+   "title": "🛠 Stabilize week (10–15 Dec): no new features, only fixing",
+   "why": "Owner and Claude agreed on 10 Dec. Order: office letters → the pet listening/talking → the Junior and the Lab really working. A short report of numbers every night at 10:37 pm.",
+   "steps": [
+    "Nothing for the owner to do here; read the nightly report",
+    "After 15 Dec, Claude asks whether to go on"
+   ]
+  },
+  {
    "id": "o-buildkey",
    "who": "owner",
    "prio": "soon",
@@ -561,6 +572,9 @@
   {
    "date": "2026-12-10",
    "items": [
+    "👨‍💻 Junior: a resting free brain is waited out (or Gemini carries on); a long rest puts the job back to wait, not 'failed' (5 of 8 failures on 9 Dec were only this); a too-big start gets leaner; junk searches refused",
+    "📝 Letters: a long letter or a change cut off in the middle is continued and joined (3 letters were cut and 4 changes came back empty on 9 Dec)",
+    "🎬 Video studio: numpy/scipy installed by the automatic update (it failed 24 times)",
     "🔁 Junior never waits for the night: every 15 minutes it picks up waiting jobs as soon as a brain has room (it worked only at 3:10 am or when the Lab handed a goal at a busy moment)",
     "⚖️ Fair share of the free brains: study, growing lists and the Model box use Gemini's background share first and leave half of the open brains' day for the Junior, the Lab and you (on 9 Dec they used it up and the Junior got nothing)",
     "📝 Letters: an answer with a stray quote or line break is mended and read (two Telugu endorsements were thrown away on 9 Dec)",
