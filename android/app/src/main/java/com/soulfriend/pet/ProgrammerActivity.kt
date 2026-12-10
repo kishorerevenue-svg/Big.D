@@ -132,8 +132,8 @@ pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8p
 let F=null, te=false, filt="all";
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const T=(e,t)=>te?t:e;
-const KINDS=[["all",T("All","అన్నీ")],["code",T("Code","కోడ్")],["update",T("Updates","అప్‌డేట్లు")],["junior",T("Junior","జూనియర్")],["test",T("Tests","పరీక్షలు")],["report",T("Your reports","మీ రిపోర్టులు")]];
-const group=k=>({app:"code",fix:"code",server:"code",board:"code",update:"update",rollback:"update",junior:"junior",workshop:"junior",test:"test",exam:"test",diary:"test",report:"report"}[k]||"all");
+const KINDS=[["all",T("All","అన్నీ")],["code",T("Code","కోడ్")],["update",T("Updates","అప్‌డేట్లు")],["junior",T("Junior","జూనియర్")],["test",T("Tests","పరీక్షలు")],["learn",T("📘 Skills","📘 నైపుణ్యాలు")],["report",T("Your reports","మీ రిపోర్టులు")]];
+const group=k=>({app:"code",fix:"code",server:"code",board:"code",update:"update",rollback:"update",junior:"junior",workshop:"junior",test:"test",exam:"test",diary:"test",learn:"learn",report:"report"}[k]||"all");
 function show(json, isTe){
   te=isTe; F=JSON.parse(json);
   if(F.error){ document.getElementById("top").textContent=""; document.getElementById("list").innerHTML="<div class='err'>⚠️ "+esc(F.error)+"</div>"; return; }

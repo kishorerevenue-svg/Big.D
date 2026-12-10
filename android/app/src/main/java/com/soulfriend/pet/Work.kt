@@ -38,6 +38,15 @@ class WorkPage(private val m: MainActivity) {
         when (view) {
             "letter" -> { m.letter.build(); return }
             "program" -> { m.program.chat(); return }
+            // 🧩 the programs' home: My programs, Code School, the Model box (it was built but never opened — 11 Dec)
+            "models" -> {
+                m.add(LinearLayout(m).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    addView(Ico.view(m, R.drawable.ic_back, Ui.INK, 22, 40, t("Back", "వెనక్కి")) { view = ""; m.render(); m.scrollTop() }, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
+                    addView(ui.text("🧩 " + t("Model box & programs", "మోడల్ బాక్స్ & ప్రోగ్రామ్‌లు"), 17f, Ui.INK, bold = true).apply { setPadding(m.dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+                }, 0)
+                m.program.build(); return
+            }
         }
         top()
         val box = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL }
@@ -57,6 +66,8 @@ class WorkPage(private val m: MainActivity) {
         if (rows.isEmpty()) box.addView(ui.text(if (q.isNotBlank()) t("Nothing found.", "ఏమీ దొరకలేదు.") else t("Tap + to start: a letter, an office letter or a program.", "మొదలుపెట్టడానికి + నొక్కండి: లేఖ, కార్యాలయ లేఖ లేదా ప్రోగ్రామ్."), 14f, Ui.MUTED).apply {
             gravity = Gravity.CENTER; setPadding(0, m.dp(40), 0, 0)
         })
+        if (q.isBlank() && filter != "letters") box.addView(rowView(Row("program", "🧩", VIOLET_BG, VIOLET_INK, t("Model box", "మోడల్ బాక్స్"),
+            t("Habit's own sample apps: ▶ try · 🛠 make me one like it", "Habit తయారుచేసిన నమూనా యాప్‌లు: ▶ ప్రయత్నించు · 🛠 ఇలాంటిది చేయి"), 0, open = { openModelBox() }), last = rows.isEmpty()), 0)
         rows.forEachIndexed { i, r -> box.addView(rowView(r, last = i == rows.size - 1)) }
     }
 
@@ -94,12 +105,19 @@ class WorkPage(private val m: MainActivity) {
         items += "📚 " + t("Library (what Habit learns from)", "గ్రంథాలయం (Habit నేర్చుకునేది)") to { openLetterPanel("library", office = null) }
         items += "🏢 " + t("Your office details", "మీ కార్యాలయ వివరాలు") to { openLetterPanel("office", office = true) }
         items += "🏛 " + t("Office space", "కార్యాలయ స్థలం") to { openLetterPanel("space", office = true) }
+        items += "🧩 " + t("Model box (Habit's own sample apps)", "మోడల్ బాక్స్ (Habit తయారుచేసిన నమూనా యాప్‌లు)") to { openModelBox() }
         items += "🏫 " + t("Code School", "కోడ్ స్కూల్") to { SchoolActivity.open(m) }
         if (store.teamKey.isNotBlank()) items += "👨‍💻 " + t("Programmer room", "ప్రోగ్రామర్ గది") to { ProgrammerActivity.open(m) }
         val pm = android.widget.PopupMenu(m, anchor)
         items.forEachIndexed { i, (l, _) -> pm.menu.add(0, i, i, l) }
         pm.setOnMenuItemClickListener { it2 -> items.getOrNull(it2.itemId)?.second?.invoke(); true }
         pm.show()
+    }
+    /** 🧩 The Model box: the small working apps Habit makes by itself (opened, not hidden in "New program"). */
+    internal fun openModelBox() {
+        ChatDb.get(m).setKv("set:win:prog:models", "1")
+        view = "models"; m.render(); m.scrollTop()
+        m.toast(t("🧩 Model box — Habit's own sample apps: ▶ try · 🛠 make me one like it", "🧩 మోడల్ బాక్స్ — Habit తయారుచేసిన నమూనా యాప్‌లు: ▶ ప్రయత్నించు · 🛠 ఇలాంటిది నాకు చేయి"))
     }
     internal fun openLetterPanel(p: String, office: Boolean?) {
         if (office == true) store.letterMode = "office"
@@ -152,7 +170,11 @@ class WorkPage(private val m: MainActivity) {
         }
         // other files (made by the pet: Excel lists…)
         val mine = L.letterFileIds()
-        store.files().filter { it.id !in mine }.forEach { f ->
+        // (11 Dec: each change of a letter left its older Word file in the list — one letter showed 4 times) a file whose
+        // name is a saved letter's name (with or without "-1", "(2)"…) is an older version of it: shown inside the letter
+        val stem = { n: String -> n.substringBeforeLast('.').lowercase(Locale.ENGLISH).replace(Regex("[\\s_\\-()]+|\\d+$"), "").replace(Regex("\\d+$"), "") }
+        val letterStems = (0 until store.letters.length()).mapNotNull { store.letters.optJSONObject(it) }.flatMap { listOf(stem(it.optString("name")), stem(it.optString("title"))) }.filter { it.length > 3 }.toSet()
+        store.files().filter { it.id !in mine && stem(it.name) !in letterStems }.forEach { f ->
             val xl = f.format == "xlsx"
             out += Row("letter", if (xl) "📊" else "📄", if (xl) GREEN_BG else BLUE_BG, if (xl) GREEN_INK else BLUE_INK, f.name,
                 if (xl) t("Excel file", "ఎక్సెల్ ఫైల్") else t("Word file", "వర్డ్ ఫైల్"), f.at, open = { openFile(f, false) }, more = { fileMenu(f) })
