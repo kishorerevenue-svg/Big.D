@@ -507,6 +507,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             bubbleParams = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
             wm.addView(v, bubbleParams)
         }
+        b.setCompoundDrawablesRelative(null, null, null, null)        // (the listening bars only while listening)
         b.text = if (text.length > 260) text.take(250) + "…" else text
         b.post { placeBubble() }
         if (keepMs > 0) main.postDelayed(hideBubble, keepMs)
@@ -1297,12 +1298,22 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             store.lang == "en" -> "Listening…"
             else -> "వింటున్నాను… Listening…"
         }, 0)
-        val bars = "▁▂▃▄▅▆▇█"; val wave = ArrayDeque<Int>()
+        // (10 Dec, the owner: the ▁▃█ letters looked like a game's health bar) soft rounded bars that move with the voice
+        val waveD = WaveDrawable(resources.displayMetrics.density); val wave = ArrayDeque<Int>(); var waveOn = false
         val ear = SmartEar(convoOn, onLevel = { lv ->
             if (smartToken == token && petSmart != null) {
                 if (lv > 0) { heardSpeech = true; heardNow = true }
-                wave.addLast(lv); while (wave.size > 10) wave.removeFirst()
-                if (heardNow) showBubble("🎙 " + wave.joinToString("") { bars[it].toString() }, 0)
+                wave.addLast(lv); while (wave.size > 7) wave.removeFirst()
+                if (heardNow) {
+                    if (!waveOn || bubble?.compoundDrawablesRelative?.get(2) !== waveD) {
+                        waveOn = true
+                        showBubble(if (te) "వింటున్నాను" else "Listening", 0)
+                        bubble?.apply { setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, waveD, null); compoundDrawablePadding = dp(10) }
+                        bubble?.post { placeBubble() }
+                    }
+                    waveD.levels = IntArray(7) { i -> wave.elementAtOrNull(i - (7 - wave.size)) ?: 0 }
+                    waveD.invalidateSelf()
+                }
             }
         }, onEnd = { pcm -> petHeard(token, pcm, te) })
         petSmart = ear; petSmartLast = ear
@@ -2432,4 +2443,26 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private fun openApp(tab: String = "pet") {
         try { startActivity(Intent(this, MainActivity::class.java).putExtra("tab", tab).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
     }
+}
+
+/** Soft rounded bars that move with the voice while the pet listens (in place of ▁▃█ letters, which some phones draw as dark boxes). */
+class WaveDrawable(private val d: Float) : android.graphics.drawable.Drawable() {
+    var levels = IntArray(7)
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.parseColor("#5B6CF0") }
+    override fun draw(c: android.graphics.Canvas) {
+        val b = bounds; val n = levels.size; val w = 4 * d; val gap = 3 * d
+        var x = b.left + (b.width() - (n * w + (n - 1) * gap)) / 2f
+        val cy = b.exactCenterY(); val maxH = b.height().toFloat()
+        for (i in 0 until n) {
+            val lv = levels[i].coerceIn(0, 7)
+            val h = 4 * d + (lv / 7f) * (maxH - 4 * d)
+            paint.alpha = 110 + lv * 20
+            c.drawRoundRect(x, cy - h / 2, x + w, cy + h / 2, w / 2, w / 2, paint); x += w + gap
+        }
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    override fun getIntrinsicWidth() = (7 * 4 * d + 6 * 3 * d).toInt()
+    override fun getIntrinsicHeight() = (20 * d).toInt()
 }

@@ -2303,12 +2303,14 @@ class MainActivity : Activity() {
     private var smartFails = 0                     // in a row: after 3, the phone's own voice typing for the rest of this visit
     private fun smartOk() = store.server.startsWith("https://") && smartFails < 3 && store.smartEars
     private fun smartListen(s: VoiceSession, hint: String) {
-        val bars = "▁▂▃▄▅▆▇█"; val wave = ArrayDeque<Int>()
+        val wave = ArrayDeque<Int>()
         val te = s.lang.startsWith("te")
+        // (10 Dec: ▁▃█ letters showed as dark boxes, like a game's health bar) small soft dots that grow with the voice
+        val dot = { lv: Int -> if (lv <= 1) "·" else if (lv <= 4) "•" else "●" }
         s.shown = true
         s.onPartial(joinWords(s.text, if (te) "🎙️ వింటున్నాను… మాట్లాడండి" else "🎙️ Listening… speak"))
         val ear = SmartEar(s.continuous, onLevel = { lv ->
-            if (voice === s) { s.onLevel?.invoke(lv / 7f); wave.addLast(lv); while (wave.size > 12) wave.removeFirst(); s.onPartial(joinWords(s.text, "🎙️ " + wave.joinToString("") { bars[it].toString() })) }
+            if (voice === s) { s.onLevel?.invoke(lv / 7f); wave.addLast(lv); while (wave.size > 6) wave.removeFirst(); s.onPartial(joinWords(s.text, (if (te) "🎙️ వింటున్నాను " else "🎙️ Listening ") + wave.joinToString(" ") { dot(it) })) }
         }, onEnd = { pcm ->
             smart = null
             if (voice !== s) return@SmartEar

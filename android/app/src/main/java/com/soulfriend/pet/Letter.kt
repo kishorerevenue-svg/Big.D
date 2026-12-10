@@ -1404,6 +1404,41 @@ class LetterHelper(private val m: MainActivity) {
             }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(5) })
         }
     }
+    /** A document folded as a card in the chat (like a file in a chat): its title, how long it is, the first lines faded;
+     *  tap to read the whole page. */
+    private fun docCard(title: String, lines: List<String>, numbered: Boolean) = LinearLayout(m).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(m.dp(12), m.dp(12), m.dp(12), m.dp(12)); background = ui.round(Ui.FIELD, 14, Ui.LINE)
+        addView(LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text("📄", 20f).apply { gravity = Gravity.CENTER; background = ui.round(Color.WHITE, 10, Ui.LINE) }, LinearLayout.LayoutParams(m.dp(42), m.dp(42)))
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(ui.text(title, 14.5f, Ui.INK, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+                addView(ui.text((if (numbered) tt("Rough copy", "రఫ్ కాపీ") else tt("Letter", "లేఖ")) + " · " + lines.size + tt(" lines", " లైన్లు") + " · " + tt("tap to read", "చదవడానికి నొక్కండి"), 12f, Ui.MUTED))
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(12) })
+            addView(ui.text("⤢", 18f, Ui.TEAL_DARK).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(m.dp(36), m.dp(36)))
+        })
+        val first = lines.map { it.trim() }.filter { it.isNotBlank() }.take(3).joinToString("\n")
+        if (first.isNotBlank()) addView(ui.text(first, 12.5f, Ui.MUTED).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; alpha = 0.8f },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+        setOnClickListener { readPage(title, lines, numbered) }
+    }
+
+    /** The whole page, full screen, to read (and copy from); ✕ goes back to the chat. */
+    private fun readPage(title: String, lines: List<String>, numbered: Boolean) {
+        val d = android.app.Dialog(m, android.R.style.Theme_DeviceDefault_NoActionBar)
+        val root = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
+        root.addView(LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(m.dp(8), m.dp(8), m.dp(8), m.dp(8))
+            addView(ui.text("✕", 20f, Ui.INK).apply { gravity = Gravity.CENTER; setOnClickListener { d.dismiss() } }, LinearLayout.LayoutParams(m.dp(48), m.dp(48)))
+            addView(ui.text(title, 15.5f, Ui.INK, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        root.addView(android.widget.ScrollView(m).apply {
+            addView(LinearLayout(m).apply { setPadding(m.dp(12), m.dp(4), m.dp(12), m.dp(24)); addView(page(lines, numbered), LinearLayout.LayoutParams(-1, -2)) })
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        d.setContentView(root); d.show()
+    }
     private fun small(label: String, onClick: () -> Unit) = ui.text(label, 13f, Ui.TEAL_DARK, bold = true).apply { setPadding(m.dp(2), m.dp(8), m.dp(14), m.dp(8)); setOnClickListener { onClick() } }
 
     private fun buildDone() {
@@ -1418,7 +1453,8 @@ class LetterHelper(private val m: MainActivity) {
             addView(ui.text("✅ " + (if (xl) tt("Your Excel file is ready", "మీ ఎక్సెల్ ఫైల్ సిద్ధం") else if (ver > 1) tt("Done — here is the new version", "మార్చాను — ఇదిగో కొత్త వెర్షన్") else tt("Your letter is ready", "మీ లేఖ సిద్ధం")), 15.5f, Ui.INK, bold = true))
             addView(fileCard(name, xl, ver), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             val preview = r.optString("preview")
-            if (preview.isNotBlank()) addView(page(preview.split("\n"), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            // (10 Dec, the owner: "like your chat": the letter stays folded as a card; tap to read the whole page)
+            if (preview.isNotBlank()) addView(docCard(name.substringBeforeLast('.'), preview.split("\n"), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
             addView(ui.text(if (rough != null) tt("Want a change? Tell me below (write or 🎤 speak) — I'll make a new version of the file.", "ఏదైనా మార్చాలా? కింద చెప్పండి (రాయండి లేదా 🎤 మాట్లాడండి) — ఫైల్ కొత్త వెర్షన్ తయారు చేస్తాను.")
                 else tt("Saved in Downloads › Habit AI and in your letters.", "Downloads › Habit AI లో, మీ లేఖల్లో సేవ్ అయింది."), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
@@ -1526,9 +1562,9 @@ class LetterHelper(private val m: MainActivity) {
             addView(ui.text("📝 " + (if (changesAsked.isEmpty()) tt("Here is the rough copy", "ఇదిగో రఫ్ కాపీ") else tt("Changed — read it once more", "మార్చాను — ఒకసారి చదవండి")) + " · " + r.optString("title", "Letter"), 15.5f, Ui.INK, bold = true))
             // Habit's note on how it was written (e.g. "the photo couldn't be read now: written from your words")
             r.optString("say").takeIf { it.isNotBlank() }?.let { addView(ui.text("ℹ️ $it", 13f, Ui.TEAL_DARK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) }) }
-            addView(page((0 until lines.length()).map { lines.optString(it) }, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
-            addView(ui.text(tt("Anything to change? Tell me below with the line number. If it's right, make the file.", "ఏదైనా మార్చాలా? కింద లైన్ నంబర్‌తో చెప్పండి. సరిగ్గా ఉంటే ఫైల్ తయారు చేయండి.") + " " +
-                tt("(line numbers are only here, not in the file)", "(లైన్ నంబర్లు ఇక్కడే, ఫైల్‌లో ఉండవు)"), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
+            addView(docCard(r.optString("title", "Letter"), (0 until lines.length()).map { lines.optString(it) }, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            addView(ui.text(tt("Tap the card to read it. Anything to change? Tell me below with the line number. If it's right, make the file.", "కార్డు నొక్కి చదవండి. ఏదైనా మార్చాలా? కింద లైన్ నంబర్‌తో చెప్పండి. సరిగ్గా ఉంటే ఫైల్ తయారు చేయండి.") + " " +
+                tt("(line numbers are only in the rough copy, not in the file)", "(లైన్ నంబర్లు రఫ్ కాపీలోనే, ఫైల్‌లో ఉండవు)"), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             addView(ui.button("✅ " + tt("Make the Word file", "Word ఫైల్ తయారు చేయి"), "primary") { finalCopy() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             addView(LinearLayout(m).apply {
