@@ -41,6 +41,23 @@ module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODE
     }
     return out.replace(/,\s*([}\]])/g, "$1");
   }
+  /** A long answer (a whole letter, in Telugu) asked so that it is never lost when it is cut off: when a brain stops in
+   *  the middle (the free brains can write only so much at once; 10 Dec: 3 letters were cut, 4 changes came back empty),
+   *  it is asked to go on from exactly where it stopped, and the pieces are joined. */
+  async function whole(o) {
+    const out = await learn.callClaude(o);
+    let text = String(out.text || "");
+    const done = t => { const u = t.replace(/```\s*$/, "").trim(); if (!u.endsWith("}")) return false; try { JSON.parse(u.slice(u.indexOf("{"))); return true; } catch (e) { try { JSON.parse(mendJson(u.slice(u.indexOf("{")))); return true; } catch (e2) { return false; } } };
+    for (let k = 0; k < 3 && text.includes("{") && !done(text); k++) {
+      try {
+        const more = await learn.callClaude(Object.assign({}, o, { messages: (o.messages || []).concat([{ role: "assistant", content: text }, { role: "user", content: "Your answer was cut off. Continue EXACTLY from the last character you wrote (don't repeat anything, no explanation, no ``` fence), until the JSON is complete." }]) }));
+        const add = String(more.text || "").replace(/^\s*```(?:json)?\s*/i, "");
+        if (!add.trim()) break;
+        text += add; console.log("Letter: the answer was cut off; the brain went on (" + (k + 1) + ")");
+      } catch (e) { break; }
+    }
+    return Object.assign({}, out, { text });
+  }
   function parseJson(text) {
     try { return JSON.parse(text); } catch (e) { }
     const a = String(text).indexOf("{"), b = String(text).lastIndexOf("}");
@@ -257,7 +274,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
     if (papers.length) lines.push(`Their ${papers.length} paper(s) about the matter are attached above (an earlier letter, an order, a petition): take the references, numbers, dates and facts from them.`);
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const ask = model => learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const ask = model => whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, lines.join("\n")) }], maxTokens: 16000, search: false, model });
     let out;
     try { out = await ask(SMART_MODEL || MODEL); }
@@ -512,7 +529,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     if (old) lines.push(old.trim() + "\nUse this older information only where it really belongs to this matter (an earlier order, a rule, the history of the case); the facts of this letter come first from the person's words and papers.");
     lines.push("Write the complete document now: this is a rough copy the person will read line by line and then ask to change.");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const ask = model => learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const ask = model => whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers.concat(ex.file), lines.join("\n")) }], maxTokens: 16000, search: false, model });
     let o = null;
     try { o = parseJson((await ask(SMART_MODEL || MODEL)).text); } catch (e) { if (e.user || !SMART_MODEL || SMART_MODEL === MODEL) throw e; }
@@ -546,7 +563,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       "The same document as numbered lines:\n" + now.map((l, i) => `${i + 1}. ${l}`).join("\n"),
       change + "\nThen return the WHOLE updated document in the same JSON format.", lang !== "en" ? TE_WORDS : ""].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const out = await learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const out = await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
     return parseJson(out.text);
   }
@@ -725,7 +742,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       lang !== "en" ? TE_WORDS : ""
     ].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const out = await learn.callClaude({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const out = await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
     const o = parseJson(out.text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
