@@ -209,11 +209,14 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     const start = named.map(f => { try { return tools.outline({ file: f }); } catch (e) { return ""; } }).filter(x => x && !/^(No such|Not allowed)/.test(x));
     // 📚 the code book: what each named file is for, and the latest changes (so it works on the app as it is now)
     const book = opts.codeBook ? (() => { try { const s = opts.codeBook.summary(big ? 5000 : 1200); return s; } catch (e) { return ""; } })() : "";
-    const TASK = "TASK from the app's owner:\n" + String(task).slice(0, big ? 8000 : 4000) + (book ? "\n\nFROM HABIT'S CODE BOOK:\n" + book : "") + (start.length ? "\n\nTHE FILES THIS TASK NAMES (outlined for you; read only the lines you need, then change them):\n" + start.join("\n\n").slice(0, big ? 12000 : 3000) : "");
+    // (lean: when even the start is too big for the free brain's one-minute room, the code book and outlines get shorter)
+    let lean = 0;
+    const makeTask = () => "TASK from the app's owner:\n" + String(task).slice(0, big ? 8000 : lean ? 2500 : 4000) + (book && lean < 2 ? "\n\nFROM HABIT'S CODE BOOK:\n" + book.slice(0, lean ? 500 : 99999) : "") + (start.length ? "\n\nTHE FILES THIS TASK NAMES (outlined for you; read only the lines you need, then change them):\n" + start.join("\n\n").slice(0, big ? 12000 : lean ? 1200 : 3000) : "");
+    let TASK = makeTask();
     const head = { role: "user", content: TASK };
     const remake = () => { head.content = TASK + (notes.length ? "\n\nYOUR NOTEBOOK:\n" + notes.map((x, i) => "(" + (i + 1) + ") " + x).join("\n") : "") + (journal.length ? "\n\nWHAT YOU DID SO FAR (results may be dropped):\n" + journal.slice(-30).join("\n") : "") + (staged.size ? "\nFiles changed so far: " + [...staged.keys()].join(", ") : ""); };
     const log = [];                                          // the conversation after the task: assistant tool calls and their results
-    let final = null, fails = 0;
+    let final = null, fails = 0, restWaited = 0;
     // keep within one call's room: older results are shortened first, then the oldest steps are dropped
     const fit = () => {
       remake();
@@ -235,6 +238,15 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ". Searches used " + Math.min(searches, SEARCH_MAX) + " of " + SEARCH_MAX + ".)" + hurry, messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); }
       catch (e) {
         if (e.tooBig && log.length > 2) { log.splice(0, 2); while (log.length && log[0].role === "tool") log.shift(); n--; continue; }
+        if (e.tooBig && lean < 2) { lean++; TASK = makeTask(); n--; continue; }       // the start itself is too big: make it leaner
+        // (review 10 Dec: 5 of 8 jobs "failed" only because the free brains rested for a minute) a rest is waited out, up to
+        // about 10 minutes in all; a long rest (the day's share is used) puts the job back to wait — it is not a failure
+        if (e.status === 429) {
+          const until = (open.status ? open.status().models || [] : []).map(m => m.restingUntil || 0).filter(Boolean);
+          const wait = until.length ? Math.min(...until) - Date.now() : 60000;
+          if (wait > 30 * 60e3 || (restWaited += Math.max(20000, Math.min(wait, 180000))) > 10 * 60e3) return { ok: false, retryLater: true, why: "the free brains are resting: the job waits and is tried again later", steps, tokens };
+          await new Promise(res => setTimeout(res, Math.max(20000, Math.min(wait, 180000)))); n--; continue;
+        }
         if (e.badCall && ++fails <= 4) { n--; continue; }                // a broken tool call: just ask again
         if (++fails > 4) return { ok: false, why: "the brain couldn't answer (" + String(e.message || "").slice(0, 80) + ")", steps, tokens };
         await new Promise(res => setTimeout(res, e.status >= 500 ? 45000 : 20000)); n--; continue;
@@ -272,6 +284,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
           planned = true;          // one reminder only
           result = "Plan first (ROUND 1): call note with your plan (what the owner wants, where, what could break, how you will check). Then make this change again.";
         }
+        else if (tool === "search" && String(args.query || "").replace(/[^\p{L}\p{N}_]/gu, "").length < 3) result = "Search for a real word or name (3 letters or more), like a function name or a text on the screen.";
         else if (tools[tool]) {
           const key = tool + JSON.stringify(args);
           const seen = /^(search|read|outline)$/.test(tool) ? done.get(key) : null;
