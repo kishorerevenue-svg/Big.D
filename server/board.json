@@ -243,7 +243,7 @@
    "who": "claude",
    "prio": "now",
    "title": "habit-gemma run #5 (Sat 12 Dec): fix English chat (7/10, plain Gemma 10/10), emergency 6/10, health, govt, office; add the owner's lessons link; bigger exam for the new subjects",
-   "why": "Run #4: habit-gemma 83% vs plain Gemma 57%; Telugu-in-English 10/10 (plain 0/10), scams 10/12 (plain 2/12), govt 15/20 (plain 5/20).",
+   "why": "Run #4: habit-gemma 83% vs plain Gemma 57%; Telugu-in-English 10/10 (plain 0/10), scams 10/12 (plain 2/12), govt 15/20 (plain 5/20). · STATUS 11 Dec: not trained yet — the topic list grew (≈360 base topics + 'what Habit studied' + 17 skills). One run writes lessons for at most 6 hours (Kaggle stops at 12 h); the topics not reached stay as a BALANCE and are written in the next run by themselves (--new-lessons auto). Look for '⏱ 6 hours used… the rest are written next time' in the log.",
    "steps": [
     "More English-chat and emergency lessons",
     "Exam questions for coding, law, health, education, public services",
@@ -603,7 +603,7 @@
    "who": "claude",
    "prio": "later",
    "title": "🎬 Own video studio (after 15 Dec): animated videos made by code, for Habit Media reels and the YouTube channel",
-   "why": "Owner, 11 Dec, after the 'Animation Libraries Playbook' PDF: both — better Habit reels and our own YouTube videos, then promotion. Free libraries only (GSAP, Anime.js, Lottie, Rough Notation, Manim; Remotion only while we are ≤3 people).",
+   "why": "Owner, 11 Dec, after the 'Animation Libraries Playbook' PDF: both — better Habit reels and our own YouTube videos, then promotion. Free libraries only (GSAP, Anime.js, Lottie, Rough Notation, Manim; Remotion only while we are ≤3 people). · 11 Dec: Habit already studied it once (study note 'Code-Driven Video Generation and Animation': HyperFrames = HTML+CSS+GSAP recorded by Playwright/Chromium + FFmpeg; Piper for free narration) — the server can do this without a GPU.",
    "steps": [
     "Step 1 (Claude): the server's reel maker gets animated title cards, counters and hand-drawn underlines (GSAP/Anime.js in a page, recorded to MP4) — Telugu fonts checked",
     "Step 2 (Claude): 9:16 Shorts templates: trending topic card, story with narration, chart explainer; safe zones for Reels/Shorts",
@@ -613,6 +613,13 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-11",
+   "items": [
+    "📁 Office file grows without a ceiling: paper limits per document, the file's first and newest papers sent, every earlier document named for the brain — 1.0.425",
+    "📖 Study, growing lists: told what Habit AI really is — its ideas were coming out as 'habit streaks' (the name was taken for a habit-tracker app)"
+   ]
+  },
   {
    "date": "2026-12-10",
    "items": [

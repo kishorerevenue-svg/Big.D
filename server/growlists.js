@@ -38,7 +38,7 @@ module.exports = function makeLists({ dataDir, learn }) {
     const what = about[name]; const L = st.lists[name]; if (!what || !L) return 0;
     const have = new Set(L.items.map(i => key(i.t)));
     const out = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 1500,
-      system: "You add NEW ideas to a list Habit AI (a Telugu + English AI friend app in Andhra Pradesh) works from. Be specific and varied; never repeat or reword one that is already there. Reply with JSON only: {\"items\":[\"…\"]}",
+      system: "You add NEW ideas to a list Habit AI (a Telugu + English AI friend app in Andhra Pradesh: a talking pet, office letters, media, chat — its name is only a name, it is NOT a habit tracker, so never write about \"habits\" or \"streaks\" unless the list is about that) works from. Be specific and varied; never repeat or reword one that is already there. Reply with JSON only: {\"items\":[\"…\"]}",
       messages: [{ role: "user", content: "The list is about: " + what + "\nAdd " + n + " NEW items.\nAlready in it (don't repeat):\n" + L.items.slice(-120).map(i => "- " + i.t).join("\n") }] });
     let j = null; try { j = JSON.parse((String(out.text || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { }
     let added = 0;
