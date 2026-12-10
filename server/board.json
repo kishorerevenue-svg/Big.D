@@ -3,6 +3,22 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-modelbox-open",
+   "who": "owner",
+   "prio": "now",
+   "title": "🧩 Open the Model box and mark Habit's sample apps (next app version)",
+   "why": "Habit has made a new small app every 2 hours since 8 Dec; your ✅/❌ with a note teaches the next ones.",
+   "steps": [
+    "Habit app → Home → Check for updates → install the newest version.",
+    "Tap పని (Work) at the bottom.",
+    "The first row is '🧩 మోడల్ బాక్స్' — tap it (or ⋮ at the top right → 🧩 Model box).",
+    "Tap the 'Model box' row to open the list: each sample app has ▶ (try it) and 🛠 (make me an app like this).",
+    "Try 2-3: tap ▶, use the buttons, come back.",
+    "Under each one tap ✅ if good or ❌ if not, and write one line why — the next models learn from it.",
+    "Programmer room (KK photo › 👨‍💻) › chip '📘 నైపుణ్యాలు' shows the skill book and the trials."
+   ]
+  },
+  {
    "id": "o-office-file",
    "who": "owner",
    "prio": "now",
@@ -652,6 +668,7 @@
   {
    "date": "2026-12-11",
    "items": [
+    "🧩 Model box can finally be opened (its page was built on 8 Dec but never linked): Work › top row '🧩 Model box', or Work › ⋮ › Model box; old Word versions of a letter no longer listed as separate files; Programmer room › 📘 Skills filter",
     "🧪 Skill trials (every 30 min, no end): one mind sets a real situation, another does it with the skill, the third judges; the principal sets hard trials, has the final word and takes tests himself, judged by the three. First round: the principal took Lab's test (Habit judged 10/10); the principal overruled the Junior's 10/10 for Habit's answer — it advised 'clear app data' (would erase the person's Habit data) — now every player and judge reads the principal's corrections, and the talk recipe forbids that advice",
     "📘 Skill book (unlimited, shared): Habit, the Lab and the junior each write what they learn from their own work every few hours, read each other's skills that fit their work, and the principal (Claude) checks every new one each night (✅ ok · ✏️ corrected · ❌ no); approved ones go into the own brain's lessons. Starts with the principal's 15 skills: talk, think, letters, code, sources, run, publish, ads, stories, creativity, learning",
     "🗣 11 more talk recipes now (unclear requests, honest 'not sure', polite correction of rumours, officer tone, paper checking, Telugu proofreading, invitations/condolence, quiz, padyam, documents for a service, handwriting & tables in photos) — 60 in all",
