@@ -3,6 +3,22 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-smart-ear",
+   "who": "owner",
+   "prio": "now",
+   "title": "🧠 Try smart listening and the live line (new app version after 1.0.417)",
+   "why": "10 Dec: the bar should listen smartly — send a finished question at once, keep listening when you're still thinking.",
+   "steps": [
+    "Habit app → Home → Check for updates → install the newest version.",
+    "Show the pet on screen → press Home → double-tap the pet: a coloured line comes near the bottom.",
+    "Tap the line once: it gets longer — Habit is listening (no pet, no bubble).",
+    "Ask something, e.g. 'రేపు వాతావరణం ఎలా ఉంటుంది' — the line moves with your voice; when you stop, the answer comes above the line.",
+    "Then say a half sentence and pause, e.g. 'నాకు ఒక లేఖ కావాలి అంటే…' — Habit should WAIT for the rest, not answer yet.",
+    "Say 'చాలు' or tap the line to stop. Swipe the line up to bring the pet back.",
+    "In పని (Work): the rough copy and the letter come as cards — tap a card to read the whole page."
+   ]
+  },
+  {
    "id": "plan-stabilize",
    "who": "claude",
    "prio": "now",
@@ -572,6 +588,10 @@
   {
    "date": "2026-12-10",
    "items": [
+    "🧠 Smart listening: at each short pause Habit checks whether your question is finished; a finished one goes to the brain at once, an unfinished one ('…అంటే', 'and…') keeps listening (app and pet)",
+    "▁ Live pocket line: tap it → Habit stays in the pocket, listens all the time through the line (it glows and moves with your voice), answers above it, listens again; tap to stop, swipe up for the pet",
+    "🎙 Listening bars: soft rounded bars (the ▁▃█ letters showed as dark boxes)",
+    "📄 Letters fold as cards in the chat (tap to read the full page), like a chat's files",
     "👨‍💻 Junior: a resting free brain is waited out (or Gemini carries on); a long rest puts the job back to wait, not 'failed' (5 of 8 failures on 9 Dec were only this); a too-big start gets leaner; junk searches refused",
     "📝 Letters: a long letter or a change cut off in the middle is continued and joined (3 letters were cut and 4 changes came back empty on 9 Dec)",
     "🎬 Video studio: numpy/scipy installed by the automatic update (it failed 24 times)",
