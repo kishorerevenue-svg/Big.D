@@ -1486,7 +1486,7 @@ class LetterHelper(private val m: MainActivity) {
             val preview = r.optString("preview")
             // (10 Dec, the owner: "like your chat": the letter stays folded as a card; tap to read the whole page)
             if (preview.isNotBlank()) addView(docCard(name.substringBeforeLast('.'), preview.split("\n"), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
-            addView(ui.text(if (rough != null) tt("Want a change? Tell me below (write or 🎤 speak) — I'll make a new version of the file.", "ఏదైనా మార్చాలా? కింద చెప్పండి (రాయండి లేదా 🎤 మాట్లాడండి) — ఫైల్ కొత్త వెర్షన్ తయారు చేస్తాను.")
+            addView(ui.text(if (rough != null) tt("A change? Tell me below — I'll make a new version. When a reply comes in, attach it with 📎 and ask for the next document: it stays in this same file.", "మార్పు కావాలా? కింద చెప్పండి — కొత్త వెర్షన్ తయారు చేస్తాను. జవాబు వస్తే 📎 తో జత చేసి తర్వాతి పత్రం అడగండి — ఇదే ఫైల్‌లో కొనసాగుతుంది.")
                 else tt("Saved in Downloads › Habit AI and in your letters.", "Downloads › Habit AI లో, మీ లేఖల్లో సేవ్ అయింది."), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             addView(LinearLayout(m).apply {
