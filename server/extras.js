@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, adminPassword, h, skills, formats, isOwner, ownBrain, offices }) {
+module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, adminPassword, h, skills, formats, isOwner, ownBrain, offices, shelf }) {
   const { send, readBody, allowed, dailyCheck, clientIp, baseUrl } = h;
   const reads = new Map(); // reading the feed has its own, bigger limit (it costs nothing)
   setInterval(() => { const now = Date.now(); for (const [k, l] of reads) if (!l.some(t => now - t < 600000)) reads.delete(k); }, 600000).unref();
@@ -582,6 +582,14 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     if (papers.length) lines.push(`Their ${papers.length} paper(s) about the matter are attached above (a report, an earlier letter, an order, a petition): take the references, numbers, dates, names, extents and facts from them.`);
     const ex = exampleFor(body);
     if (ex.text) lines.push(ex.text);
+    // 🧠 research first (the owner, 11 Dec): which Acts / rules / G.O.s apply → found on the shelf or on the web → read →
+    // only the sections that apply go to the brain, with their links
+    let rs = null;
+    if (shelf && !isCourt(body)) {
+      try { rs = await shelf.research([office ? "Office document" + (body.docType ? " (" + str(body.docType, 60) + ")" : "") : "Letter", str(body.request, 3000), body.file ? "Earlier in this file: " + str(body.file, 1500) : ""].join("\n"), { budgetMs: 40000, priv: office }); }
+      catch (e) { console.error("Research: " + String(e.message || e).slice(0, 80)); }
+      if (rs && rs.block) { lines.push(rs.block); console.log(`Research: ${rs.used.length} section(s) — ${rs.fromShelf} from the shelf, ${rs.read} page(s) read`); }
+    }
     const old = (learn.knowledgeBlock ? learn.knowledgeBlock(str(body.docType, 60) + " " + str(body.request, 3000), null, !!body._owner) : "")
       + (body._office && offices ? offices.related(body._office.office.id, str(body.request, 3000)) : "")
       + (body._owner ? ownerRelated(str(body.request, 3000) + " " + str(body.file, 3000)) : "");
@@ -597,8 +605,13 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     o.content = applyCorrections(body, mendTelugu(o.content));
     // ✅ checked against their words; what was missed is fixed at once (one more pass), and they are told what was fixed
     let checked = "";
+    // every section / G.O. / rule written must be in what was read or what they gave (scanned papers can't be checked here)
+    const canCheck = !papers.some(d => d.type !== "text/plain");
+    const known = () => [rs && rs.block, str(body.request, 8000), str(body.file, 16000), old, ...papers.filter(d => d.type === "text/plain").map(d => Buffer.from(d.data, "base64").toString("utf8"))].filter(Boolean).join("\n");
+    const unsup = () => canCheck && shelf ? shelf.unsupported(roughLines(o.content).join("\n"), known()) : [];
     if (office) {
-      const problems = sureProblems(body, o).concat(Date.now() - t0 < 150000 ? await checkDoc(body, o, papers, office) : []);
+      const bad = unsup();
+      const problems = sureProblems(body, o).concat(bad.length ? [`These are cited but are NOT in any source read or in their words/papers, so they may be wrong: ${bad.map(c => c.raw).join(", ")}. Remove those numbers (write the point without a section / G.O. number), unless the same provision is in the sources above — then cite it exactly as written there.`] : []).concat(Date.now() - t0 < 150000 ? await checkDoc(body, o, papers, office) : []);
       if (problems.length) {
         try {
           const fixed = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems that a check found (keep everything else as it is):\n" + problems.map((x, i) => `${i + 1}. ${x}`).join("\n") });
@@ -609,6 +622,13 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     }
     const r = roughOut(o);
     if (checked) r.say = checked + (r.say ? "\n" + r.say : "");
+    if (rs && rs.used.length) {
+      const names = [...new Set(rs.used.map(u => u.title.slice(0, 70)))].slice(0, 3).join("; ");
+      r.say = (lang === "en" ? "📚 Read before writing: " : "📚 రాసే ముందు చదివినవి: ") + names + (r.say ? "\n" + r.say : "");
+      r.sources = rs.used.slice(0, 6);
+    }
+    const left = unsup();
+    if (left.length) r.say = (lang === "en" ? "⚠️ Check these numbers against the original before sending: " : "⚠️ పంపే ముందు ఈ నంబర్లు అసలు దానితో సరిచూడండి: ") + left.map(c => c.raw).join(", ") + (r.say ? "\n" + r.say : "");
     return Object.assign(r, { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) ? body.docsId : keepPapers(papers)) : "" });
   }
 

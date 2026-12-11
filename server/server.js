@@ -736,9 +736,11 @@ const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody,
 // 🔌 the Claude connector (https://bigdai.tech/mcp): the owner's Claude can see how Habit is doing and run the safe actions
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
+// 📚 Habit's shelf + research-first: finds, reads and keeps public sources (Acts, rules, G.O.s, schemes) by itself
+const shelf = require("./shelf.js")({ DATA_DIR, learn });
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
-  fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null) });
+  fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -816,7 +818,7 @@ const server = http.createServer(async (req, res) => {
 
   if (await offices.handle(req, res, url, origin)) return;
   if (await library.handle(req, res, url, origin)) return;
-  if (!extras) extras = require("./extras.js")({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, skills, formats, isOwner: req => isOwner(req) || officeAllowed(req), ownBrain, offices,
+  if (!extras) extras = require("./extras.js")({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, skills, formats, isOwner: req => isOwner(req) || officeAllowed(req), ownBrain, offices, shelf,
     adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, dailyCheck, clientIp, baseUrl } });
   if (await extras(req, res, url, origin)) return;
   if (await gemma.handle(req, res, url, origin, { send, readBody, allowed, clientIp })) return;

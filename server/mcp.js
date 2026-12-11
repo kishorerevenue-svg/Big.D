@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -161,6 +161,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (skillBook && id === "principal-test") return skillBook.principalTest();
         if (skillBook && id.startsWith("principal-answer:")) { const [, tid, ...rest] = id.split(":"); return skillBook.principalAnswer(tid, rest.join(":")); }
         if (skillBook && id.startsWith("skill-reflect:")) { return skillBook.reflect(id.split(":")[1], id.split(":").slice(2).join(":")); }
+        if (id === "shelf") return shelf ? shelf.report() : "No shelf on this server.";
+        if (id.startsWith("research:") && shelf) { const r = await shelf.research(id.slice(9), { budgetMs: 60000 }); return `Topics: ${r.topics.join(" | ") || "(none needed)"}\nFrom the shelf: ${r.fromShelf}, pages read now: ${r.read}\nUsed:\n` + (r.used.map(u => `- ${u.title} — ${u.h.slice(0, 80)} (${u.url})`).join("\n") || "(nothing)") + "\n\n" + shelf.report(); }
+        if (id.startsWith("shelf-read:") && shelf) { try { const d = await shelf.readUrl(id.slice(11)); return d ? `Kept: ${d.title} — ${d.n} sections (${d.kind})` : "Nothing readable there."; } catch (e) { return "Couldn't read it: " + String(e.message || e).slice(0, 120); } }
         if (id === "file-drill" || id === "file-drill-run") { const x = fileDrill && fileDrill(); if (!x) return "The letter part of the server hasn't started yet: try again in a minute."; return id === "file-drill-run" ? x.run() : x.report(); }
         if (id === "drill" || id === "drill-run") { if (!drill) return "No drill on this server."; if (id === "drill-run") { drill.run(12, "claude").catch(() => {}); return "Drill started: ask with id \"drill\" in a few minutes."; } return drill.report(); }
         if (/^(models?|study|career)/.test(id) && !a.act) {
