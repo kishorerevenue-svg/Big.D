@@ -518,6 +518,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     // reply → a detailed report to the Collector, all in the same file): the documents already made in this file
     if (body.file) lines.push("THIS SAME OFFICE FILE SO FAR — the documents already made in it, oldest first (with the papers that came in, attached above):\n" + str(body.file, 16000) +
       "\nThe person now asks for the NEXT document in this file (their words above). Write THAT new document — not a copy of an earlier one. Take the facts, numbers, dates, names and the history of the case from the earlier documents and from ALL the papers (the newest papers are usually the reply that just came in); cite earlier letters as references (Ref: 1. … 2. …) the way offices do — including the documents THEIR office made in this file (e.g. 'This office Memo Rc.No. …, dated …') with the number and date written there." +
+      "\nCorrections the person asked on an earlier document (shown in brackets) hold for the whole file." +
       "\nWhere this file corrected a fact (a Sy.No., name, extent or date changed in an earlier document), the corrected one wins everywhere — subject, references and body — even over an older paper that has the old value." +
       "\nWrite in the same language as the earlier documents of this file (the language asked below), even when the papers are in another language.");
     const t0 = Date.now();
@@ -1119,11 +1120,13 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
       return r;
     };
     const base = { mode: "office", lang: "te", office: { name: "O/o Tahsildar", place: "Pendurthi" }, _owner: true, _office: null };
-    const fileOf = docs => docs.map((d, i) => `${i + 1}. ${d.title} (made ${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-")}):\n` + d.lines.join("\n").slice(0, 4000)).join("\n\n");
+    const fileOf = docs => docs.map((d, i) => `${i + 1}. ${d.title} (made ${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-")}):\n` + d.lines.join("\n").slice(0, 4000) + (d.changes ? "\n(Corrections the person asked on this document — they hold for the whole file: " + d.changes + ")" : "")).join("\n\n");
     try {
       const docs = [];
+      // from their office, to the right officer (a memo may put స్వీకర్త at the bottom, after the signature)
       const fromUs = (x, to) => { const ls = x.split("\n"); const i = ls.findIndex(l => /^\s*(From|ప్రేషకులు)\s*:?/i.test(l)); const j = ls.findIndex(l => /^\s*(To|స్వీకర్త)\s*:?/i.test(l));
-        return i >= 0 && j > i && /తహశీల్దార|తహసీల్దార|Tahsildar/i.test(ls.slice(i, j).join(" ")) && to.test(ls.slice(j, j + 3).join(" ")); };
+        const fromOk = i < 0 || /తహశీల్దార|తహసీల్దార|Tahsildar/i.test(ls.slice(i, i + 3).join(" "));
+        return j >= 0 && fromOk && /తహశీల్దార|తహసీల్దార|Tahsildar/i.test(x) && to.test(ls.slice(j, j + 3).join(" ")); };
       const telugu = x => (x.match(/[\u0C00-\u0C7F]/g) || []).length > x.length * 0.3;
       // 1. the Collector's letter → a memo to the VRO
       const req1 = "- కలెక్టర్ గారి నుంచి లెటర్ వచ్చింది, 43/4 సర్వే నంబర్ ఆక్రమణ గురించి. VRO కి మెమో రాయి, స్పాట్ ఇన్‌స్పెక్షన్ చేసి 3 రోజుల్లో రిపోర్ట్ ఇవ్వమని.";
@@ -1140,7 +1143,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         ["43/5 is there", has(x, /43\/5/)],
         ["the Collector's number C3/1234/2026 is still there", has(x, /1234\/2026/)]]);
       if (r2) d1 = Object.assign(d1, r2);
-      docs.push({ title: d1.title, lines: d1.lines });
+      docs.push({ title: d1.title, lines: d1.lines, changes: "సర్వే నంబర్ 43/4 కాదు, 43/5. అన్ని చోట్ల మార్చు." });
       const memoNo0 = ((d1.lines.join("\n").match(/(?:Rc\.?\s*No\.?|Memo\s*No\.?|ఆర్\.?\s*సి\.?\s*(?:నెం|నం)\.?|మెమో\s*(?:నెం|నం)\.?|ఆర్‌సి\s*నెం\.?)\s*[:.]?\s*([A-Za-z0-9][A-Za-z0-9\/\-.()]*\d[A-Za-z0-9\/\-.()]*)/i) || [])[1] || "").replace(/[.,]$/, "");
       const memoNo = memoNo0 && !memoNo0.includes("1234") ? memoNo0 : "";      // (the memo's own number; often left blank to fill by hand)
       const citesMemo = x => memoNo ? x.includes(memoNo) : /(మెమో|memo)[^\n]*\d\d[-.\/]12[-.\/]2026|(మెమో|memo)[^\n]*Rc/i.test(x);
