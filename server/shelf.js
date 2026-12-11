@@ -432,5 +432,6 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       hits.map(h => `--- ${h.doc.title} — ${h.h.slice(0, 80)} (${h.doc.url}) ---\n${h.t.slice(0, 1200)}`).join("\n\n");
   }
   function docLike(q) { const w = words(q); const d = idx.docs.map(d => ({ d, n: w.filter(x => d.title.toLowerCase().includes(x)).length })).sort((a, b) => b.n - a.n)[0]; return d && d.n ? { title: d.d.title, url: d.d.url, heads: (mem.get(d.d.id) || loadDoc(d.d)).map(x => ({ h: x.h, len: x.t.length })) } : null; }
-  return { docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  function rawLike(q) { const w = words(q); const d = idx.docs.map(d => ({ d, n: w.filter(x => d.title.toLowerCase().includes(x)).length })).sort((a, b) => b.n - a.n)[0]; return d && d.n ? (mem.get(d.d.id) || loadDoc(d.d)).map(x => x.t).join("\n") : ""; }
+  return { rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };
