@@ -813,7 +813,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     let o = parseJson(out.text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
     o.content = mendTelugu(o.content);
-    if (office) { const sp = sureProblems(body, o); if (sp.length) { try { const f = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems (keep everything else as it is):\n" + sp.map((x, i) => `${i + 1}. ${x}`).join("\n") }); if (f && okContent(f.content)) { o = Object.assign(f, { title: f.title || o.title }); o.content = mendTelugu(o.content); } } catch (e) { } console.log("Letter change: sure check fixed " + sp.length); } }
+    if (office) { const sp = sureProblems(body, o); if (sp.length) { try { const f = await reviseContent({ body: Object.assign({}, body, { request: str(body.request, 5000) + "\n- THE CHANGE JUST MADE (it wins over everything above and over the papers; keep it): " + change }), o, papers, lang, office, change: "The person's change is ALREADY made in the document below — keep it exactly. Only fix ALL of these problems (keep everything else as it is):\n" + sp.map((x, i) => `${i + 1}. ${x}`).join("\n") }); if (f && okContent(f.content)) { o = Object.assign(f, { title: f.title || o.title }); o.content = mendTelugu(o.content); } } catch (e) { } console.log("Letter change: sure check fixed " + sp.length); } }
     return Object.assign(roughOut(o), { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
   }
 
