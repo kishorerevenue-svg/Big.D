@@ -129,7 +129,8 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
   const OFFICIAL = /(^|\.)(gov\.in|nic\.in|indiacode\.nic\.in|ap\.gov\.in|telangana\.gov\.in|india\.gov\.in|egazette\.gov\.in|sci\.gov\.in|aphc\.gov\.in|prsindia\.org|who\.int|mohfw\.gov\.in|rbi\.org\.in|uidai\.gov\.in)$/i;
   const GOOD = /(^|\.)(indiankanoon\.org|wikipedia\.org|ncbi\.nlm\.nih\.gov|nhp\.gov\.in|lawrato\.com|latestlaws\.com|scconline\.com)$/i;
   const BAD = /(^|\.)(youtube\.com|facebook\.com|instagram\.com|twitter\.com|x\.com|quora\.com|pinterest\.|linkedin\.com|scribd\.com|tiktok\.com)$/i;
-  const rank = u => { try { const h = new URL(u).hostname; return BAD.test(h) ? -1 : OFFICIAL.test(h) ? 3 : GOOD.test(h) ? 2 : 1; } catch (e) { return -1; } };
+  const slow = new Map();               // host → until: it failed or timed out lately (tried last for a day)
+  const rank = u => { try { const h = new URL(u).hostname; const r = BAD.test(h) ? -1 : OFFICIAL.test(h) ? 3 : GOOD.test(h) ? 2 : 1; return r > 0 && (slow.get(h) || 0) > Date.now() ? 0.5 : r; } catch (e) { return -1; } };
 
   // free searches, no key, no AI (11 Dec probe from the server: Bing's RSS answers; DuckDuckGo shows a block page;
   // Wikipedia says "too many"; India Code doesn't open from the cloud at all → the home PC reads those)
@@ -266,11 +267,15 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
         const ws = await webSearch(tp.query, tp.name);
         const found = ws.found;
         if (found.length) note(`searched (${ws.by}) "${tp.query.slice(0, 60)}": ${found.length} page(s)`);
-        for (const f of found.slice(0, 3)) {
-          if (read >= maxRead || Date.now() - t0 > budgetMs) break;
-          try { const d = await readUrl(f.url); if (d) { read++; dd.read++; note(`read for "${tp.name.slice(0, 60)}": ${d.title.slice(0, 80)}`); } } catch (e) { dd.failed++; }
-          hits = good(find(tp.name + " " + tp.query, 3)); if (hits.length) break;
-        }
+        // the best 3 pages at once (one slow government site must not eat the whole time)
+        const left = Math.max(15000, budgetMs - (Date.now() - t0));
+        await Promise.all(found.slice(0, Math.max(1, Math.min(3, maxRead - read))).map(async f => {
+          try {
+            const d = await Promise.race([readUrl(f.url), new Promise((_, no) => setTimeout(() => no(new Error("too slow")), left))]);
+            if (d) { read++; dd.read++; note(`read for "${tp.name.slice(0, 60)}": ${d.title.slice(0, 80)}`); }
+          } catch (e) { dd.failed++; try { slow.set(new URL(f.url).hostname, Date.now() + 86400e3); } catch (x) { } }
+        }));
+        hits = good(find(tp.name + " " + tp.query, 3));
       }
       for (const h of hits) picked.set(h.doc.id + "|" + h.h, h);
     }
@@ -362,7 +367,7 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
         const topic = lists.pick("shelf-topics"); if (!topic) return;
         const ws = await webSearch(topic, topic);
         let got = 0;
-        for (const f of ws.found.slice(0, 3)) { if (got >= 2) break; try { const d = await readUrl(f.url); if (d) { got++; dd.read++; } } catch (e) { dd.failed++; } }
+        for (const f of ws.found.slice(0, 3)) { if (got >= 2) break; try { const d = await readUrl(f.url); if (d) { got++; dd.read++; } } catch (e) { dd.failed++; try { slow.set(new URL(f.url).hostname, Date.now() + 86400e3); } catch (x) { } } }
         dd.studied = (dd.studied || 0) + 1;
         note(`studied "${topic.slice(0, 70)}": ${got ? got + " page(s) kept" : "nothing found yet"}`);
       } catch (e) { } finally { studying = false; save(); }
