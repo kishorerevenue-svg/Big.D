@@ -485,7 +485,10 @@ Reply with JSON only:
   // Telugu office words the brains get wrong (ప్రేక్షకులు = "audience" was written for "From")
   const TE_WORDS = "Telugu office words (use exactly these): From = ప్రేషకులు (NEVER ప్రేక్షకులు, which means 'audience'); To = స్వీకర్త; Sir = అయ్యా; Subject = విషయం; Reference = సూచిక; Read = చదువబడినవి; Enclosures = జతపరచినవి; Copy to = నకలు; Yours faithfully = భవదీయుడు; Endorsement = పృష్ఠాంకనం; Proceedings = ఉత్తర్వులు / ప్రొసీడింగ్స్; Applicant = దరఖాస్తుదారు; Petitioner = అర్జీదారు; Tahsildar = తహశీల్దారు; Revenue Divisional Officer = రెవెన్యూ డివిజనల్ అధికారి; Public Information Officer = పౌర సమాచార అధికారి; First Appellate Authority = మొదటి అప్పీలు అధికారి; Sy.No. = సర్వే నెం.; Ac. = ఎకరాలు; Rc.No. stays Rc.No.";
   function mendTelugu(content) {
-    const fix = v => typeof v === "string" ? v.replace(/ప్రేక్షకులు(\s*[:,]|\s*\n|$)/g, "ప్రేషకులు$1").replace(/ప్రేక్షకుడు(\s*[:,]|\s*\n|$)/g, "ప్రేషకుడు$1") : v;
+    // Hindi (Devanagari) and Kannada letters slipped into Telugu words (e.g. "ప్రेషకులు", "ಅయ్యా", "సంदर्भ"): the three
+    // alphabets sit in the same order, so each letter maps straight to its Telugu twin (no AI needed)
+    const script = v => v.replace(/[\u0900-\u097F]/g, c => /[\u0964\u0965]/.test(c) ? "." : String.fromCharCode(c.charCodeAt(0) + 0x300)).replace(/[\u0C80-\u0CFF]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x80));
+    const fix = v => typeof v === "string" ? script(v).replace(/ప్రేక్షకులు(\s*[:,]|\s*\n|$)/g, "ప్రేషకులు$1").replace(/ప్రేక్షకుడు(\s*[:,]|\s*\n|$)/g, "ప్రేషకుడు$1") : v;
     const walk = x => Array.isArray(x) ? x.map(walk) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)])) : fix(x);
     return walk(content);
   }
@@ -518,7 +521,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     ["Village Revenue Officer", /\bV\.?R\.?O\b|village revenue officer|వీఆర్ఓ|గ్రామ రెవెన్యూ అధికారి/i]];
   function sureProblems(body, o) {
     const lines = roughLines(o.content), x = lines.join("\n"), out = [];
-    if (/[\u0900-\u097F\u0C80-\u0CFF\u0B80-\u0BFF\u0D00-\u0D7F]/.test(x)) out.push("Some letters are in the wrong script (Hindi/Kannada/Tamil/Malayalam characters, e.g. in 'ప్రేషకులు' or 'అయ్యా'). Write every word in proper Telugu script (or English).");
+    if (/[\u0900-\u0BFF\u0C80-\u0DFF\u0E00-\u0FFF\u1100-\u11FF\u3040-\u30FF\u3130-\u318F\u4E00-\u9FFF\uAC00-\uD7AF]/.test(x)) out.push("Some letters are in the wrong script (Hindi/Kannada/Tamil/Korean/Chinese characters, e.g. in 'ప్రేషకులు' or 'అయ్యా'). Write every word in proper Telugu script (or English).");
     if (langOf(body) === "te") { const te = (x.match(/[\u0C00-\u0C7F]/g) || []).length, en = (x.match(/[A-Za-z]/g) || []).length; if (te < en) out.push("The person asked for Telugu: write the whole document in Telugu (names, numbers and Rc.No. may stay as they are), not in English."); }
     const mine = OFFICE_KINDS.find(([, re]) => re.test(officeLine(body.office)));
     if (mine) {
