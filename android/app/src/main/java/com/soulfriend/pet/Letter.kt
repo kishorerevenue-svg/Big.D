@@ -211,6 +211,7 @@ class LetterHelper(private val m: MainActivity) {
         }
         if (at == "done") {
             changesAsked.add("line 6: add that notice was served on 06-12-2026")
+            beforeLines = (0 until lines.length()).map { lines.optString(it) }.filterIndexed { i, _ -> i != 5 }
             result = JSONObject().put("name", "Reply_to_RDO_Sy43-4.docx").put("format", "docx").put("preview", (0 until lines.length()).joinToString("\n") { lines.optString(it) })
             stage = "done"
         } else stage = "rough"
@@ -575,9 +576,12 @@ class LetterHelper(private val m: MainActivity) {
                         addView(ui.text(listOf(o.optString("date"), o.optString("title")).filter { it.isNotBlank() }.joinToString(" · "), 14f, Ui.INK, bold = true))
                         if (o.optString("about").isNotBlank()) addView(ui.text("📌 " + o.optString("about"), 12.5f, Ui.TEAL_DARK, bold = true))
                         if (o.optString("rc").isNotBlank()) addView(ui.text(o.optString("rc"), 12f, Ui.MUTED))
-                        val h = o.optJSONArray("hits")
-                        if (h != null && h.length() > 0) addView(ui.text(h.optString(0), 12.5f, Ui.INK).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-                        setOnClickListener { readOld(o.optString("id"), o.optString("title"), o.optString("about")) }
+                        // (11 Dec, the owner: "show only that row, not the whole Excel") the matching rows with their column names,
+                        // or the paragraph that has it
+                        val part = foundPart(o)
+                        if (part != null) addView(part, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+                        else { val h = o.optJSONArray("hits"); if (h != null && h.length() > 0) addView(ui.text(h.optString(0), 12.5f, Ui.INK).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }) }
+                        setOnClickListener { showFound(o) }
                     }, 6)
                 }
             }
@@ -632,6 +636,42 @@ class LetterHelper(private val m: MainActivity) {
                 m.render()
             }
         }
+    }
+    /** The rows found (each as "column: value" lines, like a card) or the paragraph found. */
+    private fun foundPart(o: JSONObject, all: Boolean = false): View? {
+        val head = o.optJSONArray("head"); val cells = o.optJSONArray("cells")
+        if (cells != null && cells.length() > 0) return LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL
+            val n = if (all) cells.length() else minOf(cells.length(), 2)
+            for (r in 0 until n) {
+                val row = cells.optJSONArray(r) ?: continue
+                addView(LinearLayout(m).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(m.dp(10), m.dp(6), m.dp(10), m.dp(6)); background = ui.round(Ui.TEAL_SOFT, 10)
+                    for (c in 0 until row.length()) {
+                        val v = row.optString(c).trim(); if (v.isBlank()) continue
+                        val k = head?.optString(c)?.trim().orEmpty()
+                        addView(ui.text(if (k.isNotBlank()) "$k: $v" else v, 13f, Ui.INK).apply { setTextIsSelectable(true) })
+                    }
+                }, LinearLayout.LayoutParams(-1, -2).apply { if (r > 0) topMargin = m.dp(6) })
+            }
+            if (!all && cells.length() > n) addView(ui.text("+ ${cells.length() - n} more row(s) · tap to see", 12f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+        }
+        val part = o.optString("part")
+        if (part.isNotBlank()) return ui.text(part, 13f, Ui.INK).apply { if (!all) { maxLines = 5; ellipsize = android.text.TextUtils.TruncateAt.END }; setTextIsSelectable(true); setLineSpacing(0f, 1.12f) }
+        return null
+    }
+    /** Only what was found in the file; the whole file one tap further. */
+    private fun showFound(o: JSONObject) {
+        val part = foundPart(o, all = true) ?: run { readOld(o.optString("id"), o.optString("title"), o.optString("about")); return }
+        val head = o.optJSONArray("head"); val cells = o.optJSONArray("cells")
+        val asText = if (cells != null && cells.length() > 0) (0 until cells.length()).joinToString("\n") { r -> val row = cells.optJSONArray(r)
+            (0 until (row?.length() ?: 0)).mapNotNull { c -> row!!.optString(c).trim().takeIf { it.isNotBlank() }?.let { v -> (head?.optString(c)?.trim()?.takeIf { it.isNotBlank() }?.let { "$it: " } ?: "") + v } }.joinToString(", ") }
+            else o.optString("part")
+        android.app.AlertDialog.Builder(m).setTitle("🔎 " + o.optString("title"))
+            .setView(android.widget.ScrollView(m).apply { addView(LinearLayout(m).apply { setPadding(m.dp(18), m.dp(8), m.dp(18), m.dp(8)); addView(part, LinearLayout.LayoutParams(-1, -2)) }) })
+            .setPositiveButton("➕ Use in this letter") { _, _ -> pieces.add("From the old file \"${o.optString("title")}\" (the part about \"$oldQ\"):\n$asText"); m.render(); m.toast("Added to the matter box") }
+            .setNeutralButton("📄 Whole file") { _, _ -> readOld(o.optString("id"), o.optString("title"), o.optString("about")) }
+            .setNegativeButton("Close", null).show()
     }
     private fun readOld(id: String, title: String, about: String = "") {
         m.io.execute {
@@ -1424,13 +1464,22 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     /** A document as a printed page: white, the letter's own lines (numbered only in the rough copy). */
-    private fun page(lines: List<String>, numbered: Boolean) = LinearLayout(m).apply {
+    private val NEW_BG = 0xFFFFF1A8.toInt()       // soft yellow: new or changed this time (only on the screen)
+    private fun page(lines: List<String>, numbered: Boolean, fresh: Set<String> = emptySet()) = LinearLayout(m).apply {
         orientation = LinearLayout.VERTICAL; setPadding(m.dp(16), m.dp(18), m.dp(14), m.dp(20))
         background = ui.round(Color.WHITE, 8, Ui.LINE)
-        if (!numbered) addView(ui.text(lines.joinToString("\n"), 14.5f, 0xFF1E1E1E.toInt()).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.18f) })
+        if (!numbered) {
+            val sb = android.text.SpannableStringBuilder()
+            lines.forEachIndexed { i, l ->
+                val st = sb.length; sb.append(l); if (l.trim() in fresh) sb.setSpan(android.text.style.BackgroundColorSpan(NEW_BG), st, sb.length, 0)
+                if (i < lines.size - 1) sb.append("\n")
+            }
+            addView(ui.text("", 14.5f, 0xFF1E1E1E.toInt()).apply { text = sb; setTextIsSelectable(true); setLineSpacing(0f, 1.18f) })
+        }
         else lines.forEachIndexed { i, l ->
             addView(LinearLayout(m).apply {
                 orientation = LinearLayout.HORIZONTAL
+                if (l.trim() in fresh) setBackgroundColor(NEW_BG)
                 addView(ui.text("${i + 1}", 11.5f, 0xFF9AA0A6.toInt()).apply { gravity = Gravity.END; setPadding(0, m.dp(2), m.dp(10), 0) }, LinearLayout.LayoutParams(m.dp(28), -2))
                 addView(ui.text(l, 14.5f, 0xFF1E1E1E.toInt()).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.18f) }, LinearLayout.LayoutParams(0, -2, 1f))
             }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(5) })
@@ -1438,7 +1487,7 @@ class LetterHelper(private val m: MainActivity) {
     }
     /** A document folded as a card in the chat (like a file in a chat): its title, how long it is, the first lines faded;
      *  tap to read the whole page. */
-    private fun docCard(title: String, lines: List<String>, numbered: Boolean) = LinearLayout(m).apply {
+    private fun docCard(title: String, lines: List<String>, numbered: Boolean, fresh: Set<String> = emptySet()) = LinearLayout(m).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(m.dp(12), m.dp(12), m.dp(12), m.dp(12)); background = ui.round(Ui.FIELD, 14, Ui.LINE)
         addView(LinearLayout(m).apply {
@@ -1454,11 +1503,13 @@ class LetterHelper(private val m: MainActivity) {
         val first = lines.map { it.trim() }.filter { it.isNotBlank() }.take(3).joinToString("\n")
         if (first.isNotBlank()) addView(ui.text(first, 12.5f, Ui.MUTED).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; alpha = 0.8f },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
-        setOnClickListener { readPage(title, lines, numbered) }
+        if (fresh.isNotEmpty()) addView(ui.text("🟨 " + fresh.size + tt(" new or changed line(s) — yellow when you open it (the Word file stays normal)", " కొత్త / మార్చిన లైన్(లు) — తెరిస్తే పసుపు రంగులో (Word ఫైల్ మామూలుగానే)"), 12f, Ui.TEAL_DARK, bold = true),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
+        setOnClickListener { readPage(title, lines, numbered, fresh) }
     }
 
     /** The whole page, full screen, to read (and copy from); ✕ goes back to the chat. */
-    private fun readPage(title: String, lines: List<String>, numbered: Boolean) {
+    private fun readPage(title: String, lines: List<String>, numbered: Boolean, fresh: Set<String> = emptySet()) {
         val d = android.app.Dialog(m, android.R.style.Theme_DeviceDefault_NoActionBar)
         val root = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
         root.addView(LinearLayout(m).apply {
@@ -1467,7 +1518,9 @@ class LetterHelper(private val m: MainActivity) {
             addView(ui.text(title, 15.5f, Ui.INK, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
         })
         root.addView(android.widget.ScrollView(m).apply {
-            addView(LinearLayout(m).apply { setPadding(m.dp(12), m.dp(4), m.dp(12), m.dp(24)); addView(page(lines, numbered), LinearLayout.LayoutParams(-1, -2)) })
+            addView(LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(m.dp(12), m.dp(4), m.dp(12), m.dp(24))
+                if (fresh.isNotEmpty()) addView(ui.text("🟨 " + tt("Yellow = new or changed this time. The downloaded Word file has no colours — it is one normal office letter.", "పసుపు = ఈసారి కొత్తగా చేర్చింది / మార్చింది. డౌన్‌లోడ్ చేసే Word ఫైల్‌లో రంగులు ఉండవు — ఒకే మామూలు ఆఫీస్ లేఖ."), 12.5f, Ui.TEAL_DARK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = m.dp(8) })
+                addView(page(lines, numbered, fresh), LinearLayout.LayoutParams(-1, -2)) })
         }, LinearLayout.LayoutParams(-1, 0, 1f))
         d.setContentView(root); d.show()
     }
@@ -1486,7 +1539,7 @@ class LetterHelper(private val m: MainActivity) {
             addView(fileCard(name, xl, ver), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             val preview = r.optString("preview")
             // (10 Dec, the owner: "like your chat": the letter stays folded as a card; tap to read the whole page)
-            if (preview.isNotBlank()) addView(docCard(name.substringBeforeLast('.'), preview.split("\n"), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+            if (preview.isNotBlank()) preview.split("\n").let { pl -> addView(docCard(name.substringBeforeLast('.'), pl, false, freshOf(pl)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) }) }
             addView(ui.text(if (rough != null) tt("A change? Tell me below — I'll make a new version. When a reply comes in, attach it with 📎 and ask for the next document: it stays in this same file.", "మార్పు కావాలా? కింద చెప్పండి — కొత్త వెర్షన్ తయారు చేస్తాను. జవాబు వస్తే 📎 తో జత చేసి తర్వాతి పత్రం అడగండి — ఇదే ఫైల్‌లో కొనసాగుతుంది.")
                 else tt("Saved in Downloads › Habit AI and in your letters.", "Downloads › Habit AI లో, మీ లేఖల్లో సేవ్ అయింది."), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
@@ -1606,6 +1659,13 @@ class LetterHelper(private val m: MainActivity) {
     private var matterId = 0L                // the file's id (its papers and documents are kept on this phone)
     private var whichAsk = ""                // words on a finished document: a change to it, or the next document? (asked once)
     private var nextMode = false             // "➡️ next document in this file" was tapped
+    // (11 Dec, the owner: "what was added should show in another colour; the download stays one normal Word file")
+    private var beforeLines: List<String> = emptyList()      // the lines before the last change
+    private fun freshOf(lines: List<String>): Set<String> {
+        if (beforeLines.isEmpty()) return emptySet()
+        val old = beforeLines.map { it.trim() }.toSet()
+        return lines.map { it.trim() }.filter { it.isNotBlank() && it !in old }.toSet()
+    }
     private val CHANGE_WORDS = Regex("(?i)(మార్చు|మార్చండి|మార్పు|సరిచేయ|సరి చేయ|తీసేయ|తొలగించ|చేర్చు|కలుపు|తప్పు|లైన్|line\\s*\\d|\\bchange|\\bcorrect|\\bfix|\\bremove|\\breplace|\\bdelete|\\badd\\b|instead|బదులు)")
     private val NEXT_WORDS = Regex("(?i)(రిపోర్ట్|రిపోర్టు|నివేదిక|మెమో|ఎండార్స్|రిప్లై|జవాబు లేఖ|తర్వాతి|ఇప్పుడు .*(రాయి|కొట్టు|తయారు)|కొట్టు|\\breport\\b|\\bmemo\\b|endorse|\\breply\\b|next (letter|document)|now (write|prepare|draft)|letter to|కలెక్టర్‌కి|ఆర్డీఓ(కి|గారికి)|వీఆర్ఓ(కి|కు))")
 
@@ -1632,7 +1692,7 @@ class LetterHelper(private val m: MainActivity) {
         history.add(turnEntry(r))
         turnPaperStart = papers.size.coerceAtMost(if (donePapers >= 0) donePapers else papers.size)
         pieces.clear(); changesAsked.clear(); rough = null; result = null; change = ""; docsId = ""; editingAt = 0L; fileId = -1L
-        whichAsk = ""; nextMode = false; donePapers = -1; officeType = ""
+        whichAsk = ""; nextMode = false; donePapers = -1; officeType = ""; beforeLines = emptyList()
         if (t.isNotBlank()) pieces.add(t)
         barBox?.setText("")
         draft()
@@ -1719,7 +1779,8 @@ class LetterHelper(private val m: MainActivity) {
             addView(ui.text("📝 " + (if (changesAsked.isEmpty()) tt("Here is the rough copy", "ఇదిగో రఫ్ కాపీ") else tt("Changed — read it once more", "మార్చాను — ఒకసారి చదవండి")) + " · " + r.optString("title", "Letter"), 15.5f, Ui.INK, bold = true))
             // Habit's note on how it was written (e.g. "the photo couldn't be read now: written from your words")
             r.optString("say").takeIf { it.isNotBlank() }?.let { addView(ui.text("ℹ️ $it", 13f, Ui.TEAL_DARK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) }) }
-            addView(docCard(r.optString("title", "Letter"), (0 until lines.length()).map { lines.optString(it) }, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+            val ls = (0 until lines.length()).map { lines.optString(it) }
+            addView(docCard(r.optString("title", "Letter"), ls, true, freshOf(ls)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             addView(ui.text(tt("Tap the card to read it. Anything to change? Tell me below with the line number. If it's right, make the file.", "కార్డు నొక్కి చదవండి. ఏదైనా మార్చాలా? కింద లైన్ నంబర్‌తో చెప్పండి. సరిగ్గా ఉంటే ఫైల్ తయారు చేయండి.") + " " +
                 tt("(line numbers are only in the rough copy, not in the file)", "(లైన్ నంబర్లు రఫ్ కాపీలోనే, ఫైల్‌లో ఉండవు)"), 13f, Ui.MUTED).apply { setLineSpacing(0f, 1.1f) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
@@ -1734,6 +1795,7 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     private fun revise() {
+        beforeLines = rough?.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         val r = rough ?: return
         if (change.trim().length < 2) { m.toast("Write or speak what to change first."); return }
         m.stopListening(); listeningId = ""
@@ -1886,6 +1948,7 @@ class LetterHelper(private val m: MainActivity) {
 
     private fun reset0() {
         m.stopListening(); m.stopTalking()
+        beforeLines = emptyList()
         history.clear(); turnPaperStart = 0; donePapers = -1; matterId = 0L; whichAsk = ""; nextMode = false
         stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
         pieces.clear(); rough = null; change = ""; editingAt = 0L; changesAsked.clear()
@@ -1895,6 +1958,7 @@ class LetterHelper(private val m: MainActivity) {
 
     private fun reset() {
         m.stopListening(); m.stopTalking()
+        beforeLines = emptyList()
         history.clear(); turnPaperStart = 0; donePapers = -1; matterId = 0L; whichAsk = ""; nextMode = false
         stage = "start"; request = ""; result = null; error = ""; ownSkill = ""; questions.clear(); extras.clear(); answers.clear(); chosen.clear(); panel = ""; barBox?.setText("")
         pieces.clear(); rough = null; change = ""; editingAt = 0L; changesAsked.clear()

@@ -529,7 +529,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     const ex = exampleFor(body);
     if (ex.text) lines.push(ex.text);
     const old = (learn.knowledgeBlock ? learn.knowledgeBlock(str(body.docType, 60) + " " + str(body.request, 3000), null, !!body._owner) : "")
-      + (body._office && offices ? offices.related(body._office.office.id, str(body.request, 3000)) : "");
+      + (body._office && offices ? offices.related(body._office.office.id, str(body.request, 3000)) : "")
+      + (body._owner ? ownerRelated(str(body.request, 3000) + " " + str(body.file, 3000)) : "");
     if (old) lines.push(old.trim() + "\nUse this older information only where it really belongs to this matter (an earlier order, a rule, the history of the case); the facts of this letter come first from the person's words and papers.");
     lines.push("Write the complete document now: this is a rough copy the person will read line by line and then ask to change.");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
@@ -581,6 +582,21 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     }
     return out;
   }
+  /** The owner's own old files about this matter (same Sy.No. / names), only the parts that matter — for the owner's letters. */
+  function ownerRelated(request) {
+    if (!offices || !offices.excerpt) return "";
+    const nums = (String(request).match(/\d+(?:\/\w+)?/g) || []).filter(n => n.length >= 2);
+    const words = [...new Set(String(request).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4))];
+    const scored = oldFiles().map(f => {
+      let sc = 0; const low = f.text.toLowerCase();
+      for (const n of nums) if (new RegExp("(?<![\\d/])" + n.replace(/[/]/g, "\\/") + "(?![\\d])").test(f.text)) sc += 4;
+      for (const w of words.slice(0, 40)) if (low.includes(w)) sc += 0.5;
+      return { f, sc };
+    }).filter(x => x.sc >= 4).sort((a, b) => b.sc - a.sc).slice(0, 4);
+    if (!scored.length) return "";
+    return "\n\nFROM THE OWNER'S OLD OFFICE FILES (only the parts with this Sy.No./name; quote these facts exactly and cite the file when useful; ignore what doesn't belong to this matter):\n" +
+      scored.map(({ f }) => { const e = offices.excerpt(f.text, request); return e.text ? `--- ${f.title} ---\n${e.text.slice(0, 5000)}` : ""; }).filter(Boolean).join("\n\n");
+  }
   function searchOld(q) {
     q = str(q, 120);
     const nums = (q.match(/\d+(?:\s*[\/-]\s*\w+)*/g) || []).map(n => n.replace(/\s+/g, ""));
@@ -597,7 +613,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       const date = (f.text.match(/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})\b/) || [])[0] || "";
       const rc = ((f.text.match(/\b(?:\(M\))?\s*(?:R\.?\s?C\.?|Lr|D\.Dis)\.?\s*No\.?[^\n]{0,40}/i) || [])[0] || "").trim().slice(0, 60);
       const sort = date ? date.replace(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/, (m, d, mo, y) => y + mo.padStart(2, "0") + d.padStart(2, "0")) : "0";
-      res.push({ id: f.id, title: f.title, date, rc, hits, sort });
+      const ex = offices && offices.excerpt ? offices.excerpt(f.text, q, 10) : { head: null, rows: [], text: "" };
+      res.push({ id: f.id, title: f.title, date, rc, hits, sort, head: ex.head, cells: ex.rows, part: ex.rows.length ? "" : ex.text.slice(0, 1200) });
     }
     return res.sort((a, b) => a.sort.localeCompare(b.sort)).slice(0, 40).map(({ sort, ...r }) => r);
   }

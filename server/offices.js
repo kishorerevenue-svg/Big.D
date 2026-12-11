@@ -36,7 +36,7 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
     const isHead = !!head && crypto.timingSafeEqual(Buffer.from(hash(head)), Buffer.from(o.headHash));
     const d = dev(req.headers["x-device"] || "");
     if (!isHead && o.removed && o.removed.includes(d)) return null;
-    return { office: o, head: isHead, device: d };
+    return { excerpt, office: o, head: isHead, device: d };
   }
   const view = (o, head) => ({ id: o.id, name: o.name, place: o.place, share: o.share !== false, files: count(o.id), at: o.at,
     ...(head ? { members: (o.members || []).filter(m => !(o.removed || []).includes(m.d)).map(m => ({ d: m.d, name: m.name, at: m.at })) } : {}) });
@@ -219,12 +219,41 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
       const rc = ((f.text.match(/\b(?:\(M\))?\s*(?:R\.?\s?C\.?|Lr|D\.Dis)\.?\s*No\.?[^\n]{0,40}/i) || [])[0] || "").trim().slice(0, 60);
       const sort = date ? date.replace(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/, (m, d, mo, y) => y + mo.padStart(2, "0") + d.padStart(2, "0")) : "0";
       const topic = topicOf(f);
-      const item = { id: "o" + f.id, title: f.title, about: aboutOf(f), topic, date, rc, hits, sort, rows: best.length, sy };
+      const ex = excerpt(f.text, q, 10);
+      const item = { id: "o" + f.id, title: f.title, about: aboutOf(f), topic, date, rc, hits, sort, rows: best.length, sy, head: ex.head, cells: ex.rows, part: ex.rows.length ? "" : ex.text.slice(0, 1200) };
       if (isStrong && land && NOT_LAND.has(topic)) aside.push({ ...item, aside: true });   // a staff or election list: not for a land question
       else (isStrong ? strong : weak).push(isStrong ? item : { ...item, weak: true });
     }
     const out = strong.length ? strong : weak.length ? weak : aside;
     return out.sort((a, b) => (b.sy - a.sy) || a.sort.localeCompare(b.sort)).slice(0, 40).map(({ sort, ...r }) => r);
+  }
+
+  // ---------- the part of a file that matters (the owner, 11 Dec: "show the one row, not the whole Excel") ----------
+  /** For a list (Excel): its header and only the rows with the Sy.No./words asked; for a letter or report: the paragraphs
+   *  that have them, with a line around each; a short paper: all of it. {head, rows:[[cells]], text} */
+  function excerpt(text, q, maxRows = 40) {
+    text = String(text || "");
+    const nums = (String(q).match(/\d+(?:\s*[\/-]\s*\w+)*/g) || []).map(n => n.replace(/\s+/g, ""));
+    const words = String(q).replace(/\d+(?:\s*[\/-]\s*\w+)*/g, " ").split(/[^\p{L}\p{M}]+/u).map(w => w.toLowerCase())
+      .filter(w => w.length >= 3 && !/^(sy|syno|survey|no|number|of|the|and|village|గ్రామం|సర్వే|నెంబర్|నంబర్|వివరాలు|details|letter|report|write|రాయి|లేఖ)$/.test(w));
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const numRe = nums.map(n => new RegExp("(?<![\\d/])" + esc(n) + "(?![\\d])", "i"));
+    const lines = text.split(/\n+/).map(l => l.replace(/\s+$/, "")).filter(l => l.trim());
+    const hit = l => (numRe.length ? numRe.every(r => r.test(l)) : false) || (words.length ? words.filter(w => l.toLowerCase().includes(w)).length >= Math.max(1, Math.ceil(words.length * 0.6)) : false);
+    const tabbed = lines.filter(l => l.includes("\t")).length >= Math.min(10, lines.length * 0.5);
+    if (tabbed) {
+      let head = null;
+      for (const l of lines.slice(0, 25)) { const c = l.split("\t"); if (c.length >= 3 && !/^\s*\d+\s*$/.test(c[0]) && c.filter(x => /\p{L}{2,}/u.test(x) && !/\d{2,}/.test(x)).length >= 2) { head = c.map(x => x.trim()); break; } }
+      const rows = lines.filter(l => l.includes("\t") && hit(l) && (!head || l.split("\t").map(x => x.trim()).join("|") !== head.join("|"))).slice(0, maxRows).map(l => l.split("\t").map(x => x.trim()));
+      const asText = (head ? head.join(" | ") + "\n" : "") + rows.map(r => r.join(" | ")).join("\n");
+      return { head, rows, text: rows.length ? asText : "" };
+    }
+    if (text.length < 3500) return { head: null, rows: [], text: lines.some(hit) || !nums.length ? text : "" };
+    const keep = new Set();
+    lines.forEach((l, i) => { if (hit(l)) for (let k = Math.max(0, i - 1); k <= Math.min(lines.length - 1, i + 2); k++) keep.add(k); });
+    const out = []; let last = -2;
+    [...keep].sort((a, b) => a - b).forEach(i => { if (i > last + 1 && out.length) out.push("…"); out.push(lines[i]); last = i; });
+    return { head: null, rows: [], text: out.join("\n").slice(0, 6000) };
   }
 
   // ---------- for letters: the office's old information, and examples of the format ----------
@@ -241,8 +270,9 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
       return { f, s };
     }).filter(x => x.s >= 4).sort((a, b) => b.s - a.s).slice(0, max);
     if (!scored.length) return "";
-    return "\n\nYOUR OFFICE'S EARLIER FILES ABOUT THIS (history of the matter; use only what really belongs to it):\n" +
-      scored.map(({ f }) => `--- ${f.title}${aboutOf(f) ? " (" + aboutOf(f) + ")" : ""} ---\n${String(f.text || "").slice(0, 3500)}`).join("\n\n");
+    // (11 Dec: only the first 3,500 letters of each file went in — in a big Excel list the row asked for is usually further down)
+    return "\n\nYOUR OFFICE'S EARLIER FILES ABOUT THIS (history of the matter; only the parts with this Sy.No./name — use only what really belongs to it, and quote the facts exactly):\n" +
+      scored.map(({ f }) => { const e = excerpt(f.text, request); return `--- ${f.title}${aboutOf(f) ? " (" + aboutOf(f) + ")" : ""} ---\n${(e.text || String(f.text || "").slice(0, 1500)).slice(0, 5000)}`; }).join("\n\n");
   }
   /** The closest earlier letter of this kind: the member's own office as it is; else another office that shares, blanked. */
   function example(officeId, docType, request) {
@@ -333,5 +363,5 @@ module.exports = function makeOffices({ DATA_DIR, formats, ownBrain, h }) {
     return true;
   }
 
-  return { handle, who, search, related, example, addText, listAll, removeOffice, read: (o, id) => { const f = files(o.id).find(x => "o" + x.id === id); return f ? f.text : ""; }, count };
+  return { handle, who, search, related, example, excerpt, addText, listAll, removeOffice, read: (o, id) => { const f = files(o.id).find(x => "o" + x.id === id); return f ? f.text : ""; }, count };
 };
