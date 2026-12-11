@@ -1718,7 +1718,12 @@ class LetterHelper(private val m: MainActivity) {
         // ones by their head (from, to, subject, references — what the next document needs to cite them)
         val n = history.size
         val each = if (n <= 2) 4000 else maxOf(500, (8000 - 2 * 3000) / (n - 2))
-        return history.mapIndexed { i, h -> "${i + 1}. ${h.optString("title")} (made ${h.optString("day")}):\n" + h.optString("preview").take(if (i >= n - 2) 3000 else each) }.joinToString("\n\n")
+        // + the corrections asked on each (the owner, 11 Dec evening: "43/4 is wrong, it's 43/5" must carry into the next letters)
+        return history.mapIndexed { i, h ->
+            val cs = h.optJSONArray("changes")?.let { c -> (0 until c.length()).map { c.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
+            "${i + 1}. ${h.optString("title")} (made ${h.optString("day")}):\n" + h.optString("preview").take(if (i >= n - 2) 3000 else each) +
+                (if (cs.isEmpty()) "" else "\n(Corrections the person asked on this document — they hold for the whole file: " + cs.joinToString(" | ").take(800) + ")")
+        }.joinToString("\n\n")
     }
 
     /** Kept on this phone: the file's documents and papers, so it can be continued days later (from "Your letters"). */
