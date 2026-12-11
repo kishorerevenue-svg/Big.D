@@ -507,6 +507,33 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     } catch (e) { return []; }
   }
 
+  // ✅ SURE CHECKS (no AI) on an office document — a weaker brain (when the strong ones rest) once wrote a report AS the
+  // Collector (copying the paper's header), signed as the Sub-Registrar, and mixed Hindi/Kannada letters into Telugu
+  const OFFICE_KINDS = [
+    ["Tahsildar", /tahsildar|tahasildar|తహశీల్దార|తహసీల్దార|తాసిల్దార/i],
+    ["District Collector", /collector|కలెక్టర్/i],
+    ["Sub-Registrar", /sub.?registrar|సబ్.?రిజిస్ట్రార్/i],
+    ["Revenue Divisional Officer", /\bR\.?D\.?O\b|revenue divisional|ఆర్డీఓ|ఆర్\.డి\.ఓ|రెవెన్యూ డివిజనల్/i],
+    ["MPDO", /\bM\.?P\.?D\.?O\b|ఎంపీడీఓ/i],
+    ["Village Revenue Officer", /\bV\.?R\.?O\b|village revenue officer|వీఆర్ఓ|గ్రామ రెవెన్యూ అధికారి/i]];
+  function sureProblems(body, o) {
+    const lines = roughLines(o.content), x = lines.join("\n"), out = [];
+    if (/[\u0900-\u097F\u0C80-\u0CFF\u0B80-\u0BFF\u0D00-\u0D7F]/.test(x)) out.push("Some letters are in the wrong script (Hindi/Kannada/Tamil/Malayalam characters, e.g. in 'ప్రేషకులు' or 'అయ్యా'). Write every word in proper Telugu script (or English).");
+    if (langOf(body) === "te") { const te = (x.match(/[\u0C00-\u0C7F]/g) || []).length, en = (x.match(/[A-Za-z]/g) || []).length; if (te < en) out.push("The person asked for Telugu: write the whole document in Telugu (names, numbers and Rc.No. may stay as they are), not in English."); }
+    const mine = OFFICE_KINDS.find(([, re]) => re.test(officeLine(body.office)));
+    if (mine) {
+      const fi = lines.findIndex(l => /^\s*(From|ప్రేషకులు|ప్రేషకుడు)\b/i.test(l)), ti = lines.findIndex(l => /^\s*(To|స్వీకర్త)\b/i.test(l));
+      const head = lines.slice(0, fi >= 0 ? fi : Math.min(3, ti >= 0 ? ti : 3)).join(" ");
+      const from = fi >= 0 ? lines.slice(fi, ti > fi ? ti : fi + 3).join(" ") : "";
+      const si = lines.map(l => /yours faithfully|yours sincerely|భవదీయుడు|భవదీయులు/i.test(l)).lastIndexOf(true);
+      const sig = si >= 0 ? lines.slice(si + 1, si + 4).join(" ") : "";
+      const other = t => { if (!t || mine[1].test(t)) return ""; const k = OFFICE_KINDS.find(([n, re]) => n !== mine[0] && re.test(t)); return k ? k[0] : ""; };
+      const bad = other(head) || other(from) || other(sig);
+      if (bad) out.push(`This document is written as if it came FROM the ${bad} (in the heading, the From part or the signature). It must be written FROM THEIR OWN OFFICE (${officeLine(body.office)}): the office heading, the From/ప్రేషకులు and the signature are theirs; the ${bad} can only be the addressee or a reference. Rewrite it that way, keeping every fact.`);
+    }
+    return out;
+  }
+
   async function letterDraft(body) {
     if (isCourt(body)) return courtDraft(body);      // ⚖️ written instructions on a writ petition: its own careful way
     const lang = langOf(body);
@@ -547,8 +574,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     o.content = mendTelugu(o.content);
     // ✅ checked against their words; what was missed is fixed at once (one more pass), and they are told what was fixed
     let checked = "";
-    if (office && Date.now() - t0 < 150000) {
-      const problems = await checkDoc(body, o, papers, office);
+    if (office) {
+      const problems = sureProblems(body, o).concat(Date.now() - t0 < 150000 ? await checkDoc(body, o, papers, office) : []);
       if (problems.length) {
         try {
           const fixed = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems that a check found (keep everything else as it is):\n" + problems.map((x, i) => `${i + 1}. ${x}`).join("\n") });
@@ -783,9 +810,10 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
     const out = await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
-    const o = parseJson(out.text);
+    let o = parseJson(out.text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
     o.content = mendTelugu(o.content);
+    if (office) { const sp = sureProblems(body, o); if (sp.length) { try { const f = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems (keep everything else as it is):\n" + sp.map((x, i) => `${i + 1}. ${x}`).join("\n") }); if (f && okContent(f.content)) { o = Object.assign(f, { title: f.title || o.title }); o.content = mendTelugu(o.content); } } catch (e) { } console.log("Letter change: sure check fixed " + sp.length); } }
     return Object.assign(roughOut(o), { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
   }
 
@@ -1119,7 +1147,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
       for (const c of cs) { run.total++; if (c.ok) run.passed++; }
       return r;
     };
-    const base = { mode: "office", lang: "te", office: { name: "O/o Tahsildar", place: "Pendurthi" }, _owner: true, _office: null };
+    const base = { mode: "office", lang: "te", office: { desig: "Tahsildar", office: "O/o Tahsildar, Pendurthi Mandal", district: "Visakhapatnam District" }, _owner: true, _office: null };
     const fileOf = docs => docs.map((d, i) => `${i + 1}. ${d.title} (made ${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-")}):\n` + d.lines.join("\n").slice(0, 4000) + (d.changes ? "\n(Corrections the person asked on this document — they hold for the whole file: " + d.changes + ")" : "")).join("\n\n");
     try {
       const docs = [];
