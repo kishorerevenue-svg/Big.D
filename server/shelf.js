@@ -249,5 +249,6 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       (s.log.length ? "Latest:\n" + s.log.map(l => "  " + new Date(l.at + 5.5 * 3600e3).toISOString().slice(5, 16).replace("T", " ") + " " + l.what).join("\n") : "");
   }
 
-  return { add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  async function probe(q) { const f = await freeSearch(q); const a = await aiSearch(q); return { free: f.map(x => [rank(x.url), x.url]), ai: a.map(x => [rank(x.url), x.url]) }; }
+  return { probe, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };
