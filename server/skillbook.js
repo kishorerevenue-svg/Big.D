@@ -147,7 +147,7 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
   }
   // the principal's corrections travel: whoever plays or judges next reads the latest ones (that is how the minds learn from him)
   const corrections = () => { const c = st.results.filter(r => r.principal && r.principal.verdict === "disagree").slice(-6);
-    return c.length ? "\nTHE PRINCIPAL'S LATEST CORRECTIONS (learn from them):\n" + c.map(r => "- " + r.principal.note).join("\n") : ""; };
+    return c.length ? "\nTHE PRINCIPAL'S LATEST CORRECTIONS (learn from them; they come from OTHER tasks — use one only where it really fits THIS task, never paste their advice into an answer about something else; e.g. no phone tips inside an office letter):\n" + c.map(r => "- " + r.principal.note).join("\n") : ""; };
   async function play(sk, t, player) {
     const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 900,
       system: `You are ${PERSONA[player]}. Do the task well, using this skill:\n${sk.name}: ${sk.how}\nAnswer as you would really answer (in the task's language), nothing about the test.` + corrections(),
