@@ -183,9 +183,12 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   }
 
   /** How much of today's free open-brain room is left (0–1), across the free models. */
+  /** Pacing (11 Dec: the whole day's free room was used by 11 am): background work may use the day's room only as fast as
+   *  the day goes — the share used must stay below the part of the day gone (Groq's day starts 00:00 UTC) plus 15%. */
+  function paceOk() { const gone = (Date.now() % 86400e3) / 86400e3; return (1 - dayLeft()) <= Math.min(1, gone + 0.15); }
   function dayLeft() { const ms = MODELS().filter(m => !paid(m)); if (!ms.length) return 1; return Math.max(...ms.map(m => Math.max(0, 1 - of(m).tokens / TPD()))); }
   function status() {
     return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
-  return { on, call, chat, chatTools, room, dayLeft, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
+  return { on, call, chat, chatTools, room, dayLeft, paceOk, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
 };

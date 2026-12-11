@@ -181,7 +181,8 @@ class LetterHelper(private val m: MainActivity) {
 
     // ---------- for the Work list: the letter being made, as one conversation row ----------
     fun active() = stage != "start" || pieces.isNotEmpty() || papers.isNotEmpty() || request.isNotBlank()
-    fun activeTitle(): String = rough?.optString("title")?.takeIf { it.isNotBlank() && stage == "rough" }
+    fun activeTitle(): String = result?.optString("name")?.substringBeforeLast('.')?.replace('_', ' ')?.takeIf { it.isNotBlank() && stage == "done" }
+        ?: rough?.optString("title")?.takeIf { it.isNotBlank() && (stage == "rough" || stage == "done") }
         ?: officeType.takeIf { office && it.isNotBlank() }
         ?: pieces.firstOrNull()?.let { it.take(40) }
         ?: if (office) tt("New office letter", "కొత్త కార్యాలయ లేఖ") else tt("New letter", "కొత్త లేఖ")
@@ -1684,7 +1685,7 @@ class LetterHelper(private val m: MainActivity) {
             stage = "start"; m.work.view = "letter"; m.render(); m.scrollToEnd()
         } catch (e: Exception) { m.toast(tt("Couldn't open this file again.", "ఈ ఫైల్ మళ్ళీ తెరవలేకపోయాను.")) }
     }
-    private fun hasMatter(id: Long) = id > 0 && java.io.File(m.filesDir, "matters/$id/matter.json").exists()
+    internal fun hasMatter(id: Long) = id > 0 && java.io.File(m.filesDir, "matters/$id/matter.json").exists()
 
     private fun thread() {
         if (history.isNotEmpty()) historyView()

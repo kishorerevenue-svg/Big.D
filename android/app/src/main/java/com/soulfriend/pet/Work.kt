@@ -53,7 +53,7 @@ class WorkPage(private val m: MainActivity) {
         listBox = box
         fill(box)
         m.add(box, 4)
-        m.add(View(m), 90)
+        m.add(View(m), 130)       // (room under the last row: the + button doesn't cover its date)
     }
 
     private var listBox: LinearLayout? = null
@@ -152,8 +152,22 @@ class WorkPage(private val m: MainActivity) {
             maxOf(L.touchedAt, System.currentTimeMillis() - 1000), fresh = true, open = { view = "letter"; m.render(); m.scrollToEnd() })
         // letters made before
         val letters = store.letters
+        // 📁 one office file = one row (its newest document on top of it), like a file in the office almirah
+        val inFile = HashMap<Long, Int>(); val newestOf = HashMap<Long, Int>()
+        for (i in 0 until letters.length()) { val e = letters.optJSONObject(i) ?: continue; val mid = e.optLong("matter", 0L)
+            if (mid > 0 && L.hasMatter(mid)) { inFile[mid] = (inFile[mid] ?: 0) + 1
+                val cur = newestOf[mid]; if (cur == null || e.optLong("when", e.optLong("at")) >= (letters.optJSONObject(cur)?.optLong("when", letters.optJSONObject(cur)?.optLong("at") ?: 0L) ?: 0L)) newestOf[mid] = i } }
         for (i in 0 until letters.length()) {
             val e = letters.optJSONObject(i) ?: continue
+            val mid = e.optLong("matter", 0L)
+            if (mid > 0 && newestOf.containsKey(mid)) {
+                if (newestOf[mid] != i) continue
+                val n = inFile[mid] ?: 1
+                out += Row("letter", "📁", BLUE_BG, BLUE_INK, e.optString("title", t("Office file", "కార్యాలయ ఫైల్")),
+                    "📁 " + (if (n > 1) t("$n documents in this file · tap to continue", "ఈ ఫైల్‌లో $n పత్రాలు · కొనసాగించడానికి నొక్కండి") else t("Office file · tap to continue or change", "కార్యాలయ ఫైల్ · కొనసాగించడానికి / మార్చడానికి నొక్కండి")),
+                    e.optLong("when", e.optLong("at")), open = { L.openMatter(mid) }, more = { savedMenu(e) })
+                continue
+            }
             val xl = e.optString("format") == "xlsx"
             out += Row("letter", if (xl) "📊" else if (e.optString("mode") == "office") "🏢" else "📄", if (xl) GREEN_BG else BLUE_BG, if (xl) GREEN_INK else BLUE_INK,
                 e.optString("title", t("Letter", "లేఖ")), if (xl) t("Excel · ready", "ఎక్సెల్ · సిద్ధం") else t("Word · ready · tap to change", "వర్డ్ · సిద్ధం · మార్చడానికి నొక్కండి"),
