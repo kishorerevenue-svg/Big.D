@@ -22,7 +22,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
   let tries = 0, triesAt = 0;
 
   const url = "http://127.0.0.1:" + port + "/home-relay";
-  let seen = 0, tags = null, pcName = "";          // the helper's last call, its brain's models
+  let seen = 0, tags = null, pcName = "", helperVersion = 0;          // the helper's last call, its brain's models
   // connected: it asked for work lately, or it is working on something now (a long answer can take minutes)
   const alive = () => Date.now() - seen < 45e3 || [...taken.values()].some(j => Date.now() - j.at < 300e3);
   const queue = [];                                // jobs waiting for the PC: { id, method, path, body, resolve, reject, at }
@@ -53,7 +53,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
   // the PC helper: "any work for me?" (waits up to 25 s); its body is the PC brain's model list (a heartbeat too)
   function next(req, res, bodyBuf, name) {
     if (!alive()) console.log("Home PC: the PC helper connected (" + String(name || "PC").slice(0, 40) + ")");
-    seen = Date.now(); pcName = String(name || "").slice(0, 40);
+    seen = Date.now(); pcName = String(name || "").slice(0, 40); helperVersion = Number(req.headers["x-helper-version"] || 2) || 2;
     try { if (bodyBuf && bodyBuf.length) tags = JSON.parse(bodyBuf.toString("utf8")); } catch (e) { }
     const give = job => {
       taken.set(job.id, job);
@@ -100,6 +100,18 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
     req.on("close", () => { if (!res.writableEnded) { const i = queue.findIndex(j => j.id === id); if (i >= 0) queue.splice(i, 1); } });
   }
 
-  function status() { return { paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
-  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status };
+  /** A job for the PC from the server's own code (version 3 helpers): e.g. "/habit/read" {url} → { status, body }. */
+  function ask(jobPath, body, timeoutMs = 120e3) {
+    if (!alive()) return Promise.reject(new Error("the PC helper is not connected"));
+    const id = crypto.randomBytes(8).toString("hex");
+    return new Promise((resolve, reject) => {
+      const job = { id, method: "POST", path: jobPath, body: Buffer.from(typeof body === "string" ? body : JSON.stringify(body)), at: Date.now(), reject,
+        resolve: r => { clearTimeout(t); resolve(r); } };
+      const t = setTimeout(() => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); taken.delete(id); reject(new Error("the PC took too long")); }, timeoutMs);
+      if (waiter) waiter.give(job); else queue.push(job);
+    });
+  }
+  const canRead = () => alive() && helperVersion >= 3;
+  function status() { return { helperVersion, canRead: canRead(), paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
+  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead };
 };

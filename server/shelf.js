@@ -15,7 +15,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-module.exports = function makeShelf({ DATA_DIR, learn }) {
+module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
   const DIR = path.join(DATA_DIR, "shelf"), DOCS = path.join(DIR, "docs"), IDX = path.join(DIR, "index.json");
   fs.mkdirSync(DOCS, { recursive: true });
   let idx = { docs: [], days: {}, log: [] };
@@ -169,14 +169,45 @@ module.exports = function makeShelf({ DATA_DIR, learn }) {
     } catch (e) { return []; }
   }
 
+  // the home PC reads what the cloud can't open (India Code and other government sites block cloud servers)
+  const blocked = new Map();            // host → until (the server couldn't open it lately)
+  const htmlText = html => html.replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, " ").replace(/\n\s*\n\s*/g, "\n\n").trim().slice(0, 400_000);
+  async function viaPc(u) {
+    const r = await homeRelay.ask("/habit/read", { url: u }, 150e3);
+    const j = JSON.parse(r.body.toString("utf8"));
+    if (r.status !== 200 || !j.b64) throw new Error(j.error || "the PC couldn't read it");
+    const buf = Buffer.from(j.b64, "base64");
+    if (/pdf/i.test(j.type) || buf.slice(0, 4).toString() === "%PDF") {
+      const text = await learn.fileToText("page.pdf", "application/pdf", j.b64, { free: true });
+      return { title: decodeURIComponent(new URL(u).pathname.split("/").pop() || new URL(u).hostname), text };
+    }
+    const html = buf.toString("utf8");
+    return { title: ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || new URL(u).hostname).replace(/\s+/g, " ").trim(), text: htmlText(html) };
+  }
   async function readUrl(u) {
     let real = u;
+    const host = (() => { try { return new URL(u).hostname; } catch (e) { return ""; } })();
+    const pcOk = homeRelay && homeRelay.canRead && homeRelay.canRead();
+    if (pcOk && (blocked.get(host) || 0) > Date.now()) {
+      const page = await viaPc(u); note("the home PC read " + host);
+      return add({ url: u, title: page.title, text: page.text, via: "pc" });
+    }
     try {             // (search links may be redirects: the page's own address is kept)
       const h = await fetch(u, { method: "HEAD", redirect: "follow", headers: { "user-agent": "Mozilla/5.0 HabitAI" }, signal: AbortSignal.timeout(10000) });
       if (h.url) real = h.url;
     } catch (e) { }
     if (byUrl(real) && Date.now() - byUrl(real).at < 30 * 86400e3) return byUrl(real);
-    const page = await learn.urlToText(real);
+    let page;
+    try { page = await learn.urlToText(real); }
+    catch (e) {
+      if (!pcOk) throw e;
+      blocked.set(host, Date.now() + 7 * 86400e3);       // (next time straight to the PC)
+      page = await viaPc(real); note("the home PC read " + host + " (the server couldn't)");
+      return add({ url: real, title: page.title, text: page.text, via: "pc" });
+    }
     return add({ url: real, title: page.title, text: page.text, via: "web" });
   }
 

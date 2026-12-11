@@ -1,4 +1,7 @@
-# Habit AI - PC helper (the home brain link, version 2: no SSH, no open ports).
+# Habit AI - PC helper (the home brain link, version 3: no SSH, no open ports).
+# Version 3 (11 Dec): also READS PUBLIC WEB PAGES for Habit's shelf (some government sites, like India Code, don't open
+# from the cloud server but do from a home connection) - only public http/https addresses, never this PC's own network.
+# It also updates itself: every 30 minutes it checks for a newer helper and restarts into it.
 # It asks the Habit server "any work for me?" over normal HTTPS, runs the work on this PC's Ollama brain
 # (http://127.0.0.1:11434), and sends the answer back. Keep this window open; you can minimise it.
 # The pairing key is kept only on this PC, in %APPDATA%\habit-home.key.
@@ -7,6 +10,8 @@ $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
+$HelperVersion = 3
+$SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
 
@@ -31,6 +36,42 @@ try {
 
 function New-Client([int]$ms) { $c = New-Object HabitClient; $c.TimeoutMs = $ms; $c.Encoding = [Text.Encoding]::UTF8; return $c }
 function Say([string]$t) { Write-Host ("[" + (Get-Date -Format "HH:mm:ss") + "] " + $t) }
+
+# a public web page for Habit's shelf: only http/https, only public internet addresses (never 10.x, 192.168.x, this PC...)
+function Read-Page([byte[]]$job) {
+    $req = [Text.Encoding]::UTF8.GetString($job) | ConvertFrom-Json
+    $u = [Uri]$req.url
+    if ($u.Scheme -ne "http" -and $u.Scheme -ne "https") { throw "only web pages" }
+    foreach ($ip in [Net.Dns]::GetHostAddresses($u.Host)) {
+        $b = $ip.GetAddressBytes()
+        if ([Net.IPAddress]::IsLoopback($ip)) { throw "not a public address" }
+        if ($ip.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork) {
+            if ($b[0] -eq 10 -or $b[0] -eq 127 -or $b[0] -eq 0 -or ($b[0] -eq 192 -and $b[1] -eq 168) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 169 -and $b[1] -eq 254) -or ($b[0] -eq 100 -and $b[1] -ge 64 -and $b[1] -le 127)) { throw "not a public address" }
+        } elseif ($ip.IsIPv6LinkLocal -or $ip.IsIPv6SiteLocal -or (($b[0] -band 0xfe) -eq 0xfc)) { throw "not a public address" }
+    }
+    $w = New-Client 90000
+    $w.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36")
+    $w.Headers.Add("Accept-Language", "en-IN,en;q=0.9,te;q=0.8")
+    $data = $w.DownloadData($u)
+    if ($data.Length -gt 40MB) { throw "the page is too big" }
+    $type = "" + $w.ResponseHeaders["Content-Type"]
+    $o = @{ status = 200; type = $type; url = $u.AbsoluteUri; b64 = [Convert]::ToBase64String($data) } | ConvertTo-Json -Compress
+    return [Text.Encoding]::UTF8.GetBytes($o)
+}
+
+# a newer helper on GitHub? take it and restart (the start window runs it again in 10 s)
+$lastCheck = Get-Date
+function Update-Self {
+    try {
+        $t = (New-Client 20000).DownloadString($SelfUrl)
+        $m = [regex]::Match($t, '\$HelperVersion = (\d+)')
+        if ($m.Success -and [int]$m.Groups[1].Value -gt $HelperVersion -and $PSCommandPath) {
+            [IO.File]::WriteAllText($PSCommandPath, $t, (New-Object Text.UTF8Encoding $true))
+            Say ("A newer helper (version " + $m.Groups[1].Value + ") is ready - restarting into it.")
+            exit 0
+        }
+    } catch { }
+}
 
 function Pair {
     Write-Host ""
@@ -72,6 +113,8 @@ while ($true) {
         $c = New-Client 40000
         $c.Headers.Add("X-Home-Key", $key)
         $c.Headers.Add("X-PC-Name", $env:COMPUTERNAME)
+        $c.Headers.Add("X-Helper-Version", "$HelperVersion")
+        if (((Get-Date) - $lastCheck).TotalMinutes -ge 30) { $lastCheck = Get-Date; Update-Self }
         $c.Headers.Add("Content-Type", "application/json")
         $job = $c.UploadData("$Server/api/home/next", "POST", $tags)
         if ($first) { Say "Connected to the Habit server."; $first = $false }
@@ -81,7 +124,9 @@ while ($true) {
         $path = $c.ResponseHeaders["X-Job-Path"]; $method = $c.ResponseHeaders["X-Job-Method"]
         $status = 200; $out = [byte[]]@()
         $t0 = Get-Date
-        try {
+        if ($path -eq "/habit/read") {
+            try { $out = Read-Page $job } catch { $status = 502; $out = [Text.Encoding]::UTF8.GetBytes((@{ error = ("" + $_.Exception.Message) } | ConvertTo-Json -Compress)) }
+        } else { try {
             $o = New-Client 300000
             $o.Headers.Add("Content-Type", "application/json")
             if ($method -eq "GET") { $out = $o.DownloadData("$Ollama$path") } else { $out = $o.UploadData("$Ollama$path", "POST", $job) }
@@ -93,7 +138,7 @@ while ($true) {
             } else {
                 $status = 502; $out = [Text.Encoding]::UTF8.GetBytes('{"error":"Ollama on the PC did not answer"}')
             }
-        }
+        } }
         Say ("answered " + $path + " in " + [int]((Get-Date) - $t0).TotalSeconds + " s")
 
         $d = New-Client 30000
