@@ -181,7 +181,9 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
   }
   /** Only results that really are about the topic (a search can answer with something unrelated). */
   function relevant(found, topic) {
-    const tw = new Set(words(topic).filter(w => w.length >= 4 && !/^\d+$/.test(w)));
+    const GENERIC = /^(andhra|pradesh|telangana|india|indian|government|govt|state|central|official|section|sections|rules?|acts?|order|text|full|download|pdf|online|website|portal|department|scheme|details|latest|new|which|apply|applies|what)$/;
+    const tw = new Set(words(topic).filter(w => w.length >= 4 && !/^\d+$/.test(w) && !GENERIC.test(w)));
+    if (!tw.size) return found.filter(f => rank(f.url) >= 3);
     return found.filter(f => { const fw = new Set(words(f.title + " " + decodeURIComponent(f.url).replace(/[\/_.-]+/g, " "))); let n = 0; for (const w of tw) if (fw.has(w)) n++; return n >= (rank(f.url) >= 3 ? 1 : 2); });
   }
   async function aiSearch(q) {          // Gemini/Claude search, when they can (their daily share is small: used wisely)
