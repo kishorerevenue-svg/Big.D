@@ -371,5 +371,15 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
   }
 
   async function probe(q) { const r = await webSearch(q, q); return { by: r.by, found: r.found.map(x => [rank(x.url), x.url, x.title.slice(0, 80)]) }; }
-  return { startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  /** Sections for the own brain's lessons (Big Gemma writes them FROM this text): [name, name, text, url], most used first. */
+  function lessonTopics(max = 300) {
+    const out = [];
+    const docs = [...idx.docs].sort((a, b) => (b.uses || 0) - (a.uses || 0) || (a.kind === "act" ? -1 : 1));
+    for (const d of docs) {
+      const secs = (mem.get(d.id) || loadDoc(d)).filter(x => x.t.length > 200).slice(0, d.kind === "act" || d.kind === "rules" ? 40 : 8);
+      for (const x of secs) { const name = (d.title.slice(0, 50) + " — " + x.h.slice(0, 38)).replace(/\s+/g, " "); out.push([name, name, x.t.slice(0, 2500), d.url]); if (out.length >= max) return out; }
+    }
+    return out;
+  }
+  return { lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };

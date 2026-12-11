@@ -1366,7 +1366,9 @@ Reply with JSON only: {"text":"the fixed message"}`;
     return send(res, 200, { about: "Added by the server: grows by itself as Habit studies.", groups: {
       studied: g("What Habit studied (apps and technology)", "హ్యాబిట్ చదువుకున్నవి", studied),
       modelapps: g("Small apps the owner liked", "యజమానికి నచ్చిన చిన్న యాప్‌లు", apps),
-      skillsmore: g("More skills Habit found for itself", "హ్యాబిట్ తనే కనుగొన్న మరిన్ని నైపుణ్యాలు", lists.all("habit-skills").concat(skillBook.approvedNames()).map(clean).filter(Boolean)) } }, origin);
+      skillsmore: g("More skills Habit found for itself", "హ్యాబిట్ తనే కనుగొన్న మరిన్ని నైపుణ్యాలు", lists.all("habit-skills").concat(skillBook.approvedNames()).map(clean).filter(Boolean)),
+      // 📚 the shelf: official sections WITH their text — Big Gemma writes these lessons only from that text
+      shelf: { en: "Official sources Habit read (Acts, rules, G.O.s, schemes)", te: "హ్యాబిట్ చదివిన అధికారిక సోర్సులు (చట్టాలు, నియమాలు, జీవోలు, పథకాలు)", topics: shelf.lessonTopics(300).map(t => [clean(t[0]), clean(t[1]), String(t[2]).replace(/[\uD800-\uDFFF]/g, ""), t[3]]) } } }, origin);
   }
   if (url.pathname === "/api/drill") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Only the owner." }, origin);
