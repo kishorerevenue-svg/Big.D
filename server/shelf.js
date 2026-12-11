@@ -249,6 +249,21 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       (s.log.length ? "Latest:\n" + s.log.map(l => "  " + new Date(l.at + 5.5 * 3600e3).toISOString().slice(5, 16).replace("T", " ") + " " + l.what).join("\n") : "");
   }
 
+  async function tryGet(name, url, opts = {}) {
+    try { const r = await fetch(url, Object.assign({ headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "accept-language": "en-IN,en;q=0.9" }, signal: AbortSignal.timeout(15000) }, opts)); const t = await r.text(); return `${name}: ${r.status}, ${t.length} chars, links ${(t.match(/https?:\/\/[^"'<> ]+/g) || []).length}: ${t.replace(/\s+/g, " ").slice(0, 160)}`; }
+    catch (e) { return `${name}: failed (${String(e.message || e).slice(0, 60)})`; }
+  }
+  async function probeAll(q) {
+    const e = encodeURIComponent(q);
+    return Promise.all([
+      tryGet("ddg-html", "https://html.duckduckgo.com/html/?q=" + e),
+      tryGet("ddg-lite", "https://lite.duckduckgo.com/lite/", { method: "POST", body: "q=" + e, headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "Mozilla/5.0" } }),
+      tryGet("bing", "https://www.bing.com/search?format=rss&q=" + e),
+      tryGet("wikipedia", "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" + e),
+      tryGet("indiacode", "https://www.indiacode.nic.in/simple-search?query=" + e),
+      tryGet("mojeek", "https://www.mojeek.com/search?q=" + e),
+      tryGet("gnews", "https://news.google.com/rss/search?hl=en-IN&gl=IN&ceid=IN:en&q=" + e)]);
+  }
   async function probe(q) { const f = await freeSearch(q); const a = await aiSearch(q); return { free: f.map(x => [rank(x.url), x.url]), ai: a.map(x => [rank(x.url), x.url]) }; }
-  return { probe, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  return { probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };
