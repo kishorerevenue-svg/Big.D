@@ -131,7 +131,23 @@ module.exports = function makeShelf({ DATA_DIR, learn }) {
   const BAD = /(^|\.)(youtube\.com|facebook\.com|instagram\.com|twitter\.com|x\.com|quora\.com|pinterest\.|linkedin\.com|scribd\.com|tiktok\.com)$/i;
   const rank = u => { try { const h = new URL(u).hostname; return BAD.test(h) ? -1 : OFFICIAL.test(h) ? 3 : GOOD.test(h) ? 2 : 1; } catch (e) { return -1; } };
 
-  async function freeSearch(q) {         // a free search (DuckDuckGo's plain page), no key, no AI
+  // free searches, no key, no AI (11 Dec probe from the server: Bing's RSS answers; DuckDuckGo shows a block page;
+  // Wikipedia says "too many"; India Code doesn't open from the cloud at all → the home PC reads those)
+  async function bingSearch(q) {
+    try {
+      const r = await fetch("https://www.bing.com/search?format=rss&count=10&setlang=en-IN&cc=IN&q=" + encodeURIComponent(q), { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "accept-language": "en-IN,en;q=0.9" }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) return [];
+      const x = await r.text(), out = [];
+      const dec = t => t.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").trim();
+      for (const m of x.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+        const link = dec((m[1].match(/<link>([\s\S]*?)<\/link>/) || [])[1] || ""), title = dec((m[1].match(/<title>([\s\S]*?)<\/title>/) || [])[1] || "");
+        if (/^https?:\/\//.test(link)) out.push({ url: link, title });
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  async function freeSearch(q) { const b = await bingSearch(q); return b.length ? b : ddgSearch(q); }
+  async function ddgSearch(q) {
     try {
       const r = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q), { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) HabitAI" }, signal: AbortSignal.timeout(15000) });
       if (!r.ok) return [];
