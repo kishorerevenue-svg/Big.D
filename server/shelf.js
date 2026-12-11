@@ -33,8 +33,12 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
 
   // ---------- sections: an Act by its sections, anything else by paragraphs ----------
   function split(text) {
-    const lines = String(text || "").replace(/\r/g, "").split("\n");
-    const isHead = l => /^\s*(?:section\s+)?\d{1,3}[A-Z]{0,2}\.\s+\S/i.test(l) && l.trim().length < 400
+    // a section often starts in the middle of a line ("…the decision. 4. Conversion of inam lands into ryotwari lands:.
+    // (1) In the case…" on Indian Kanoon, "4. Heading.—(1)" in the Gazette): put each on its own line first
+    const lines = String(text || "").replace(/\r/g, "")
+      .replace(/([.;:)\]’"”])[ \t]+(\[?\d{1,3}[A-Z]{0,2}\.\s+[A-Z][A-Za-z ,'’()\/&-]{3,140}?(?::\.|:-|:—|\.—|\.-|\.–)\s*)/g, "$1\n$2\n")
+      .split("\n");
+    const isHead = l => /^\s*\[?(?:section\s+)?\d{1,3}[A-Z]{0,2}\.\s+\S/i.test(l) && l.trim().length < 400
       || /^\s*(?:chapter|అధ్యాయం)\s+[IVXLC\d]+/i.test(l) || /^\s*(?:rule|నియమం)\s+\d+/i.test(l) || /^\s*సెక్షన్\s+\d+/.test(l);
     const heads = lines.filter(isHead).length;
     const out = []; const isAct = heads >= 4;
@@ -79,7 +83,14 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
     for (const s of m) { nSec++; for (const w of s.w) df.set(w, (df.get(w) || 0) + 1); }
     return m;
   }
-  for (const d of idx.docs) loadDoc(d);
+  for (const d of idx.docs) {
+    try {
+      const f = path.join(DOCS, d.id + ".json"), j = JSON.parse(fs.readFileSync(f, "utf8")), hs = (j.sections || []).map(x => x.h.replace(/ \(contd\.\)$/, ""));
+      const same = hs.length > 3 && hs.filter(h => h === hs[1]).length > hs.length / 2;
+      if (same) { const re = split(j.sections.map(x => x.t).join("\n")); if (re.length > 3) { j.sections = re; fs.writeFileSync(f, JSON.stringify(j)); d.n = re.length; console.log("Shelf: split again by sections — " + d.title.slice(0, 60) + " (" + re.length + ")"); } }
+    } catch (e) { }
+    loadDoc(d);
+  }
 
   const byUrl = u => idx.docs.find(d => d.url === u);
   const kindOf = (url, title, text) => /indiacode|\bact\b|అధినియమ|చట్టం/i.test(url + " " + title) || /\bbe it enacted\b/i.test(text.slice(0, 3000)) ? "act"
