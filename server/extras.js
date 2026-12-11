@@ -1122,6 +1122,9 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
     const fileOf = docs => docs.map((d, i) => `${i + 1}. ${d.title} (made ${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-")}):\n` + d.lines.join("\n").slice(0, 4000)).join("\n\n");
     try {
       const docs = [];
+      const fromUs = (x, to) => { const ls = x.split("\n"); const i = ls.findIndex(l => /^\s*(From|ప్రేషకులు)\s*:?/i.test(l)); const j = ls.findIndex(l => /^\s*(To|స్వీకర్త)\s*:?/i.test(l));
+        return i >= 0 && j > i && /తహశీల్దార|తహసీల్దార|Tahsildar/i.test(ls.slice(i, j).join(" ")) && to.test(ls.slice(j, j + 3).join(" ")); };
+      const telugu = x => (x.match(/[\u0C00-\u0C7F]/g) || []).length > x.length * 0.3;
       // 1. the Collector's letter → a memo to the VRO
       const req1 = "- కలెక్టర్ గారి నుంచి లెటర్ వచ్చింది, 43/4 సర్వే నంబర్ ఆక్రమణ గురించి. VRO కి మెమో రాయి, స్పాట్ ఇన్‌స్పెక్షన్ చేసి 3 రోజుల్లో రిపోర్ట్ ఇవ్వమని.";
       let d1 = await step("1. Memo to the VRO (from the Collector's letter)", () => letterDraft(Object.assign({}, base, { request: req1, docs: [A] })), x => [
@@ -1141,9 +1144,6 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
       const memoNo0 = ((d1.lines.join("\n").match(/(?:Rc\.?\s*No\.?|Memo\s*No\.?|ఆర్\.?\s*సి\.?\s*(?:నెం|నం)\.?|మెమో\s*(?:నెం|నం)\.?|ఆర్‌సి\s*నెం\.?)\s*[:.]?\s*([A-Za-z0-9][A-Za-z0-9\/\-.()]*\d[A-Za-z0-9\/\-.()]*)/i) || [])[1] || "").replace(/[.,]$/, "");
       const memoNo = memoNo0 && !memoNo0.includes("1234") ? memoNo0 : "";      // (the memo's own number; often left blank to fill by hand)
       const citesMemo = x => memoNo ? x.includes(memoNo) : /(మెమో|memo)[^\n]*\d\d[-.\/]12[-.\/]2026|(మెమో|memo)[^\n]*Rc/i.test(x);
-      const fromUs = (x, to) => { const ls = x.split("\n"); const i = ls.findIndex(l => /^\s*(From|ప్రేషకులు)\s*:?/i.test(l)); const j = ls.findIndex(l => /^\s*(To|స్వీకర్త)\s*:?/i.test(l));
-        return i >= 0 && j > i && /తహశీల్దార|తహసీల్దార|Tahsildar/i.test(ls.slice(i, j).join(" ")) && to.test(ls.slice(j, j + 3).join(" ")); };
-      const telugu = x => (x.match(/[\u0C00-\u0C7F]/g) || []).length > x.length * 0.3;
       // 3. the VRO's reply came → the report to the Collector, knowing the whole file
       const req3 = "- VRO రిపోర్ట్ వచ్చింది. కలెక్టర్ గారికి డీటెయిల్డ్ రిపోర్ట్ రాయి.";
       let d3 = await step("3. Report to the Collector (after the VRO's reply)", () => letterDraft(Object.assign({}, base, { request: req3, docs: [A, B], file: fileOf(docs) })), x => [
