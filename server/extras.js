@@ -608,11 +608,11 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     let checked = "";
     // every section / G.O. / rule written must be in what was read or what they gave (scanned papers can't be checked here)
     const canCheck = !papers.some(d => d.type !== "text/plain");
-    const known = () => [rs && rs.block, str(body.request, 8000), str(body.file, 16000), old, ...papers.filter(d => d.type === "text/plain").map(d => Buffer.from(d.data, "base64").toString("utf8"))].filter(Boolean).join("\n");
+    const known = () => [rs && rs.block, rs && rs.full, str(body.request, 8000), str(body.file, 16000), old, ...papers.filter(d => d.type === "text/plain").map(d => Buffer.from(d.data, "base64").toString("utf8"))].filter(Boolean).join("\n");
     const unsup = () => canCheck && shelf ? shelf.unsupported(roughLines(o.content).join("\n"), known()) : [];
     if (office) {
       const bad = unsup();
-      const problems = sureProblems(body, o).concat(bad.length ? [`These are cited but are NOT in any source read or in their words/papers, so they may be wrong: ${bad.map(c => c.raw).join(", ")}. Remove those numbers (write the point without a section / G.O. number), unless the same provision is in the sources above — then cite it exactly as written there.`] : []).concat(Date.now() - t0 < 150000 ? await checkDoc(body, o, papers, office) : []);
+      const problems = sureProblems(body, o).concat(bad.length ? [`These are NOT in any source read or in their words/papers, so they are made up or wrong: ${bad.map(c => c.raw).join(", ")}. Remove each of them — an Act, section, G.O. number or figure (extent, amount) that nobody gave must not be in the document; do NOT put another number or Act in its place unless it is written in the SOURCES READ above (then cite it exactly as written there). Where a fact is missing, leave a blank line like '______' for the officer to fill.`] : []).concat(Date.now() - t0 < 150000 ? await checkDoc(body, o, papers, office) : []);
       if (problems.length) {
         try {
           const fixed = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems that a check found (keep everything else as it is):\n" + problems.map((x, i) => `${i + 1}. ${x}`).join("\n") });
