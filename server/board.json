@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11 19:00 IST",
+ "updated": "2026-12-11 19:30 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -21,10 +21,10 @@
    "id": "o-file-chain",
    "who": "owner",
    "prio": "now",
-   "title": "📁 One office file, many letters — corrections carry forward (next app version)",
+   "title": "📁 One office file, many letters — corrections carry forward (app 1.0.436)",
    "why": "11 Dec evening: does a change remember the earlier correspondence, and does the next letter continue with it? Checked with a 5-step test file on the server; now try it with a real matter.",
    "steps": [
-    "Habit app → Home → Check for updates → install the newest version.",
+    "Habit app → Home → Check for updates → install 1.0.436 (or newer).",
     "పని (Work) → ✉️ Letter → Office → write the matter (e.g. 'Collector letter came about Sy.No. …, write a memo to the VRO') → 📎 attach the Collector's letter → ➤.",
     "Read the rough copy → ✅ Make the Word file.",
     "Below the letter type a correction, e.g. 'సర్వే నంబర్ 43/4 కాదు 43/5, అన్ని చోట్ల మార్చు' → ➤. The changed lines show in RED when you tap the card.",
@@ -700,7 +700,7 @@
   {
    "id": "d-file-chain-1112",
    "title": "📁 Office file checked again (11 Dec evening): changes see the whole file; corrections carry forward; changed lines red",
-   "what": "Found & fixed: (1) a change on the 2nd/3rd letter didn't see the earlier letters, the papers or the old-file rows; (2) a paper attached with a change was lost; (3) papers on the server expire after 6 h — now re-sent; (4) the report was written AS the Collector (copied the paper's header) — now always from our office; (5) English instead of Telugu — now the file's language; (6) a correction (43/4→43/5) didn't reach the next letters — now it goes with the file. A file drill (5 letters, 24 checks) runs through the real brains: ask Claude 'file-drill'."
+   "what": "Found & fixed: (1) a change on the 2nd/3rd letter didn't see the earlier letters, the papers or the old-file rows; (2) a paper attached with a change was lost; (3) papers on the server expire after 6 h — now re-sent; (4) the report was written AS the Collector (copied the paper's header) — now always from our office; (5) English instead of Telugu — now the file's language; (6) a correction (43/4→43/5) didn't reach the next letters — now it goes with the file. A file drill (5 letters, 24 checks) runs through the real brains: ask Claude 'file-drill'. Then also: (7) sure checks without AI after every office letter — written/signed as another office, Hindi/Kannada/Korean letters in Telugu, English when Telugu was asked, an invented officer name → fixed at once; (8) stray Hindi/Kannada letters turned into the Telugu letters directly; (9) a number corrected in words ('43/4 కాదు 43/5') is replaced directly in every later letter; (10) a broken brain reply on a change is retried once. Drill went 17/18 (soft checks) → 20/24 → 21/24 → 23/24 (strict). It now runs every day at 7:40 IST."
   },
   {
    "date": "2026-12-11",
