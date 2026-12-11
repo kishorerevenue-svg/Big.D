@@ -1259,6 +1259,11 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
     let last = 0; try { last = JSON.parse(fs.readFileSync(FD_FILE, "utf8")).at || 0; } catch (e) { }
     if (ist.getUTCHours() === 7 && ist.getUTCMinutes() >= 40 && Date.now() - last > 20 * 3600e3) fileDrill().catch(() => {});
   }, 5 * 60e3).unref();
+  // a test office letter from the connector (Claude checks research-first live; test words only, never a real person's data)
+  handle.letterTest = async request => {
+    const r = await letterDraft({ mode: "office", lang: "te", request: "- " + String(request).slice(0, 2000), office: { desig: "Tahsildar", office: "O/o Tahsildar, Pendurthi Mandal", district: "Visakhapatnam District" }, _owner: false, _office: null });
+    return (r.say ? r.say + "\n\n" : "") + (r.lines || []).join("\n") + (r.sources ? "\n\nSources: " + r.sources.map(x => x.title.slice(0, 60) + " — " + x.h.slice(0, 50)).join(" | ") : "");
+  };
   handle.fileDrill = () => { fileDrill().catch(() => {}); return "File drill started: ask with id \"file-drill\" in about 8 minutes."; };
   handle.fileDrillReport = fileDrillReport;
   handle.forgetDevice = forgetDevice;

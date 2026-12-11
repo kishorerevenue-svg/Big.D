@@ -741,7 +741,8 @@ const shelf = require("./shelf.js")({ DATA_DIR, learn, homeRelay });
 shelf.startStudy(lists);
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
-  fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf });
+  fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null) });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
