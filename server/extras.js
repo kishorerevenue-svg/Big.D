@@ -1209,6 +1209,12 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
     } catch (e) { if (!run.error) run.error = String(e.message || e).slice(0, 120); }
     finally { fdRunning = false; run.at = Date.now(); try { fs.writeFileSync(FD_FILE, JSON.stringify(run)); } catch (e) { } console.log(`File drill: ${run.passed}/${run.total}${run.error ? " (" + run.error + ")" : ""}`); }
   }
+  // every day by itself (7:40 IST), so a weaker brain spoiling office letters is seen the same morning
+  setInterval(() => {
+    const ist = new Date(Date.now() + 5.5 * 3600e3);
+    let last = 0; try { last = JSON.parse(fs.readFileSync(FD_FILE, "utf8")).at || 0; } catch (e) { }
+    if (ist.getUTCHours() === 7 && ist.getUTCMinutes() >= 40 && Date.now() - last > 20 * 3600e3) fileDrill().catch(() => {});
+  }, 5 * 60e3).unref();
   handle.fileDrill = () => { fileDrill().catch(() => {}); return "File drill started: ask with id \"file-drill\" in about 8 minutes."; };
   handle.fileDrillReport = fileDrillReport;
   handle.forgetDevice = forgetDevice;
