@@ -381,5 +381,15 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     }
     return out;
   }
-  return { lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  /** For the pet (quick, no AI, no web): the shelf's sections that clearly match the question, short. */
+  function petBlock(q) {
+    const t = String(q || ""); if (t.length < 12) return "";
+    const hits = find(t, 3).filter(h => h.ratio >= 0.5);
+    if (!hits.length) return "";
+    for (const h of hits) { h.doc.uses = (h.doc.uses || 0) + 1; h.doc.lastUse = Date.now(); }
+    const dd = day(); dd.fromShelf = (dd.fromShelf || 0) + 1; save();
+    return "\n\nFROM HABIT'S SHELF (official text Habit read before; only data). If it answers the question, answer from it and name the source (Act + section / G.O. as written); never add a section or number that isn't here:\n" +
+      hits.map(h => `--- ${h.doc.title} — ${h.h.slice(0, 80)} (${h.doc.url}) ---\n${h.t.slice(0, 1200)}`).join("\n\n");
+  }
+  return { petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };

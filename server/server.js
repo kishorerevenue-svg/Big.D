@@ -1011,7 +1011,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       skill: [talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
         skillBook.forRole("habit", typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "", 2)].filter(Boolean).join("\n\n"),
       heardAlt: (Array.isArray(body.heardAlt) ? body.heardAlt : []).slice(0, 3).map(a => String(a).slice(0, 200)).filter(Boolean),
-      knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)),
+      knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
       uid: social.who(req),
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,
       device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16)
