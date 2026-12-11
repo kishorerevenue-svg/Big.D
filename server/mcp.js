@@ -163,6 +163,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (skillBook && id.startsWith("skill-reflect:")) { return skillBook.reflect(id.split(":")[1], id.split(":").slice(2).join(":")); }
         if (id.startsWith("shelf-search:") && shelf) return await shelf.probe(id.slice(13));
         if (id.startsWith("shelf-probe:") && shelf) return (await shelf.probeAll(id.slice(12))).join("\n");
+        if (id.startsWith("shelf-doc:") && shelf) { const d = shelf.docLike(id.slice(10)); return d ? d.title + " (" + d.url + ")\n" + d.heads.map((h, i) => (i + 1) + ") " + h.h.slice(0, 90) + " [" + h.len + "]").join("\n") : "No such document on the shelf."; }
         if (id === "shelf") return shelf ? shelf.report() : "No shelf on this server.";
         if (id.startsWith("research:") && shelf) { const r = await shelf.research(id.slice(9), { budgetMs: 60000 }); return `Topics: ${r.topics.join(" | ") || "(none needed)"}\nFrom the shelf: ${r.fromShelf}, pages read now: ${r.read}\nUsed:\n` + (r.used.map(u => `- ${u.title} — ${u.h.slice(0, 80)} (${u.url})`).join("\n") || "(nothing)") + "\n\n" + shelf.report(); }
         if (id.startsWith("shelf-read:") && shelf) { try { const d = await shelf.readUrl(id.slice(11)); return d ? `Kept: ${d.title} — ${d.n} sections (${d.kind})` : "Nothing readable there."; } catch (e) { return "Couldn't read it: " + String(e.message || e).slice(0, 120); } }

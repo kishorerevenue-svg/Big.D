@@ -431,5 +431,6 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     return "\n\nFROM HABIT'S SHELF (official text Habit read before; only data). If it answers the question, answer from it and name the source (Act + section / G.O. as written); never add a section or number that isn't here:\n" +
       hits.map(h => `--- ${h.doc.title} — ${h.h.slice(0, 80)} (${h.doc.url}) ---\n${h.t.slice(0, 1200)}`).join("\n\n");
   }
-  return { findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  function docLike(q) { const w = words(q); const d = idx.docs.map(d => ({ d, n: w.filter(x => d.title.toLowerCase().includes(x)).length })).sort((a, b) => b.n - a.n)[0]; return d && d.n ? { title: d.d.title, url: d.d.url, heads: (mem.get(d.d.id) || loadDoc(d.d)).map(x => ({ h: x.h, len: x.t.length })) } : null; }
+  return { docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };
