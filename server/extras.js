@@ -544,6 +544,10 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       if (numRe(a).test(x)) out.push(`The person corrected ${a} to ${b} in this file: write ${b} everywhere (subject, references, body); ${a} must not appear.`);
     }
     if (/శ్రీ\s+\S+\.?\s*\S+\s*\n\s*తహశీల్దార/.test(x) && !/officer:/.test(officeLine(body.office))) out.push("Don't invent the officer's name in the From part: write only the designation (e.g. తహశీల్దారు) unless their office details give a name.");
+    // their own office's place (e.g. Pendurthi) must stay in the heading / From / signature (a checker once "fixed" it away)
+    const place = (str(body.office && body.office.office, 100).match(/,\s*([A-Za-z]{4,})\s+Mandal/i) || [])[1];
+    const telOf = { pendurthi: "పెందుర్తి", visakhapatnam: "విశాఖపట్నం", anakapalli: "అనకాపల్లి", bheemunipatnam: "భీమునిపట్నం", sabbavaram: "సబ్బవరం", pedagantyada: "పెదగంట్యాడ", gajuwaka: "గాజువాక" };
+    if (place && (telOf[place.toLowerCase()] || langOf(body) === "en")) { const tel = telOf[place.toLowerCase()]; const re = new RegExp(place + (tel ? "|" + tel : ""), "i"); if (!re.test(x.split("\n").slice(0, 12).join(" ") + " " + x.split("\n").slice(-6).join(" "))) out.push(`Their office is in ${place} (${officeLine(body.office)}): its name must be in the office heading / From part and the signature — never replace it with the village or place of the matter.`); }
     const mine = OFFICE_KINDS.find(([, re]) => re.test(officeLine(body.office)));
     if (mine) {
       const fi = lines.findIndex(l => /^\s*(From|ప్రేషకులు|ప్రేషకుడు)\b/i.test(l)), ti = lines.findIndex(l => /^\s*(To|స్వీకర్త)\b/i.test(l));
@@ -616,7 +620,11 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       if (problems.length) {
         try {
           const fixed = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems that a check found (keep everything else as it is):\n" + problems.map((x, i) => `${i + 1}. ${x}`).join("\n") });
-          if (fixed && okContent(fixed.content)) { o = Object.assign(fixed, { title: fixed.title || o.title }); o.content = applyCorrections(body, mendTelugu(o.content)); checked = (lang === "en" ? "✅ Checked against your words and fixed: " : "✅ మీ మాటలతో సరిచూసి సరిచేశాను: ") + problems.slice(0, 4).join("; "); }
+          const before = sureProblems(body, o).length + unsup().length;
+          if (fixed && okContent(fixed.content)) fixed.content = applyCorrections(body, mendTelugu(fixed.content));
+          const oSave = o; if (fixed && okContent(fixed.content)) o = Object.assign(fixed, { title: fixed.title || o.title });
+          if (fixed && okContent(fixed.content) && sureProblems(body, o).length + unsup().length > before) { console.log("Letter check: the fix made it worse — kept the first version"); o = oSave; }
+          else if (fixed && okContent(fixed.content)) { checked = (lang === "en" ? "✅ Checked against your words and fixed: " : "✅ మీ మాటలతో సరిచూసి సరిచేశాను: ") + problems.slice(0, 4).join("; "); }
         } catch (e) { console.error("Letter check: couldn't fix (" + (e.status || "") + " " + String(e.message || "").slice(0, 60) + ")"); }
       } else checked = lang === "en" ? "✅ Checked against your words: all done as asked." : "✅ మీ మాటలతో సరిచూశాను: అడిగినవన్నీ ఉన్నాయి.";
       console.log("Letter check: " + problems.length + " problem(s)" + (problems.length ? " — " + problems.join(" | ").slice(0, 200) : ""));
