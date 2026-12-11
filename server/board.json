@@ -1,7 +1,22 @@
 {
- "updated": "2026-12-11 19:30 IST",
+ "updated": "2026-12-11 19:50 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "c-research-first",
+   "who": "claude",
+   "prio": "next",
+   "title": "🧠 Research-first skill for EVERY task (like Claude): understand → find the right source → read it → pick only what applies → write point by point with the source → check every cited fact",
+   "why": "11 Dec evening, the owner: 'when I say Inam letter, you pull the Act, read it and write only the points that apply — Habit must do this in everything (Inam was only an example), it must be multi-talented like you'.",
+   "steps": [
+    "One common engine used by all pages: letters, pet answers, Lab, Junior, study (not page by page).",
+    "Sources: web search (with the brains that can), the library, the owner's office files, a shelf of Acts/rules/GOs split by section.",
+    "Sure check without AI: every section number, GO, figure or date cited must be found in what was read; otherwise it is removed — nothing invented goes out.",
+    "A daily drill per area (office letters with Acts, schemes/GOs, health, code), results visible.",
+    "Own brain: the METHOD becomes a skill in the skill book; lessons written by Big Gemma from the real sources (never Claude's words).",
+    "When: after the stabilize week (from 16 Dec), unless the owner says start now."
+   ]
+  },
   {
    "id": "o-oldfile-rows",
    "who": "owner",
