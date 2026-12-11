@@ -73,7 +73,11 @@ class LetterHelper(private val m: MainActivity) {
     private var addingPaper = false
     private var sharedAsk = false          // a file came from Share › Give to Habit: Habit asks what to do with it
     private var sharedUris: List<Uri> = emptyList()
-    private var docsId = ""                // the server keeps the papers until the letter is made
+    private var docsAt = 0L
+    private var docsId = ""                // the server keeps the papers until the letter is made (6 hours)
+        set(v) { field = v; if (v.isNotBlank()) docsAt = System.currentTimeMillis() }
+    /** The server forgets the papers after 6 hours: after 5, they are sent again (a change late in the day keeps its papers). */
+    private fun freshDocsId(): String { if (docsId.isNotBlank() && System.currentTimeMillis() - docsAt > 5 * 3600_000L) docsId = ""; return docsId }
     private var notes = ""                 // what the AI read in the papers
     private var summary = ""               // the matter in 2 or 3 lines, from the papers
     private var showNotes = false
@@ -449,10 +453,12 @@ class LetterHelper(private val m: MainActivity) {
         if (barFor == "change" && stage == "done") {
             val newPapers = donePapers in 0 until papers.size
             if (t.length < 2 && !newPapers) { m.toast(tt("Write or speak first.", "ముందు చెప్పండి.")); return }
+            val isChange = CHANGE_WORDS.containsMatchIn(t); val isNext = NEXT_WORDS.containsMatchIn(t)
             when {
-                nextMode || newPapers || (NEXT_WORDS.containsMatchIn(t) && !CHANGE_WORDS.containsMatchIn(t)) -> startNext(t)
-                CHANGE_WORDS.containsMatchIn(t) -> { change = t; fromDone = true; revise() }
-                else -> { whichAsk = t; barBox?.setText(""); m.render(); m.scrollToEnd() }      // not sure: ask once
+                nextMode || (isNext && !isChange) -> startNext(t)
+                newPapers && t.length < 2 -> startNext(t)                       // only a paper (a reply came in): the next document
+                isChange && !isNext -> { change = t; fromDone = true; revise() }      // a change (a paper with it goes into the change)
+                else -> { whichAsk = t; barBox?.setText(""); m.render(); m.scrollToEnd() }      // both or neither: ask once
             }
             return
         }
@@ -1404,7 +1410,7 @@ class LetterHelper(private val m: MainActivity) {
             .put("note", Privacy.maybe(store, answers["note"] ?: "")).put("mode", store.letterMode)
         if (office) { if (officeType.isNotEmpty()) body.put("docType", officeType); body.put("office", store.officeInfo) }
         if (notes.isNotBlank()) body.put("notes", notes)
-        if (docsId.isNotBlank()) body.put("docsId", docsId)
+        if (freshDocsId().isNotBlank()) body.put("docsId", docsId)
         // papers added on this screen (or changed after the questions came): they go along now, for Claude to read
         val sendPapers = docsId.isBlank() && papers.isNotEmpty()
         if (sendPapers) body.put("docs", JSONArray().apply {
@@ -1464,14 +1470,16 @@ class LetterHelper(private val m: MainActivity) {
     }
 
     /** A document as a printed page: white, the letter's own lines (numbered only in the rough copy). */
-    private val NEW_BG = 0xFFFFF1A8.toInt()       // soft yellow: new or changed this time (only on the screen)
+    // (11 Dec evening, the owner: "yellow is not visible, make it red") — red letters on a light pink band, only on the screen
+    private val NEW_BG = 0xFFFFE3E3.toInt()
+    private val NEW_INK = 0xFFC62828.toInt()
     private fun page(lines: List<String>, numbered: Boolean, fresh: Set<String> = emptySet()) = LinearLayout(m).apply {
         orientation = LinearLayout.VERTICAL; setPadding(m.dp(16), m.dp(18), m.dp(14), m.dp(20))
         background = ui.round(Color.WHITE, 8, Ui.LINE)
         if (!numbered) {
             val sb = android.text.SpannableStringBuilder()
             lines.forEachIndexed { i, l ->
-                val st = sb.length; sb.append(l); if (l.trim() in fresh) sb.setSpan(android.text.style.BackgroundColorSpan(NEW_BG), st, sb.length, 0)
+                val st = sb.length; sb.append(l); if (l.trim() in fresh) { sb.setSpan(android.text.style.BackgroundColorSpan(NEW_BG), st, sb.length, 0); sb.setSpan(android.text.style.ForegroundColorSpan(NEW_INK), st, sb.length, 0) }
                 if (i < lines.size - 1) sb.append("\n")
             }
             addView(ui.text("", 14.5f, 0xFF1E1E1E.toInt()).apply { text = sb; setTextIsSelectable(true); setLineSpacing(0f, 1.18f) })
@@ -1481,7 +1489,7 @@ class LetterHelper(private val m: MainActivity) {
                 orientation = LinearLayout.HORIZONTAL
                 if (l.trim() in fresh) setBackgroundColor(NEW_BG)
                 addView(ui.text("${i + 1}", 11.5f, 0xFF9AA0A6.toInt()).apply { gravity = Gravity.END; setPadding(0, m.dp(2), m.dp(10), 0) }, LinearLayout.LayoutParams(m.dp(28), -2))
-                addView(ui.text(l, 14.5f, 0xFF1E1E1E.toInt()).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.18f) }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(ui.text(l, 14.5f, if (l.trim() in fresh) NEW_INK else 0xFF1E1E1E.toInt()).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.18f) }, LinearLayout.LayoutParams(0, -2, 1f))
             }, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = m.dp(5) })
         }
     }
@@ -1503,7 +1511,7 @@ class LetterHelper(private val m: MainActivity) {
         val first = lines.map { it.trim() }.filter { it.isNotBlank() }.take(3).joinToString("\n")
         if (first.isNotBlank()) addView(ui.text(first, 12.5f, Ui.MUTED).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; alpha = 0.8f },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
-        if (fresh.isNotEmpty()) addView(ui.text("🟨 " + fresh.size + tt(" new or changed line(s) — yellow when you open it (the Word file stays normal)", " కొత్త / మార్చిన లైన్(లు) — తెరిస్తే పసుపు రంగులో (Word ఫైల్ మామూలుగానే)"), 12f, Ui.TEAL_DARK, bold = true),
+        if (fresh.isNotEmpty()) addView(ui.text("🟥 " + fresh.size + tt(" new or changed line(s) — red when you open it (the Word file stays normal)", " కొత్త / మార్చిన లైన్(లు) — తెరిస్తే ఎరుపు రంగులో (Word ఫైల్ మామూలుగానే)"), 12f, NEW_INK, bold = true),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
         setOnClickListener { readPage(title, lines, numbered, fresh) }
     }
@@ -1519,7 +1527,7 @@ class LetterHelper(private val m: MainActivity) {
         })
         root.addView(android.widget.ScrollView(m).apply {
             addView(LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(m.dp(12), m.dp(4), m.dp(12), m.dp(24))
-                if (fresh.isNotEmpty()) addView(ui.text("🟨 " + tt("Yellow = new or changed this time. The downloaded Word file has no colours — it is one normal office letter.", "పసుపు = ఈసారి కొత్తగా చేర్చింది / మార్చింది. డౌన్‌లోడ్ చేసే Word ఫైల్‌లో రంగులు ఉండవు — ఒకే మామూలు ఆఫీస్ లేఖ."), 12.5f, Ui.TEAL_DARK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = m.dp(8) })
+                if (fresh.isNotEmpty()) addView(ui.text("🟥 " + tt("Red = new or changed this time. The downloaded Word file has no colours — it is one normal office letter.", "ఎరుపు = ఈసారి కొత్తగా చేర్చింది / మార్చింది. డౌన్‌లోడ్ చేసే Word ఫైల్‌లో రంగులు ఉండవు — ఒకే మామూలు ఆఫీస్ లేఖ."), 12.5f, NEW_INK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = m.dp(8) })
                 addView(page(lines, numbered, fresh), LinearLayout.LayoutParams(-1, -2)) })
         }, LinearLayout.LayoutParams(-1, 0, 1f))
         d.setContentView(root); d.show()
@@ -1613,7 +1621,7 @@ class LetterHelper(private val m: MainActivity) {
         return pick
     }
     private fun docsBody(body: JSONObject) {
-        if (docsId.isNotBlank()) body.put("docsId", docsId)
+        if (freshDocsId().isNotBlank()) body.put("docsId", docsId)
         else if (papers.isNotEmpty()) body.put("docs", JSONArray().apply {
             papersToSend().forEach { p -> put(JSONObject().put("name", p.name).put("mediaType", p.mime).put("data", Base64.encodeToString(p.data, Base64.NO_WRAP))) }
         })
@@ -1666,7 +1674,7 @@ class LetterHelper(private val m: MainActivity) {
         val old = beforeLines.map { it.trim() }.toSet()
         return lines.map { it.trim() }.filter { it.isNotBlank() && it !in old }.toSet()
     }
-    private val CHANGE_WORDS = Regex("(?i)(మార్చు|మార్చండి|మార్పు|సరిచేయ|సరి చేయ|తీసేయ|తొలగించ|చేర్చు|కలుపు|తప్పు|లైన్|line\\s*\\d|\\bchange|\\bcorrect|\\bfix|\\bremove|\\breplace|\\bdelete|\\badd\\b|instead|బదులు)")
+    private val CHANGE_WORDS = Regex("(?i)(మార్చు|మార్చండి|మార్పు|సరిచేయ|సరి చేయ|తీసేయ|తొలగించ|చేర్చు|కలుపు|తప్పు|లైన్|line\\s*\\d|\\bchange|\\bcorrect|\\bfix|\\bremove|\\breplace|\\bdelete|\\badd\\b|instead|బదులు|రిఫరెన్స్|\\breference|\\bref\\b)")
     private val NEXT_WORDS = Regex("(?i)(రిపోర్ట్|రిపోర్టు|నివేదిక|మెమో|ఎండార్స్|రిప్లై|జవాబు లేఖ|తర్వాతి|ఇప్పుడు .*(రాయి|కొట్టు|తయారు)|కొట్టు|\\breport\\b|\\bmemo\\b|endorse|\\breply\\b|next (letter|document)|now (write|prepare|draft)|letter to|కలెక్టర్‌కి|ఆర్డీఓ(కి|గారికి)|వీఆర్ఓ(కి|కు))")
 
     /** The documents already made in this file, each with what was said and attached for it, folded as cards. */
@@ -1803,13 +1811,19 @@ class LetterHelper(private val m: MainActivity) {
         val body = JSONObject().put("content", r.optJSONObject("content")).put("title", r.optString("title")).put("format", r.optString("format", "docx"))
             .put("change", Privacy.maybe(store, change.trim())).put("lang", letterLang.ifEmpty { store.lang }).put("mode", store.letterMode)
         if (office) body.put("office", store.officeInfo)
-        if (docsId.isNotBlank()) body.put("docsId", docsId)
+        // (the owner, 11 Dec evening: "does a change remember all the correspondence before?") — a change sees what the
+        // document was written from: their words for it, the earlier documents of this file and all the papers (one attached
+        // with the change too)
+        if (pieces.isNotEmpty()) body.put("request", Privacy.maybe(store, pieces.joinToString("\n") { "- $it" }))
+        fileSoFar().takeIf { it.isNotBlank() }?.let { body.put("file", Privacy.maybe(store, it)) }
+        docsBody(body)
         m.io.execute {
             val x = Net.post(store, "/api/letter/revise", body, owner(), 320_000)
             m.runOnUiThread {
                 stage = if (fromDone && result != null) "done" else "rough"
                 if (!x.ok || x.json.optJSONArray("lines") == null) { fromDone = false; error = x.error("Couldn't make the change. Please try again."); m.render(); return@runOnUiThread }
                 changesAsked.add(change.trim().take(400)); rough = x.json; change = ""
+                x.json.optString("docsId").takeIf { it.isNotBlank() }?.let { docsId = it }
                 if (fromDone) { fromDone = false; finalCopy(); return@runOnUiThread }      // asked on the finished file: the new version of the file straight away
                 m.render(); m.scrollToEnd()
             }
