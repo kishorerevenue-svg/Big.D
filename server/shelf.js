@@ -275,6 +275,8 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       for (const h of hits) picked.set(h.doc.id + "|" + h.h, h);
     }
     if (fromShelf) dd.fromShelf += fromShelf;
+    // what couldn't be found now goes on the study list: the home PC finds it later (night study)
+    if (studyList) for (const tp of p.topics) if (![...picked.values()].some(h => h.doc && words(tp.name).some(w => w.length > 4 && h.doc.title.toLowerCase().includes(w)))) studyList.seed("shelf-topics", [tp.name]);
     const used = [...picked.values()].sort((a, b) => b.score - a.score).slice(0, 8);
     for (const u of used) { u.doc.uses = (u.doc.uses || 0) + 1; u.doc.lastUse = Date.now(); }
     save();
@@ -316,7 +318,7 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
   function report() {
     const s = stats(), d = s.days[today()] || {};
     return `📚 Habit's shelf: ${s.docs} documents, ${s.sections} sections, ${(s.chars / 1e6).toFixed(2)} M letters — ${Object.entries(s.kinds).map(([k, v]) => k + " " + v).join(", ") || "empty"}\n` +
-      `Today: asked ${d.asked || 0}, answered from the shelf ${d.fromShelf || 0}, searched ${d.searched || 0}, read ${d.read || 0} pages, failed ${d.failed || 0}, new ${d.added || 0}\n` +
+      `Today: asked ${d.asked || 0}, answered from the shelf ${d.fromShelf || 0}, searched ${d.searched || 0}, read ${d.read || 0} pages, studied ${d.studied || 0} topics, failed ${d.failed || 0}, new ${d.added || 0}\n` +
       (s.most.length ? "Most used: " + s.most.map(m => `${m.title.slice(0, 50)} (${m.uses})`).join(" · ") + "\n" : "") +
       (s.log.length ? "Latest:\n" + s.log.map(l => "  " + new Date(l.at + 5.5 * 3600e3).toISOString().slice(5, 16).replace("T", " ") + " " + l.what).join("\n") : "");
   }
@@ -336,6 +338,38 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       tryGet("mojeek", "https://www.mojeek.com/search?q=" + e),
       tryGet("gnews", "https://news.google.com/rss/search?hl=en-IN&gl=IN&ceid=IN:en&q=" + e)]);
   }
+  // ---------- 3. studying by itself (free: no AI — the home PC searches, the server reads and keeps) ----------
+  let studyList = null, studying = false;
+  const SEED = ["Andhra Pradesh Inams (Abolition and Conversion into Ryotwari) Act 1956", "Andhra Pradesh Rights in Land and Pattadar Pass Books Act 1971",
+    "Andhra Pradesh Land Encroachment Act 1905", "Andhra Pradesh Assigned Lands (Prohibition of Transfers) Act 1977", "Andhra Pradesh Land Reforms (Ceiling on Agricultural Holdings) Act 1973",
+    "Andhra Pradesh Agricultural Land (Conversion for Non-Agricultural Purposes) Act 2006", "Andhra Pradesh Land Grabbing (Prohibition) Act 1982", "Andhra Pradesh Scheduled Areas Land Transfer Regulation 1959",
+    "Andhra Pradesh Revenue Recovery Act 1864", "Right to Information Act 2005", "Registration Act 1908", "Indian Stamp Act 1899",
+    "Right to Fair Compensation and Transparency in Land Acquisition Rehabilitation and Resettlement Act 2013", "Hindu Succession Act 1956",
+    "Maintenance and Welfare of Parents and Senior Citizens Act 2007", "Disaster Management Act 2005", "Bharatiya Nagarik Suraksha Sanhita 2023 executive magistrate powers",
+    "Andhra Pradesh Board Standing Orders revenue", "mutation of land records procedure Andhra Pradesh", "caste certificate procedure Andhra Pradesh",
+    "income certificate procedure Andhra Pradesh", "family member certificate Andhra Pradesh", "pattadar passbook issue procedure Andhra Pradesh",
+    "NTR Bharosa pension scheme guidelines", "PM Kisan scheme guidelines", "Dr YSR Aarogyasri NTR Vaidya Seva scheme", "ration card rules Andhra Pradesh",
+    "first aid for snake bite India", "heat stroke first aid India", "dengue symptoms and care India"];
+  function startStudy(lists) {
+    studyList = lists;
+    lists.seed("shelf-topics", SEED, "public official sources ordinary people and government offices in Andhra Pradesh and India need: Acts, rules, government orders, procedures for certificates and land records, welfare schemes, health first aid — each item one specific Act, rule, procedure or scheme");
+    const tick = async () => {
+      if (studying || !(homeRelay && homeRelay.canRead && homeRelay.canRead())) return;
+      const st = homeRelay.status(); if (st.waiting || st.working) return;            // the PC's own work first
+      const dd = day(); if ((dd.studied || 0) >= 60) return;
+      studying = true;
+      try {
+        const topic = lists.pick("shelf-topics"); if (!topic) return;
+        const ws = await webSearch(topic, topic);
+        let got = 0;
+        for (const f of ws.found.slice(0, 3)) { if (got >= 2) break; try { const d = await readUrl(f.url); if (d) { got++; dd.read++; } } catch (e) { dd.failed++; } }
+        dd.studied = (dd.studied || 0) + 1;
+        note(`studied "${topic.slice(0, 70)}": ${got ? got + " page(s) kept" : "nothing found yet"}`);
+      } catch (e) { } finally { studying = false; save(); }
+    };
+    setInterval(() => tick().catch(() => {}), 12 * 60e3).unref();
+  }
+
   async function probe(q) { const r = await webSearch(q, q); return { by: r.by, found: r.found.map(x => [rank(x.url), x.url, x.title.slice(0, 80)]) }; }
-  return { probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  return { startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };

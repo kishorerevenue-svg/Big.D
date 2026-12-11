@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, shelf }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -138,6 +138,12 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         const lastWk = P.last && P.last.result ? "\nLast week: kept " + P.last.result.kept + " of " + P.last.result.of + " promises." : "";
         ev.unshift({ at: now, kind: "test", icon: who === "junior" ? "🎓" : "🧭", title: (who === "junior" ? "Junior programmer: " : "Habit Lab: ") + L.name, detail: nums + "\nNow it can: " + L.gets + next + prom + lastWk, state: "" });
       }
+      const SH = shelf && shelf();
+      if (SH) { const S = SH.stats(), d = S.days[new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)] || {};
+        ev.unshift({ at: now, kind: "learn", icon: "📚", title: "Habit's shelf (learns by itself): " + S.docs + " sources · " + S.sections + " sections" + (d.added ? " · +" + d.added + " today" : ""),
+          detail: "Before writing, Habit works out which Acts, rules, G.O.s or official pages apply, finds them (the shelf first, then the web through the home PC), reads them and writes only from the sections that apply — every section / G.O. number it writes must be in what it read. Everything read stays on the shelf, by section, with its link. No limit.\n" +
+            "Kinds: " + (Object.entries(S.kinds).map(([k, v]) => k + " " + v).join(" · ") || "none yet") + "\nToday: asked " + (d.asked || 0) + " · from the shelf " + (d.fromShelf || 0) + " · searched " + (d.searched || 0) + " · pages read " + (d.read || 0) + " · studied " + (d.studied || 0) + " topics" +
+            (S.recent.length ? "\nNewest:\n" + S.recent.slice(0, 6).map(x => "• " + x.title.slice(0, 80) + " (" + x.kind + ", " + x.n + " sections)").join("\n") : ""), state: "" }); }
       if (skillBook) { const S = skillBook.stats(); const fresh = skillBook.list().slice(0, 6);
         const W = { habit: "🐶 Habit", lab: "🧪 Lab", junior: "👨‍💻 Junior", claude: "🎓 Principal" };
         const T = skillBook.trialStats();
