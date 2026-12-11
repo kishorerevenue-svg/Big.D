@@ -3,6 +3,21 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-oldfile-rows",
+   "who": "owner",
+   "prio": "now",
+   "title": "🔎 Search a Sy.No. in old files and write a letter that uses them (next app version)",
+   "why": "11 Dec: the search showed the whole Excel; letters didn't use the office files' information; additions should show in another colour.",
+   "steps": [
+    "Habit app → Home → Check for updates → install the newest version.",
+    "పని (Work) → ⋮ at the top right → 🔎 Old files.",
+    "Type a survey number you know is in an Excel list, e.g. '43/4 Chinamushidivada' → search.",
+    "Each result shows only the matching row(s) as 'column: value'. Tap one: only that part; '📄 Whole file' opens all of it.",
+    "Start an office letter about the same Sy.No. → the rough copy should carry the extent, pattadar etc. from that row.",
+    "Ask a change on the finished letter (e.g. 'add a reference to the VRO report') → open the letter card: the new line is yellow; the downloaded Word file has no colours."
+   ]
+  },
+  {
    "id": "o-modelbox-open",
    "who": "owner",
    "prio": "now",
@@ -668,6 +683,7 @@
   {
    "date": "2026-12-11",
    "items": [
+    "🔎 Old files: a Sy.No. search shows only the matching rows (with column names) or the paragraph — the whole file one tap further · 📝 letters now take the matching rows/paragraphs from the office's AND the owner's old files (it used to take only the first 3,500 letters of a file) · 🟨 what a change added shows yellow on screen; the Word download stays one normal letter",
     "📁 Work list: an office file is one row ('N documents in this file', tap to continue); a finished document shows its own title; + button no longer covers the last row · 👨‍💻 Junior's free-brain share paced through the day (it was all used by 11 am) · 🖥 owner's PC brain (habit-gemma) on again",
     "🧩 Model box can finally be opened (its page was built on 8 Dec but never linked): Work › top row '🧩 Model box', or Work › ⋮ › Model box; old Word versions of a letter no longer listed as separate files; Programmer room › 📘 Skills filter",
     "🧪 Skill trials (every 30 min, no end): one mind sets a real situation, another does it with the skill, the third judges; the principal sets hard trials, has the final word and takes tests himself, judged by the three. First round: the principal took Lab's test (Habit judged 10/10); the principal overruled the Junior's 10/10 for Habit's answer — it advised 'clear app data' (would erase the person's Habit data) — now every player and judge reads the principal's corrections, and the talk recipe forbids that advice",
