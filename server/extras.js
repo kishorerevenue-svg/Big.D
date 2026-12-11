@@ -521,8 +521,15 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     ["Village Revenue Officer", /\bV\.?R\.?O\b|village revenue officer|వీఆర్ఓ|గ్రామ రెవెన్యూ అధికారి/i]];
   function sureProblems(body, o) {
     const lines = roughLines(o.content), x = lines.join("\n"), out = [];
-    if (/[\u0900-\u0BFF\u0C80-\u0DFF\u0E00-\u0FFF\u1100-\u11FF\u3040-\u30FF\u3130-\u318F\u4E00-\u9FFF\uAC00-\uD7AF]/.test(x)) out.push("Some letters are in the wrong script (Hindi/Kannada/Tamil/Korean/Chinese characters, e.g. in 'ప్రేషకులు' or 'అయ్యా'). Write every word in proper Telugu script (or English).");
+    if ([...x].some(c => /[\p{L}\p{M}]/u.test(c) && !/[\p{Script=Latin}\p{Script=Telugu}\p{Script=Inherited}]/u.test(c))) out.push("Some letters are in the wrong script (Hindi/Kannada/Tamil/Korean/Chinese characters, e.g. in 'ప్రేషకులు' or 'అయ్యా'). Write every word in proper Telugu script (or English).");
     if (langOf(body) === "te") { const te = (x.match(/[\u0C00-\u0C7F]/g) || []).length, en = (x.match(/[A-Za-z]/g) || []).length; if (te < en) out.push("The person asked for Telugu: write the whole document in Telugu (names, numbers and Rc.No. may stay as they are), not in English."); }
+    // a number the person corrected in this file ("43/4 కాదు 43/5", "43/4 → 43/5", "43/4 instead of…") never comes back
+    const said = [str(body.file, 16000), str(body.change, 3000), str(body.request, 8000)].join("\n");
+    for (const [, a, b] of said.matchAll(/(\d+(?:[\/-]\w+)+)\s*(?:కాదు|కాదండి|not|→|->|బదులు(?:గా)?|instead of|to)[\s,.:-]*(?:అది\s*)?(\d+(?:[\/-]\w+)+)/gi)) {
+      if (a === b) continue;
+      if (new RegExp("(?<![\\d/])" + a.replace(/[/-]/g, m => "\\" + m) + "(?![\\d/])").test(x)) out.push(`The person corrected ${a} to ${b} in this file: write ${b} everywhere (subject, references, body); ${a} must not appear.`);
+    }
+    if (/శ్రీ\s+\S+\.?\s*\S+\s*\n\s*తహశీల్దార/.test(x) && !/officer:/.test(officeLine(body.office))) out.push("Don't invent the officer's name in the From part: write only the designation (e.g. తహశీల్దారు) unless their office details give a name.");
     const mine = OFFICE_KINDS.find(([, re]) => re.test(officeLine(body.office)));
     if (mine) {
       const fi = lines.findIndex(l => /^\s*(From|ప్రేషకులు|ప్రేషకుడు)\b/i.test(l)), ti = lines.findIndex(l => /^\s*(To|స్వీకర్త)\b/i.test(l));
@@ -814,6 +821,9 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     const out = await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
     let o = parseJson(out.text);
+    if ((!o || !okContent(o.content)) && SMART_MODEL && SMART_MODEL !== MODEL) {      // a broken reply: once more, another way
+      try { o = parseJson((await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date), messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: MODEL })).text); } catch (e) { }
+    }
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
     o.content = mendTelugu(o.content);
     if (office) { const sp = sureProblems(body, o); if (sp.length) { try { const f = await reviseContent({ body: Object.assign({}, body, { request: str(body.request, 5000) + "\n- THE CHANGE JUST MADE (it wins over everything above and over the papers; keep it): " + change }), o, papers, lang, office, change: "The person's change is ALREADY made in the document below — keep it exactly. Only fix ALL of these problems (keep everything else as it is):\n" + sp.map((x, i) => `${i + 1}. ${x}`).join("\n") }); if (f && okContent(f.content)) { o = Object.assign(f, { title: f.title || o.title }); o.content = mendTelugu(o.content); } } catch (e) { } console.log("Letter change: sure check fixed " + sp.length); } }
