@@ -519,15 +519,28 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     ["Revenue Divisional Officer", /\bR\.?D\.?O\b|revenue divisional|ఆర్డీఓ|ఆర్\.డి\.ఓ|రెవెన్యూ డివిజనల్/i],
     ["MPDO", /\bM\.?P\.?D\.?O\b|ఎంపీడీఓ/i],
     ["Village Revenue Officer", /\bV\.?R\.?O\b|village revenue officer|వీఆర్ఓ|గ్రామ రెవెన్యూ అధికారి/i]];
+  // a correction the person said in words ("43/4 కాదు 43/5", "43/4 → 43/5") is made by hand in every line — no AI needed
+  const CORR = /(\d+(?:[\/-]\w+)+)\s*(?:కాదు|కాదండి|not|→|->|బదులు(?:గా)?|instead of)[\s,.:-]*(?:అది\s*)?(\d+(?:[\/-]\w+)+)/gi;
+  const numRe = a => new RegExp("(?<![\\d/])" + a.replace(/[/-]/g, m => "\\" + m) + "(?![\\d/])", "g");
+  function corrections(body) {
+    const said = [str(body.file, 16000), str(body.change, 3000), str(body.request, 8000)].join("\n"), out = new Map();
+    for (const [, a, b] of said.matchAll(CORR)) if (a !== b) out.set(a, b);
+    for (const [a, b] of out) if (out.get(b) === a) out.delete(a);      // "43/5 not 43/4" and back again: unclear, leave it
+    return out;
+  }
+  function applyCorrections(body, content) {
+    const cs = corrections(body); if (!cs.size) return content;
+    const fix = v => { if (typeof v !== "string") return v; for (const [a, b] of cs) v = v.replace(numRe(a), b); return v; };
+    const walk = x => Array.isArray(x) ? x.map(walk) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)])) : fix(x);
+    return walk(content);
+  }
   function sureProblems(body, o) {
     const lines = roughLines(o.content), x = lines.join("\n"), out = [];
     if ([...x].some(c => /[\p{L}\p{M}]/u.test(c) && !/[\p{Script=Latin}\p{Script=Telugu}\p{Script=Inherited}]/u.test(c))) out.push("Some letters are in the wrong script (Hindi/Kannada/Tamil/Korean/Chinese characters, e.g. in 'ప్రేషకులు' or 'అయ్యా'). Write every word in proper Telugu script (or English).");
     if (langOf(body) === "te") { const te = (x.match(/[\u0C00-\u0C7F]/g) || []).length, en = (x.match(/[A-Za-z]/g) || []).length; if (te < en) out.push("The person asked for Telugu: write the whole document in Telugu (names, numbers and Rc.No. may stay as they are), not in English."); }
     // a number the person corrected in this file ("43/4 కాదు 43/5", "43/4 → 43/5", "43/4 instead of…") never comes back
-    const said = [str(body.file, 16000), str(body.change, 3000), str(body.request, 8000)].join("\n");
-    for (const [, a, b] of said.matchAll(/(\d+(?:[\/-]\w+)+)\s*(?:కాదు|కాదండి|not|→|->|బదులు(?:గా)?|instead of|to)[\s,.:-]*(?:అది\s*)?(\d+(?:[\/-]\w+)+)/gi)) {
-      if (a === b) continue;
-      if (new RegExp("(?<![\\d/])" + a.replace(/[/-]/g, m => "\\" + m) + "(?![\\d/])").test(x)) out.push(`The person corrected ${a} to ${b} in this file: write ${b} everywhere (subject, references, body); ${a} must not appear.`);
+    for (const [a, b] of corrections(body)) {
+      if (numRe(a).test(x)) out.push(`The person corrected ${a} to ${b} in this file: write ${b} everywhere (subject, references, body); ${a} must not appear.`);
     }
     if (/శ్రీ\s+\S+\.?\s*\S+\s*\n\s*తహశీల్దార/.test(x) && !/officer:/.test(officeLine(body.office))) out.push("Don't invent the officer's name in the From part: write only the designation (e.g. తహశీల్దారు) unless their office details give a name.");
     const mine = OFFICE_KINDS.find(([, re]) => re.test(officeLine(body.office)));
@@ -581,7 +594,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     try { o = parseJson((await ask(SMART_MODEL || MODEL)).text); } catch (e) { if (e.user || !SMART_MODEL || SMART_MODEL === MODEL) throw e; }
     if ((!o || !okContent(o.content)) && SMART_MODEL && SMART_MODEL !== MODEL) o = parseJson((await ask(MODEL)).text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
-    o.content = mendTelugu(o.content);
+    o.content = applyCorrections(body, mendTelugu(o.content));
     // ✅ checked against their words; what was missed is fixed at once (one more pass), and they are told what was fixed
     let checked = "";
     if (office) {
@@ -589,7 +602,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       if (problems.length) {
         try {
           const fixed = await reviseContent({ body, o, papers, lang, office, change: "Fix ALL of these problems that a check found (keep everything else as it is):\n" + problems.map((x, i) => `${i + 1}. ${x}`).join("\n") });
-          if (fixed && okContent(fixed.content)) { o = Object.assign(fixed, { title: fixed.title || o.title }); o.content = mendTelugu(o.content); checked = (lang === "en" ? "✅ Checked against your words and fixed: " : "✅ మీ మాటలతో సరిచూసి సరిచేశాను: ") + problems.slice(0, 4).join("; "); }
+          if (fixed && okContent(fixed.content)) { o = Object.assign(fixed, { title: fixed.title || o.title }); o.content = applyCorrections(body, mendTelugu(o.content)); checked = (lang === "en" ? "✅ Checked against your words and fixed: " : "✅ మీ మాటలతో సరిచూసి సరిచేశాను: ") + problems.slice(0, 4).join("; "); }
         } catch (e) { console.error("Letter check: couldn't fix (" + (e.status || "") + " " + String(e.message || "").slice(0, 60) + ")"); }
       } else checked = lang === "en" ? "✅ Checked against your words: all done as asked." : "✅ మీ మాటలతో సరిచూశాను: అడిగినవన్నీ ఉన్నాయి.";
       console.log("Letter check: " + problems.length + " problem(s)" + (problems.length ? " — " + problems.join(" | ").slice(0, 200) : ""));
@@ -825,8 +838,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       try { o = parseJson((await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date), messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: MODEL })).text); } catch (e) { }
     }
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
-    o.content = mendTelugu(o.content);
-    if (office) { const sp = sureProblems(body, o); if (sp.length) { try { const f = await reviseContent({ body: Object.assign({}, body, { request: str(body.request, 5000) + "\n- THE CHANGE JUST MADE (it wins over everything above and over the papers; keep it): " + change }), o, papers, lang, office, change: "The person's change is ALREADY made in the document below — keep it exactly. Only fix ALL of these problems (keep everything else as it is):\n" + sp.map((x, i) => `${i + 1}. ${x}`).join("\n") }); if (f && okContent(f.content)) { o = Object.assign(f, { title: f.title || o.title }); o.content = mendTelugu(o.content); } } catch (e) { } console.log("Letter change: sure check fixed " + sp.length); } }
+    o.content = applyCorrections(body, mendTelugu(o.content));
+    if (office) { const sp = sureProblems(body, o); if (sp.length) { try { const f = await reviseContent({ body: Object.assign({}, body, { request: str(body.request, 5000) + "\n- THE CHANGE JUST MADE (it wins over everything above and over the papers; keep it): " + change }), o, papers, lang, office, change: "The person's change is ALREADY made in the document below — keep it exactly. Only fix ALL of these problems (keep everything else as it is):\n" + sp.map((x, i) => `${i + 1}. ${x}`).join("\n") }); if (f && okContent(f.content)) { o = Object.assign(f, { title: f.title || o.title }); o.content = applyCorrections(body, mendTelugu(o.content)); } } catch (e) { } console.log("Letter change: sure check fixed " + sp.length); } }
     return Object.assign(roughOut(o), { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
   }
 
