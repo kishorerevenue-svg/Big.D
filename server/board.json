@@ -1,21 +1,7 @@
 {
- "updated": "2026-12-11 20:40 IST",
+ "updated": "2026-12-11 21:50 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
-  {
-   "id": "o-pc-v3",
-   "who": "owner",
-   "prio": "now",
-   "title": "🏠 Restart the PC helper once (version 3: it now searches and reads official pages for Habit)",
-   "why": "11 Dec: search sites and India Code don't answer the cloud server, but do answer a home connection. After this one restart the helper updates itself.",
-   "steps": [
-    "On the home PC, find the black window 'Habit home brain - keep this window open'.",
-    "Click ✕ at its top right to close it.",
-    "Double-click habit-link.bat (on the Desktop or in Downloads, where you kept it).",
-    "Wait for 'Connected to the Habit server.' — done. From now on it updates itself every 30 minutes.",
-    "(Optional) Habit app → Work → Programmer room → the 📚 Habit's shelf card: the number of sources grows through the night."
-   ]
-  },
   {
    "id": "c-research-first",
    "who": "claude",
@@ -30,7 +16,7 @@
     "✅ Night self-study: an open list of public topics (Acts, procedures, schemes, health) grows; studied free through the home PC, up to 60 a day.",
     "✅ Skill book: 'Research first: find, read, then write' — a principal skill all three use and are tried on.",
     "✅ Own brain: run #5 gets the shelf's sections WITH their text; Big Gemma writes lessons only from it.",
-    "⏳ Searching needs the home PC helper v3 (the owner restarts its window once — o-pc-v3). From the cloud server, search sites answer like to a robot and India Code doesn't open; the free Gemini key has no web search.",
+    "✅ 11 Dec 21:20 the owner restarted the PC helper (v3): searching and reading go through the home PC. Live test, an Inam ryotwari-patta report: the PC found India Code + Indian Kanoon, the Act went on the shelf by its sections (3, 4, 6, 7, 8, 9, 10A, 10B, 12–17), the report cited the right Act and sections 3 and 4 from the real text, kept the office, left the unknown date blank, invented nothing. Bugs found and fixed on the way: page header taken as a section, single-digit section numbers ignored, a made-up 'Land Revenue Act 1950 section‑5' not caught (special hyphen), the AI checker changing Pendurthi to the village, a slow India Code eating the time.",
     "Next: research for the Lab and Junior jobs; a daily research drill (Inam letter, a scheme question) with visible scores."
    ]
   },
@@ -729,6 +715,11 @@
   }
  ],
  "done": [
+  {
+   "id": "d-pc-v3",
+   "title": "🏠 PC helper v3 running (11 Dec 21:19): it searches and reads official pages for Habit's shelf, and updates itself",
+   "what": "Done by the owner. Search from the cloud server got junk ('TeamViewer' for the Inam Act); from the home PC: India Code, Indian Kanoon at once."
+  },
   {
    "id": "d-file-chain-1112",
    "title": "📁 Office file checked again (11 Dec evening): changes see the whole file; corrections carry forward; changed lines red",
