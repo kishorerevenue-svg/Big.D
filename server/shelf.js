@@ -147,24 +147,47 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
     } catch (e) { return []; }
   }
   async function freeSearch(q) { const b = await bingSearch(q); return b.length ? b : ddgSearch(q); }
+  /** Every way, best first, until relevant pages are found: the home PC, Gemini's search, Bing, DuckDuckGo. */
+  async function webSearch(q, topic) {
+    const ways = [["pc", pcSearch], ["ai", x => aiSearch(x + " " + topic)], ["bing", bingSearch], ["ddg", ddgSearch]];
+    for (const [name, fn] of ways) {
+      const got = relevant((await fn(q)).filter(f => rank(f.url) >= 0), topic + " " + q);
+      if (got.length) return { by: name, found: got.sort((a, b) => rank(b.url) - rank(a.url)) };
+    }
+    return { by: "", found: [] };
+  }
+  const parseDdg = html => {
+    const out = [];
+    for (const m of html.matchAll(/class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+      let u = m[1].replace(/&amp;/g, "&"); const g = u.match(/[?&]uddg=([^&]+)/); if (g) u = decodeURIComponent(g[1]);
+      if (u.startsWith("//")) u = "https:" + u;
+      if (/^https?:\/\//.test(u) && !/duckduckgo\.com/.test(u)) out.push({ url: u, title: m[2].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim() });
+      if (out.length >= 10) break;
+    }
+    return out;
+  };
   async function ddgSearch(q) {
+    try { const r = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q), { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) HabitAI" }, signal: AbortSignal.timeout(15000) }); return r.ok ? parseDdg(await r.text()) : []; }
+    catch (e) { return []; }
+  }
+  // the home PC searches like a person at home (search sites treat the cloud server as a robot)
+  async function pcSearch(q) {
+    if (!(homeRelay && homeRelay.canRead && homeRelay.canRead())) return [];
     try {
-      const r = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q), { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) HabitAI" }, signal: AbortSignal.timeout(15000) });
-      if (!r.ok) return [];
-      const html = await r.text(), out = [];
-      for (const m of html.matchAll(/class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
-        let u = m[1]; const g = u.match(/[?&]uddg=([^&]+)/); if (g) u = decodeURIComponent(g[1]);
-        if (u.startsWith("//")) u = "https:" + u;
-        if (/^https?:\/\//.test(u) && !/duckduckgo\.com\/y\.js/.test(u)) out.push({ url: u, title: m[2].replace(/<[^>]+>/g, "").trim() });
-        if (out.length >= 8) break;
-      }
-      return out;
+      const r = await homeRelay.ask("/habit/read", { url: "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q) }, 60e3);
+      const j = JSON.parse(r.body.toString("utf8"));
+      return j.b64 ? parseDdg(Buffer.from(j.b64, "base64").toString("utf8")) : [];
     } catch (e) { return []; }
+  }
+  /** Only results that really are about the topic (a search can answer with something unrelated). */
+  function relevant(found, topic) {
+    const tw = new Set(words(topic).filter(w => w.length >= 4 && !/^\d+$/.test(w)));
+    return found.filter(f => { const fw = new Set(words(f.title + " " + decodeURIComponent(f.url).replace(/[\/_.-]+/g, " "))); let n = 0; for (const w of tw) if (fw.has(w)) n++; return n >= (rank(f.url) >= 3 ? 1 : 2); });
   }
   async function aiSearch(q) {          // Gemini/Claude search, when they can (their daily share is small: used wisely)
     try {
       const out = await learn.callClaude({ system: "Find the official source pages (the Act's text, the rules, the G.O., the scheme guidelines, the government page) for the request. Reply with one short line per page: its title. Prefer government sites (gov.in, nic.in, indiacode.nic.in).",
-        messages: [{ role: "user", content: q }], maxTokens: 400, search: true, timely: true, low: true, maxSources: 6 });
+        messages: [{ role: "user", content: q }], maxTokens: 400, search: true, timely: true, maxSources: 6 });      // (not "low": that way has no web search)
       return (out.sources || []).map(s => ({ url: s.url, title: s.title }));
     } catch (e) { return []; }
   }
@@ -238,9 +261,9 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       if (hits.length) fromShelf++;
       else if (read < maxRead && Date.now() - t0 < budgetMs) {
         dd.searched++;
-        let found = await freeSearch(tp.query);
-        if (!found.some(f => rank(f.url) >= 2)) found = found.concat(await aiSearch(tp.query + " " + tp.name));
-        found = found.filter(f => rank(f.url) >= 0).sort((a, b) => rank(b.url) - rank(a.url));
+        const ws = await webSearch(tp.query, tp.name);
+        const found = ws.found;
+        if (found.length) note(`searched (${ws.by}) "${tp.query.slice(0, 60)}": ${found.length} page(s)`);
         for (const f of found.slice(0, 3)) {
           if (read >= maxRead || Date.now() - t0 > budgetMs) break;
           try { const d = await readUrl(f.url); if (d) { read++; dd.read++; note(`read for "${tp.name.slice(0, 60)}": ${d.title.slice(0, 80)}`); } } catch (e) { dd.failed++; }
@@ -311,6 +334,6 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       tryGet("mojeek", "https://www.mojeek.com/search?q=" + e),
       tryGet("gnews", "https://news.google.com/rss/search?hl=en-IN&gl=IN&ceid=IN:en&q=" + e)]);
   }
-  async function probe(q) { const f = await freeSearch(q); const a = await aiSearch(q); return { free: f.map(x => [rank(x.url), x.url]), ai: a.map(x => [rank(x.url), x.url]) }; }
+  async function probe(q) { const r = await webSearch(q, q); return { by: r.by, found: r.found.map(x => [rank(x.url), x.url, x.title.slice(0, 80)]) }; }
   return { probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };
