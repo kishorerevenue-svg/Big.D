@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -161,6 +161,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (skillBook && id === "principal-test") return skillBook.principalTest();
         if (skillBook && id.startsWith("principal-answer:")) { const [, tid, ...rest] = id.split(":"); return skillBook.principalAnswer(tid, rest.join(":")); }
         if (skillBook && id.startsWith("skill-reflect:")) { return skillBook.reflect(id.split(":")[1], id.split(":").slice(2).join(":")); }
+        if (id === "file-drill" || id === "file-drill-run") { const x = fileDrill && fileDrill(); if (!x) return "The letter part of the server hasn't started yet: try again in a minute."; return id === "file-drill-run" ? x.run() : x.report(); }
         if (id === "drill" || id === "drill-run") { if (!drill) return "No drill on this server."; if (id === "drill-run") { drill.run(12, "claude").catch(() => {}); return "Drill started: ask with id \"drill\" in a few minutes."; } return drill.report(); }
         if (/^(models?|study|career)/.test(id) && !a.act) {
           const call = TOOLS.find(t => t.name === (id === "models" ? "habit_models" : id.startsWith("model:") ? "habit_model_get" : id.startsWith("model-make:") ? "habit_model_make" : id.startsWith("model-mark:") ? "habit_model_mark" : id.startsWith("study") ? "habit_study" : "habit_career"));

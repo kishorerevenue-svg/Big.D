@@ -752,14 +752,28 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     const change = str(body.change, 3000);
     if (change.length < 2) throw userError("Write what to change first.");
     const now = roughLines(body.content);
-    const papers = loadPapers(body.docsId);
+    // (11 Dec evening, the owner: "does it change things smartly the way we asked, remembering all the correspondence before?")
+    // a change sees what the next document sees: the file so far, their words, ALL the papers (a paper attached with the
+    // change too) and the matching rows of the office's and the owner's old files
+    const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
     const od = office ? officeLine(body.office) : "";
+    const about = change + " " + now.join(" ").slice(0, 3000);
+    const old = (body._office && offices ? offices.related(body._office.office.id, about) : "") + (body._owner ? ownerRelated(about) : "");
     const user = [
       od ? "Their office: " + od : "",
+      body.request ? "What the person said about this document when asking for it (their own words, in pieces):\n" + str(body.request, 6000) : "",
+      body.file ? "THIS SAME OFFICE FILE — the documents made in it before this one, oldest first:\n" + str(body.file, 16000) +
+        "\nWhen the change speaks of an earlier letter, memo, report or reply of this file, take its number, date, sender and facts from here (or from the papers) — never invent them." : "",
+      papers.length ? `Their ${papers.length} paper(s) about the matter are attached above (the newest one may have come with this change): take numbers, dates, names, extents and facts from them exactly.` : "",
+      old ? old.trim() + "\nUse this older information only where the change needs it; quote the facts exactly." : "",
       "The document now (JSON):\n" + JSON.stringify({ title: str(body.title, 80), format: body.format === "xlsx" ? "xlsx" : "docx", content: body.content }),
       "The person sees it as these numbered lines:\n" + now.map((l, i) => `${i + 1}. ${l}`).join("\n"),
       "The change they want (line numbers refer to the list above; they may speak Telugu or English):\n<<<\n" + change + "\n>>>",
-      "Make exactly that change (and only what it needs: keep every other line as it is, word for word). Then return the WHOLE updated document in the same JSON format.",
+      "Make that change smartly, the way an experienced office clerk would:\n" +
+        "- If a fact changes (a Sy.No., extent, name, village, date, letter number), change it EVERYWHERE it appears — subject, references, body, tables, the endorsement — so the document never contradicts itself.\n" +
+        "- If they ask to add a reference, put it in the Ref: list in order (renumber 1, 2, 3…) and mention it in the body where it belongs (\"In the reference 3rd cited…\").\n" +
+        "- If they ask to add facts from a paper or an earlier document, write those facts exactly as they are there.\n" +
+        "- Keep every other line as it is, word for word. Then return the WHOLE updated document in the same JSON format.",
       lang !== "en" ? TE_WORDS : ""
     ].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
@@ -768,7 +782,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     const o = parseJson(out.text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
     o.content = mendTelugu(o.content);
-    return roughOut(o);
+    return Object.assign(roughOut(o), { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
   }
 
   /** The final Word (or Excel) file from the rough copy (no AI). */
@@ -943,7 +957,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
     if (req.method !== "POST") { send(res, 404, { error: "Not found" }, origin); return true; }
     if (!allowed(clientIp(req))) { send(res, 429, { error: "Too many requests. Please wait a few minutes." }, origin); return true; }
     let body;
-    try { body = await readBody(req, p === "/api/letter/plan" || p === "/api/letter/make" || p === "/api/letter/draft" ? 20 * 1024 * 1024 : p === "/api/scan" ? 6 * 1024 * 1024 : p.startsWith("/api/letter/") ? 1024 * 1024 : 64 * 1024); }
+    try { body = await readBody(req, p === "/api/letter/plan" || p === "/api/letter/make" || p === "/api/letter/draft" || p === "/api/letter/revise" ? 20 * 1024 * 1024 : p === "/api/scan" ? 6 * 1024 * 1024 : p.startsWith("/api/letter/") ? 1024 * 1024 : 64 * 1024); }
     catch (e) { send(res, 400, { error: e.message === "too_large" ? "The papers are too big. Please attach fewer pages." : "Bad request." }, origin); return true; }
     if (body && typeof body === "object") { body._owner = !!(isOwner && isOwner(req)); body._office = offices ? offices.who(req) : null; }
 
@@ -1073,6 +1087,82 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
       send(res, 502, { error: "The AI is busy right now. Please try again." }, origin); return true;
     }
   };
+  // 📁🔁 FILE DRILL (the owner, 11 Dec evening: "check again — does it change things the way we asked, remember all the
+  // correspondence before and continue more correspondence?"): one office file through the real brains — a Collector's
+  // letter → a memo to the VRO → a change everywhere → the VRO's reply → a report to the Collector → a change naming the
+  // memo of this file → a third letter — every fact checked at each step. Synthetic papers only (no real person's data).
+  const FD_FILE = path.join(DATA_DIR, "file-drill.json");
+  let fdRunning = false;
+  function fileDrillReport() {
+    let j = null; try { j = JSON.parse(fs.readFileSync(FD_FILE, "utf8")); } catch (e) { }
+    if (fdRunning) return "File drill is running now (5–10 minutes)." + (j ? "\nLast finished run below.\n" : "");
+    if (!j) return "No file drill yet. Ask with id \"file-drill-run\".";
+    return `File drill ${new Date(j.at + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} IST — ${j.passed}/${j.total} checks passed${j.error ? " — stopped: " + j.error : ""}\n` +
+      j.steps.map(st => `\n${st.name} (${Math.round(st.ms / 1000)} s)\n` + st.checks.map(c => `  ${c.ok ? "✅" : "❌"} ${c.what}`).join("\n") + (st.text ? "\n  ---\n  " + st.text.slice(0, 1800).replace(/\n/g, "\n  ") : "")).join("\n");
+  }
+  async function fileDrill() {
+    if (fdRunning) return; fdRunning = true;
+    const t = s => ({ name: s.name, mediaType: "text/plain", data: Buffer.from(s.text, "utf8").toString("base64") });
+    const A = t({ name: "Collector letter.txt", text: "OFFICE OF THE DISTRICT COLLECTOR, VISAKHAPATNAM\nRc.No. C3/1234/2026, dated 01-12-2026\nTo: The Tahsildar, Pendurthi Mandal\nSub: Encroachment in Sy.No. 43/4 of Testapalli village — representation of Sri K. Test Rao — enquiry and report — reg.\nRef: Representation of Sri K. Test Rao dated 25-11-2026.\nThe petitioner states that a part of Government land in Sy.No. 43/4, extent Ac. 2.50 cents, of Testapalli village is being encroached. The Tahsildar is directed to cause an enquiry and submit a detailed report within 15 days.\nSd/- District Collector" });
+    const B = t({ name: "VRO report.txt", text: "VILLAGE REVENUE OFFICER, TESTAPALLI\nReport dated 08-12-2026\nTo: The Tahsildar, Pendurthi\nSub: Sy.No. 43/5 Testapalli — enquiry report.\nAs directed in your memo, I inspected Sy.No. 43/5 (Govt. land, Ac. 2.50 cents) with the Mandal Surveyor on 07-12-2026. An extent of Ac. 0.20 cents is under encroachment by Sri M. Test Ramu with a thatched shed. Panchanama enclosed. The remaining Ac. 2.30 cents is vacant.\nSd/- VRO" });
+    const run = { at: Date.now(), steps: [], passed: 0, total: 0, error: "" };
+    const has = (txt, re) => re.test(txt);
+    const step = async (name, fn, checks) => {
+      const t0 = Date.now(); let r = null, text = "";
+      try { r = await fn(); text = (r.lines || []).join("\n"); } catch (e) { run.error = name + ": " + String(e.message || e).slice(0, 120); }
+      const cs = r ? checks(text).map(([what, ok]) => ({ what, ok: !!ok })) : [{ what: "made the document", ok: false }];
+      run.steps.push({ name, ms: Date.now() - t0, checks: cs, text });
+      for (const c of cs) { run.total++; if (c.ok) run.passed++; }
+      return r;
+    };
+    const base = { mode: "office", lang: "te", office: { name: "O/o Tahsildar", place: "Pendurthi" }, _owner: true, _office: null };
+    const fileOf = docs => docs.map((d, i) => `${i + 1}. ${d.title} (made ${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-")}):\n` + d.lines.join("\n").slice(0, 4000)).join("\n\n");
+    try {
+      const docs = [];
+      // 1. the Collector's letter → a memo to the VRO
+      const req1 = "- కలెక్టర్ గారి నుంచి లెటర్ వచ్చింది, 43/4 సర్వే నంబర్ ఆక్రమణ గురించి. VRO కి మెమో రాయి, స్పాట్ ఇన్‌స్పెక్షన్ చేసి 3 రోజుల్లో రిపోర్ట్ ఇవ్వమని.";
+      let d1 = await step("1. Memo to the VRO (from the Collector's letter)", () => letterDraft(Object.assign({}, base, { request: req1, docs: [A] })), x => [
+        ["cites the Collector's letter number C3/1234/2026", has(x, /1234\/2026/)],
+        ["has the Sy.No. 43/4", has(x, /43\/4/)],
+        ["is addressed to the VRO", has(x, /VRO|వీఆర్ఓ|వి\.ఆర్\.ఓ|గ్రామ రెవెన్యూ అధికారి|Village Revenue/i)]]);
+      if (!d1) throw new Error("step 1 failed");
+      // 2. a change: the number everywhere
+      const r2 = await step("2. Change: 43/4 → 43/5 everywhere", () => letterRevise(Object.assign({}, base, { content: d1.content, title: d1.title, format: d1.format, request: req1, docsId: d1.docsId,
+        change: "సర్వే నంబర్ 43/4 కాదు, 43/5. అన్ని చోట్ల మార్చు." })), x => [
+        ["43/4 is gone everywhere", !has(x, /43\/4/)],
+        ["43/5 is there", has(x, /43\/5/)],
+        ["the Collector's number C3/1234/2026 is still there", has(x, /1234\/2026/)]]);
+      if (r2) d1 = Object.assign(d1, r2);
+      docs.push({ title: d1.title, lines: d1.lines });
+      const memoNo = ((d1.lines.join("\n").match(/(?:Rc\.?\s*No\.?|Memo\s*No\.?|ఆర్\.?\s*సి\.?\s*(?:నెం|నం)\.?|మెమో\s*(?:నెం|నం)\.?|ఆర్‌సి\s*నెం\.?)\s*[:.]?\s*([A-Za-z0-9][A-Za-z0-9\/\-.()]*\d[A-Za-z0-9\/\-.()]*)/i) || [])[1] || "").replace(/[.,]$/, "");
+      // 3. the VRO's reply came → the report to the Collector, knowing the whole file
+      const req3 = "- VRO రిపోర్ట్ వచ్చింది. కలెక్టర్ గారికి డీటెయిల్డ్ రిపోర్ట్ రాయి.";
+      let d3 = await step("3. Report to the Collector (after the VRO's reply)", () => letterDraft(Object.assign({}, base, { request: req3, docs: [A, B], file: fileOf(docs) })), x => [
+        ["cites the Collector's letter C3/1234/2026", has(x, /1234\/2026/)],
+        ["cites our memo to the VRO" + (memoNo ? " (" + memoNo + ")" : ""), memoNo ? x.includes(memoNo) : has(x, /మెమో|memo/i)],
+        ["cites the VRO's report of 08-12-2026", has(x, /08[-.\/]12[-.\/]2026/)],
+        ["has the encroached extent Ac. 0.20", has(x, /0[.]20/)],
+        ["names the encroacher M. Test Ramu", has(x, /Test Ramu|టెస్ట్ రాము/i)],
+        ["Sy.No. 43/5, not 43/4", has(x, /43\/5/) && !has(x, /43\/4/)]]);
+      if (!d3) throw new Error("step 3 failed");
+      // 4. a change that needs the file: a fact added + the memo named
+      const r4 = await step("4. Change on the report: add the notice, name our memo", () => letterRevise(Object.assign({}, base, { content: d3.content, title: d3.title, format: d3.format, request: req3, docsId: d3.docsId, file: fileOf(docs),
+        change: "చివరి పేరాలో ఒక లైన్ చేర్చు: శ్రీ ఎం. టెస్ట్ రాముకు 10-12-2026న ఆక్రమణ తొలగించమని నోటీసు ఇచ్చాము. రిఫరెన్స్‌లో మనం VRO కి పంపిన మెమో నంబర్, తేదీ సరిగ్గా ఉండేలా చూడు." })), x => [
+        ["the notice of 10-12-2026 is added", has(x, /10[-.\/]12[-.\/]2026/)],
+        ["our memo is in the references" + (memoNo ? " (" + memoNo + ")" : ""), memoNo ? x.includes(memoNo) : has(x, /మెమో|memo/i)],
+        ["the earlier facts stayed (0.20, C3/1234/2026, 08-12-2026)", has(x, /0[.]20/) && has(x, /1234\/2026/) && has(x, /08[-.\/]12[-.\/]2026/)]]);
+      if (r4) d3 = Object.assign(d3, r4);
+      docs.push({ title: d3.title, lines: d3.lines });
+      // 5. more correspondence in the same file
+      await step("5. A third letter in the same file (to the Sub-Registrar)", () => letterDraft(Object.assign({}, base, { request: "- సబ్ రిజిస్ట్రార్, పెందుర్తి గారికి లెటర్ రాయి: ఈ సర్వే నంబర్‌లో ఎలాంటి రిజిస్ట్రేషన్లు చేయవద్దని (ప్రభుత్వ భూమి, ఆక్రమణ విచారణలో ఉంది).", docs: [A, B], file: fileOf(docs) })), x => [
+        ["Sy.No. 43/5 (from the file), not 43/4", has(x, /43\/5/) && !has(x, /43\/4/)],
+        ["says Testapalli village", has(x, /Testapalli|టెస్టపల్లి|టెస్టాపల్లి/i)],
+        ["cites the file's earlier letters (C3/1234/2026 or our report)", has(x, /1234\/2026/) || has(x, /నివేదిక|report/i)]]);
+    } catch (e) { if (!run.error) run.error = String(e.message || e).slice(0, 120); }
+    finally { fdRunning = false; run.at = Date.now(); try { fs.writeFileSync(FD_FILE, JSON.stringify(run)); } catch (e) { } console.log(`File drill: ${run.passed}/${run.total}${run.error ? " (" + run.error + ")" : ""}`); }
+  }
+  handle.fileDrill = () => { fileDrill().catch(() => {}); return "File drill started: ask with id \"file-drill\" in about 8 minutes."; };
+  handle.fileDrillReport = fileDrillReport;
   handle.forgetDevice = forgetDevice;
   handle._courtDraftForTest = courtDraft;
   return handle;
