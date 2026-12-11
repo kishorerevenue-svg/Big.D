@@ -487,7 +487,8 @@ Reply with JSON only:
   function mendTelugu(content) {
     // Hindi (Devanagari) and Kannada letters slipped into Telugu words (e.g. "ప్రेషకులు", "ಅయ్యా", "సంदर्भ"): the three
     // alphabets sit in the same order, so each letter maps straight to its Telugu twin (no AI needed)
-    const script = v => v.replace(/[\u0900-\u097F]/g, c => /[\u0964\u0965]/.test(c) ? "." : String.fromCharCode(c.charCodeAt(0) + 0x300)).replace(/[\u0C80-\u0CFF]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x80));
+    // (every Indian script — Hindi, Bengali, Punjabi, Gujarati, Odia, Tamil, Kannada, Malayalam — keeps the same order)
+    const script = v => v.replace(/[\u0900-\u0BFF\u0C80-\u0D7F]/g, c => /[\u0964\u0965]/.test(c) ? "." : String.fromCharCode(0x0C00 + (c.charCodeAt(0) & 0x7F)));
     const fix = v => typeof v === "string" ? script(v).replace(/ప్రేక్షకులు(\s*[:,]|\s*\n|$)/g, "ప్రేషకులు$1").replace(/ప్రేక్షకుడు(\s*[:,]|\s*\n|$)/g, "ప్రేషకుడు$1") : v;
     const walk = x => Array.isArray(x) ? x.map(walk) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)])) : fix(x);
     return walk(content);
