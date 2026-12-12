@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12 18:45 IST",
+ "updated": "2026-12-12 19:45 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -14,6 +14,51 @@
     "It should end by itself within ~2.5 seconds after you stop (sooner when the question is complete), show your words and answer. No beeps at any time.",
     "Write an office letter that names a law (e.g. an encroachment notice). On the rough copy, under '📖 వాడిన సెక్షన్లు', press ✓ సరైనవే or ✗ తప్పు.",
     "If you hear any tick again, note the time and tell Claude."
+   ]
+  },
+  {
+   "id": "o-up-1",
+   "who": "owner",
+   "prio": "later",
+   "title": "💳 Upgrade choice 1 — Paid Gemini brain (no hardware). Smartest letters. Cost: pay per use, ~₹2–10 per office letter (Claude's estimate), set a monthly cap",
+   "why": "Gives the strongest brain directly: choosing the right Act/section improves most. Paid terms: Google doesn't use what is sent to train (good for office files). Prices on Google's page (Dec 2026): Gemini 3.5 Flash output $9 per 1M tokens; newer Flash models $0.75/$3.75 per 1M in/out until 31 Dec 2026, $1.5/$7.5 from 1 Jan 2027. The code is ready: it switches on with one setting.",
+   "steps": [
+    "On a computer, open aistudio.google.com and sign in with the Google account that made Habit's Gemini key.",
+    "Left menu → 'Get API key' (API keys) → find the project of Habit's key → press 'Set up billing' → follow Google's screens and add your payment card yourself (never send card details to Claude).",
+    "Open console.cloud.google.com → menu ☰ → Billing → 'Budgets & alerts' → 'Create budget' → amount e.g. ₹1,000 per month → alerts at 50%, 90%, 100% → Save. (An alert e-mails you; it does not stop spending by itself.)",
+    "Open the server terminal the way you set keys before and type:  bash /root/Big.D/server/set-key.sh GEMINI_PAID   → Enter → type 1 → Enter. Wait for 'server restarted'.",
+    "Tell Claude 'Gemini paid on' — Claude checks it works.",
+    "If a screen looks different from these steps, send a screenshot."
+   ]
+  },
+  {
+   "id": "o-up-2",
+   "who": "owner",
+   "prio": "later",
+   "title": "🖥 Upgrade choice 2 — RTX 3060 12GB + 650W power supply. About ₹36,000–48,000 total (card ~₹32,000–42,000 + PSU ~₹4,300–5,900)",
+   "why": "Runs qwen3:14b at home: free, private, no daily limits; takes the background work (study, practice, Lab) so the cloud shares stay for your live work. Honest: not smarter than today's free cloud brains (they are bigger). The card needs 170 W and a 550W+ supply; your 2012 PC's supply is probably smaller. The code is ready: it switches on by itself when the helper reports the new card.",
+   "steps": [
+    "Before buying: open the PC's side cover and take 2 photos — the power supply's label (its Watts) and the space where the graphics card sits. Send them to Claude to check it fits (the card is about 24 cm long, 2 slots).",
+    "Buy the card (RTX 3060 12GB — 12GB, not 8GB) and a 650W 80 Plus Bronze power supply (e.g. Gigabyte P650B or Corsair CX650).",
+    "Let a computer shop fit both and install the latest NVIDIA driver.",
+    "Switch the PC on, open habit-link.bat as usual (the helper updates itself and tells the server the new card).",
+    "Start → type cmd → Enter → in the black window type:  ollama pull qwen3:14b  → Enter → wait until it says 'success' (about 9 GB).",
+    "Tell Claude 'new card in' — Claude checks the home big brain answers."
+   ]
+  },
+  {
+   "id": "o-up-3",
+   "who": "owner",
+   "prio": "later",
+   "title": "🖥 Upgrade choice 3 — RTX 5060 Ti 16GB + 650W power supply. About ₹65,000–1,00,000 total (card ~₹61,000–94,000 now, prices swing a lot + PSU ~₹4,300–5,900)",
+   "why": "16 GB runs gpt-oss:20b at home — better reasoning than choice 2, same benefits (free, private, no limits). Honest: still not as strong as the big cloud brains. Needs 180 W and a 650W+ supply. Works on the old motherboard (loading the brain is a little slower). The code is ready.",
+   "steps": [
+    "Same first step as choice 2: photos of the power supply label and the card space (this card is up to ~28 cm long) → send to Claude.",
+    "Buy the RTX 5060 Ti 16GB (16GB, not 8GB) and a 650W 80 Plus Bronze power supply. Prices change week to week: compare 2–3 shops.",
+    "Let a computer shop fit both and install the latest NVIDIA driver.",
+    "Switch the PC on, open habit-link.bat as usual.",
+    "Start → type cmd → Enter → type:  ollama pull gpt-oss:20b  → Enter → wait for 'success' (about 14 GB).",
+    "Tell Claude 'new card in'."
    ]
   },
   {
