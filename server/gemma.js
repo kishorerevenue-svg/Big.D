@@ -214,6 +214,31 @@ module.exports = function makeGemma({ DATA_DIR, SERVER_DIR, ownBrain, learn, HF_
     };
   }
 
+  // ---------- 🤗 the owner's lessons straight to his private Hugging Face store (12 Dec, the owner: the Kaggle secret
+  // steps were too hard). The run already has HF_TOKEN and keeps lessons in <you>/habit-lessons: the server puts the
+  // owner's file there too (owner-export.txt, private), so no link or secret is needed. Every 6 hours, and on demand.
+  async function pushToHf() {
+    const token = String(process.env.HF_TOKEN || "").trim();
+    if (!token) return { ok: false, why: "no HF_TOKEN on the server" };
+    const base = (process.env.HF_BASE || "https://huggingface.co").replace(/\/+$/, "");
+    const H = { authorization: "Bearer " + token };
+    const who = await fetch(base + "/api/whoami-v2", { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.json()).catch(() => ({}));
+    if (!who.name) return { ok: false, why: "Hugging Face didn't accept the server's token" };
+    const repo = who.name + "/habit-lessons";
+    await fetch(base + "/api/repos/create", { method: "POST", headers: Object.assign({ "content-type": "application/json" }, H), signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ type: "dataset", name: "habit-lessons", private: true }) }).catch(() => {});      // (already there: fine)
+    const content = Buffer.from(JSON.stringify(exportData()), "utf8").toString("base64");
+    const body = [{ key: "header", value: { summary: "Owner's lessons from the Habit server", description: "" } },
+      { key: "file", value: { content, path: "owner-export.txt", encoding: "base64" } }].map(x => JSON.stringify(x)).join("\n");
+    const r = await fetch(base + "/api/datasets/" + repo + "/commit/main", { method: "POST", headers: Object.assign({ "content-type": "application/x-ndjson" }, H), body, signal: AbortSignal.timeout(60000) });
+    const t = await r.text();
+    if (!r.ok) return { ok: false, why: "Hugging Face " + r.status + ": " + t.slice(0, 160) };
+    hfPushed = { at: Date.now(), repo }; return { ok: true, repo, lessons: lessons.length };
+  }
+  let hfPushed = null;
+  setTimeout(() => pushToHf().then(x => console.log("Gemma: owner's lessons to Hugging Face — " + (x.ok ? x.repo : x.why))).catch(() => {}), 60e3).unref();
+  setInterval(() => pushToHf().catch(() => {}), 6 * 3600e3).unref();
+
   // ---------- the exam ----------
   const EXAM_FILE = path.join(SERVER_DIR, "..", "brain", "exam.json");
   let examCache = null;
@@ -368,7 +393,7 @@ module.exports = function makeGemma({ DATA_DIR, SERVER_DIR, ownBrain, learn, HF_
     return false;
   }
 
-  return { mark, rate, handle, teach, info, check, exportData, addLesson, ratingToLesson, startExam, stopExam, examState, flushSeen, rid, scrub, _ratings: () => ratings, _seen: () => seen };
+  return { pushToHf, hfPushed: () => hfPushed, mark, rate, handle, teach, info, check, exportData, addLesson, ratingToLesson, startExam, stopExam, examState, flushSeen, rid, scrub, _ratings: () => ratings, _seen: () => seen };
 };
 module.exports.check = check;
 module.exports.NEVER = NEVER;

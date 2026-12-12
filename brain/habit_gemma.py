@@ -170,7 +170,7 @@ def machine(cfg):
         cfg.user = HfApi(token=cfg.hf).whoami()["name"]
     except Exception as e:
         stop("Hugging Face didn't accept HF_TOKEN (" + str(e)[:120] + "). Make a new token with Write access.")
-    say(f"Hugging Face: {cfg.user} ✓   Owner's lessons link: {'✓' if cfg.link else 'not added (only Big Gemma and Aya will teach)'}")
+    say(f"Hugging Face: {cfg.user} ✓   Owner's lessons: {'the link ✓' if cfg.link else 'from <you>/habit-lessons (no link needed)'}")
 
 
 def files(cfg):
@@ -539,6 +539,17 @@ def owner(cfg):
     """The owner's lessons and library (from the Teach page's training link)."""
     import requests
     if not cfg.link:
+        # (12 Dec, the owner: the secret steps were too hard) the server keeps the owner's lessons in the private
+        # <you>/habit-lessons store too (owner-export.txt): HF_TOKEN alone is enough
+        try:
+            from huggingface_hub import hf_hub_download
+            p = hf_hub_download(lessons_repo(cfg), "owner-export.txt", repo_type="dataset", token=cfg.hf, cache_dir=BIG + "/hf", force_download=True)
+            d = json.load(open(p, encoding="utf-8"))
+            if d.get("app") == "Habit AI":
+                say(f"Owner's lessons (from Hugging Face): {len(d.get('lessons', []))}, library documents: {len(d.get('docs', []))}")
+                return d
+        except Exception as e:
+            say("Owner's lessons: none on Hugging Face yet (" + str(e)[:80] + ")")
         return {"lessons": [], "docs": []}
     try:
         r = requests.get(cfg.link, timeout=90)

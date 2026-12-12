@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest, practice, pcBig }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest, practice, pcBig, gemmaRef }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -168,6 +168,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id === "practice" || id === "practice-run") { const pr = practice && practice(); if (!pr) return "Practice talks haven't started yet."; if (id === "practice-run") { const r = await pr.once(); return (r && r.skipped ? "Skipped: " + r.skipped : r ? "Done: " + r.score + "/10" : "Busy now.") + "\n\n" + pr.report(); } return pr.report(); }
         if (id === "topics-extra") { try { const j = await fetch("http://127.0.0.1:" + (process.env.PORT || 3000) + "/api/brain/topics-extra", { signal: AbortSignal.timeout(20000) }).then(r => r.json()); const g = j.groups || j;
           return Object.entries(g).map(([k, v]) => `${k}: ${(v.topics || []).length} topic(s)` + ((v.topics || [])[0] ? ` — e.g. "${String(v.topics[0][0]).slice(0, 70)}"` + (v.topics[0][2] ? ` (+${String(v.topics[0][2]).length} letters of text)` : "") : "")).join("\n"); } catch (e) { return "Couldn't read it: " + e.message; } }
+        if (id === "hf-push") { const g = gemmaRef && gemmaRef(); return g ? JSON.stringify(await g.pushToHf()) : "no gemma"; }
         if (id === "pc-big") return JSON.stringify(pcBig ? pcBig.status() : { none: true }, null, 1);
         if (id === "shelf") return shelf ? shelf.report() : "No shelf on this server.";
         if (id.startsWith("research:") && shelf) { const r = await shelf.research(id.slice(9), { budgetMs: 60000 }); return `Topics: ${r.topics.join(" | ") || "(none needed)"}\nFrom the shelf: ${r.fromShelf}, pages read now: ${r.read}\nUsed:\n` + (r.used.map(u => `- ${u.title} — ${u.h.slice(0, 80)} (${u.url})`).join("\n") || "(nothing)") + "\n\n" + shelf.report(); }
