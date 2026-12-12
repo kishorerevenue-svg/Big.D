@@ -1,19 +1,19 @@
 {
- "updated": "2026-12-12 17:55 IST",
+ "updated": "2026-12-12 18:20 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
-   "id": "o-hear-1212",
+   "id": "o-quiet-ear",
    "who": "owner",
    "prio": "now",
-   "title": "🎙 Talk to the floating pet once again (after the 12 Dec hearing fix)",
-   "why": "Check that it writes your words down quickly now, even when Gemini is out.",
+   "title": "🔇 New app: no more tick-tick, the pet ends listening by itself, ✓/✗ on law sections",
+   "why": "12 Dec: the tick was the phone's voice-typing beep (~590 Hz) started again and again by the wake word while the pet waited. Now the floating pet never uses the phone's voice typing; it listens with its own ear and the server.",
    "steps": [
-    "Open any app (or the home screen) where the floating Habit pet is showing.",
-    "Tap the pet once — wait for 'వింటున్నాను'.",
-    "Say one full question in Telugu, e.g. 'ఈరోజు వాతావరణం ఎలా ఉంది?'.",
-    "Stop talking. '⏳ రాస్తున్నాను…' should last under ~25 seconds, then your words appear in the bubble and it answers.",
-    "If it still says 'సరిగ్గా అర్థం కాలేదు', note the time and tell Claude (no video needed)."
+    "Habit app → Home → Check for updates → install the newest version.",
+    "Tap the floating pet once, wait for 'వింటున్నాను', ask one full question, then just stop talking — don't press anything.",
+    "It should end by itself within ~2.5 seconds after you stop (sooner when the question is complete), show your words and answer. No beeps at any time.",
+    "Write an office letter that names a law (e.g. an encroachment notice). On the rough copy, under '📖 వాడిన సెక్షన్లు', press ✓ సరైనవే or ✗ తప్పు.",
+    "If you hear any tick again, note the time and tell Claude."
    ]
   },
   {
@@ -31,7 +31,9 @@
     "✅ Skill book: 'Research first: find, read, then write' — a principal skill all three use and are tried on.",
     "✅ Own brain: run #5 gets the shelf's sections WITH their text; Big Gemma writes lessons only from it.",
     "✅ 11 Dec 21:20 the owner restarted the PC helper (v3): searching and reading go through the home PC. Live test, an Inam ryotwari-patta report: the PC found India Code + Indian Kanoon, the Act went on the shelf by its sections (3, 4, 6, 7, 8, 9, 10A, 10B, 12–17), the report cited the right Act and sections 3 and 4 from the real text, kept the office, left the unknown date blank, invented nothing. Bugs found and fixed on the way: page header taken as a section, single-digit section numbers ignored, a made-up 'Land Revenue Act 1950 section‑5' not caught (special hyphen), the AI checker changing Pendurthi to the village, a slow India Code eating the time.",
-    "Next: research for the Lab and Junior jobs; a daily research drill (Inam letter, a scheme question) with visible scores."
+    "Next: research for the Lab and Junior jobs; a daily research drill (Inam letter, a scheme question) with visible scores.",
+    "✅ 12 Dec: the matter → law map — the officer's ✓/✗ on the sections a letter used; confirmed sections are used first next time, rejected never. The planning step uses Gemini's bigger model.",
+    "PC (helper v4 reported it by itself): NVIDIA GeForce GT 740 (~4 GB) + 16 GB RAM. Too old for Ollama's GPU — the PC brain runs on the processor. A brain bigger than the cloud ones won't fit; best use: the PC does the background work at night (free, unlimited) so the cloud shares stay for the owner's live work. Needs a ~4.7 GB model download — ask the owner first."
    ]
   },
   {
