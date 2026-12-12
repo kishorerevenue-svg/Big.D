@@ -103,6 +103,7 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     if (!hasKey()) return;
     const nb = await notebook(); if (nb.error) { st.note = nb.error; save(); return; }
     const s = await py(["status", nb.ref]); if (s.error) { st.note = "status: " + s.error; save(); return; }
+    st.note = ""; st.now = { status: s.status, failure: s.failure || "", at: Date.now() };
     let last = st.runs[st.runs.length - 1];
     // a run the owner started by hand (like run #5): note it too
     if ((!last || ["complete", "error", "cancelled", "cancel_acknowledged"].includes(last.status)) && /running|queued/.test(s.status)) {
@@ -138,6 +139,7 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     L.push("🚀 Kaggle by itself — " + (hasKey() ? "key ✓" : "NO KEY yet (board: 🔑 Kaggle key)") + (st.ref ? " · notebook " + st.ref : "") +
       " · weekly start " + (process.env.KAGGLE_AUTO === "0" ? "OFF" : "ON (Saturday night)"));
     if (st.note) L.push("⚠️ " + st.note);
+    if (st.now) L.push("Kaggle says now: " + st.now.status + (st.now.failure ? " — " + st.now.failure : "") + " (" + ist(st.now.at).toISOString().slice(11, 16) + " IST)");
     for (const r of st.runs.slice(-5).reverse()) {
       L.push(`• ${ist(r.at).toISOString().slice(0, 16).replace("T", " ")} IST — ${r.why} — ${r.status}${r.version ? " (version " + r.version + ")" : ""}${r.result ? " — " + r.result : ""}${r.failure ? " — " + r.failure : ""}`);
       if (r.tail && r.tail.length) L.push("   " + r.tail.slice(-8).join("\n   "));
