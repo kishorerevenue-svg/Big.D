@@ -484,7 +484,7 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     const out = [];
     const docs = [...idx.docs].sort((a, b) => (b.uses || 0) - (a.uses || 0) || (a.kind === "act" ? -1 : 1));
     for (const d of docs) {
-      const secs = (mem.get(d.id) || loadDoc(d)).filter(x => x.t.length > 200).slice(0, d.kind === "act" || d.kind === "rules" ? 40 : 8);
+      const secs = (mem.get(d.id) || loadDoc(d)).filter(x => x.t.length > 200 && !/^preamble$/i.test(x.h) && !/this is the version of this document|substituted by|inserted by|omitted by|unlock advanced research/i.test(x.h + " " + x.t.slice(0, 200))).slice(0, d.kind === "act" || d.kind === "rules" ? 40 : 8);
       for (const x of secs) { const name = (d.title.slice(0, 50) + " — " + x.h.slice(0, 38)).replace(/\s+/g, " "); out.push([name, name, x.t.slice(0, 2500), d.url]); if (out.length >= max) return out; }
     }
     return out;
