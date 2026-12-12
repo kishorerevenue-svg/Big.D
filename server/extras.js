@@ -636,6 +636,10 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       r.say = (lang === "en" ? "📚 Read before writing: " : "📚 రాసే ముందు చదివినవి: ") + names + (r.say ? "\n" + r.say : "");
       r.sources = rs.used.slice(0, 6);
     }
+    if (rs && rs.docIds && rs.docIds.length) {      // the officer sees what each cited section really is
+      const heads = shelf.citedHeads(roughLines(o.content).join("\n"), rs.docIds);
+      if (heads.length) r.say = (lang === "en" ? "📖 Sections used: " : "📖 వాడిన సెక్షన్లు: ") + heads.join(" · ") + (r.say ? "\n" + r.say : "");
+    }
     const left = unsup();
     if (left.length) r.say = (lang === "en" ? "⚠️ Check these numbers against the original before sending: " : "⚠️ పంపే ముందు ఈ నంబర్లు అసలు దానితో సరిచూడండి: ") + left.map(c => c.raw).join(", ") + (r.say ? "\n" + r.say : "");
     return Object.assign(r, { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) ? body.docsId : keepPapers(papers)) : "" });

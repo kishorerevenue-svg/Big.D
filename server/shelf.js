@@ -38,7 +38,9 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
     const lines = String(text || "").replace(/\r/g, "")
       .replace(/([.;:)\]’"”])[ \t]+(\[?\d{1,3}[A-Z]{0,2}\.\s+[A-Z][A-Za-z ,'’()\/&-]{3,140}?(?::\.|:-|:—|\.—|\.-|\.–)\s*)/g, "$1\n$2\n")
       .split("\n");
-    const isHead = l => /^\s*\[?(?:section\s+)?\d{1,3}[A-Z]{0,2}\.\s+\S/i.test(l) && l.trim().length < 400
+    // (a Gazette PDF's amendment footnotes look like sections: "26. Substituted by Act No.24 of 1989" — never a section)
+    const FOOT = /^\s*\[?\d{1,3}[A-Z]{0,2}\.\s*(?:\[|")?\s*(?:the\s+words?|for\s+the\s+words?|substituted|inserted|omitted|added|renumbered|re-?numbered|deleted|ins\.|subs\.|clause|sub-section\s*\(\w+\)\s+(?:was|were)|vide|w\.e\.f|section\s+\d+[A-Z-]*\s+(?:was|inserted|substituted|omitted))/i;
+    const isHead = l => /^\s*\[?(?:section\s+)?\d{1,3}[A-Z]{0,2}\.\s+\S/i.test(l) && !FOOT.test(l) && l.trim().length < 400
       || /^\s*(?:chapter|అధ్యాయం)\s+[IVXLC\d]+/i.test(l) || /^\s*(?:rule|నియమం)\s+\d+/i.test(l) || /^\s*సెక్షన్\s+\d+/.test(l);
     const heads = lines.filter(isHead).length;
     const out = []; const isAct = heads >= 4;
@@ -86,7 +88,8 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
   for (const d of idx.docs) {
     try {
       const f = path.join(DOCS, d.id + ".json"), j = JSON.parse(fs.readFileSync(f, "utf8")), hs = (j.sections || []).map(x => x.h.replace(/ \(contd\.\)$/, ""));
-      const same = hs.length > 3 && hs.filter(h => h === hs[1]).length > hs.length / 2;
+      const feet = hs.filter(h => /^\s*\[?\d{1,3}[A-Z]{0,2}\.\s*(?:\[|")?\s*(?:the\s+words?|for\s+the\s+words?|substituted|inserted|omitted|added)/i.test(h)).length;
+      const same = hs.length > 3 && (hs.filter(h => h === hs[1]).length > hs.length / 2 || feet >= 3);
       if (same) { const re = split(j.sections.map(x => x.t).join("\n")); if (re.length > 3) { j.sections = re; fs.writeFileSync(f, JSON.stringify(j)); d.n = re.length; console.log("Shelf: split again by sections — " + d.title.slice(0, 60) + " (" + re.length + ")"); } }
     } catch (e) { }
     loadDoc(d);
@@ -330,7 +333,7 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     if (namedActs.length) for (const [k, h] of picked) if (!namedActs.some(d => d.id === h.doc.id) && (h.doc.kind === "act" || h.doc.kind === "rules")) picked.delete(k);      // other Acts that only shared words
     const askWords = p.topics.map(t => t.name + " " + t.query).join(" ") + " " + q;
     for (const d of lawDocs) for (const h of findIn(d, askWords, 4)) picked.set(d.id + "|" + h.h, Object.assign(h, { score: h.score + 50 }));
-    const used = [...picked.values()].filter(h => !/this is the version of this document/i.test(h.t.slice(0, 200)) || picked.size < 2).sort((a, b) => b.score - a.score).slice(0, 9);
+    const used = [...picked.values()].filter(h => !/^\s*\[?\d{1,3}[A-Z]{0,2}\.\s*(?:\[|")?\s*(?:the\s+words?|for\s+the\s+words?|substituted|inserted|omitted|added)/i.test(h.h)).filter(h => !/this is the version of this document/i.test(h.t.slice(0, 200)) || picked.size < 2).sort((a, b) => b.score - a.score).slice(0, 9);
     for (const u of used) { u.doc.uses = (u.doc.uses || 0) + 1; u.doc.lastUse = Date.now(); }
     save();
     if (!used.length) return { block: "", used: [], fromShelf, read, topics: p.topics.map(t => t.name) };
@@ -343,6 +346,7 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
         "Use ONLY what applies to this matter, point by point; cite the Act and section / rule / G.O. exactly as written here. " +
         "NEVER cite a section, rule, G.O. number or figure that is not in these sources or in the person's own words and papers — if the right provision isn't here, write the point without a number.\n" + parts.join("\n\n"),
       used: used.map(u => ({ title: u.doc.title, url: u.doc.url, h: u.h })), fromShelf, read, topics: p.topics.map(t => t.name),
+      docIds: [...new Set(used.map(u => u.doc.id))],
       full: [...new Set(used.map(u => u.doc.id))].map(id => (mem.get(id) || []).map(x => x.h + "\n" + x.t).join("\n")).join("\n").slice(0, 600000)
     };
   }
@@ -459,5 +463,15 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
   }
   function docLike(q) { const w = words(q); const d = idx.docs.map(d => ({ d, n: w.filter(x => d.title.toLowerCase().includes(x)).length })).sort((a, b) => b.n - a.n)[0]; return d && d.n ? { title: d.d.title, url: d.d.url, heads: (mem.get(d.d.id) || loadDoc(d.d)).map(x => ({ h: x.h, len: x.t.length })) } : null; }
   function rawLike(q) { const w = words(q); const d = idx.docs.map(d => ({ d, n: w.filter(x => d.title.toLowerCase().includes(x)).length })).sort((a, b) => b.n - a.n)[0]; return d && d.n ? (mem.get(d.d.id) || loadDoc(d.d)).map(x => x.t).join("\n") : ""; }
-  return { rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  /** For each section a text cites: the heading it really has in the Acts read ("Sec 6 — Summary eviction"). */
+  function citedHeads(text, docIds) {
+    const out = [], seen = new Set();
+    const docs = idx.docs.filter(d => !docIds || docIds.includes(d.id));
+    for (const c of cited(text).filter(c => c.kind === "section")) {
+      if (seen.has(c.n)) continue; seen.add(c.n);
+      for (const d of docs) { const sct = (mem.get(d.id) || loadDoc(d)).find(x => new RegExp("^\\s*\\[?(?:section\\s+)?" + c.n + "\\.\\s", "i").test(x.h)); if (sct) { out.push(`Sec ${c.n} — ${sct.h.replace(/^\s*\[?(?:section\s+)?\d{1,3}[A-Z]{0,2}\.\s*/i, "").slice(0, 70)} (${d.title.slice(0, 40)})`); break; } }
+    }
+    return out;
+  }
+  return { citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };
