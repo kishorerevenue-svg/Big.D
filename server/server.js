@@ -737,6 +737,10 @@ const school = require("./school.js")({ learn, SMART_MODEL, h: { send, readBody,
 let gitVersion = "";
 try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD", { cwd: __dirname, timeout: 3000 }).toString().trim(); } catch (e) { }
 // 📚 Habit's shelf + research-first: finds, reads and keeps public sources (Acts, rules, G.O.s, schemes) by itself
+// 🖥 the home big brain: sleeps until the PC has a graphics card for one (the PC helper reports it), then takes the
+// background work so the cloud brains' shares stay for people
+const pcBig = require("./pcbig.js")({ homeRelay });
+learn.setPcBig(pcBig);
 const shelf = require("./shelf.js")({ DATA_DIR, learn, homeRelay, SMART_MODEL });
 shelf.startStudy(lists);
 // 🗣 practice talks: our own brain answers, a big brain teaches; the corrections become lessons for the next run
@@ -744,7 +748,7 @@ const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, ho
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), practice: () => { try { return practice; } catch (e) { return null; } } });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, practice: () => { try { return practice; } catch (e) { return null; } } });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

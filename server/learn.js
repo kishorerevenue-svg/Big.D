@@ -328,7 +328,12 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   // A few a minute, a daily total, and the many Media feed posts ("bulk") only get a small share of it. When Google says
   // the limit is reached (429), Gemini rests for a while instead of being asked again and again.
   const gem = { day: "", used: 0, bulk: 0, minute: [], pausedUntil: 0, last429: 0, strikes: 0, bgOffUntil: 0 };
-  const GEM_RPM = () => Number(process.env.GEMINI_RPM || 12), GEM_DAILY = () => Number(process.env.GEMINI_DAILY || 450), GEM_BULK = () => Number(process.env.GEMINI_BULK_DAILY || 120);
+  // 💳 (12 Dec, the owner's upgrade choice 1) GEMINI_PAID=1 when the Gemini key's project has billing on: much higher
+  // limits, background may use it too, and nothing sent is used by Google to train (their paid terms). Off = today's free way.
+  const PAID = () => process.env.GEMINI_PAID === "1";
+  const GEM_RPM = () => Number(process.env.GEMINI_RPM || (PAID() ? 60 : 12)), GEM_DAILY = () => Number(process.env.GEMINI_DAILY || (PAID() ? 3000 : 450)), GEM_BULK = () => Number(process.env.GEMINI_BULK_DAILY || 120);
+  // 🖥 the home big brain (pcbig.js): sleeps until the PC has a card that can run one
+  let pcBig = null;
   function gemOk(bulk) {
     const now = Date.now(), d = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
     if (gem.day !== d) { gem.day = d; gem.used = 0; gem.bulk = 0; gem.strikes = 0; }
@@ -341,7 +346,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     // (12 Dec: Google's real free limit ran out long before our count — the background had used it, and the owner's
     // voice to the pet couldn't be written down for 45 s.) Background keeps off at least 40% of the day, and once Google
     // says "quota exceeded", background stops using Gemini until the next day: what is left is for people.
-    const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * 0.4, people * 2 + 20);
+    const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * (PAID() ? 0.15 : 0.4), people * 2 + 20);
     if (bulk && (gem.used + keep >= GEM_DAILY() || now < gem.bgOffUntil)) return false;
     gem.minute.push(now); gem.used++; if (bulk) gem.bulk++;
     return true;
@@ -358,7 +363,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   // Today's facts on the web (fix #2): "today" questions (news, prices, results, weather, schemes) may use Google Search
   // through Gemini, a few times a day; if Google refuses, Gemini answers without it (the pet still has Habit's own today facts).
   const GEM_SMART = () => String(process.env.GEMINI_SMART_MODEL || "gemini-3.5-flash").trim();
-  const GEM_SMART_DAILY = () => Number(process.env.GEMINI_SMART_DAILY || 80), GEM_SEARCH_DAILY = () => Number(process.env.GEMINI_SEARCH_DAILY || 60);
+  const GEM_SMART_DAILY = () => Number(process.env.GEMINI_SMART_DAILY || (process.env.GEMINI_PAID === "1" ? 1500 : 80)), GEM_SEARCH_DAILY = () => Number(process.env.GEMINI_SEARCH_DAILY || (process.env.GEMINI_PAID === "1" ? 150 : 60));
   const gx = { day: "", smart: 0, search: 0, smartOffUntil: 0, searchOffUntil: 0, smartWhy: "", searchWhy: "" };
   function gxDay() { const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (gx.day !== d) Object.assign(gx, { day: d, smart: 0, search: 0 }); }
   const smartOk = () => { gxDay(); return GEM_SMART() !== "off" && Date.now() > gx.smartOffUntil && gx.smart < GEM_SMART_DAILY(); };
@@ -525,6 +530,10 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       // found no room.) Low-priority background work (o.low) goes to Gemini's background share first, and to the open
       // brains only while more than half of their day is left: the rest is kept for the junior, the Lab and people.
       const openRoomy = () => !o.low || !open.dayLeft || open.dayLeft() > 0.5;
+      // the home big brain (only when the PC has a card for one): background work goes there first — free, no limits
+      if ((o.low || o.bulk) && pcBig && pcBig.ok() && !late()) {
+        try { const out = await pcBig.call(o); stats.pcBig = (stats.pcBig || 0) + 1; return out; } catch (e) { console.error("AI: the home big brain failed:", String(e.message).slice(0, 100)); }
+      }
       if (o.low && geminiKey() && !late()) {
         try { const out = await callGemini(o, true); stats.gemini++; return out; } catch (e) { console.error("AI: Gemini (background) failed:", e.status || "", String(e.message).slice(0, 100)); }
       }
@@ -539,6 +548,9 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         }
       }
       if (!triedOpen) { const out = await tryOpen(); if (out) return out; }
+      if (pcBig && pcBig.ok() && !late()) {          // every cloud brain rests: the home big brain answers
+        try { const out = await pcBig.call(o); stats.pcBig = (stats.pcBig || 0) + 1; console.log("AI: the cloud brains rest, the home big brain answered"); return out; } catch (e) { }
+      }
     }
     stats.failed++;
     throw first;
@@ -657,5 +669,5 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** True when an upload is read without Claude (a text file): fileToText reads it directly. */
   const readsItself = (name, mediaType) => /^text\//.test(mediaType) || /\.(txt|md|csv)$/i.test(name);
 
-  return { fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, gemini: o => callGemini(o), geminiOn: () => !!geminiKey(), gemTools, juniorGemOk, juniorGem: () => ({ used: jg.used, daily: JR_DAILY(), model: Date.now() > jg.smartOffUntil ? JR_MODEL() : geminiModel(), restingUntil: jg.offUntil > Date.now() ? jg.offUntil : 0, why: jg.why }), accountProblem, fileToText, urlToText };
+  return { setPcBig: x => { pcBig = x; }, geminiPaid: PAID, fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, gemini: o => callGemini(o), geminiOn: () => !!geminiKey(), gemTools, juniorGemOk, juniorGem: () => ({ used: jg.used, daily: JR_DAILY(), model: Date.now() > jg.smartOffUntil ? JR_MODEL() : geminiModel(), restingUntil: jg.offUntil > Date.now() ? jg.offUntil : 0, why: jg.why }), accountProblem, fileToText, urlToText };
 };
