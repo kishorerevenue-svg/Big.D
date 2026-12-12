@@ -293,12 +293,20 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
       }
       return out;
     };
+    const distinct = t => words(String(t).replace(/[—–-]\s*sections?.*$/i, "")).filter(w => w.length >= 4 && !/^(andhra|pradesh|telangana|india|state|area|section|sections|rules?|act)$/.test(w));
+    const actOf = tp => { const tw = distinct(tp.name), yr = (tp.name.match(/\b(1[89]\d\d|20\d\d)\b/) || [])[1];
+      return idx.docs.filter(d => { const dw = new Set(words(d.title)); const n = tw.filter(w => dw.has(w)).length; return n >= Math.min(3, tw.length) && (!yr || d.title.includes(yr) || n >= 4); }); };
+    const sectioned = d => (mem.get(d.id) || loadDoc(d)).filter(x => /^\s*\[?(?:section\s+)?\d{1,3}[A-Z]{0,2}\.\s/i.test(x.h)).length >= 5;
+    const namesAct = tp => /\b(act|regulation|rules|code|sanhita)\b|చట్టం|నియమావళి/i.test(tp.name);
     for (const tp of p.topics) {
-      let hits = named(tp).concat(good(find(tp.name + " " + tp.query, 3)));
+      // an Act the topic names must be on the shelf WITH its sections (a manual's summary is not the Act)
+      const acts = namesAct(tp) ? actOf(tp) : [];
+      const haveAct = !namesAct(tp) || acts.some(sectioned);
+      let hits = haveAct ? named(tp).concat(good(find(tp.name + " " + tp.query, 3))) : [];
       if (hits.length) fromShelf++;
       else if (read < maxRead && Date.now() - t0 < budgetMs) {
         dd.searched++;
-        const ws = await webSearch(tp.query, tp.name);
+        const ws = await webSearch(namesAct(tp) && !haveAct ? tp.name.replace(/[—–-]\s*sections?.*$/i, "") + " full text sections indiankanoon" : tp.query, tp.name);
         const found = ws.found;
         if (found.length) note(`searched (${ws.by}) "${tp.query.slice(0, 60)}": ${found.length} page(s)`);
         // the best 3 pages at once (one slow government site must not eat the whole time)
@@ -317,8 +325,11 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     // what couldn't be found now goes on the study list: the home PC finds it later (night study)
     if (studyList) for (const tp of p.topics) if (![...picked.values()].some(h => h.doc && words(tp.name).some(w => w.length > 4 && h.doc.title.toLowerCase().includes(w)))) studyList.seed("shelf-topics", [tp.name]);
     // for an Act / rules: the sections that fit THIS matter (by its own words), and its contents
-    const lawDocs = [...new Map([...picked.values()].filter(h => h.doc.kind === "act" || h.doc.kind === "rules" || (h.doc.n || 0) >= 8).map(h => [h.doc.id, h.doc])).values()].slice(0, 2);
-    for (const d of lawDocs) for (const h of findIn(d, q, 4)) picked.set(d.id + "|" + h.h, Object.assign(h, { score: h.score + 50 }));
+    const namedActs = [...new Map(p.topics.filter(namesAct).flatMap(actOf).filter(sectioned).map(d => [d.id, d])).values()];
+    const lawDocs = (namedActs.length ? namedActs : [...new Map([...picked.values()].filter(h => sectioned(h.doc)).map(h => [h.doc.id, h.doc])).values()]).slice(0, 2);
+    if (namedActs.length) for (const [k, h] of picked) if (!namedActs.some(d => d.id === h.doc.id) && (h.doc.kind === "act" || h.doc.kind === "rules")) picked.delete(k);      // other Acts that only shared words
+    const askWords = p.topics.map(t => t.name + " " + t.query).join(" ") + " " + q;
+    for (const d of lawDocs) for (const h of findIn(d, askWords, 4)) picked.set(d.id + "|" + h.h, Object.assign(h, { score: h.score + 50 }));
     const used = [...picked.values()].filter(h => !/this is the version of this document/i.test(h.t.slice(0, 200)) || picked.size < 2).sort((a, b) => b.score - a.score).slice(0, 9);
     for (const u of used) { u.doc.uses = (u.doc.uses || 0) + 1; u.doc.lastUse = Date.now(); }
     save();
@@ -344,6 +355,10 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     for (const m of text.matchAll(new RegExp("\\b(?:section|sec\\.|s\\.)" + SEP + "(\\d{1,3}[A-Z]?)|సెక్షన్[ు]?" + SEP + "(\\d{1,3}[A-Z]?)", "gi"))) out.push({ kind: "section", n: (m[1] || m[2]).toUpperCase(), raw: m[0] });
     // an Act named with its year: the year must be in what was read or given ("Land Revenue Act, 1950" that nobody read = made up)
     for (const m of text.matchAll(/(?:\bAct|చట్టం|యాక్ట్|అధినియమం|Regulation|Rules|నియమాలు)[\s,."'’)-]*(?:of\s*)?(\d{4})\b|(\d{4})\s*(?:నాటి|సంవత్సరపు)?\s*(?:చట్టం|యాక్ట్)/gi)) out.push({ kind: "act-year", n: m[1] || m[2], raw: m[0].trim() });
+    // any year (1800–2029) that nobody gave: an Act, rules or manual made up ("Andhra Pradesh Civil Land 2012");
+    // dates (12-12-2026) and Rc.No. years are not counted
+    const nowY = new Date().getUTCFullYear();
+    for (const m of text.matchAll(/(?<![\d\/.\-])(1[89]\d\d|20[0-2]\d)(?![\d\/.\-])/g)) if (Number(m[1]) < nowY - 1 && !out.some(c => c.kind === "act-year" && c.n === m[1])) out.push({ kind: "act-year", n: m[1], raw: text.slice(Math.max(0, m.index - 40), m.index + 4).replace(/\s+/g, " ").trim() });
     // extents and money: a figure nobody gave is made up
     for (const m of text.matchAll(/(\d+(?:\.\d+)?)\s*(?:ఎకరాలు|ఎకరం|ఎకరా|acres?|ac\.|సెంట్లు|సెంట్స్|సెట్లు|cents|గుంటలు|guntas|చదరపు గజాలు|sq\.?\s*yards)|(?:Ac\.|ఎకరం|ఎకరాలు)\s*(\d+(?:\.\d+)?)|(?:₹|Rs\.?|రూ\.?)\s*([\d,]+)/gi)) out.push({ kind: "figure", n: (m[1] || m[2] || m[3]).replace(/,/g, ""), raw: m[0].trim() });
     for (const m of String(text).matchAll(/\bG\.?\s*O\.?\s*(?:\(?\s*(?:Ms|Rt|P)\s*\)?)\.?\s*No\.?\s*(\d{1,5})|జీ\.?\s*ఓ\.?\s*(?:ఎంఎస్|ఆర్టీ)?\.?\s*(?:నెం|నం)\.?\s*(\d{1,5})/gi)) out.push({ kind: "G.O.", n: m[1] || m[2], raw: m[0] });
