@@ -1265,7 +1265,9 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
   setInterval(() => {
     const ist = new Date(Date.now() + 5.5 * 3600e3);
     let last = 0; try { last = JSON.parse(fs.readFileSync(FD_FILE, "utf8")).at || 0; } catch (e) { }
-    if (ist.getUTCHours() === 7 && ist.getUTCMinutes() >= 40 && Date.now() - last > 20 * 3600e3) fileDrill().catch(() => {});
+    // once every morning after 7:40 IST (it skipped 12 Dec: "20 hours since the last run" counted a test run at 20:23 the night before)
+    const at740 = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 7, 40) - 5.5 * 3600e3;
+    if (Date.now() >= at740 && last < at740 && !fdRunning) fileDrill().catch(() => {});
   }, 5 * 60e3).unref();
   // a test office letter from the connector (Claude checks research-first live; test words only, never a real person's data)
   handle.letterTest = async request => {
