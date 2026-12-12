@@ -639,6 +639,10 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     if (rs && rs.docIds && rs.docIds.length) {      // the officer sees what each cited section really is
       const heads = shelf.citedHeads(roughLines(o.content).join("\n"), rs.docIds);
       if (heads.length) r.say = (lang === "en" ? "📖 Sections used: " : "📖 వాడిన సెక్షన్లు: ") + heads.join(" · ") + (r.say ? "\n" + r.say : "");
+      // for the officer's ✓ / ✗ (the matter → law map)
+      const cl = shelf.citedList(roughLines(o.content).join("\n"), rs.docIds);
+      if (cl.length) { const by = {}; for (const c of cl) { (by[c.docId] = by[c.docId] || { docId: c.docId, title: c.title, sections: [] }).sections.push(c.n); }
+        r.law = { q: str(body.request, 600), topics: (rs.topics || []).slice(0, 4), acts: Object.values(by), heads: heads.slice(0, 6) }; }
     }
     const left = unsup();
     if (left.length) r.say = (lang === "en" ? "⚠️ Check these numbers against the original before sending: " : "⚠️ పంపే ముందు ఈ నంబర్లు అసలు దానితో సరిచూడండి: ") + left.map(c => c.raw).join(", ") + (r.say ? "\n" + r.say : "");
@@ -1069,6 +1073,11 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         const id = str(body.id, 40);
         const text = /^k[a-z0-9]+$/.test(id) ? learn.readKnowledge(id.slice(1)) : "";
         send(res, text ? 200 : 404, text ? { text: text.slice(0, 60000) } : { error: "Not found." }, origin); return true;
+      }
+      // 🗺 the officer's ✓ / ✗ on the sections a letter used (the matter → law map; only the owner or an office's people)
+      if (p === "/api/letter/law") {
+        if (!body._owner && !body._office) { send(res, 403, { error: "Only an office's people can teach Habit which law applies." }, origin); return true; }
+        send(res, 200, shelf ? shelf.markLaw(body.law, body.ok === true) : { ok: false }, origin); return true;
       }
       if (p === "/api/letter/final") { send(res, 200, await letterFinal(body, req), origin); return true; }
       if (p === "/api/letter/draft" || p === "/api/letter/revise") {

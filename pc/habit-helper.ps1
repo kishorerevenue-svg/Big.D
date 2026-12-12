@@ -2,6 +2,8 @@
 # Version 3 (11 Dec): also READS PUBLIC WEB PAGES for Habit's shelf (some government sites, like India Code, don't open
 # from the cloud server but do from a home connection) - only public http/https addresses, never this PC's own network.
 # It also updates itself: every 30 minutes it checks for a newer helper and restarts into it.
+# Version 4 (12 Dec): tells the server this PC's graphics card and memory (only the names and sizes), so Claude can
+# choose a bigger free brain that fits this PC - nothing for the owner to look up.
 # It asks the Habit server "any work for me?" over normal HTTPS, runs the work on this PC's Ollama brain
 # (http://127.0.0.1:11434), and sends the answer back. Keep this window open; you can minimise it.
 # The pairing key is kept only on this PC, in %APPDATA%\habit-home.key.
@@ -10,7 +12,7 @@ $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
-$HelperVersion = 3
+$HelperVersion = 4
 $SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
@@ -58,6 +60,13 @@ function Read-Page([byte[]]$job) {
     $o = @{ status = 200; type = $type; url = $u.AbsoluteUri; b64 = [Convert]::ToBase64String($data) } | ConvertTo-Json -Compress
     return [Text.Encoding]::UTF8.GetBytes($o)
 }
+
+# this PC's graphics card and memory (sizes only), sent with each request so the server knows what brain fits
+$PcGpu = ""; $PcRam = ""
+try { $q = & nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>$null; if ($q) { $PcGpu = ("" + ($q | Select-Object -First 1)).Trim() } } catch { }
+if (-not $PcGpu) { try { $v = Get-CimInstance Win32_VideoController | Select-Object -First 1; $PcGpu = ("" + $v.Name + ", " + [math]::Round($v.AdapterRAM / 1GB, 1) + " GB (Windows count)") } catch { } }
+try { $PcRam = "" + [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB) + " GB" } catch { }
+$PcGpu = ($PcGpu -replace '[^\x20-\x7E]', '')
 
 # a newer helper on GitHub? take it and restart (the start window runs it again in 10 s)
 $lastCheck = Get-Date
@@ -114,6 +123,8 @@ while ($true) {
         $c.Headers.Add("X-Home-Key", $key)
         $c.Headers.Add("X-PC-Name", $env:COMPUTERNAME)
         $c.Headers.Add("X-Helper-Version", "$HelperVersion")
+        if ($PcGpu) { $c.Headers.Add("X-PC-GPU", $PcGpu) }
+        if ($PcRam) { $c.Headers.Add("X-PC-RAM", $PcRam) }
         if (((Get-Date) - $lastCheck).TotalMinutes -ge 30) { $lastCheck = Get-Date; Update-Self }
         $c.Headers.Add("Content-Type", "application/json")
         $job = $c.UploadData("$Server/api/home/next", "POST", $tags)

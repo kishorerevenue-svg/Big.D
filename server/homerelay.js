@@ -22,7 +22,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
   let tries = 0, triesAt = 0;
 
   const url = "http://127.0.0.1:" + port + "/home-relay";
-  let seen = 0, tags = null, pcName = "", helperVersion = 0;          // the helper's last call, its brain's models
+  let seen = 0, tags = null, pcName = "", helperVersion = 0, pcGpu = "", pcRam = "";          // the helper's last call, its brain's models
   // connected: it asked for work lately, or it is working on something now (a long answer can take minutes)
   const alive = () => Date.now() - seen < 45e3 || [...taken.values()].some(j => Date.now() - j.at < 300e3);
   const queue = [];                                // jobs waiting for the PC: { id, method, path, body, resolve, reject, at }
@@ -54,6 +54,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
   function next(req, res, bodyBuf, name) {
     if (!alive()) console.log("Home PC: the PC helper connected (" + String(name || "PC").slice(0, 40) + ")");
     seen = Date.now(); pcName = String(name || "").slice(0, 40); helperVersion = Number(req.headers["x-helper-version"] || 2) || 2;
+    if (req.headers["x-pc-gpu"]) pcGpu = String(req.headers["x-pc-gpu"]).slice(0, 120); if (req.headers["x-pc-ram"]) pcRam = String(req.headers["x-pc-ram"]).slice(0, 20);
     try { if (bodyBuf && bodyBuf.length) tags = JSON.parse(bodyBuf.toString("utf8")); } catch (e) { }
     const give = job => {
       taken.set(job.id, job);
@@ -112,6 +113,6 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
     });
   }
   const canRead = () => alive() && helperVersion >= 3;
-  function status() { return { helperVersion, canRead: canRead(), paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
+  function status() { return { helperVersion, canRead: canRead(), gpu: pcGpu, ram: pcRam, paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
   return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead };
 };
