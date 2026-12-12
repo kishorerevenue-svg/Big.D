@@ -258,9 +258,12 @@ Decide which OFFICIAL sources the answer must be based on: Acts (with the sectio
 Reply ONLY with JSON: {"need": true|false, "topics": [{"name": "short name of the source, e.g. 'A.P. Inams (Abolition and Conversion into Ryotwari) Act, 1956 — section 3'", "query": "an English web search query that finds its official text"}]}
 PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme or subject) — never a person's name, survey number, village, phone, address, case number or anything else from the request.
 "need" is false for small talk, greetings, personal matters, or when the facts given are enough. At most 4 topics.`;
-  async function plan(q, priv) {
+  async function plan(q, priv, ok) {
+    // the Acts / rules already on the shelf (for this area): the planner picks real names, not guesses
+    const have = idx.docs.filter(d => (d.kind === "act" || d.kind === "rules") && (!ok || ok(d))).map(d => d.title.replace(/\.pdf$/i, "").slice(0, 110));
+    const list = have.length ? "\n\nActs and rules already on Habit's shelf (prefer these names when one applies; you may name others):\n- " + [...new Set(have)].slice(0, 60).join("\n- ") : "";
     try {
-      const out = await learn.callClaude({ private: !!priv, system: PLAN, messages: [{ role: "user", content: String(q).slice(0, 4000) }], maxTokens: 500, search: false, low: true });
+      const out = await learn.callClaude({ private: !!priv, system: PLAN + list, messages: [{ role: "user", content: String(q).slice(0, 4000) }], maxTokens: 500, search: false, low: true });
       const j = JSON.parse((out.text.match(/\{[\s\S]*\}/) || ["{}"])[0]);
       return { need: j.need !== false, topics: (Array.isArray(j.topics) ? j.topics : []).slice(0, 4).map(t => ({ name: String(t.name || "").slice(0, 200), query: String(t.query || t.name || "").slice(0, 200) })).filter(t => t.name) };
     } catch (e) { return { need: false, topics: [] }; }      // (never the person's own words as a web search)
@@ -277,9 +280,18 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
   const contents = d => (mem.get(d.id) || loadDoc(d)).filter(x => /^\s*(?:section\s+)?\d{1,3}[A-Z]{0,2}\.\s/i.test(x.h) || /^\s*(?:chapter|rule)\b/i.test(x.h)).map(x => x.h.slice(0, 110)).join("\n").slice(0, 5000);
 
   /** The whole research: { block, used:[{title,url,h}], fromShelf, read, topics } — block is "" when nothing applies. */
-  async function research(q, { budgetMs = 45000, maxRead = 3, why = "", priv = false } = {}) {
+  // the office's area decides which laws can apply: an Andhra-area office (Visakhapatnam…) never uses Telangana /
+  // Hyderabad-area Acts (1317 Fasli…) unless the matter itself says so (12 Dec test: a notice cited the 1317 F Act)
+  const TG = /telangana|hyderabad|fasli|\b13\d\d\s*F\b|\b13\d\d\s*F\.pdf|nizam/i;
+  function areaOk(q, area) {
+    if (TG.test(q)) return () => true;
+    const andhra = /visakhapatnam|vizag|vishakhapatnam|anakapalli|srikakulam|vizianagaram|godavari|krishna|guntur|prakasam|nellore|kurnool|kadapa|chittoor|anantapur|andhra|విశాఖ|పెందుర్తి/i.test(area || q);
+    return andhra ? d => !TG.test(d.title + " " + d.url) : () => true;
+  }
+  async function research(q, { budgetMs = 45000, maxRead = 3, why = "", priv = false, area = "" } = {}) {
     const t0 = Date.now(), dd = day(); dd.asked++;
-    const p = await plan(q, priv);
+    const ok = areaOk(q, area);
+    const p = await plan(q, priv, ok);
     if (!p.need || !p.topics.length) { save(); return { block: "", used: [], fromShelf: 0, read: 0, topics: [] }; }
     const picked = new Map();
     let fromShelf = 0, read = 0;
@@ -327,8 +339,11 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     if (fromShelf) dd.fromShelf += fromShelf;
     // what couldn't be found now goes on the study list: the home PC finds it later (night study)
     if (studyList) for (const tp of p.topics) if (![...picked.values()].some(h => h.doc && words(tp.name).some(w => w.length > 4 && h.doc.title.toLowerCase().includes(w)))) studyList.seed("shelf-topics", [tp.name]);
+    for (const [k, h] of picked) if (!ok(h.doc)) picked.delete(k);
+    // pages that aren't laws at all (a ration-card how-to page) don't go with a legal matter
+    if (p.topics.some(namesAct)) for (const [k, h] of picked) if (h.doc.kind === "page" && rank(h.doc.url) < 3) picked.delete(k);
     // for an Act / rules: the sections that fit THIS matter (by its own words), and its contents
-    const namedActs = [...new Map(p.topics.filter(namesAct).flatMap(actOf).filter(sectioned).map(d => [d.id, d])).values()];
+    const namedActs = [...new Map(p.topics.filter(namesAct).flatMap(actOf).filter(sectioned).filter(ok).map(d => [d.id, d])).values()];
     const lawDocs = (namedActs.length ? namedActs : [...new Map([...picked.values()].filter(h => sectioned(h.doc)).map(h => [h.doc.id, h.doc])).values()]).slice(0, 2);
     if (namedActs.length) for (const [k, h] of picked) if (!namedActs.some(d => d.id === h.doc.id) && (h.doc.kind === "act" || h.doc.kind === "rules")) picked.delete(k);      // other Acts that only shared words
     const askWords = p.topics.map(t => t.name + " " + t.query).join(" ") + " " + q;

@@ -591,7 +591,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     // only the sections that apply go to the brain, with their links
     let rs = null;
     if (shelf && !isCourt(body)) {
-      try { rs = await shelf.research([office ? "Office document" + (body.docType ? " (" + str(body.docType, 60) + ")" : "") : "Letter", str(body.request, 3000), body.file ? "Earlier in this file: " + str(body.file, 1500) : ""].join("\n"), { budgetMs: 40000, priv: office }); }
+      try { rs = await shelf.research([office ? "Office document" + (body.docType ? " (" + str(body.docType, 60) + ")" : "") : "Letter", str(body.request, 3000), body.file ? "Earlier in this file: " + str(body.file, 1500) : ""].join("\n"), { budgetMs: 40000, priv: office, area: office ? officeLine(body.office) : "" }); }
       catch (e) { console.error("Research: " + String(e.message || e).slice(0, 80)); }
       if (rs && rs.block) { lines.push(rs.block); console.log(`Research: ${rs.used.length} section(s) — ${rs.fromShelf} from the shelf, ${rs.read} page(s) read`); }
     }
