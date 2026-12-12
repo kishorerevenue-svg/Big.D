@@ -64,7 +64,7 @@ def main():
                 a.kernels_output(ref, d, force=True, quiet=True, file_pattern=r".*\.(log|txt|json)$")
             except TypeError:
                 a.kernels_output(ref, d, force=True, quiet=True)
-            files, keep = [], []
+            files, keep, last = [], [], []
             for root, _, names in os.walk(d):
                 for n in names:
                     files.append(n)
@@ -76,10 +76,11 @@ def main():
                         text = "".join(x.get("data", "") for x in json.loads(raw))
                     except Exception:
                         text = raw
+                    last = [l.strip()[:300] for l in text.splitlines() if l.strip()][-40:]
                     for line in text.splitlines():
                         if re.search(r"exam|✅|❌|⚠️|READY|NOT READY|stop|error|Error|%|score|habit-gemma", line):
                             keep.append(line.strip()[:300])
-            return out({"files": files[:60], "tail": keep[-80:]})
+            return out({"files": files[:60], "tail": keep[-80:], "last": last})
         if cmd == "quota":
             try:
                 q = a.quota_view() if hasattr(a, "quota_view") else None
