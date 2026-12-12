@@ -88,6 +88,7 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
   for (const d of idx.docs) {
     try {
       const f = path.join(DOCS, d.id + ".json"), j = JSON.parse(fs.readFileSync(f, "utf8")), hs = (j.sections || []).map(x => x.h.replace(/ \(contd\.\)$/, ""));
+      const nt = realTitle(d.title, (j.sections || []).slice(0, 4).map(x => x.t).join("\n")); if (nt !== d.title) { console.log("Shelf: named " + d.title + " → " + nt.slice(0, 80)); d.title = nt; d.kind = kindOf(d.url, nt, ""); if (d.kind === "page" && /\bact\b/i.test(nt)) d.kind = "act"; save(); }
       const feet = hs.filter(h => /^\s*\[?\d{1,3}[A-Z]{0,2}\.\s*(?:\[|")?\s*(?:the\s+words?|for\s+the\s+words?|substituted|inserted|omitted|added)/i.test(h)).length;
       const same = hs.length > 3 && (hs.filter(h => h === hs[1]).length > hs.length / 2 || feet >= 3);
       if (same) { const re = split(j.sections.map(x => x.t).join("\n")); if (re.length > 3) { j.sections = re; fs.writeFileSync(f, JSON.stringify(j)); d.n = re.length; console.log("Shelf: split again by sections — " + d.title.slice(0, 60) + " (" + re.length + ")"); } }
@@ -100,6 +101,15 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
     : /\bG\.?\s*O\.?\s*(Ms|Rt|P)\b|goir|జీవో/i.test(url + " " + title + " " + text.slice(0, 1500)) ? "go"
     : /rules?\b/i.test(title) ? "rules" : /scheme|yojana|పథకం/i.test(url + " " + title) ? "scheme" : "page";
 
+  // a file name isn't a title ("Act 3 of 1905.pdf", "ind193916.pdf"): the law's own name from its first lines is
+  const realTitle = (title, text) => {
+    const t = String(title || "");
+    if (t && !/\.pdf$|^act\s+\d+\s+of\s+\d{4}|^[\w-]*\d{4,}[\w-]*$|^home\b/i.test(t.trim())) return t;
+    const m = String(text).slice(0, 4000).match(/\bTHE\s+[A-Z][A-Z ().,&'’-]{6,160}?\b(?:ACT|RULES|REGULATION|CODE|ORDER|MANUAL|SANHITA)\b[ ,]*(?:\d{4}|\d{4}\s*F)?/);
+    if (!m) return t;
+    const name = m[0].replace(/\s+/g, " ").trim().toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\b(Of|And|Into|On|For|The|In|To)\b/g, w => w.toLowerCase()).replace(/^the/, "The");
+    return name + (/\.pdf$/i.test(t) ? " (" + t + ")" : "");
+  };
   /** Puts a public page on the shelf (or refreshes it). */
   function add({ url, title, text, via }) {
     text = String(text || "").trim();
@@ -110,7 +120,7 @@ module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
     if (!sections.length) return null;
     if (old && mem.has(id)) { for (const s of mem.get(id)) { nSec--; for (const w of s.w) df.set(w, Math.max(0, (df.get(w) || 1) - 1)); } mem.delete(id); }
     fs.writeFileSync(path.join(DOCS, id + ".json"), JSON.stringify({ url, title, sections }));
-    const d = Object.assign(old || { id, url, uses: 0 }, { title: String(title || url).replace(/\s+/g, " ").slice(0, 200), kind: kindOf(url, title || "", text), at: Date.now(), chars: text.length, n: sections.length, via: via || "web" });
+    const d = Object.assign(old || { id, url, uses: 0 }, { title: realTitle(title || url, text).replace(/\s+/g, " ").slice(0, 200), kind: kindOf(url, title || "", text), at: Date.now(), chars: text.length, n: sections.length, via: via || "web" });
     if (!old) { idx.docs.push(d); const dd = day(); dd.added++; dd.chars += text.length; }
     loadDoc(d); save();
     return d;
