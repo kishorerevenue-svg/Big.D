@@ -173,18 +173,21 @@ module.exports = function makeGemma({ DATA_DIR, SERVER_DIR, ownBrain, learn, HF_
   function skipRating(id) { const r = ratings.find(x => x.id === String(id)); if (r) { r.status = "skip"; save("gemma-ratings.json", ratings); } return { ok: !!r }; }
 
   // ---------- the training file (for the Kaggle notebook) ----------
-  // A private link with a long random key, for 14 days. Only lessons the owner made or approved, and the library's typed
+  // A private link with a long random key. (12 Dec, the owner: "why a new link every time? give a permanent one") It
+  // works until the owner presses "Stop the link" (until: 0 = no end date); it lives only in the owner's private Kaggle
+  // Secrets. Only lessons the owner made or approved, and the library's typed
   // notes, text files and web pages: never anything Claude wrote or read.
   let link = load("gemma-link.json", null);
   function makeLink(base) {
-    link = { key: crypto.randomBytes(24).toString("base64url"), until: Date.now() + 14 * 86400000 };
+    link = { key: crypto.randomBytes(24).toString("base64url"), until: 0 };
     save("gemma-link.json", link);
     return linkInfo(base);
   }
   function stopLink() { link = null; try { fs.unlinkSync(file("gemma-link.json")); } catch (e) { } return { ok: true }; }
-  const linkInfo = base => link && link.until > Date.now() ? { url: `${base}/api/gemma/export?key=${link.key}`, until: link.until } : null;
+  const alive = () => !!link && (!link.until || link.until > Date.now());
+  const linkInfo = base => alive() ? { url: `${base}/api/gemma/export?key=${link.key}`, until: link.until || 0 } : null;
   function keyOk(k) {
-    if (!link || link.until < Date.now() || !k) return false;
+    if (!alive() || !k) return false;
     const a = crypto.createHash("sha256").update(String(k)).digest(), b = crypto.createHash("sha256").update(link.key).digest();
     return crypto.timingSafeEqual(a, b);
   }
