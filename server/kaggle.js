@@ -157,5 +157,9 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     return true;
   }
 
-  return { start, watch, report, handle, status: () => ({ key: hasKey(), ref: st.ref, note: st.note, runs: st.runs.slice(-5) }) };
+  /** The last run's important lines (for Claude). */
+  async function lastLog() { const nb = await notebook(); if (nb.error) return nb.error;
+    const lg = await py(["log", nb.ref, path.join(DATA_DIR, "kaggle-out")], 600e3); if (lg.error) return "log: " + lg.error;
+    return "files: " + (lg.files || []).join(", ").slice(0, 400) + "\n" + (lg.tail || []).join("\n"); }
+  return { start, watch, report, handle, lastLog, status: () => ({ key: hasKey(), ref: st.ref, note: st.note, runs: st.runs.slice(-5) }) };
 };
