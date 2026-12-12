@@ -934,6 +934,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     // name a bit louder), and on a low battery until 5 %. It only stops while it is itself talking or listening, during a
     // call (the call has the microphone), or when Android gives it no microphone.
     private fun wakeBusy() = !store.wakeOn || wakeBlocked || listening || pet.talking || quietEar != null || voiceMode || onPhone() || CallManager.active != null ||
+        pet.mood == PuppyView.Mood.THINKING || petSmart != null || wakeAsking ||
         panel != null || !micFgs || batteryEmpty() || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
     private fun batteryEmpty(): Boolean = try {
         val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
@@ -958,6 +959,8 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         ear.detector = det
         // without it: talk, a TV or a song nearby: only clearly louder talk wakes the check (its name said to it)
         ear.strict = if (det != null) 1.0 else 1.0 + minOf(wakeChecks.size, 12) * 0.15 + (if (musicPlaying()) 1.0 else 0.0)
+        // (12 Dec) its own ear keeps the talk and the server writes it down quietly — never the phone's beeping voice typing
+        if (det == null && store.server.isNotBlank()) ear.onClip = { pcm -> wakeClip(ear, pcm) }
         if (ear.start(10 * 60_000L)) wakeEar = ear
     }
 
@@ -968,10 +971,27 @@ class PetService : Service(), TextToSpeech.OnInitListener {
 
     /** Someone is talking near the phone: do the words start with the pet's name? */
     private var wakeSure = false                        // its own ear heard its name (not just talk)
+    private var wakeAsking = false
+    /** The talk its ear kept: is it the pet's name? (written down on the server, quietly; at most one every 6 s) */
+    private var wakeLastAsk = 0L
+    private fun wakeClip(ear: QuietEar, pcm: ByteArray) {
+        if (wakeEar === ear) wakeEar = null
+        ear.stop()
+        if (wakeBusy() || pcm.size < 16000 || System.currentTimeMillis() - wakeLastAsk < 6_000L) return
+        wakeLastAsk = System.currentTimeMillis(); wakeAsking = true
+        val te = te()
+        Thread {
+            val b64 = android.util.Base64.encodeToString(SmartEar.wav(pcm), android.util.Base64.NO_WRAP)
+            val r = Net.post(store, "/api/voice/hear", org.json.JSONObject().put("audio", b64).put("lang", if (te) "te-IN" else "en-IN")
+                .put("hint", "someone may be calling the pet by its name (Habit / హ్యాబిట్)").put("quick", true), timeoutMs = 10_000)
+            main.post { wakeAsking = false; if (r.ok) wakeText(r.json.optString("text").trim()) }
+        }.start()
+    }
     private fun wakeCheck(ear: QuietEar) {
         if (wakeBusy()) { stopWaking(); return }
         wakeSure = ear.heardName
         wakeChecks.addLast(System.currentTimeMillis())
+        if (ear.onClip != null) return                       // its ear keeps the talk and gives it to [wakeClip]: no voice typing
         val local = ear.key == "ondevice"
         val rec = try { if (local && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else Ears.create(this, ears ?: Ears.start(this)) }
             catch (e: Exception) { stopWaking(); return }
@@ -1013,6 +1033,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         try { rec.destroy() } catch (e: Exception) { }
         wakeEar?.let { e -> wakeEar = null; e.stop(); e.taken()?.let { Ears.fed(this, e.key, it) } }
         unhushSoon()
+        wakeText(text)
+    }
+    private fun wakeText(text: String) {
         // not its name: let it go (it waits again). But when its own ear heard the name, the voice typing only misheard
         // it: it answers "yes?" and listens (like a smart speaker)
         // (a long sentence without the name is people talking, even if the ear thought it heard the name: let it go)
@@ -1163,7 +1186,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         // until the phone restarted. Now every new tap starts with the quiet smart ear again; the voice typing is only
         // the backup for that one turn.
         if (!again) smartFails = 0
-        if (ear == null && !voiceMode && !thinkingEars && !phoneEar && smartFails < 3 && store.server.isNotBlank()) { petSmartListen(); return }
+        // (12 Dec, the owner: the tick tick) a tap ALWAYS uses the quiet smart ear; the phone's voice typing (it beeps) only
+        // when there is no Habit server at all
+        if (ear == null && !voiceMode && store.server.isNotBlank()) { petSmartListen(); return }
         lookToken++
         readyAt = System.currentTimeMillis(); heardNow = false
         wokeByEar = ear != null
@@ -1357,7 +1382,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             // the microphone is busy this moment (another app): wait a breath and try the quiet ear once more before the backup
             petSmart = null; setListening(false)
             if (smartFails++ == 0) main.postDelayed({ if (smartToken == token && !listening) petSmartListen() }, 600)
-            else { usePhoneEar = true; startListening(again = true) }
+            else { setListening(false); pet.mood = PuppyView.Mood.CONFUSED; showBubble(if (te) "🎙 మైక్ వేరే యాప్ దగ్గర ఉంది. ఒక్క క్షణం తర్వాత నన్ను మళ్ళీ తట్టండి." else "🎙 Another app has the microphone. Tap me again in a moment.", 6000) }
         }
     }
 
@@ -1381,7 +1406,8 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             try { goForeground() } catch (e: Exception) { }
             main.postDelayed({ if (smartToken == token) petSmartListen() }, 300); return
         }
-        if (lastEarSilent) { micRetried = false; usePhoneEar = true; startListening(again = true); return }   // still silent: the backup, this turn only
+        if (lastEarSilent) { micRetried = false; setListening(false); pet.mood = PuppyView.Mood.CONFUSED
+            showBubble(if (te) "🎙 ఫోన్ మైక్ ఇవ్వలేదు. Habit యాప్‌ని ఒకసారి తెరిచి, మళ్ళీ నన్ను తట్టండి." else "🎙 The phone didn't give me the microphone. Open the Habit app once, then tap me again.", 7000); return }
         micRetried = false
         if (pcm == null || pcm.size < 16000) { heardNothing(SpeechRecognizer.ERROR_SPEECH_TIMEOUT); return }   // nobody talked
         // smart cutting already wrote the finished thought down: straight to the brain
@@ -1399,9 +1425,8 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                     heard.isNotBlank() -> { smartFails = 0; heardSpeech = true; heardWords(heard) }
                     r.ok -> heardNothing(SpeechRecognizer.ERROR_NO_MATCH)                       // a sound, but no words
                     else -> {                                                                   // no internet / the server can't: the phone's voice typing
-                        smartFails++; usePhoneEar = true
-                        showBubble(if (te) "మళ్ళీ చెప్పండి…" else "Please say it again…", 0)
-                        startListening(again = true)
+                        smartFails++; setListening(false); pet.mood = PuppyView.Mood.CONFUSED
+                        showBubble(if (te) "📶 ఇప్పుడు మీ మాటలు రాయలేకపోయాను (నెట్ / సర్వర్). నన్ను తట్టి మళ్ళీ చెప్పండి." else "📶 I couldn't write your words down just now (network / server). Tap me and say it again.", 7000)
                     }
                 }
             }
@@ -1638,9 +1663,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private fun earsWhileThinking(no: Int) {
         if (askNo != no || listening || pet.talking || voiceMode || onPhone() || CallManager.active != null || GamesActivity.shown != null) return
         if (++thinkListens > 1) { pet.mood = PuppyView.Mood.THINKING; showBubble("“$lastQuestion”\n" + (if (te()) "🔎 చూస్తున్నాను, ఒక్క క్షణం…" else "🔎 Looking it up, one moment…"), 0); return }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        thinkingEars = true
-        startListening(again = true)
+        // (12 Dec: listening while thinking used the phone's voice typing — a beep each time; it just shows it is looking it up)
+        pet.mood = PuppyView.Mood.THINKING
+        showBubble("“$lastQuestion”\n" + (if (te()) "🔎 చూస్తున్నాను, ఒక్క క్షణం…" else "🔎 Looking it up, one moment…"), 0)
     }
     /** The answer came while it was listening: let the microphone go quietly (no "didn't hear"), then answer. */
     private fun closeThinkingEars() {

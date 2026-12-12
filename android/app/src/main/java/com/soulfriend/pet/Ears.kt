@@ -95,6 +95,11 @@ class QuietEar(val key: String, private val onTalk: () -> Unit, private val onDo
     var detector: WakeWord.Detector? = null
     /** Its own ear heard its name (not just someone talking). */
     @Volatile var heardName = false
+    /** (12 Dec, the owner: "the tick tick is unbearable, I'm closing my pet") the wake word is checked WITHOUT the phone's
+     *  voice typing (each start and stop beeped): when talk starts the ear keeps the sound itself — the moment before and up
+     *  to [clipMs] — and gives it here, to be written down quietly on the server. */
+    var onClip: ((ByteArray) -> Unit)? = null
+    var clipMs = 3_000L
 
     @android.annotation.SuppressLint("MissingPermission")
     fun start(maxMs: Long): Boolean {
@@ -114,6 +119,7 @@ class QuietEar(val key: String, private val onTalk: () -> Unit, private val onDo
             val ring = java.util.ArrayDeque<ByteArray>()                      // the last moment of sound; after the hand-over: what is still to pass on
             val end = android.os.SystemClock.elapsedRealtime() + maxMs
             var floor = -1.0; var loud = 0; var frames = 0; var zeros = 0; var talked = false; var stuckSince = 0L
+            var clip: java.io.ByteArrayOutputStream? = null; var clipStart = 0L; var clipQuiet = 0
             try {
                 while (running) {
                     val n = rec.read(frame, 0, frame.size)
@@ -138,6 +144,17 @@ class QuietEar(val key: String, private val onTalk: () -> Unit, private val onDo
                         continue
                     }
                     while (ring.size > 60) ring.removeFirst()                 // 1.2 s
+                    val clipTo = onClip
+                    if (talked && clipTo != null) {                           // keeping the sound itself (no voice typing)
+                        if (clip == null) { clip = java.io.ByteArrayOutputStream(); for (f in ring) clip!!.write(f); ring.clear(); clipStart = android.os.SystemClock.elapsedRealtime(); clipQuiet = 0 }
+                        else clip!!.write(frame, 0, n)
+                        var sq = 0.0; var j = 0
+                        while (j + 1 < n) { val v = ((frame[j].toInt() and 0xFF) or (frame[j + 1].toInt() shl 8)).toShort().toDouble(); sq += v * v; j += 2 }
+                        if (Math.sqrt(sq / maxOf(1, n / 2)) < maxOf(floor * 2.0, 200.0)) clipQuiet += 20 else clipQuiet = 0
+                        val long = android.os.SystemClock.elapsedRealtime() - clipStart
+                        if (long >= clipMs || (long > 1_200 && clipQuiet >= 600)) { val b = clip!!.toByteArray(); main.post { if (running) { running = false; clipTo(b) } }; break }
+                        continue
+                    }
                     if (talked) continue                                      // waiting to be handed over
                     var sum = 0.0; var i = 0
                     while (i + 1 < n) { val s = ((frame[i].toInt() and 0xFF) or (frame[i + 1].toInt() shl 8)).toShort().toDouble(); sum += s * s; i += 2 }
@@ -241,11 +258,15 @@ class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Un
             val pre = java.util.ArrayDeque<ByteArray>()                         // 0.4 s before the first word
             // ms of quiet after talk = finished. With smart cutting a finished thought ends at the first short pause, so an
             // unfinished one ("…అంటే", "and…") may pause longer while the person thinks
-            val endQuiet = if (judge != null) (if (continuous) 4_500 else 3_000) else if (continuous) 3_500 else 2_000
+            val endQuiet = if (judge != null) (if (continuous) 3_500 else 2_500) else if (continuous) 3_000 else 2_000
             val pauseMs = 700
             val waitTalk = if (continuous) 12_000 else 8_000                    // nobody talked
             val maxMs = if (continuous) 120_000 else 45_000
             var floor = -1.0; var frames = 0; var loud = 0; var talked = false; var quietMs = 0; var zeros = 0; var lastLevel = 0L
+            // (12 Dec, the owner: "after I finish talking I still have to press — it's a smart machine"): a fan, a TV or traffic
+            // getting a little louder counted as talking, so the end never came. Once they talk, it knows how loud THEIR voice
+            // is: much quieter than that is the room, not talk.
+            var talkLevel = 0.0
             var result: ByteArray? = null
             try {
                 while (running) {
@@ -259,10 +280,12 @@ class SmartEar(private val continuous: Boolean, private val onLevel: (Int) -> Un
                     if (rms == 0.0) zeros++
                     if (frames == 100 && zeros >= 98) { silent = true; break }   // 2 s of pure silence: the microphone gives nothing
                     if (floor < 0 || (frames <= 10 && rms < floor)) floor = rms
-                    val speech = frames > 5 && rms > maxOf(floor * 2.6, 220.0)
+                    val speechRaw = frames > 5 && rms > maxOf(floor * 2.6, 220.0)
+                    if (talked) { if (speechRaw && rms > talkLevel) talkLevel = rms else talkLevel *= 0.9993 }
+                    val speech = speechRaw && (talkLevel <= 0.0 || rms > talkLevel * 0.25)
                     if (!talked) {
                         pre.addLast(frame.copyOf(n)); while (pre.size > 20) pre.removeFirst()
-                        if (speech) { if (++loud >= 6) { talked = true; for (f in pre) out.write(f); pre.clear() } } else { loud = 0; floor = floor * 0.95 + rms * 0.05 }
+                        if (speech) { if (++loud >= 6) { talked = true; talkLevel = rms; for (f in pre) out.write(f); pre.clear() } } else { loud = 0; floor = floor * 0.95 + rms * 0.05 }
                         if (frames * 20 > waitTalk) break
                     } else {
                         out.write(frame, 0, n)
