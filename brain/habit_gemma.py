@@ -123,9 +123,26 @@ def secret(name):
         return v
     try:
         from kaggle_secrets import UserSecretsClient
-        return (UserSecretsClient().get_secret(name) or "").strip()
+        v = (UserSecretsClient().get_secret(name) or "").strip()
+        if v:
+            return v
     except Exception:
-        return ""
+        pass
+    # (12 Dec) a run the Habit server started by itself: if Kaggle left the secret unticked, ask the server once with
+    # this run's own ticket (it works only for this run, 16 hours)
+    t, srv = os.environ.get("HABIT_TICKET", "").strip(), os.environ.get("HABIT_SERVER", "").strip().rstrip("/")
+    if t and srv and name == "HF_TOKEN":
+        import urllib.request
+        import urllib.parse
+        try:
+            q = urllib.parse.urlencode({"t": t, "name": name})
+            v = urllib.request.urlopen(f"{srv}/api/kaggle/secret?{q}", timeout=30).read().decode().strip()
+            if v:
+                os.environ[name] = v
+                return v
+        except Exception as e:
+            print("(couldn't get", name, "from the Habit server:", str(e)[:100], ")", flush=True)
+    return ""
 
 
 # ------------------------------------------------------------------ the machine

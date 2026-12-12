@@ -43,6 +43,8 @@ const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain 
 const talkSkills = require("./talkskills.js");
 // Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
 const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
+// 🚀 Kaggle by itself: watches the training runs and starts the weekly one (one key from the owner: KAGGLE_API_TOKEN)
+const kaggle = require("./kaggle.js")({ DATA_DIR, SERVER_DIR: __dirname, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech" });
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const lists = require("./growlists.js")({ dataDir: DATA_DIR, learn });   // 🌱 idea lists that grow by themselves
 // 🎓 Habit's skills — an open list (the owner, 11 Dec: "teach him everything, not only what I say"): it grows by itself, and
@@ -748,7 +750,7 @@ const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, ho
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } } });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -830,6 +832,7 @@ const server = http.createServer(async (req, res) => {
     adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, dailyCheck, clientIp, baseUrl } });
   if (await extras(req, res, url, origin)) return;
   if (await gemma.handle(req, res, url, origin, { send, readBody, allowed, clientIp })) return;
+  if (await kaggle.handle(req, res, url, origin, { send })) return;
   if (await media.handle(req, res, url, origin)) return;
   if (await youtube.handle(req, res, url, origin)) return;
   if (aiVideo.handle(req, res, url)) return;

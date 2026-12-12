@@ -1,7 +1,21 @@
 {
- "updated": "2026-12-12 20:05 IST",
+ "updated": "2026-12-12T16:30Z",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-kaggle-key",
+   "who": "owner",
+   "prio": "now",
+   "title": "🔑 Kaggle key — ONE time only, then Kaggle runs by itself (no more Kaggle page)",
+   "why": "With this key our server watches every training run, reads the exam at the end, and starts the next run by itself every Saturday night with GPU T4 x2 and Internet on. You never open the Kaggle notebook menus again.",
+   "steps": [
+    "Chrome › kaggle.com › sign in › your picture (top right corner) › Settings",
+    "Scroll down to the part named API › press Generate New Token (if it asks for a name, type: habit server) › Create",
+    "A box shows a long key starting with KGAT_ › press the copy button next to it (don't send it to anyone, not even Claude)",
+    "Black screen: bash /root/Big.D/server/set-key.sh KAGGLE_API_TOKEN › Enter › paste with right-click (nothing shows, that's normal) › Enter",
+    "It says 'server restarted' › tell Claude 'kaggle key done' — Claude checks that the server can see run #5"
+   ]
+  },
   {
    "id": "o-quiet-ear",
    "who": "owner",
@@ -257,19 +271,6 @@
     "Right side › Add-ons › Secrets › HF_TOKEN ticked",
     "Press Save Version (top right) › Save & Run All (Commit) › Save",
     "Close the page; Claude checks the result after about 4 hours and tells you"
-   ]
-  },
-  {
-   "id": "o-gemma5",
-   "who": "owner",
-   "prio": "now",
-   "title": "🎓 Run #5 of our own brain (habit-gemma) on Kaggle — TODAY (Sat 12 Dec), the owner presses Save & Run",
-   "why": "Each run = one class for our own brain: Big Gemma writes lessons (now also from the shelf's real Act sections and the practice-talk corrections), our brain learns them, then takes the exam (run #4: 83% vs plain Gemma 57%). 6–12 hours on Kaggle's free GPU. Don't run the wake-word / Ear notebook the same day.",
-   "steps": [
-    "kaggle.com → sign in → your picture (top right) → Your Work → open the habit-gemma notebook (the one used for run #4) → Edit (top right).",
-    "Right side → Settings → Accelerator: GPU T4 x2.",
-    "Top right → Save Version → 'Save & Run All (Commit)' → Save. Close the page.",
-    "Tell Claude 'run 5 started'. (No link, no secret: the server keeps your lessons in your private Hugging Face store and the run reads them with the HF_TOKEN it already has.)"
    ]
   },
   {
@@ -634,6 +635,25 @@
   }
  ],
  "done": [
+  {
+   "id": "c-kaggle-auto",
+   "who": "claude",
+   "title": "🚀 Kaggle by itself: the server watches training runs and starts the weekly run (needs the owner's one-time key)",
+   "why": "server/kaggle.js + kaggle_run.py; the notebook asks the server for the HF token with a one-run ticket if the secret is unticked."
+  },
+  {
+   "id": "o-gemma5",
+   "who": "owner",
+   "prio": "now",
+   "title": "🎓 Run #5 of our own brain started on Kaggle (Sat 12 Dec, 21:57) — the owner did it",
+   "why": "Each run = one class for our own brain: Big Gemma writes lessons (now also from the shelf's real Act sections and the practice-talk corrections), our brain learns them, then takes the exam (run #4: 83% vs plain Gemma 57%). 6–12 hours on Kaggle's free GPU. Don't run the wake-word / Ear notebook the same day.",
+   "steps": [
+    "kaggle.com → sign in → your picture (top right) → Your Work → open the habit-gemma notebook (the one used for run #4) → Edit (top right).",
+    "Right side → Settings → Accelerator: GPU T4 x2.",
+    "Top right → Save Version → 'Save & Run All (Commit)' → Save. Close the page.",
+    "Tell Claude 'run 5 started'. (No link, no secret: the server keeps your lessons in your private Hugging Face store and the run reads them with the HF_TOKEN it already has.)"
+   ]
+  },
   {
    "id": "o-library-folders-merged",
    "title": "📂 Try the new Give to Habit: tick boxes + folders (app 1.0.398)",

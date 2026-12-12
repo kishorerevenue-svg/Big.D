@@ -15,7 +15,7 @@ name="${1:-}"
 raw="${2:-}"
 # the key pasted straight after the name with no space between them (or with "="): take the two apart
 if [ -z "$raw" ] && ! [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]]; then
-  for known in YOUTUBE_API_KEY GOOGLE_TTS_KEY ANTHROPIC_API_KEY GEMINI_API_KEY PEXELS_API_KEY DATA_GOV_KEY GIPHY_KEY KLIPY_KEY GIF_KEY HF_TOKEN TURN_SECRET; do
+  for known in YOUTUBE_API_KEY GOOGLE_TTS_KEY ANTHROPIC_API_KEY GEMINI_API_KEY PEXELS_API_KEY DATA_GOV_KEY GIPHY_KEY KLIPY_KEY GIF_KEY HF_TOKEN TURN_SECRET KAGGLE_API_TOKEN BUILD_TOKEN; do
     if [[ "$name" == "$known"?* ]]; then raw="${name#"$known"}"; raw="${raw#=}"; name="$known"; break; fi
   done
 fi
