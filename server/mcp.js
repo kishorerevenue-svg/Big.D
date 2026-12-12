@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest, practice }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -165,6 +165,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("shelf-probe:") && shelf) return (await shelf.probeAll(id.slice(12))).join("\n");
         if (id.startsWith("shelf-raw:") && shelf) { const [q, from] = id.slice(10).split("|"); const t = shelf.rawLike(q); return t ? JSON.stringify(t.slice(Number(from) || 0, (Number(from) || 0) + 2500)) : "None."; }
         if (id.startsWith("shelf-doc:") && shelf) { const d = shelf.docLike(id.slice(10)); return d ? d.title + " (" + d.url + ")\n" + d.heads.map((h, i) => (i + 1) + ") " + h.h.slice(0, 90) + " [" + h.len + "]").join("\n") : "No such document on the shelf."; }
+        if (id === "practice" || id === "practice-run") { const pr = practice && practice(); if (!pr) return "Practice talks haven't started yet."; if (id === "practice-run") { const r = await pr.once(); return (r && r.skipped ? "Skipped: " + r.skipped : r ? "Done: " + r.score + "/10" : "Busy now.") + "\n\n" + pr.report(); } return pr.report(); }
         if (id === "shelf") return shelf ? shelf.report() : "No shelf on this server.";
         if (id.startsWith("research:") && shelf) { const r = await shelf.research(id.slice(9), { budgetMs: 60000 }); return `Topics: ${r.topics.join(" | ") || "(none needed)"}\nFrom the shelf: ${r.fromShelf}, pages read now: ${r.read}\nUsed:\n` + (r.used.map(u => `- ${u.title} — ${u.h.slice(0, 80)} (${u.url})`).join("\n") || "(nothing)") + "\n\n" + shelf.report(); }
         if (id.startsWith("shelf-read:") && shelf) { try { const d = await shelf.readUrl(id.slice(11)); return d ? `Kept: ${d.title} — ${d.n} sections (${d.kind})` : "Nothing readable there."; } catch (e) { return "Couldn't read it: " + String(e.message || e).slice(0, 120); } }

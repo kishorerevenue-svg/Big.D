@@ -546,5 +546,15 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     }
     return out;
   }
-  return { lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  /** A random real provision (an Act's / rules' / G.O.'s section, not a header or footnote): for practice questions. */
+  function randomSection() {
+    const docs = idx.docs.filter(d => d.kind === "act" || d.kind === "rules" || d.kind === "go" || d.kind === "scheme");
+    for (let k = 0; k < 8 && docs.length; k++) {
+      const d = docs[Math.floor(Math.random() * docs.length)];
+      const secs = (mem.get(d.id) || loadDoc(d)).filter(x => x.t.length > 300 && !/^preamble$/i.test(x.h) && !/this is the version of this document|substituted by|inserted by|omitted by/i.test(x.t.slice(0, 200)));
+      if (secs.length) { const x = secs[Math.floor(Math.random() * secs.length)]; return { title: d.title, url: d.url, h: x.h, t: x.t }; }
+    }
+    return null;
+  }
+  return { randomSection, lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };

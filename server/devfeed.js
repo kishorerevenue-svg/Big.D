@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, shelf }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, shelf, practice }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -138,6 +138,10 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         const lastWk = P.last && P.last.result ? "\nLast week: kept " + P.last.result.kept + " of " + P.last.result.of + " promises." : "";
         ev.unshift({ at: now, kind: "test", icon: who === "junior" ? "🎓" : "🧭", title: (who === "junior" ? "Junior programmer: " : "Habit Lab: ") + L.name, detail: nums + "\nNow it can: " + L.gets + next + prom + lastWk, state: "" });
       }
+      const PR = practice && practice();
+      if (PR) { const S = PR.stats();
+        ev.unshift({ at: now, kind: "learn", icon: "🗣", title: "Practice talks: our own brain " + (S.avg == null ? "—" : S.avg.toFixed(1) + "/10") + " today · " + S.today + " talk(s) · " + S.toLearn + " lesson(s) waiting",
+          detail: PR.report(), state: "" }); }
       const SH = shelf && shelf();
       if (SH) { const S = SH.stats(), d = S.days[new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)] || {};
         ev.unshift({ at: now, kind: "learn", icon: "📚", title: "Habit's shelf (learns by itself): " + S.docs + " sources · " + S.sections + " sections" + (d.added ? " · +" + d.added + " today" : ""),

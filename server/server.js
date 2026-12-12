@@ -83,7 +83,7 @@ study.setSignals(() => {
 });   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
 let hear = null;   // 🎙 smart listening (hear.js), made at first use
 const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, shelf: () => { try { return shelf; } catch (e) { return null; } } });   // 👨‍💻 the Programmer room (owner only)
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, shelf: () => { try { return shelf; } catch (e) { return null; } }, practice: () => { try { return practice; } catch (e) { return null; } } });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
@@ -739,10 +739,12 @@ try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD
 // 📚 Habit's shelf + research-first: finds, reads and keeps public sources (Acts, rules, G.O.s, schemes) by itself
 const shelf = require("./shelf.js")({ DATA_DIR, learn, homeRelay, SMART_MODEL });
 shelf.startStudy(lists);
+// 🗣 practice talks: our own brain answers, a big brain teaches; the corrections become lessons for the next run
+const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, homeRelay });
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null) });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), practice: () => { try { return practice; } catch (e) { return null; } } });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -1369,6 +1371,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       modelapps: g("Small apps the owner liked", "యజమానికి నచ్చిన చిన్న యాప్‌లు", apps),
       skillsmore: g("More skills Habit found for itself", "హ్యాబిట్ తనే కనుగొన్న మరిన్ని నైపుణ్యాలు", lists.all("habit-skills").concat(skillBook.approvedNames()).map(clean).filter(Boolean)),
       // 📚 the shelf: official sections WITH their text — Big Gemma writes these lessons only from that text
+      practice: { en: "What our own brain got wrong in practice talks (the teacher's answers)", te: "ప్రాక్టీస్ మాటల్లో మన బ్రెయిన్ తప్పిన వాటికి టీచర్ జవాబులు", topics: practice.lessonTopics(200).map(t => [clean(t[0]), clean(t[1]), String(t[2]).replace(/[\uD800-\uDFFF]/g, ""), t[3]]) },
       shelf: { en: "Official sources Habit read (Acts, rules, G.O.s, schemes)", te: "హ్యాబిట్ చదివిన అధికారిక సోర్సులు (చట్టాలు, నియమాలు, జీవోలు, పథకాలు)", topics: shelf.lessonTopics(300).map(t => [clean(t[0]), clean(t[1]), String(t[2]).replace(/[\uD800-\uDFFF]/g, ""), t[3]]) } } }, origin);
   }
   if (url.pathname === "/api/drill") {
