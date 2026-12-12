@@ -554,7 +554,10 @@ def owner(cfg):
     try:
         r = requests.get(cfg.link, timeout=90)
         if r.status_code == 403:
-            stop("the training link (HABIT_LINK) has expired or is wrong: make a new one on the Teach page and save it again in Secrets.")
+            # (12 Dec) an old link that has expired doesn't stop the run: the lessons come from Hugging Face instead
+            say("The HABIT_LINK secret is old (expired): taking the owner's lessons from Hugging Face instead.")
+            cfg.link = ""
+            return owner(cfg)
         r.raise_for_status()
         d = r.json()
         if d.get("app") != "Habit AI":
