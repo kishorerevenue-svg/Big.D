@@ -11,6 +11,9 @@ module.exports = function makePractice({ DATA_DIR, learn, ownBrain, shelf, homeR
   const FILE = path.join(DATA_DIR, "practice.json");
   let st = { items: [], days: {} };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
+  // (12 Dec: the first two talks got empty answers — a technical fault, not our brain's: they don't count)
+  { const bad = st.items.filter(i => !String(i.own || "").trim()); if (bad.length) { st.items = st.items.filter(i => String(i.own || "").trim());
+    for (const i of bad) { const d = new Date(i.at + 5.5 * 3600e3).toISOString().slice(0, 10), x = st.days[d]; if (x) { x.n--; x.sum -= i.score; if (i.score < 8) x.low--; } } } }
   const save = () => { try { fs.writeFileSync(FILE + ".tmp", JSON.stringify(st)); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { } };
   const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   let exam = [];
