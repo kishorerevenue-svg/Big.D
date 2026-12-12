@@ -1792,6 +1792,29 @@ class LetterHelper(private val m: MainActivity) {
             addView(ui.text("📝 " + (if (changesAsked.isEmpty()) tt("Here is the rough copy", "ఇదిగో రఫ్ కాపీ") else tt("Changed — read it once more", "మార్చాను — ఒకసారి చదవండి")) + " · " + r.optString("title", "Letter"), 15.5f, Ui.INK, bold = true))
             // Habit's note on how it was written (e.g. "the photo couldn't be read now: written from your words")
             r.optString("say").takeIf { it.isNotBlank() }?.let { addView(ui.text("ℹ️ $it", 13f, Ui.TEAL_DARK, bold = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) }) }
+            // 🗺 (12 Dec) the officer teaches Habit which law fits: ✓ = these sections are right for this kind of matter
+            // (used first next time), ✗ = not these (never again for it)
+            r.optJSONObject("law")?.takeIf { !r.optBoolean("_marked") }?.let { law ->
+                addView(ui.text(tt("📖 Are these the right sections for this matter?", "📖 ఈ మ్యాటర్‌కి ఈ సెక్షన్లు సరైనవేనా?"), 13f, Ui.INK, bold = true),
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+                addView(LinearLayout(m).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    fun mark(ok: Boolean) {
+                        r.put("_marked", true)
+                        val body = JSONObject().put("law", law).put("ok", ok)
+                        if (office) body.put("office", store.officeInfo)
+                        m.io.execute {
+                            val x = Net.post(store, "/api/letter/law", body, owner(), 20_000)
+                            m.runOnUiThread {
+                                m.toast(if (x.ok) (if (ok) tt("✓ Saved: next time Habit uses these first", "✓ సేవ్ అయింది: తర్వాత ఇవే ముందు వాడుతుంది") else tt("✗ Saved: Habit won't use these for this kind of matter", "✗ సేవ్ అయింది: ఈ రకం మ్యాటర్‌కి ఇవి వాడదు")) else x.error(tt("Couldn't save now.", "ఇప్పుడు సేవ్ కాలేదు.")))
+                                m.render()
+                            }
+                        }
+                    }
+                    addView(ui.button("✓ " + tt("Right", "సరైనవే"), "primary") { mark(true) }, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(ui.button("✗ " + tt("Wrong", "తప్పు"), "ghost") { mark(false) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(8) })
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+            }
             val ls = (0 until lines.length()).map { lines.optString(it) }
             addView(docCard(r.optString("title", "Letter"), ls, true, freshOf(ls)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             addView(ui.text(tt("Tap the card to read it. Anything to change? Tell me below with the line number. If it's right, make the file.", "కార్డు నొక్కి చదవండి. ఏదైనా మార్చాలా? కింద లైన్ నంబర్‌తో చెప్పండి. సరిగ్గా ఉంటే ఫైల్ తయారు చేయండి.") + " " +
