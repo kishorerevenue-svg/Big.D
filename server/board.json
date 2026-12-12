@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12 20:00 IST",
+ "updated": "2026-12-12 20:05 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -266,13 +266,10 @@
    "title": "🎓 Run #5 of our own brain (habit-gemma) on Kaggle — TODAY (Sat 12 Dec), the owner presses Save & Run",
    "why": "Each run = one class for our own brain: Big Gemma writes lessons (now also from the shelf's real Act sections and the practice-talk corrections), our brain learns them, then takes the exam (run #4: 83% vs plain Gemma 57%). 6–12 hours on Kaggle's free GPU. Don't run the wake-word / Ear notebook the same day.",
    "steps": [
-    "Chrome › bigdai.tech/teach › sign in as owner › 🎓 Teach Gemma › '1. The training link' › Make a new link › Copy (it works 14 days).",
-    "New tab › kaggle.com › sign in › your picture (top right) › Your Work › Code › open the habit-gemma notebook you used for run #4 › Edit (top right).",
-    "Right side › Add-ons › Secrets › Add secret › Name: HABIT_LINK › Value: paste the link › Save. Then tick the boxes next to HABIT_LINK and HF_TOKEN.",
-    "Right side › Settings › Accelerator: GPU T4 x2 · Internet: On.",
-    "In the first cell, the line must end with  --full  (not --test). If it says --test, change only that word.",
-    "Top right › Save Version › 'Save & Run All (Commit)' › Save. Close the page — it runs by itself for 6–12 hours.",
-    "Tell Claude 'run 5 started'. Claude watches the result and tells you the exam marks and the next click when it ends."
+    "kaggle.com → sign in → your picture (top right) → Your Work → open the habit-gemma notebook (the one used for run #4) → Edit (top right).",
+    "Right side → Settings → Accelerator: GPU T4 x2.",
+    "Top right → Save Version → 'Save & Run All (Commit)' → Save. Close the page.",
+    "Tell Claude 'run 5 started'. (No link, no secret: the server keeps your lessons in your private Hugging Face store and the run reads them with the HF_TOKEN it already has.)"
    ]
   },
   {
