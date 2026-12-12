@@ -15,7 +15,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-module.exports = function makeShelf({ DATA_DIR, learn, homeRelay }) {
+module.exports = function makeShelf({ DATA_DIR, learn, homeRelay, SMART_MODEL }) {
   const DIR = path.join(DATA_DIR, "shelf"), DOCS = path.join(DIR, "docs"), IDX = path.join(DIR, "index.json");
   fs.mkdirSync(DOCS, { recursive: true });
   let idx = { docs: [], days: {}, log: [] };
@@ -273,7 +273,9 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     const have = idx.docs.filter(d => (d.kind === "act" || d.kind === "rules") && (!ok || ok(d))).map(d => d.title.replace(/\.pdf$/i, "").slice(0, 110));
     const list = have.length ? "\n\nActs and rules already on Habit's shelf (prefer these names when one applies; you may name others):\n- " + [...new Set(have)].slice(0, 60).join("\n- ") : "";
     try {
-      const out = await learn.callClaude({ private: !!priv, system: PLAN + list, messages: [{ role: "user", content: String(q).slice(0, 4000) }], maxTokens: 500, search: false, low: true });
+      // (12 Dec: choosing the right Act is the hard part — the strongest free brain thinks it through: Gemini's bigger
+      // model with deep thinking, from its own small daily share; the light / open brains only when it rests)
+      const out = await learn.callClaude({ private: !!priv, system: PLAN + list, messages: [{ role: "user", content: String(q).slice(0, 4000) }], maxTokens: 700, search: false, model: SMART_MODEL || undefined });
       const j = JSON.parse((out.text.match(/\{[\s\S]*\}/) || ["{}"])[0]);
       return { need: j.need !== false, topics: (Array.isArray(j.topics) ? j.topics : []).slice(0, 4).map(t => ({ name: String(t.name || "").slice(0, 200), query: String(t.query || t.name || "").slice(0, 200) })).filter(t => t.name) };
     } catch (e) { return { need: false, topics: [] }; }      // (never the person's own words as a web search)
