@@ -40,8 +40,11 @@ module.exports = function makePractice({ DATA_DIR, learn, ownBrain, shelf, homeR
       if (!q) { const e = exam[Math.floor(Math.random() * exam.length)]; if (!e) return null; q = e.q; cat = e.cat || "exam"; }
       // our own brain answers (on the PC)
       let own = "";
+      // (which brains the PC has must be looked at first, else it asks for one it doesn't have and gets nothing)
+      if (!(await ownBrain.homeReady())) return { skipped: "our own brain on the PC isn't ready: " + (ownBrain.homeWhy() || "?") };
       try { own = await ownBrain.askPlain(q, "home", 240000, "You are Habit, a friendly helper for people in Andhra Pradesh. Answer in the language of the question, briefly and correctly. If you don't know, say so."); }
       catch (e) { return { skipped: "our own brain didn't answer: " + String(e.message || e).slice(0, 80) }; }
+      if (!own.trim()) return { skipped: "our own brain gave an empty answer (" + ownBrain.homeModel() + ")" };
       // the teacher marks it and writes the right answer
       const g = json(await teach("You are a strict, kind teacher checking a small AI assistant's answer. Reply ONLY with JSON: {\"score\": 0-10, \"better\": \"the correct, complete answer — short, in the question's language" + (src ? ", based ONLY on the official text, naming the Act and section as written there" : "") + "\", \"why\": \"one short line: what was wrong or missing\"}",
         (src ? `Official text (${src.title} — ${src.h}):\n<<<\n${src.t.slice(0, 2500)}\n>>>\n\n` : "") + `Question: ${q}\n\nThe assistant's answer: ${own || "(no answer)"}`, 900));
