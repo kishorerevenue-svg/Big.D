@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12 18:20 IST",
+ "updated": "2026-12-12 18:45 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -731,6 +731,11 @@
   }
  ],
  "done": [
+  {
+   "id": "d-practice",
+   "title": "🗣 Practice talks started (12 Dec, the owner's idea): our own brain answers, a big brain teaches",
+   "what": "Up to 30 a day when the home PC is idle: our own brain (habit-gemma on the PC) answers a question — from the daily exam or made from an official section on Habit's shelf; a big brain marks it /10 and writes the right answer from the official text. Answers under 8 become lessons for the next training run (with the text). Score per day in Programmer room → 🗣 card. First real talk: 8/10 (AP Building Rules 2017, rule 10)."
+  },
   {
    "id": "d-hear-1212",
    "title": "🎙 Pet hearing fixed (12 Dec video: 42 s 'రాస్తున్నాను' then 'సరిగ్గా అర్థం కాలేదు')",
