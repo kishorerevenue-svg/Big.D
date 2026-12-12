@@ -79,7 +79,9 @@ function read(text) {
   // 📞 call: "call Roja", "రోజాకి కాల్ చెయ్యి", "అమ్మకి ఫోన్ చెయ్యి"
   let m = q.match(/^(?:please\s+)?call\s+(?:to\s+)?([A-Za-z][A-Za-z .]{0,30}|\+?\d[\d -]{2,14})$/i);
   if (m) { const who = clean(m[1]); return [/\d/.test(who) ? { type: "call", number: who.replace(/[^\d+]/g, "") } : { type: "call", contact: who, alt: who }]; }
-  m = q.match(/^(\S{2,20}?)(?:కి|కు|గారికి)\s*(?:కాల్|ఫోన్)\s*(?:చెయ్యి|చేయి|చెయ్|చేయండి|కలుపు|కొట్టు)/);
+  // a time said first ("సాయంత్రం 8 గంటలకు అమ్మను కాల్ చెయ్యి") is skipped; "అమ్మను" / "అన్నకు … కలపండి" are common too (drill misses, 12 Dec)
+  const qc = q.replace(/^(?:(?:ఇప్పుడే|ఇప్పుడు|రేపు|ఈరోజు|ఉదయం|పొద్దున్నే|పొద్దున|సాయంత్రం|రాత్రి|మధ్యాహ్నం)\s*)*(?:\d{1,2}(?:[:.]\d{2})?\s*(?:గంటలకు|గంటలకి)\s*)?/, "");
+  m = qc.match(/^(\S{2,20}?)(?:కి|కు|గారికి|ను|ని)\s*(?:కాల్|ఫోన్)\s*(?:చెయ్యి|చేయి|చెయ్|చేయండి|చెయ్యండి|కలుపు|కలపండి|కలుపండి|కొట్టు)/);
   if (m && !/habit|హ్యాబిట్/i.test(q)) return [{ type: "call", contact: m[1], alt: m[1] }];
   // 🎮 game
   if (/^(let'?s play( a game)?|play a game|ఆట ఆడదాం|ఆడుకుందాం|గేమ్ ఆడదాం|quiz ఆడదాం|క్విజ్ ఆడదాం)(?=$|[\s!.,])/i.test(q)) return [{ type: "game", name: /quiz|క్విజ్/i.test(q) ? "quiz" : "any" }];
