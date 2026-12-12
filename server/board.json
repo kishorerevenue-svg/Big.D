@@ -1,7 +1,21 @@
 {
- "updated": "2026-12-11 21:50 IST",
+ "updated": "2026-12-12 17:55 IST",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-hear-1212",
+   "who": "owner",
+   "prio": "now",
+   "title": "🎙 Talk to the floating pet once again (after the 12 Dec hearing fix)",
+   "why": "Check that it writes your words down quickly now, even when Gemini is out.",
+   "steps": [
+    "Open any app (or the home screen) where the floating Habit pet is showing.",
+    "Tap the pet once — wait for 'వింటున్నాను'.",
+    "Say one full question in Telugu, e.g. 'ఈరోజు వాతావరణం ఎలా ఉంది?'.",
+    "Stop talking. '⏳ రాస్తున్నాను…' should last under ~25 seconds, then your words appear in the bubble and it answers.",
+    "If it still says 'సరిగ్గా అర్థం కాలేదు', note the time and tell Claude (no video needed)."
+   ]
+  },
   {
    "id": "c-research-first",
    "who": "claude",
@@ -715,6 +729,11 @@
   }
  ],
  "done": [
+  {
+   "id": "d-hear-1212",
+   "title": "🎙 Pet hearing fixed (12 Dec video: 42 s 'రాస్తున్నాను' then 'సరిగ్గా అర్థం కాలేదు')",
+   "what": "Gemini's free share was used up by background work, and writing down the voice waited past the phone's 45 s. Now each way gets a short time (Gemini 11 s, Whisper 13 s), Whisper goes first for 10 minutes after Gemini fails, so a voice is written down within ~25 s. Gemini is kept for people: background keeps off 40% of the day and stops for the day once Google says 'quota exceeded'; the junior at most half."
+  },
   {
    "id": "d-pc-v3",
    "title": "🏠 PC helper v3 running (11 Dec 21:19): it searches and reads official pages for Habit's shelf, and updates itself",
