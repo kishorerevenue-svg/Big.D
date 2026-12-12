@@ -49,24 +49,31 @@ module.exports = function makeHear({ learn }) {
     return true;
   }
 
+  // (12 Dec: the pet showed "writing it down" for 42 s and then "didn't understand": Gemini was out of its free share and
+  // kept the voice waiting past the phone's 45 s.) Each way gets a short time; after Gemini fails on a voice, Whisper
+  // goes first for 10 minutes; the whole hearing stays within about 25 seconds.
+  let gemVoiceBadUntil = 0;
+  const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + " took too long")), ms))]);
   async function hear(b64, lang, hint, quick) {
     today();
+    if (Date.now() < gemVoiceBadUntil) quick = true;            // Whisper first while Gemini is struggling
     const buf = Buffer.from(String(b64 || ""), "base64");
     if (buf.length < 16000 || buf.length > 4.5e6 || buf.slice(0, 4).toString() !== "RIFF") throw Object.assign(new Error("Bad sound."), { status: 400 });
     const errs = [];
     // (a quick look at a pause goes to Whisper first: fast, and it keeps Gemini's daily voice share for the real hearing)
     if (!quick && learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
-      try { const t = await viaGemini(b64, lang, hint); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; } catch (e) { errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
+      try { const t = await within(viaGemini(b64, lang, hint), 11000, "Gemini"); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; }
+      catch (e) { gemVoiceBadUntil = Date.now() + 10 * 60e3; errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
     }
     try {
-      let t = await viaGroq(buf, lang, hint); v.groq++;
+      let t = await within(viaGroq(buf, lang, hint), 13000, "Whisper"); v.groq++;
       // Telugu said, but written in English letters ("letter ni PGRS ki reply rastu"): hear it again as Telugu
       const roman = (t.match(/\b(ki|ni|lo|ka|cheyi|cheyyi|chey|chesi|nunchi|varu|garu|rastu|raayi|kosam|ledu|undi|unnayi|ante|kuda|enti|naku|meeru|ivvu|istunnattu|cheppu|kavali|chudu|emaina|ippudu)\b/gi) || []).length;
-      if (!/^te/i.test(lang) && roman >= 3) { try { const t2 = await viaGroq(buf, "te", hint); v.groq++; if (t2) t = t2; } catch (e) { } }
+      if (!/^te/i.test(lang) && roman >= 3) { try { const t2 = await within(viaGroq(buf, "te", hint), 8000, "Whisper"); v.groq++; if (t2) t = t2; } catch (e) { } }
       return { text: t, via: "whisper", complete: complete(t) };
     } catch (e) { errs.push("Whisper: " + String(e.message || e).slice(0, 80)); }
     if (quick && learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
-      try { const t = await viaGemini(b64, lang, hint); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; } catch (e) { errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
+      try { const t = await within(viaGemini(b64, lang, hint), 11000, "Gemini"); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; } catch (e) { gemVoiceBadUntil = Date.now() + 10 * 60e3; errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
     }
     console.error("Smart listening: couldn't write it down (" + errs.join("; ") + ")");
     throw Object.assign(new Error("Couldn't write it down just now."), { status: 503 });

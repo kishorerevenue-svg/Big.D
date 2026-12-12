@@ -327,7 +327,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   // ---------- Gemini's free limits: a budget, so the important things come first ----------
   // A few a minute, a daily total, and the many Media feed posts ("bulk") only get a small share of it. When Google says
   // the limit is reached (429), Gemini rests for a while instead of being asked again and again.
-  const gem = { day: "", used: 0, bulk: 0, minute: [], pausedUntil: 0, last429: 0, strikes: 0 };
+  const gem = { day: "", used: 0, bulk: 0, minute: [], pausedUntil: 0, last429: 0, strikes: 0, bgOffUntil: 0 };
   const GEM_RPM = () => Number(process.env.GEMINI_RPM || 12), GEM_DAILY = () => Number(process.env.GEMINI_DAILY || 450), GEM_BULK = () => Number(process.env.GEMINI_BULK_DAILY || 120);
   function gemOk(bulk) {
     const now = Date.now(), d = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -338,14 +338,18 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     // background work (feeds, the Lab, studying) gets whatever PEOPLE don't need (the owner, 8 Dec: "only I use it now:
     // use more now; it will come down by itself when more people come"): it always leaves room for twice what people
     // used so far today, and at least 10% of the day; with few people, that is most of the day's share
-    const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * 0.1, people * 2 + 20);
-    if (bulk && gem.used + keep >= GEM_DAILY()) return false;
+    // (12 Dec: Google's real free limit ran out long before our count — the background had used it, and the owner's
+    // voice to the pet couldn't be written down for 45 s.) Background keeps off at least 40% of the day, and once Google
+    // says "quota exceeded", background stops using Gemini until the next day: what is left is for people.
+    const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * 0.4, people * 2 + 20);
+    if (bulk && (gem.used + keep >= GEM_DAILY() || now < gem.bgOffUntil)) return false;
     gem.minute.push(now); gem.used++; if (bulk) gem.bulk++;
     return true;
   }
   function gemLimit(e) {
     if (!e || e.status !== 429) return;
     gem.strikes++; gem.last429 = Date.now();
+    if (/quota/i.test(String(e.message || ""))) { const n = new Date(Date.now() + 5.5 * 3600e3); gem.bgOffUntil = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - 5.5 * 3600e3; }
     gem.pausedUntil = Date.now() + (gem.strikes >= 3 ? 2 * 3600e3 : 15 * 60e3);           // rests 15 minutes; again and again: 2 hours
   }
 
@@ -396,7 +400,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
     if (jg.day !== d) Object.assign(jg, { day: d, used: 0 });
     if (gem.day !== d) Object.assign(gem, { day: d, used: 0, bulk: 0, strikes: 0 });
-    return Date.now() > jg.offUntil && Date.now() > gem.pausedUntil && jg.used < JR_DAILY() && gem.used < GEM_DAILY() * 0.7;
+    return Date.now() > jg.offUntil && Date.now() > gem.pausedUntil && jg.used < JR_DAILY() && gem.used < GEM_DAILY() * 0.5 && Date.now() > gem.bgOffUntil;
   }
   async function gemTools({ system, messages, tools, maxTokens = 4000, effort = "medium" }) {
     if (!juniorGemOk()) throw Object.assign(new Error("Gemini's share for the junior is used for now"), { status: 429, gemBudget: true });
