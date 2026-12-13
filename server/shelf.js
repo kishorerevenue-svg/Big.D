@@ -525,9 +525,30 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     }
     return out.slice(0, 3);
   }
+  // what was repaired, kept: a repair seen twice is applied straight to what the ear writes next time (hear.js), and the
+  // names people really use go to the ear as words to listen for
+  const FIXF = path.join(DIR, "hearfixes.json");
+  let fixes = {}; try { fixes = JSON.parse(fs.readFileSync(FIXF, "utf8")); } catch (e) { }
+  const saveFixes = () => { try { fs.writeFileSync(FIXF, JSON.stringify(fixes)); } catch (e) { } };
+  function noteFix(m) { const k = m.heard.toLowerCase(); const f = fixes[k] || (fixes[k] = { heard: m.heard, meant: m.meant, n: 0 }); if (f.meant !== m.meant) { f.meant = m.meant; f.n = 0; } f.n++; f.at = Date.now(); saveFixes(); }
+  /** Applies repairs seen at least twice (whole words only). */
+  function fixText(t) {
+    let out = String(t || "");
+    for (const f of Object.values(fixes)) if (f.n >= 2) out = out.replace(new RegExp("(^|[^A-Za-z])" + f.heard.split(" ").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^A-Za-z]+") + "(?=$|[^A-Za-z])", "gi"), (m0, pre) => pre + f.meant);
+    return out;
+  }
+  /** Names the ear should listen for: the Acts people asked about most, then the rest of the shelf. */
+  function hearWords(n = 25) {
+    const used = idx.docs.slice().sort((a, b) => (b.uses || 0) - (a.uses || 0));
+    const out = [];
+    for (const d of used) { const short = String(d.title || "").replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim().replace(/^(The|Andhra Pradesh|A\.?P\.?)\s+/i, "").slice(0, 60); if (short && !out.includes(short)) out.push(short); if (out.length >= n) break; }
+    for (const f of Object.values(fixes)) if (!out.includes(f.meant)) out.unshift(f.meant);
+    return out.slice(0, n);
+  }
   function petBlock(q) {
     let t = String(q || ""); if (t.length < 12) return "";
     const mis = misheard(t);
+    for (const m of mis) noteFix(m);
     for (const m of mis) t = t.replace(new RegExp(m.heard.split(" ").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^A-Za-z]+"), "i"), m.meant);
     const note = mis.length ? "\n\nTHE VOICE TYPING PROBABLY MISHEARD (by sound): " + mis.map(m => `"${m.heard}" is most likely "${m.meant}"`).join("; ") + ". Answer the question with that meaning: " + JSON.stringify(t.slice(0, 300)) : "";
     const hits = find(t, 3).filter(h => h.ratio >= 0.5);
@@ -595,5 +616,5 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     }
     return null;
   }
-  return { misheard: _misheard, randomSection, lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  return { misheard: _misheard, fixText, hearWords, randomSection, lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };

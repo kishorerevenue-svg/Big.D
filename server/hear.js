@@ -8,15 +8,34 @@ Keep the speaker's meaning. Never turn a word into a different, rude or unrelate
 Remove only stutters and accidental repeats (e.g. "కానీ కానీ" → "కానీ") and fillers (అ, ఆ, umm). Add normal punctuation.
 If there is no speech at all, reply with exactly: (nothing)
 Reply with only the words.`;
-module.exports = function makeHear({ learn }) {
+module.exports = function makeHear({ learn, shelf, lists }) {
+  // 🎯 LISTENING FOR THE RIGHT WORDS (13 Dec, the owner: "not only the G.O.s — people ask addresses, places, names, numbers:
+  // how does the ear get those right?"). Big speech systems are tuned by "context": they are told the words this person
+  // is likely to say. Habit gives its ear: the Acts on its shelf (most-asked first), office and land words, places in
+  // the district — an open list that grows by itself — and every repair it learned (a word misheard twice is fixed
+  // straight away next time). Numbers are written as digits, in the forms offices use.
+  if (lists) try { lists.seed("hear-words", ["Tahsildar", "MRO", "RDO", "VRO", "VRA", "Collector", "Joint Collector", "Mandal", "Pendurthi", "Visakhapatnam", "Anakapalli", "Sabbavaram",
+    "Anandapuram", "Bheemunipatnam", "Padmanabham", "Gajuwaka", "Pedagantyada", "Gopalapatnam", "Chinagadili", "Seethammadhara", "Maharanipeta", "Mulagada", "Kothavalasa",
+    "Survey No.", "Sy.No.", "pattadar passbook", "Adangal", "1-B", "ROR", "mutation", "Meebhoomi", "Inam", "assignment", "22A", "prohibited list", "encroachment",
+    "Dharani", "Webland", "Aadhaar", "ration card", "pension", "caste certificate", "income certificate", "Spandana", "grievance", "G.O.Ms.No.", "Memo", "proceedings",
+    "Revenue Divisional Officer", "Village Secretariat", "ward", "door number", "pin code"], "words, names and places people in Andhra Pradesh (especially around Visakhapatnam) say to a phone helper that voice typing often mishears: revenue and land terms, office names and posts, scheme names, mandals, villages and towns of north coastal Andhra, hospitals, bus stands, landmarks — each item one exact word or name as it is written"); } catch (e) { }
+  function vocab() {
+    const out = [];
+    try { if (shelf && shelf.hearWords) out.push(...shelf.hearWords(20)); } catch (e) { }
+    try { if (lists) out.push(...lists.all("hear-words").slice(0, 80)); } catch (e) { }
+    return [...new Set(out.map(w => String(w).trim()).filter(Boolean))];
+  }
+  const fix = t => { try { return shelf && shelf.fixText ? shelf.fixText(t) : t; } catch (e) { return t; } };
   const v = { day: "", gem: 0, groq: 0 };
   const today = () => { const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (v.day !== d) Object.assign(v, { day: d, gem: 0, groq: 0 }); };
   const clean = t => { t = String(t || "").replace(/^["“'\s]+|["”'\s]+$/g, "").trim(); return /^\(?nothing\)?\.?$/i.test(t) ? "" : t.slice(0, 4000); };
   async function viaGemini(b64, lang, hint) {
     const r = await learn.gemini({ system: SYSTEM, maxTokens: 900, search: false, messages: [{ role: "user", content: [
       { type: "document", source: { type: "base64", media_type: "audio/wav", data: b64 } },
-      { type: "text", text: "Write down this speech." + (lang ? " The app's language is " + lang + "." : "") + (hint ? " The person is on this screen of the app: " + hint + "." : "") }] }] });
-    return clean(r.text);
+      { type: "text", text: "Write down this speech." + (lang ? " The app's language is " + lang + "." : "") + (hint ? " The person is on this screen of the app: " + hint + "." : "") +
+        " Words and names this person often says (when a sound is close to one of these, it is most likely that one): " + vocab().slice(0, 90).join(", ") + "." +
+        " Write numbers as digits in the usual office forms: survey numbers like 123/4A, door numbers like 12-3-45, G.O. numbers like G.O.Ms.No.123, phone numbers in groups, money like ₹5,000." }] }] });
+    return fix(clean(r.text));
   }
   async function viaGroq(buf, lang, hint) {
     const key = String(process.env.GROQ_API_KEY || "").trim();
@@ -25,13 +44,14 @@ module.exports = function makeHear({ learn }) {
     f.append("file", new Blob([buf], { type: "audio/wav" }), "talk.wav");
     f.append("model", process.env.GROQ_STT_MODEL || "whisper-large-v3");
     if (/^te/i.test(lang)) f.append("language", "te");
-    f.append("prompt", "Telugu and English mixed. Habit app, pet, upload, screenshot, Lab, mission, junior, Tahsildar. " + String(hint || "").slice(0, 150));
+    // (Whisper reads only about 220 tokens of prompt: the most useful words first)
+    f.append("prompt", ("Telugu and English mixed. Habit app, pet. " + vocab().slice(0, 40).join(", ") + ". " + String(hint || "").slice(0, 100)).slice(0, 700));
     f.append("response_format", "json");
     const r = await fetch((process.env.GROQ_BASE || "https://api.groq.com/openai/v1").replace(/\/+$/, "") + "/audio/transcriptions",
       { method: "POST", headers: { authorization: "Bearer " + key }, body: f, signal: AbortSignal.timeout(30000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error((j.error && j.error.message) || "Groq " + r.status), { status: r.status });
-    return clean(j.text);
+    return fix(clean(j.text));
   }
   /** b64: a WAV (16 kHz mono). Returns { text, via } or throws. */
   // 🧠 Smart cutting (the owner, 10 Dec: "keep listening, and when it feels the question is complete, send it to the brain"):
