@@ -408,6 +408,8 @@ async function fixActions(system, messages, said, p, askedAt) {
   return p;
 }
 
+const OWN_SKIPS = /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|tablet|medicine|dose|ott|release|news|price|score|weather|today|latest)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|వార్త|ధర|స్కోర్|వాతావరణం|ఈరోజు|ఇవాళ|రిలీజ్|ఓటీటీ|సినిమా ఎప్పుడు/i;
+const ownFirst = { n: 0, missed: 0 };
 async function askPet(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
@@ -418,6 +420,17 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     if (hit) return { emotion: "happy", reply: hit.answer, actions: [], sources: hit.sources, brain: "learned", learned: true };
   }
   let why = ownOnly ? ctx.why || "busy_day" : "";
+  // 🐾 OUR OWN BRAIN SPEAKS FIRST (13 Dec, the owner: "our pet should talk on its own; the big players are for training
+  // our Habit"). Everyday talk goes to habit-gemma on the home PC first; the big brains answer only what ours can't do yet
+  // — photos, today's news/prices (it can't search the web), law and medicine (they need the official text read first) —
+  // or when ours is off or too slow (35 s). PET_OWN_FIRST=0 turns it off.
+  if (!hasImage && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && await ownBrain.homeReady().catch(() => false)) {
+    try {
+      const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
+      const p = parsePet(own.text);
+      if (String(p.reply || "").trim()) { ownFirst.n++; return keepPlayPromise(q, ownHands.give(q, Object.assign(p, { actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean })), messages); }
+    } catch (e) { ownFirst.missed++; console.error("Own brain first: " + String(e.message || e).slice(0, 80) + " — a big brain answers"); }
+  }
   const geminiOn = learn.aiStatus().gemini !== "off" || learn.open.on();   // (or the big open brains)
   if (!ownOnly && (!ownBrain.skipClaude() || geminiOn)) {             // (Claude resting: Gemini answers through the same call)
     const model = pickModel(q, hasImage);

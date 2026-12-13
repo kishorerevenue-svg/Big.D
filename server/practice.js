@@ -48,7 +48,14 @@ module.exports = function makePractice({ DATA_DIR, learn, ownBrain, shelf, homeR
   try { const j = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "brain", "exam.json"), "utf8")); exam = (j.items || j || []).filter(x => x && x.q); } catch (e) { }
   const DAILY = () => Number(process.env.PRACTICE_DAILY || 30);
   const json = t => { try { return JSON.parse((String(t).match(/\{[\s\S]*\}/) || ["{}"])[0]); } catch (e) { return {}; } };
-  const teach = async (system, user, maxTokens = 700) => (await learn.callClaude({ system, messages: [{ role: "user", content: user }], maxTokens, search: false, low: true })).text;
+  // (13 Dec) the teacher's answers become our brain's lessons, so the teacher is ONLY an open-licence brain (Groq's open
+  // models: Apache 2.0) or the home big brain — never Claude or Gemini, whose terms don't allow training another model on
+  // their words. When no open brain has room, the practice waits.
+  const teach = async (system, user, maxTokens = 700) => {
+    if (!learn.open || !learn.open.on()) throw new Error("no open brain has room now");
+    if (learn.open.paceOk && !learn.open.paceOk()) throw new Error("the open brains' day is kept for people now");
+    return (await learn.open.call({ system, messages: [{ role: "user", content: user }], maxTokens })).text;
+  };
 
   /** One practice talk. */
   let busy = false;

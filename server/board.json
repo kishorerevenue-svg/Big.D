@@ -622,6 +622,12 @@
  ],
  "done": [
   {
+   "id": "d-own-first",
+   "who": "claude",
+   "title": "🐾 Our own brain speaks first (13 Dec, the owner's word): everyday pet talk goes to habit-gemma on the home PC; big brains only for photos, today's news/prices, law/medicine (official text first), or when ours is off/slow (35 s). Training lessons come only from open-licence brains (Gemma, gpt-oss, Qwen) and official texts — never Claude's or Gemini's words (their terms).",
+   "why": "PET_OWN_FIRST=0 turns it off."
+  },
+  {
    "id": "t-ear2",
    "who": "you",
    "prio": "now",
