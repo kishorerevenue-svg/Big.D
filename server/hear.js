@@ -67,6 +67,7 @@ module.exports = function makeHear({ learn, shelf, lists, DATA_DIR }) {
       { type: "document", source: { type: "base64", media_type: "audio/wav", data: b64 } },
       { type: "text", text: "Write down this speech." + (lang ? " The app's language is " + lang + "." : "") + (hint ? " The person is on this screen of the app: " + hint + "." : "") +
         " Words and names this person often says (when a sound is close to one of these, it is most likely that one): " + vocab().slice(0, 90).join(", ") + "." +
+        " If two or more different people speak (different voices), write each person's words on a new line starting with 'Person 1:', 'Person 2:'… — the same voice always keeps its number; one person alone: no labels." +
         " Write numbers as digits in the usual office forms: survey numbers like 123/4A, door numbers like 12-3-45, G.O. numbers like G.O.Ms.No.123, phone numbers in groups, money like ₹5,000." }] }] });
     return fix(clean(r.text));
   }

@@ -4,7 +4,8 @@
 The owner, 13 Dec: "voice typing gets addresses, places, names and numbers wrong — can our ear be trained like the big
 companies' ears?" Big companies train on huge amounts of speech. Habit starts from an open model that already hears many
 languages (OpenAI's Whisper small, MIT licence) and teaches it OUR speech:
-  1. Google FLEURS Telugu (CC BY 4.0) and OpenSLR 66 Telugu (CC BY-SA 4.0): real people reading Telugu;
+  1. Google FLEURS Telugu (CC BY 4.0), OpenSLR 66 Telugu (CC BY-SA 4.0) and AI4Bharat Kathbath Telugu (public, 1,218
+     people from 203 districts who gave their voices for this): real Telugu in many voices and accents;
   2. office and everyday talk of Andhra Pradesh said by free voices (Piper: three Telugu voices and English voices):
      Acts and sections, survey and door numbers, mandals and villages, posts (Tahsildar, VRO, RDO), schemes, the app's
      own words — written the way Habit writes them (Telugu script, office terms in English letters, numbers in digits);
@@ -43,10 +44,11 @@ VOICE_PATH = {"te_IN-maya-medium": "te/te_IN/maya/medium", "te_IN-padmavathi-med
               "en_GB-vctk-medium": "en/en_GB/vctk/medium"}
 SLR = ["https://www.openslr.org/resources/", "https://us.openslr.org/resources/", "https://openslr.elda.org/resources/"]
 FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/main/data/te_in/"
+KATH = "https://huggingface.co/datasets/ai4bharat/kathbath/resolve/main/data/"
 MODES = {
-    "test": dict(fleurs_train=400, slr=["te_in_female"], slr_max=300, synth=800, synth_exam=120, fleurs_exam=120, steps=300,
+    "test": dict(kath=["valid"], kath_max=300, kath_exam=80, fleurs_train=400, slr=["te_in_female"], slr_max=300, synth=800, synth_exam=120, fleurs_exam=120, steps=300,
                  voices=["te_IN-maya-medium", "en_US-libritts_r-medium"]),
-    "full": dict(fleurs_train=10 ** 9, slr=["te_in_female", "te_in_male"], slr_max=10 ** 9, synth=14000, synth_exam=400, fleurs_exam=400,
+    "full": dict(kath=["valid", "test_known"], kath_max=10 ** 9, kath_exam=400, fleurs_train=10 ** 9, slr=["te_in_female", "te_in_male"], slr_max=10 ** 9, synth=14000, synth_exam=400, fleurs_exam=400,
                  steps=4000, voices=list(VOICE_PATH)),
 }
 
@@ -173,6 +175,49 @@ def openslr(which, limit, work):
                     continue
                 if len(out) >= limit * (which.index(z) + 1) // len(which):
                     break
+    return out
+
+
+def _m4a(data):
+    import numpy as np
+    p = subprocess.run(["ffmpeg", "-v", "quiet", "-i", "pipe:0", "-f", "f32le", "-ac", "1", "-ar", str(SR), "pipe:1"], input=data, capture_output=True, timeout=60)
+    return np.frombuffer(p.stdout, dtype=np.float32).copy() if p.returncode == 0 and p.stdout else None
+
+
+def kathbath(splits, limit, work, hf):
+    """[(audio, text)] Telugu from AI4Bharat Kathbath (many speakers and districts; the archives hold all 12 languages, so
+    they are read as a stream and only the Telugu files kept)."""
+    import requests
+    h = {"Authorization": "Bearer " + hf} if hf else {}
+    out = []
+    for split in splits:
+        try:
+            meta = requests.get(KATH + f"metata_{split}.tsv", headers=h, timeout=120)
+            meta.raise_for_status()
+            lines = meta.text.splitlines()
+            head = lines[0].split("\t")
+            rows = [dict(zip(head, l.split("\t"))) for l in lines[1:]]
+            te = {os.path.basename(r.get("path", "")): r.get("sentence", "").strip() for r in rows if r.get("language", "").lower().startswith("tel")}
+            if not te:
+                continue
+            got = 0
+            with requests.get(KATH + f"audio_{split}.tar", headers=h, stream=True, timeout=120) as r:
+                r.raise_for_status()
+                r.raw.decode_content = True
+                with tarfile.open(fileobj=r.raw, mode="r|*") as tf:
+                    for m in tf:
+                        name = os.path.basename(m.name)
+                        if not m.isfile() or name not in te or not te[name]:
+                            continue
+                        a = _m4a(tf.extractfile(m).read())
+                        if a is not None and len(a) > SR // 2:
+                            out.append((a, te[name]))
+                            got += 1
+                        if len(out) >= limit:
+                            return out
+            say(f"  Kathbath {split}: {got} Telugu sentences")
+        except Exception as e:
+            say(f"  Kathbath {split} not available ({str(e)[:80]}); going on without it")
     return out
 
 
@@ -405,6 +450,10 @@ def main():
     say(f"  FLEURS train: {len(train)}")
     slr = openslr(cfg["slr"], cfg["slr_max"], a.work)
     say(f"  OpenSLR 66: {len(slr)}")
+    kath = kathbath(cfg["kath"], cfg["kath_max"], a.work, hf)
+    say(f"  Kathbath (many voices and districts): {len(kath)}")
+    exam_accent = kathbath(["test_unknown"], cfg["kath_exam"], a.work, hf)
+    say(f"  exam (Kathbath, people it never heard): {len(exam_accent)}")
     exam_real = fleurs("test", cfg["fleurs_exam"], a.work)
     say(f"  exam (FLEURS test, never practised): {len(exam_real)}")
 
@@ -426,7 +475,7 @@ def main():
     office = synth(paths, cfg["synth"], 1, False)
     exam_office = synth(paths, cfg["synth_exam"], 99, True)
     say(f"  office talk: {len(office)} to practise, {len(exam_office)} for the exam (other speakers)")
-    data = train + slr + office
+    data = train + slr + kath + office
     random.Random(3).shuffle(data)
     if len(data) < 200:
         stop("too little speech came down; check Internet and run again.")
@@ -437,6 +486,9 @@ def main():
     model = WhisperForConditionalGeneration.from_pretrained(BASE, torch_dtype=torch.float16).to(device)
     b_real = errors(model, proc, exam_real, device)
     b_off = errors(model, proc, exam_office, device)
+    b_acc = errors(model, proc, exam_accent, device) if exam_accent else None
+    if b_acc:
+        say(f"  plain Whisper small — Telugu from people it never heard: {b_acc[0]}% / {b_acc[1]}%")
     say(f"  plain Whisper small — real Telugu: {b_real[0]}% words / {b_real[1]}% letters wrong · office talk: {b_off[0]}% / {b_off[1]}%")
     del model
     torch.cuda.empty_cache()
@@ -485,11 +537,14 @@ def main():
     model = model.half()
     n_real = errors(model, proc, exam_real, device)
     n_off = errors(model, proc, exam_office, device)
+    n_acc = errors(model, proc, exam_accent, device) if exam_accent else None
+    if n_acc:
+        say(f"  habit-speech — Telugu from people it never heard: {n_acc[0]}% / {n_acc[1]}%")
     say(f"  habit-speech — real Telugu: {n_real[0]}% words / {n_real[1]}% letters wrong · office talk: {n_off[0]}% / {n_off[1]}%")
     for ref, hyp in n_off[2]:
         say(f"    said: {ref}\n           wrote: {hyp}")
-    better = n_real[1] <= b_real[1] and n_off[1] < b_off[1]
-    result = {"base": BASE, "plain": {"real": b_real[:2], "office": b_off[:2]}, "habit": {"real": n_real[:2], "office": n_off[:2]},
+    better = n_real[1] <= b_real[1] and n_off[1] < b_off[1] and (not n_acc or n_acc[1] <= b_acc[1])
+    result = {"base": BASE, "plain": {"real": b_real[:2], "office": b_off[:2]}, "habit": {"real": n_real[:2], "office": n_off[:2], "accents": n_acc[:2] if n_acc else None}, "plain_accents": b_acc[:2] if b_acc else None,
               "kept": better, "mode": "full" if a.full else "test", "at": time.strftime("%Y-%m-%d %H:%M")}
     print("EXAM " + json.dumps(result, ensure_ascii=False), flush=True)
     if not better:
