@@ -365,6 +365,15 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   const GEM_SMART = () => String(process.env.GEMINI_SMART_MODEL || "gemini-3.5-flash").trim();
   const GEM_SMART_DAILY = () => Number(process.env.GEMINI_SMART_DAILY || (process.env.GEMINI_PAID === "1" ? 1500 : 80)), GEM_SEARCH_DAILY = () => Number(process.env.GEMINI_SEARCH_DAILY || (process.env.GEMINI_PAID === "1" ? 150 : 60));
   const gx = { day: "", smart: 0, search: 0, smartOffUntil: 0, searchOffUntil: 0, smartWhy: "", searchWhy: "" };
+  // (13 Dec: the server was restarted many times in a day and each restart forgot what the day had already used — the
+  // background then used Google's and Groq's whole free day, and the owner's own questions found nothing left.) The day's
+  // counts are kept on disk and read back after a restart.
+  const USEF = require("path").join(DATA_DIR, "brainuse.json");
+  try { const u = JSON.parse(fs.readFileSync(USEF, "utf8")); const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    if (u.gem && u.gem.day === d) Object.assign(gem, u.gem, { minute: [] }); if (u.gx && u.gx.day === d) Object.assign(gx, u.gx); if (u.open && open.load) open.load(u.open); } catch (e) { }
+  const saveUse = () => { try { fs.writeFileSync(USEF, JSON.stringify({ gem: Object.assign({}, gem, { minute: [] }), gx, open: open.dump ? open.dump() : null })); } catch (e) { } };
+  setInterval(saveUse, 20e3).unref();
+  for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { saveUse(); process.exit(0); });
   function gxDay() { const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (gx.day !== d) Object.assign(gx, { day: d, smart: 0, search: 0 }); }
   const smartOk = () => { gxDay(); return GEM_SMART() !== "off" && Date.now() > gx.smartOffUntil && gx.smart < GEM_SMART_DAILY(); };
   const searchOk = () => { gxDay(); return process.env.GEMINI_SEARCH !== "0" && Date.now() > gx.searchOffUntil && gx.search < GEM_SEARCH_DAILY(); };

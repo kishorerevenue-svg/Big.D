@@ -190,5 +190,8 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   function status() {
     return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
-  return { on, call, chat, chatTools, room, dayLeft, paceOk, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
+  // (13 Dec: every restart forgot today's use, so the day's room ran out unseen) the day's counts are kept across restarts
+  const dump = () => Object.fromEntries(Object.entries(st).map(([m, s]) => [m, { day: s.day, tokens: s.tokens, reqs: s.reqs, restUntil: s.restUntil, why: s.why }]));
+  const load = o => { for (const [m, s] of Object.entries(o || {})) if (s && s.day === day()) st[m] = Object.assign({ minute: [] }, s); };
+  return { dump, load, on, call, chat, chatTools, room, dayLeft, paceOk, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
 };
