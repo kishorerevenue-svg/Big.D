@@ -74,9 +74,26 @@ module.exports = function makeModels({ dataDir, learn, study, lists }) {
   icons in soft round chips, pill-shaped buttons and chips, cute small touches (a mascot face, a progress ring, a tiny chart)
   — and realistic, friendly content. NEVER plain default-HTML look, never walls of text, never harsh red/yellow warning
   banners unless the content itself is an alert;
-Design look this time: ${look} (take it as the mood and colours — the screen must still be a clean, modern app). Way of thinking this time: ${think}.
+- A DESIGN KIT is already in the page (don't copy it, don't fight it — only add small extras). Use its classes:
+  .topbar (.logo .name .icon) · .app (the main column) · .hero (h1, p, .big) · .card (h2) · .list .item (.ico, .grow) · .grid2 · .stat (.v .l) ·
+  .chips .chip(.on) · .btn (.ghost .block) · .badge (.good .warn .bad) · .bar>i (style="width:60%") · .bars>div (style="height:70%", <span>label</span>) ·
+  .ring (style="--p:72") > b · .bubble (.me) · .tabbar (a/button, .on) · .toast · .mascot · .sub/.muted. Layout: <div class="topbar">…</div><div class="app">hero, cards…</div><nav class="tabbar">…</nav>;
+- Telugu words must be real, correct Telugu (e.g. cotton = పత్తి, chilli = మిరప); if you are not sure of a Telugu word, write it in English;
+- sample data must be believable for Andhra Pradesh today (real local crops, places, prices in ₹, recent dates);
+Design look this time: ${look} (take it ONLY as the mood — a mascot, an emoji theme, a small decoration; the screen must still be a clean, modern app). Way of thinking this time: ${think}.
 ${lessons ? "What the owner taught about earlier models (follow it):\n" + lessons + "\n" : ""}Reply with JSON only: {"title":"<2-6 words>","idea":"<one sentence: what it shows and what to learn from it>","html":"<!DOCTYPE html>..."}`;
 
+  // 🎨 the design kit: every page starts from Habit's own polished styles (cards, hero, chips, tab bar, charts…)
+  let KIT = ""; try { KIT = fs.readFileSync(path.join(__dirname, "designkit.css"), "utf8"); } catch (e) { }
+  const PALETTES = [["#5b5bf6", "#8b7bff"], ["#0ea5a4", "#34d399"], ["#f97316", "#fb7185"], ["#2563eb", "#38bdf8"], ["#7c3aed", "#ec4899"],
+    ["#16a34a", "#a3e635"], ["#db2777", "#f472b6"], ["#0f766e", "#14b8a6"], ["#ea580c", "#facc15"], ["#4f46e5", "#06b6d4"]];
+  const palette = look => PALETTES[[...String(look)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PALETTES.length];
+  function withKit(html, look) {
+    if (!KIT || /Habit design kit/.test(html)) return html;
+    const [b1, b2] = palette(look);
+    const tag = "<style>" + KIT + "\n:root{--brand:" + b1 + ";--brand2:" + b2 + ";--tint:" + b1 + "1a}</style>";
+    return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + "\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" + tag) : html.replace(/<html[^>]*>/i, m => m + tag);
+  }
   const BRANDS = /\b(Google Gemini|Gemini|ChatGPT|OpenAI|Meta AI|WhatsApp|Microsoft Copilot|Copilot|Google Assistant|Google Lens|Alexa|Truecaller|DigiLocker|UMANG|Replika|Character\.AI|Sarvam|Krutrim)\b/g;
   const CHECK = `You check a small model app page made for Habit AI, like a strict teacher, against the request. Problems to look for:
 1) a part the REQUEST asks for is missing or doesn't work; 2) anything wider than a 360px screen (a button or input pushed off the side, no flex-wrap, inputs without width:100%/min-width:0); 3) browser speech recognition, microphone, camera or anything the Android WebView page runner doesn't have (it must be simulated instead); 4) a real company or product name; 5) a JavaScript mistake that would stop a button working; 6) labels not in Telugu and English; 7) it looks plain, crowded, like default HTML or like an alarm/warning notice instead of a polished modern app screen (missing hero area, cards, spacing, rounded corners, soft shadows, one calm brand colour, clear type sizes, tab bar or main button) — then restyle it properly, keeping every feature working.
@@ -112,6 +129,7 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     const j = pj(out.text);
     let html = j && safe(j.html);
     if (!html) throw new Error("the model page didn't come out right");
+    html = withKit(html, look);
     // ✅ checked like a teacher before anyone sees it (Claude's live test, 8 Dec: a button off the screen, a part of the
     // request missing, browser voice that the app doesn't have, a real company's name): what is wrong is fixed once
     let checked = "";
@@ -125,6 +143,7 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
       else if (!problems.length) checked = "checked: all parts there";
     } catch (e) { }
     if (BRANDS.test(html.replace(/<[^>]+>/g, " "))) html = html.replace(BRANDS, "Habit");   // (never a real company's name)
+    html = withKit(html, look);
     const id = crypto.randomBytes(4).toString("hex");
     fs.writeFileSync(path.join(DIR, id + ".html"), html);
     const it = { id, at: new Date().toISOString(), checked, title: String(j.title || want).replace(BRANDS, "Habit").slice(0, 80), idea: String(j.idea || "").slice(0, 300), look, think, from, by: out.model || out.via || "", status: "new", bytes: html.length };
