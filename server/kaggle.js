@@ -31,7 +31,7 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     ready = new Promise(res => {
       exec(PY + ' -c "import kaggle.api.kaggle_api_extended"', { timeout: 60e3 }, e => {
         if (!e) return res(true);
-        const sh = PY + " -m pip install -q --break-system-packages kaggle || " + PY + " -m pip install -q kaggle || " +
+        const sh = PY + " -m pip install -q --break-system-packages --ignore-installed certifi kaggle && " + PY + " -m pip install -q --break-system-packages \"python-dateutil<3\" || " + PY + " -m pip install -q kaggle || " +
           "(export DEBIAN_FRONTEND=noninteractive; apt-get install -y -q python3-pip >/dev/null 2>&1 && " + PY + " -m pip install -q --break-system-packages kaggle)";
         exec(sh, { timeout: 600e3 }, () => exec(PY + ' -c "import kaggle.api.kaggle_api_extended"', { timeout: 60e3 }, e2 => {
           if (e2) { st.note = "couldn't install the kaggle package; on the server run: python3 -m pip install --break-system-packages kaggle"; save(); ready = null; }

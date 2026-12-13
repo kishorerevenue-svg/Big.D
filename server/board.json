@@ -636,6 +636,12 @@
  ],
  "done": [
   {
+   "id": "d-notice",
+   "who": "claude",
+   "title": "👀 Noticing skill started (13 Dec, the owner's idea from the stroke reel): Habit learns to notice when how someone talks changes",
+   "why": "Every 3rd practice talk is a noticing case written by a big brain (an open list of kinds that grows by itself: health emergencies, scams, distress, confusion, child safety — and normal days so there are no false alarms). Our own brain replies as Habit without a hint; the teacher marks it; misses become lessons for the next training run. Scores: Programmer room › Practice ('👀 noticing'). The pet's own talk now always carries the 'Notice what changed' rule (gentle, never a diagnosis, urge 108/doctor/1930/14416). Next: the per-person 'usual way of talking' (only with the person's OK), then the big-brain second look."
+  },
+  {
    "id": "o-kaggle-key",
    "who": "owner",
    "title": "🔑 Kaggle key saved — Kaggle now runs by itself every Saturday night (done by the owner, seen 13 Dec)",
