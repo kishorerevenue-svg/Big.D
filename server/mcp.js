@@ -173,6 +173,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("kaggle-wake") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test" : "--full", "wake"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id.startsWith("model-plan:") && models) { try { const r = await models.plan(id.slice(11), true); return r.md ? r.md : JSON.stringify(r); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "kaggle" && kaggle) { await kaggle.watch().catch(() => {}); return kaggle.report(); }
+        if (id.startsWith("kaggle-queue:") && kaggle) { kaggle.queue(id.slice(13), "Claude (queued)"); await kaggle.watch().catch(() => {}); return kaggle.report(); }
         if (id.startsWith("kaggle-run") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test --phone no" : "--full --phone no", "gemma"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id === "pc-big") return JSON.stringify(pcBig ? pcBig.status() : { none: true }, null, 1);
         if (id === "shelf") return shelf ? shelf.report() : "No shelf on this server.";

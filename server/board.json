@@ -3,6 +3,19 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "c-speech",
+   "who": "claude",
+   "prio": "now",
+   "title": "🗣 Habit's own speech ear (Whisper small taught Telugu + office talk) — training queued after the wake-word run (13 Dec)",
+   "why": "The owner: addresses, places, names and numbers get misheard. Big companies' ears are tuned on their users' speech; Habit's is taught real Telugu (Google FLEURS, OpenSLR 66) and office talk said by free voices (Acts, sections, survey/door numbers, mandals, posts, schemes) — no one's own voice. Kept only if it beats plain Whisper on both exams.",
+   "steps": [
+    "Nothing for the owner: the server starts it on Kaggle by itself after the wake-word run (GPU, about 3-4 hours)",
+    "Claude reads the exam: letters wrong on real Telugu and on office talk, before and after",
+    "If it passes: it becomes the ear that answers when the cloud ears rest (server / home PC), then the first choice if it beats them",
+    "Later, only with each person's OK: '🎙 learn from my voice' (off by default) — the owner decides first"
+   ]
+  },
+  {
    "id": "c-gemma-small",
    "who": "claude",
    "prio": "now",

@@ -25,7 +25,11 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     gemma: { name: "🎓 habit-gemma training", script: "habit_gemma.py", args: "--full --phone no", gpu: true, env: "KAGGLE_NOTEBOOK",
       pick: k => /habit[-_ ]?gemma/i.test(k.ref + " " + k.title) && !/wake|ear|cartoon/i.test(k.ref + " " + k.title) },
     wake: { name: "👂 wake word / ear", script: "habit_wake.py", args: "--full", gpu: false, env: "KAGGLE_WAKE_NOTEBOOK",
-      pick: k => /c9053e4218|wake|habit[-_ ]?ear/i.test(k.ref + " " + k.title) }
+      pick: k => /c9053e4218|wake|habit[-_ ]?ear/i.test(k.ref + " " + k.title) },
+    // (13 Dec, the owner: "do the pending ear work") Habit's own speech-to-text ear (Whisper small taught Telugu and office
+    // talk): a new notebook the server makes itself; it runs after the wake-word run (one job at a time)
+    speech: { name: "🗣 speech ear (Whisper)", script: "habit_speech.py", args: "--full", gpu: true, env: "KAGGLE_SPEECH_NOTEBOOK",
+      pick: k => /habit[-_ ]?speech/i.test(k.ref + " " + k.title), create: "habit-speech" }
   };
   st.jobs = st.jobs || {};
   if (!st.jobs.gemma) st.jobs.gemma = { ref: st.ref || "", title: st.title || "", runs: st.runs || [] };
@@ -68,6 +72,11 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     if (r.error) return r;
     const ks = (r.kernels || []).filter(k => k.ref);
     const k = ks.find(spec.pick);
+    if (!k && spec.create) {             // a notebook the server makes itself (the first push creates it)
+      const w = await py(["who"]); if (!w.user) return { error: "couldn't see the Kaggle user name: " + (w.error || "?") };
+      jb.ref = w.user + "/" + spec.create; jb.title = spec.create; save();
+      return { ref: jb.ref, title: jb.title };
+    }
     if (!k) return { error: "no " + spec.name + " notebook found among the owner's Kaggle notebooks (" + ks.map(k => k.ref).join(", ").slice(0, 200) + ")" };
     jb.ref = k.ref; jb.title = k.title; save();
     return { ref: k.ref, title: k.title };
@@ -140,10 +149,17 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     }
     save();
   }
+  /** Jobs waiting for their turn (one Kaggle job at a time): started by themselves when nothing else runs. */
+  function queue(job, why) { st.queue = (st.queue || []).filter(q => q.job !== job).concat([{ job, why, at: Date.now() }]); save(); }
   async function watch() {
     if (!hasKey()) return;
     st.note = "";
     for (const job of Object.keys(JOBS)) { try { await watchJob(job); } catch (e) { } }
+    if ((st.queue || []).length && !Object.keys(JOBS).some(j => J(j).now && /running|queued/.test(J(j).now.status || ""))) {
+      const q = st.queue[0]; const r = await start(q.why || "queued", null, q.job);
+      if (!r.error) st.queue.shift(); else st.note = JOBS[q.job].name + " waits: " + r.error;
+      save();
+    }
     st.ref = J("gemma").ref; st.title = J("gemma").title; st.runs = J("gemma").runs; save();
   }
   /** Weekly by itself: Saturday after 21:30 IST, at least 6 days after the last start, no run going. */
@@ -162,6 +178,7 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     const L = [];
     L.push("🚀 Kaggle by itself — " + (hasKey() ? "key ✓" : "NO KEY yet (board: 🔑 Kaggle key)") + " · weekly training start " + (process.env.KAGGLE_AUTO === "0" ? "OFF" : "ON (Saturday night)"));
     if (st.note) L.push("⚠️ " + st.note);
+    if ((st.queue || []).length) L.push("⏳ waiting their turn: " + st.queue.map(q => JOBS[q.job].name).join(", "));
     for (const job of Object.keys(JOBS)) {
       const jb = J(job);
       L.push("\n" + JOBS[job].name + (jb.ref ? " — " + jb.ref : "") + (jb.now ? " — Kaggle says: " + jb.now.status + (jb.now.failure ? " (" + jb.now.failure + ")" : "") : ""));
@@ -187,5 +204,5 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
   async function lastLog(job = "gemma") { const nb = await notebook(job); if (nb.error) return nb.error;
     const lg = await py(["log", nb.ref, path.join(DATA_DIR, "kaggle-out-" + job)], 600e3); if (lg.error) return "log: " + lg.error;
     return "files: " + (lg.files || []).join(", ").slice(0, 400) + "\n" + (lg.tail || []).join("\n") + "\n--- the last lines ---\n" + (lg.last || []).join("\n"); }
-  return { start, watch, report, handle, lastLog, status: () => ({ key: hasKey(), note: st.note, jobs: Object.fromEntries(Object.keys(JOBS).map(k => [k, { ref: J(k).ref, now: J(k).now, runs: J(k).runs.slice(-3) }])) }) };
+  return { start, queue, watch, report, handle, lastLog, status: () => ({ key: hasKey(), note: st.note, jobs: Object.fromEntries(Object.keys(JOBS).map(k => [k, { ref: J(k).ref, now: J(k).now, runs: J(k).runs.slice(-3) }])) }) };
 };
