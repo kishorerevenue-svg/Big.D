@@ -26,6 +26,17 @@ module.exports = function makeHear({ learn, shelf, lists }) {
     return [...new Set(out.map(w => String(w).trim()).filter(Boolean))];
   }
   const fix = t => { try { return shelf && shelf.fixText ? shelf.fixText(t) : t; } catch (e) { return t; } };
+  /** Junk instead of speech: the word list echoed back, file names, or a run of numbers with no real words. */
+  function junk(t) {
+    const s = String(t || ""); if (!s) return false;
+    if (/\.(pdf|docx?|html?)\b/i.test(s)) return true;
+    const toks = s.split(/[\s,]+/).filter(Boolean); if (toks.length < 4) return false;
+    const numeric = toks.filter(x => /\d/.test(x) && !/^\d{1,3}[A-Za-z]?$/.test(x)).length;
+    if (numeric / toks.length > 0.4) return true;
+    const V = new Set(vocab().map(w => w.toLowerCase()));
+    const echoed = s.split(/,\s*/).filter(x => V.has(x.trim().toLowerCase())).length;
+    return echoed >= 4;
+  }
   const v = { day: "", gem: 0, groq: 0 };
   const today = () => { const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (v.day !== d) Object.assign(v, { day: d, gem: 0, groq: 0 }); };
   const clean = t => { t = String(t || "").replace(/^["“'\s]+|["”'\s]+$/g, "").trim(); return /^\(?nothing\)?\.?$/i.test(t) ? "" : t.slice(0, 4000); };
@@ -37,7 +48,7 @@ module.exports = function makeHear({ learn, shelf, lists }) {
         " Write numbers as digits in the usual office forms: survey numbers like 123/4A, door numbers like 12-3-45, G.O. numbers like G.O.Ms.No.123, phone numbers in groups, money like ₹5,000." }] }] });
     return fix(clean(r.text));
   }
-  async function viaGroq(buf, lang, hint) {
+  async function viaGroq(buf, lang, hint, bare) {
     const key = String(process.env.GROQ_API_KEY || "").trim();
     if (!key) throw new Error("no Groq key");
     const f = new FormData();
@@ -45,7 +56,8 @@ module.exports = function makeHear({ learn, shelf, lists }) {
     f.append("model", process.env.GROQ_STT_MODEL || "whisper-large-v3");
     if (/^te/i.test(lang)) f.append("language", "te");
     // (Whisper reads only about 220 tokens of prompt: the most useful words first)
-    f.append("prompt", ("Telugu and English mixed. Habit app, pet. " + vocab().slice(0, 40).join(", ") + ". " + String(hint || "").slice(0, 100)).slice(0, 700));
+    // (13 Dec: a long word list made Whisper write the list back instead of the speech — keep it short, words only)
+    if (!bare) f.append("prompt", ("Telugu and English mixed. " + vocab().filter(w => /^[\p{L} .'-]+$/u.test(w)).slice(0, 14).join(", ") + ".").slice(0, 300));
     f.append("response_format", "json");
     const r = await fetch((process.env.GROQ_BASE || "https://api.groq.com/openai/v1").replace(/\/+$/, "") + "/audio/transcriptions",
       { method: "POST", headers: { authorization: "Bearer " + key }, body: f, signal: AbortSignal.timeout(30000) });
@@ -82,11 +94,12 @@ module.exports = function makeHear({ learn, shelf, lists }) {
     const errs = [];
     // (a quick look at a pause goes to Whisper first: fast, and it keeps Gemini's daily voice share for the real hearing)
     if (!quick && learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
-      try { const t = await within(viaGemini(b64, lang, hint), 11000, "Gemini"); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; }
+      try { const t = await within(viaGemini(b64, lang, hint), 11000, "Gemini"); v.gem++; if (junk(t)) throw new Error("junk instead of speech"); return { text: t, via: "gemini", complete: complete(t) }; }
       catch (e) { gemVoiceBadUntil = Date.now() + 10 * 60e3; errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
     }
     try {
       let t = await within(viaGroq(buf, lang, hint), 13000, "Whisper"); v.groq++;
+      if (junk(t)) { console.error("Smart listening: Whisper wrote junk, hearing again without the word list"); t = await within(viaGroq(buf, lang, hint, true), 10000, "Whisper"); v.groq++; if (junk(t)) throw new Error("junk instead of speech"); }
       // Telugu said, but written in English letters ("letter ni PGRS ki reply rastu"): hear it again as Telugu
       const roman = (t.match(/\b(ki|ni|lo|ka|cheyi|cheyyi|chey|chesi|nunchi|varu|garu|rastu|raayi|kosam|ledu|undi|unnayi|ante|kuda|enti|naku|meeru|ivvu|istunnattu|cheppu|kavali|chudu|emaina|ippudu)\b/gi) || []).length;
       if (!/^te/i.test(lang) && roman >= 3) { try { const t2 = await within(viaGroq(buf, "te", hint), 8000, "Whisper"); v.groq++; if (t2) t = t2; } catch (e) { } }
@@ -98,5 +111,5 @@ module.exports = function makeHear({ learn, shelf, lists }) {
     console.error("Smart listening: couldn't write it down (" + errs.join("; ") + ")");
     throw Object.assign(new Error("Couldn't write it down just now."), { status: 503 });
   }
-  return { hear, complete, status: () => (today(), { gemini: v.gem, whisper: v.groq }) };
+  return { hear, complete, junk, status: () => (today(), { gemini: v.gem, whisper: v.groq }) };
 };

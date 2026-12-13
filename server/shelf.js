@@ -541,7 +541,10 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
   function hearWords(n = 25) {
     const used = idx.docs.slice().sort((a, b) => (b.uses || 0) - (a.uses || 0));
     const out = [];
-    for (const d of used) { const short = String(d.title || "").replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim().replace(/^(The|Andhra Pradesh|A\.?P\.?)\s+/i, "").slice(0, 60); if (short && !out.includes(short)) out.push(short); if (out.length >= n) break; }
+    // (13 Dec: a PDF's file name "3173226153b1.pdf…" went to the ear and came back as the "heard" text: only real names —
+    // mostly letters, a few words, no file names or long numbers)
+    const nameOk = t => /^[A-Za-z][A-Za-z .,'&-]*(\d{4})?$/.test(t) && !/\.(pdf|html?|docx?)\b/i.test(t) && t.split(" ").length <= 7 && (t.match(/[A-Za-z]/g) || []).length >= 4;
+    for (const d of used) { const short = String(d.title || "").replace(/\(.*?\)/g, " ").replace(/,?\s*\d{4}\s*$/, "").replace(/\s+/g, " ").trim().replace(/^(The|Andhra Pradesh|A\.?P\.?)\s+/i, "").slice(0, 60); if (short && nameOk(short) && !out.includes(short)) out.push(short); if (out.length >= n) break; }
     for (const f of Object.values(fixes)) if (!out.includes(f.meant)) out.unshift(f.meant);
     return out.slice(0, n);
   }
