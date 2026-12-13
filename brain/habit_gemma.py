@@ -884,8 +884,11 @@ def ollama_model(cfg, trained):
         if r.returncode != 0:
             say(f"⚠️ Ollama: {((r.stderr or '') + (r.stdout or '')).strip()[-300:]}")
             return False
-        try:
-            return bool(chat("habit-gemma", "", "Say hello in one short sentence.", num_predict=40, timeout=300).strip())
+        try:   # think=False and room for 200 words: a thinking model can spend 40 words thinking and say nothing (run #5)
+            a = chat("habit-gemma", "", "Say hello in one short sentence.", num_predict=200, timeout=300, think=False).strip()
+            if not a:
+                say(f"⚠️ habit-gemma from {src} answered nothing")
+            return bool(a)
         except Exception as e:
             say(f"⚠️ habit-gemma didn't answer: {str(e)[:200]}")
             return False
@@ -904,7 +907,10 @@ def ollama_model(cfg, trained):
         q = llama_quantize()
         q4 = os.path.join(d, "habit-gemma-q4.gguf")
         again = "" if kind == "f16" else "--allow-requantize "
+        say(f"llama-quantize: {q or '(none)'}")
         rq = sh(f"{q} {again}{src} {q4} Q4_K_M", check=False, quiet=True) if q else None
+        if rq is not None and rq.returncode == 0 and os.path.exists(q4):
+            say(f"Q4_K_M file ✓ ({os.path.getsize(q4) // 2 ** 20} MB)")
         if rq is not None and rq.returncode != 0:
             say("⚠️ llama-quantize: " + ((rq.stderr or "") + (rq.stdout or "")).strip()[-400:])
         if rq is not None and rq.returncode == 0:

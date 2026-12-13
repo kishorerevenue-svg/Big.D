@@ -1,19 +1,16 @@
 {
- "updated": "2026-12-12T16:30Z",
+ "updated": "2026-12-13T10:30+05:30 (Sunday plan)",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
-   "id": "o-kaggle-key",
-   "who": "owner",
+   "id": "c-gemma-small",
+   "who": "claude",
    "prio": "now",
-   "title": "🔑 Kaggle key — ONE time only, then Kaggle runs by itself (no more Kaggle page)",
-   "why": "With this key our server watches every training run, reads the exam at the end, and starts the next run by itself every Saturday night with GPU T4 x2 and Internet on. You never open the Kaggle notebook menus again.",
+   "title": "🧠 Run #6 (Sat 19 Dec, by itself): make habit-gemma small again (3 GB) so the home PC can use the 88% brain",
+   "why": "Run #5 is better (88%) but came out 8.9 GB (F16) — too heavy for the PC's 16 GB memory on the CPU. The shrink step is fixed (13 Dec) and now writes why if it fails.",
    "steps": [
-    "Chrome › kaggle.com › sign in › your picture (top right corner) › Settings",
-    "Scroll down to the part named API › press Generate New Token (if it asks for a name, type: habit server) › Create",
-    "A box shows a long key starting with KGAT_ › press the copy button next to it (don't send it to anyone, not even Claude)",
-    "Black screen: bash /root/Big.D/server/set-key.sh KAGGLE_API_TOKEN › Enter › paste with right-click (nothing shows, that's normal) › Enter",
-    "It says 'server restarted' › tell Claude 'kaggle key done' — Claude checks that the server can see run #5"
+    "Nothing for the owner to do: Kaggle starts by itself Saturday night",
+    "Sunday 20 Dec: Claude reads the Kaggle log; if the file is ~3 GB, Claude puts the owner's steps for the PC here"
    ]
   },
   {
@@ -187,23 +184,26 @@
    "why": "Owner and Claude agreed on 10 Dec. Order: office letters → the pet listening/talking → the Junior and the Lab really working. A short report of numbers every night at 10:37 pm.",
    "steps": [
     "Nothing for the owner to do here; read the nightly report",
-    "After 15 Dec, Claude asks whether to go on"
+    "After 15 Dec, Claude asks whether to go on",
+    "13 Dec: weakest parts this week: the free brains run out (Claude credit 0, Gemini's 500 a day used by afternoon, Groq per-minute limits) and the build key (no test apps)"
    ]
   },
   {
    "id": "o-buildkey",
    "who": "owner",
-   "prio": "soon",
-   "title": "🔑 New build key for Habit's self-build (GitHub says 401)",
+   "prio": "now",
+   "title": "🔑 New build key for Habit's self-build (GitHub says 401) — most important this week",
    "why": "Since 9 Dec GitHub refuses the build key (401 = the key expired or was removed), so Habit can't start its own test-app builds; the Junior's changes can't be built by themselves.",
    "steps": [
-    "Chrome › github.com › sign in › your picture (top right) › Settings",
-    "Left side, at the bottom › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token",
-    "Token name: Habit build · Expiration: 1 year (or No expiration) · Repository access: Only select repositories › Big.D",
-    "Permissions › Repository permissions › Actions › Read and write (nothing else)",
-    "Generate token › Copy (don't send it to anyone, not even Claude)",
-    "Black screen: bash /root/Big.D/server/set-key.sh BUILD_TOKEN (paste when asked)",
-    "Tell Claude 'build key done' — Claude checks that Habit's self-build starts again"
+    "Chrome › github.com › sign in › your picture (top right corner) › Settings",
+    "Left side, at the very bottom › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token",
+    "Token name: type Habit build · Expiration: 1 year · Repository access: Only select repositories › choose Big.D",
+    "Permissions › Repository permissions › find Actions › choose Read and write (change nothing else)",
+    "Press Generate token at the bottom › a key starting with github_pat_ shows › press the copy button next to it (don't send it to anyone, not even Claude)",
+    "Open the black screen of the server the same way you did for the Kaggle key (Hostinger › VPS › Browser terminal)",
+    "Type: bash /root/Big.D/server/set-key.sh BUILD_TOKEN › Enter › paste with right-click (nothing shows, that's normal) › Enter",
+    "It worked if it says 'Looks like a GitHub token ✓' and 'KEY WORKS' and then 'server restarted'. If it says 'NOT SAVED', go back to step 3 and check Only select repositories › Big.D",
+    "Tell Claude 'build key done' — Claude checks that Habit's test apps build again"
    ]
   },
   {
@@ -636,6 +636,12 @@
  ],
  "done": [
   {
+   "id": "o-kaggle-key",
+   "who": "owner",
+   "title": "🔑 Kaggle key saved — Kaggle now runs by itself every Saturday night (done by the owner, seen 13 Dec)",
+   "what": "13 Dec: the server says 'key ✓ · weekly start ON'. Nothing more to do on the Kaggle page."
+  },
+  {
    "id": "c-kaggle-auto",
    "who": "claude",
    "title": "🚀 Kaggle by itself: the server watches training runs and starts the weekly run (needs the owner's one-time key)",
@@ -718,6 +724,15 @@
    "id": "d-file-chain-1112",
    "title": "📁 Office file checked again (11 Dec evening): changes see the whole file; corrections carry forward; changed lines red",
    "what": "Found & fixed: (1) a change on the 2nd/3rd letter didn't see the earlier letters, the papers or the old-file rows; (2) a paper attached with a change was lost; (3) papers on the server expire after 6 h — now re-sent; (4) the report was written AS the Collector (copied the paper's header) — now always from our office; (5) English instead of Telugu — now the file's language; (6) a correction (43/4→43/5) didn't reach the next letters — now it goes with the file. A file drill (5 letters, 24 checks) runs through the real brains: ask Claude 'file-drill'. Then also: (7) sure checks without AI after every office letter — written/signed as another office, Hindi/Kannada/Korean letters in Telugu, English when Telugu was asked, an invented officer name → fixed at once; (8) stray Hindi/Kannada letters turned into the Telugu letters directly; (9) a number corrected in words ('43/4 కాదు 43/5') is replaced directly in every later letter; (10) a broken brain reply on a change is retried once. Drill went 17/18 (soft checks) → 20/24 → 21/24 → 23/24 (strict). It now runs every day at 7:40 IST."
+  },
+  {
+   "date": "2026-12-13",
+   "items": [
+    "🧠 habit-gemma run #5 ✅ (7.9 h, 12,328 lessons): exam 88% vs plain Gemma 62% (run #4 was 83%). Better: govt 14/20 (was 6 for plain), office 11/15, scams 12/12, health 15/15, emergency 8/10. Weak: skills 9/12, pet answers Telugu in English sometimes",
+    "⚠️ Run #5 came out big (F16, 8.9 GB) — the shrink to the small 3 GB size failed without saying why. Fixed today: the shrink check now waits for a real answer (no 'thinking' that eats the words) and writes down why if it fails. Next Saturday's run (19 Dec) makes the small one by itself; the home PC keeps run #4 until then",
+    "👨‍💻 Junior: 45% of jobs now make a fix (18 of 60; last week about 20%). Still 0 released by you — none reached the test app because the build key is broken (o-buildkey)",
+    "🧪 Lab: 47% success (16 of 50 goals made). Missions: 8 parts ready to test, 13 failed, 4 with the junior, 46 waiting"
+   ]
   },
   {
    "date": "2026-12-11",
@@ -1098,7 +1113,7 @@
      },
      {
       "n": "A6",
-      "work": "Scorecard on this board: jobs finished per day and % passing review. Target by 12 Dec: 3 finished jobs a day, half of them good enough to Release",
+      "work": "🟡 13 Dec score: 45% of jobs make a fix (target 50%), ~1.3 jobs a day (target 3), 0 released (blocked by the build key). Scorecard on this board: jobs finished per day and % passing review. Target by 12 Dec: 3 finished jobs a day, half of them good enough to Release",
       "who": "Claude builds · you test",
       "target": "12 Dec"
      }
@@ -1109,7 +1124,7 @@
     "items": [
      {
       "n": "B1",
-      "work": "Weekly Lab scorecard: ideas → built → released → did it help (errors down, 👍 up)",
+      "work": "🟢 13 Dec first scorecard: 50 goals tried → 16 made (47%) → 0 released. Mission 'Voice': 8 parts ready, 13 failed (most 'ran out of steps' or Gemini resting). Weekly Lab scorecard: ideas → built → released → did it help (errors down, 👍 up)",
       "who": "Claude",
       "target": "13 Dec"
      },
@@ -1162,19 +1177,19 @@
      },
      {
       "n": "C3",
-      "work": "Run #5: more lessons for the weak subjects + your corrections; 340 topics",
+      "work": "✅ 13 Dec: run #5 done — exam 88% (plain Gemma 62%, run #4 83%). But the file is big (F16 8.9 GB): shrink fixed for run #6. Run #5: more lessons for the weak subjects + your corrections; 340 topics",
       "who": "Claude prepares · you press Save & Run All",
       "target": "Sat 12 Dec (new weekly GPU hours)"
      },
      {
       "n": "C4",
-      "work": "If it beats plain Gemma: put habit-gemma in the brain chain (home PC first, then the bigger server)",
+      "work": "🟡 13 Dec: it beats plain Gemma, but the PC needs the small file — waits for run #6 (Sat 19 Dec, by itself). If it beats plain Gemma: put habit-gemma in the brain chain (home PC first, then the bigger server)",
       "who": "Claude · you turn the PC on",
-      "target": "15 Dec"
+      "target": "20 Dec (after run #6)"
      },
      {
       "n": "C5",
-      "work": "Every Saturday: one training run with the week's new lessons (your corrections, Workshop answers, Lab knowledge)",
+      "work": "🟢 Kaggle key saved: runs start by themselves every Saturday night. Every Saturday: one training run with the week's new lessons (your corrections, Workshop answers, Lab knowledge)",
       "who": "you press Run · Claude checks",
       "target": "every Saturday"
      },
@@ -1236,6 +1251,24 @@
       "work": "Voice error 11 (23 times this week on OPPO and vivo phones): try again once by itself, quietly, before showing an error",
       "who": "Claude (test app first) · you try it",
       "target": "10 Dec"
+     },
+     {
+      "n": "I9",
+      "work": "⭐ Office letters never stop when Claude's credit is out: the daily file drill failed 0/1 on 13 Dec only because Claude had no credit — it should go to the next free brain like the pet does",
+      "who": "Claude",
+      "target": "15 Dec"
+     },
+     {
+      "n": "I10",
+      "work": "⭐ Your 3 open reports (Tamil post on Trending since 4 Dec, attachment on New Program since 3 Dec, upload photos to read 6 Dec) waited 9+ days in the junior's queue: Claude fixes them himself on a ui- branch this week, then they go to your test app",
+      "who": "Claude",
+      "target": "17 Dec"
+     },
+     {
+      "n": "I11",
+      "work": "Training: your own lessons were 0 in run #5 and 333 topics were left for lack of time (6 h for lessons). Check that your corrections reach Hugging Face; give the newest topics first next run",
+      "who": "Claude",
+      "target": "18 Dec"
      }
     ]
    },
