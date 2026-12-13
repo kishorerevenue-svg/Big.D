@@ -101,6 +101,25 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
   if (lists) {
     lists.seed("model-features", FEATURES.concat(MORE_FEATURES), "features people love in popular apps (AI assistants, messengers, payments, maps, government, farming, health, education, shopping, entertainment, safety) that a small Telugu + English phone app could show as a working demo, described as the feature (never the company's name)");
     lists.seed("model-wanted", WANTED.filter(w => !FEATURES.includes(w)), "small apps ordinary people in Andhra Pradesh would want (farmers, elders, students, shopkeepers, office staff, women's self-help groups, auto drivers, teachers, health workers)");
+    // 🔥 (13 Dec, the owner: "put the trending ones first — a food-delivery app like the famous ones, a news-updates app…")
+    lists.seed("model-trending", [
+      "a food delivery home screen: search bar, cuisine chips, offer banner carousel, restaurant cards with rating, time and price for two, a floating cart bar",
+      "a news shorts reader: one story per card in 60 words with a picture area, swipe to the next, language toggle Telugu/English, categories and a 'saved' tab",
+      "a 10-minute grocery quick-commerce screen: delivery-time banner, category grid with emoji pictures, product cards with +/- quantity, a bottom cart summary",
+      "a UPI payments home: scan & pay button, pay contacts row with avatars, bank balance check card, recent transactions with status badges",
+      "a ride booking screen: pickup/drop fields, a simple drawn map, auto / bike / cab options with price and time, a 'book now' bar",
+      "a movie and event tickets screen: now-showing posters drawn with CSS, date chips, show-time chips per theatre, seat picker preview",
+      "a short-video creator profile: stats (followers, likes), a 3-column grid of video tiles, follow and message buttons",
+      "a cricket live score screen: big score card, ball-by-ball chips for the over, batter and bowler stats, win-probability bar",
+      "a stock and gold price tracker: watchlist rows with mini sparkline bars, today's change badges, a big portfolio value card",
+      "a fitness and steps tracker: a big progress ring for steps, water and sleep cards, a weekly bar chart, streak badge",
+      "a job search app: search with location chips, job cards with salary range and 'easy apply', saved jobs tab",
+      "a panchangam and festival calendar: today's tithi, nakshatra, rahukalam card, upcoming festivals list, month view",
+      "a weather app: big temperature hero with sky colours, hourly chips, 7-day list, rain alert badge",
+      "a learning app: course cards with progress bars, today's lesson card, a quiz question with options, streak and points",
+      "a shopping sale page: flash-sale countdown banner, product grid with discount badges and ratings, wishlist hearts",
+      "a doctor appointment app: specialty chips, doctor cards with experience, fee and next slot, booking time-slot picker"],
+      "app types that are TRENDING and popular in India right now (in the top charts, talked about on social media, used daily by millions) described as a screen with its key features — never a company's name; each item one specific app screen with what is on it");
     lists.seed("design-looks", LOOKS, "distinct visual design looks for a small phone app screen (layouts, colours, shapes, metaphors)");
     lists.seed("design-thinking", THINK, "different ways of thinking when designing an app screen (methods designers and inventors use)");
   }
@@ -121,6 +140,7 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     const look = lists ? lists.pick("design-looks") : LOOKS[k % LOOKS.length], think = lists ? lists.pick("design-thinking") : THINK[(k * 3) % THINK.length];
     let want, from;
     if (what) { want = String(what).slice(0, 300); from = "asked:" + want; }
+    else if (lists && k % 2 === 0 && lists.all("model-trending").length) { want = lists.pick("model-trending"); from = "trend:" + want; }   // trending first: every other design
     else if (lists && !(note && k % 3 === 0)) { const f = k % 3 === 1; want = lists.pick(f ? "model-features" : "model-wanted"); from = (f ? "feature:" : "want:") + want; }
     else if (note && k % 2 === 0) { want = "a small working demo of this idea Habit learned: " + note.forHabit[0] + " (from its study: " + note.title + ")"; from = "note:" + note.id; }
     else { const left = WANTED.filter(w => !done.has("want:" + w)); want = left.length ? left[0] : WANTED[k % WANTED.length]; from = "want:" + want; }   // (in order: other apps' features first)
