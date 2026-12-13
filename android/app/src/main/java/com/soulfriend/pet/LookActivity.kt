@@ -255,7 +255,11 @@ object EyesOffline {
         "Road" to "రోడ్డు", "Grass" to "గడ్డి", "Garden" to "తోట", "Beach" to "సముద్ర తీరం", "Mountain" to "కొండ", "Sunset" to "సూర్యాస్తమయం",
         "Lighthouse" to "లైట్‌హౌస్", "Bridge" to "వంతెన", "Ceiling" to "పైకప్పు", "Wall" to "గోడ", "Light" to "లైట్", "Lamp" to "దీపం", "Cake" to "కేక్",
         "Book" to "పుస్తకం", "Pen" to "పెన్", "Clock" to "గడియారం", "Cool" to "స్టైల్", "Fun" to "సరదా", "Team" to "బృందం", "Crowd" to "జనం")
-    private val SKIP = setOf("Person", "Smile", "Selfie", "Skin", "Eyelash", "Beard", "Hair", "Fun", "Cool", "Team", "Crowd", "Event", "Flesh", "Moustache", "Muscle", "Ear", "Nail")
+    // (13 Dec, the owner: "it keeps saying a Dude and glasses are behind me — there is nothing behind me": the labeller names the
+    // PERSON himself — "Dude", his own glasses — so words about a person or what they wear are never "behind" them)
+    private val SKIP = setOf("Person", "Smile", "Selfie", "Skin", "Eyelash", "Beard", "Hair", "Fun", "Cool", "Team", "Crowd", "Event", "Flesh", "Moustache", "Muscle", "Ear", "Nail",
+        "Dude", "Gentleman", "Man", "Woman", "Boy", "Girl", "Face", "Head", "Chin", "Forehead", "Neck", "Lip", "Eyebrow", "Tooth", "Nose", "Cheek", "Eye", "Jaw", "Selfie stick", "Portrait", "Model", "Fashion", "Style")
+    private val WEAR = setOf("Glasses", "Sunglasses", "Hat", "Jacket", "Saree", "Shirt", "Cap", "Scarf", "Earrings", "Necklace", "Watch", "Turban")
 
     /** Blocking: what the phone itself sees in the photo, said kindly (faces, a smile, a few things, any English letters),
      *  or null when it finds nothing. For when no AI can look: Google's small on-phone models, nothing leaves the phone. */
@@ -268,7 +272,7 @@ object EyesOffline {
             try { Tasks.await(d.process(img), 20, TimeUnit.SECONDS) } finally { try { d.close() } catch (e: Throwable) { } }
         } catch (e: Throwable) { emptyList() }
         val labels = try {
-            val l = com.google.mlkit.vision.label.ImageLabeling.getClient(com.google.mlkit.vision.label.defaults.ImageLabelerOptions.Builder().setConfidenceThreshold(0.62f).build())
+            val l = com.google.mlkit.vision.label.ImageLabeling.getClient(com.google.mlkit.vision.label.defaults.ImageLabelerOptions.Builder().setConfidenceThreshold(0.75f).build())
             try { Tasks.await(l.process(img), 20, TimeUnit.SECONDS).sortedByDescending { it.confidence }.map { it.text } } finally { try { l.close() } catch (e: Throwable) { } }
         } catch (e: Throwable) { emptyList() }
         val letters = read(jpeg)
@@ -286,16 +290,19 @@ object EyesOffline {
             faces.size > 1 -> parts += if (te) "${faces.size} మందిని చూశాను! " + (if (smiles > 0) "అందరూ నవ్వుతూ ఎంత బాగున్నారు! 😊" else "కలిసి చక్కగా ఉన్నారు! 🤝")
                 else "I see ${faces.size} people! " + (if (smiles > 0) "Everyone smiling, how lovely! 😊" else "You all look nice together! 🤝")
         }
-        val things = labels.filter { it !in SKIP }.distinct().take(4)
+        // with a face: what they wear is THEIR thing ("your glasses"), and only clear objects (not guesses) count as around them
+        val worn = if (faces.isNotEmpty()) labels.filter { it in WEAR }.distinct().take(1) else emptyList()
+        if (worn.isNotEmpty()) parts += if (te) "మీ ${TE[worn[0]] ?: worn[0]} బాగున్నాయి! 👌" else "Nice ${worn[0].lowercase()}! 👌"
+        val things = labels.filter { it !in SKIP && (faces.isEmpty() || it !in WEAR) }.distinct().take(if (faces.isEmpty()) 4 else 2)
         if (things.isNotEmpty()) {
             val names = things.map { if (te) TE[it] ?: it else it.lowercase() }
             val list = if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + (if (te) " మరియు " else " and ") + names.last()
-            parts += if (te) (if (faces.isEmpty()) "ఇక్కడ $list కనిపిస్తున్నాయి." else "వెనకాల $list కూడా కనిపిస్తున్నాయి.")
+            parts += if (te) (if (faces.isEmpty()) "ఇక్కడ $list కనిపిస్తున్నాయి." else "చుట్టూ $list కూడా కనిపిస్తున్నాయి.")
                      else (if (faces.isEmpty()) "I can see $list here." else "I can also see $list around you.")
         }
         if (letters != null) parts += (if (te) "ఇక్కడ రాసి ఉంది: " else "It says: ") + letters.take(300)
         if (parts.isEmpty()) null
-        else parts.joinToString(" ") + (if (te) "\n(నా పెద్ద మెదడు విశ్రాంతిలో ఉంది, ఫోన్‌లోని నా చిన్న కళ్ళతో చూశాను 🐾)" else "\n(My big brain is resting, so I looked with my small eyes on the phone 🐾)")
+        else parts.joinToString(" ") + (if (te) "\n(ఇప్పుడు ఫోన్‌తోనే చూశాను 🐾 కాసేపయ్యాక మళ్ళీ చూపిస్తే ఇంకా వివరంగా చెప్తాను)" else "\n(I only had a quick look on the phone 🐾 show me again in a little while and I'll tell you more)")
     } catch (e: Throwable) { null }
 
     /** Blocking: call it off the main thread. null when there are no letters it can read. */

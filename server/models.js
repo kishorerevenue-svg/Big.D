@@ -63,13 +63,23 @@ module.exports = function makeModels({ dataDir, learn, study, lists }) {
 - under 25 KB; NEVER a real company or product name (no Gemini, ChatGPT, Google, Meta, WhatsApp, Copilot, Alexa, Truecaller, DigiLocker, UMANG…) anywhere: it is Habit's own design;
 - it runs inside the Habit app's page runner (an Android WebView): there is NO browser speech recognition, NO microphone or camera, and the clipboard may fail. For voice, camera or sharing, SIMULATE them with a clear demo (sample words appearing word by word, a drawn sample picture, a "copied" message);
 - everything fits a 360px-wide screen with no sideways scrolling: * { box-sizing: border-box }, inputs width:100% and min-width:0, rows with flex-wrap, buttons that wrap;
-- do EVERY part the request asks for (each feature named in it).
-Design look this time: ${look}. Way of thinking this time: ${think}.
+- do EVERY part the request asks for (each feature named in it);
+- (13 Dec, the owner compared our models with top design-showcase apps: "theirs are neat, cute and detailed; ours look like an
+  emergency weather-station notice") IT MUST LOOK LIKE A POLISHED, MODERN APP SCREEN a designer would be proud to show:
+  a phone frame feel (a slim top bar with the app name and an icon, a bottom tab bar or one clear main button); a HERO area
+  first (a big friendly card or illustration made with CSS shapes / inline SVG, a short headline, one key number or status);
+  then neat cards on an 8px spacing grid with generous padding (16–24px), rounded corners (16–28px), soft layered shadows,
+  ONE main brand colour with a lighter tint and calm neutrals (a gentle gradient is fine), a clear type scale (one big
+  title ~24–28px bold, section titles ~16px semibold, body 14–15px, small grey captions), consistent inline-SVG or emoji
+  icons in soft round chips, pill-shaped buttons and chips, cute small touches (a mascot face, a progress ring, a tiny chart)
+  — and realistic, friendly content. NEVER plain default-HTML look, never walls of text, never harsh red/yellow warning
+  banners unless the content itself is an alert;
+Design look this time: ${look} (take it as the mood and colours — the screen must still be a clean, modern app). Way of thinking this time: ${think}.
 ${lessons ? "What the owner taught about earlier models (follow it):\n" + lessons + "\n" : ""}Reply with JSON only: {"title":"<2-6 words>","idea":"<one sentence: what it shows and what to learn from it>","html":"<!DOCTYPE html>..."}`;
 
   const BRANDS = /\b(Google Gemini|Gemini|ChatGPT|OpenAI|Meta AI|WhatsApp|Microsoft Copilot|Copilot|Google Assistant|Google Lens|Alexa|Truecaller|DigiLocker|UMANG|Replika|Character\.AI|Sarvam|Krutrim)\b/g;
   const CHECK = `You check a small model app page made for Habit AI, like a strict teacher, against the request. Problems to look for:
-1) a part the REQUEST asks for is missing or doesn't work; 2) anything wider than a 360px screen (a button or input pushed off the side, no flex-wrap, inputs without width:100%/min-width:0); 3) browser speech recognition, microphone, camera or anything the Android WebView page runner doesn't have (it must be simulated instead); 4) a real company or product name; 5) a JavaScript mistake that would stop a button working; 6) labels not in Telugu and English.
+1) a part the REQUEST asks for is missing or doesn't work; 2) anything wider than a 360px screen (a button or input pushed off the side, no flex-wrap, inputs without width:100%/min-width:0); 3) browser speech recognition, microphone, camera or anything the Android WebView page runner doesn't have (it must be simulated instead); 4) a real company or product name; 5) a JavaScript mistake that would stop a button working; 6) labels not in Telugu and English; 7) it looks plain, crowded, like default HTML or like an alarm/warning notice instead of a polished modern app screen (missing hero area, cards, spacing, rounded corners, soft shadows, one calm brand colour, clear type sizes, tab bar or main button) — then restyle it properly, keeping every feature working.
 If there are problems, return the WHOLE fixed page. Reply with JSON only: {"problems":["…"],"html":"<!DOCTYPE html>… (only when you fixed something)"}`;
   if (lists) {
     lists.seed("model-features", FEATURES.concat(MORE_FEATURES), "features people love in popular apps (AI assistants, messengers, payments, maps, government, farming, health, education, shopping, entertainment, safety) that a small Telugu + English phone app could show as a working demo, described as the feature (never the company's name)");

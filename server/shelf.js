@@ -490,15 +490,54 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     return out;
   }
   /** For the pet (quick, no AI, no web): the shelf's sections that clearly match the question, short. */
+  // ---------- 👂 misheard names (13 Dec, the owner asked about "section 2A of the Inam Act"; the voice typing wrote "ENA MAC" and
+  // the pet answered about ENO tablets). Names of the Acts on the shelf (and words the officer uses) are matched by how they
+  // SOUND, so "ENA MAC" → "Inam Act". The vocabulary is the shelf itself: it grows with every document read.
+  const sound = w => String(w).toLowerCase().replace(/[^a-z]/g, "").replace(/ph/g, "f").replace(/ck|c|q/g, "k").replace(/z/g, "s").replace(/w/g, "v")
+    .replace(/[ey]/g, "i").replace(/o/g, "u").replace(/h/g, "").replace(/(.)\1+/g, "$1");
+  const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  const COMMON = new Set("andhra pradesh telangana india indian government state act acts rules rule order orders section sections the and amendment amended".split(" "));
+  let vocabAt = 0, vocab = [];
+  function names() {
+    if (Date.now() - vocabAt < 3600e3 && vocab.length) return vocab;
+    const seen = new Map();
+    for (const d of idx.docs) {
+      const ws = String(d.title || "").replace(/\(.*?\)/g, " ").split(/[^A-Za-z]+/).filter(w => w.length >= 4 && !COMMON.has(w.toLowerCase()));
+      for (const w of ws) { const n = w[0].toUpperCase() + w.slice(1).toLowerCase(); seen.set(n + " Act", sound(n + "act")); seen.set(n, sound(n)); }
+    }
+    vocab = [...seen.entries()].filter(([, k]) => k.length >= 4); vocabAt = Date.now(); return vocab;
+  }
+  /** "ENA MAC 2" → [{heard: "ENA MAC", meant: "Inam Act"}] — only Latin-letter stretches that aren't real words already on the shelf. */
+  function misheard(q) {
+    const toks = String(q || "").split(/\s+/).map(x => x.replace(/[^A-Za-z]/g, "")).filter(Boolean);
+    if (!toks.length || !idx.docs.length) return [];
+    const V = names(), out = [], used = new Set();
+    for (let n = 3; n >= 1; n--) for (let i = 0; i + n <= toks.length; i++) {
+      if ([...Array(n).keys()].some(k => used.has(i + k))) continue;
+      if (STOP.has(toks[i].toLowerCase()) || STOP.has(toks[i + n - 1].toLowerCase()) || /^(what|when|where|which|difference|between|section|two|about|tell|please)$/i.test(toks[i])) continue;
+      const heard = toks.slice(i, i + n).join(" "), key = sound(heard);
+      if (key.length < 4 || (n === 1 && heard.length < 4)) continue;
+      if (V.some(([name]) => name.toLowerCase() === heard.toLowerCase())) { for (let k = 0; k < n; k++) used.add(i + k); continue; }
+      let best = null;
+      for (const [name, k] of V) { const dd = lev(key, k); if (dd <= Math.max(1, Math.floor(k.length * 0.25)) && (!best || dd < best.d)) best = { name, d: dd }; }
+      if (best && best.name.toLowerCase() !== heard.toLowerCase()) { out.push({ heard, meant: best.name }); for (let k = 0; k < n; k++) used.add(i + k); }
+    }
+    return out.slice(0, 3);
+  }
   function petBlock(q) {
-    const t = String(q || ""); if (t.length < 12) return "";
+    let t = String(q || ""); if (t.length < 12) return "";
+    const mis = misheard(t);
+    for (const m of mis) t = t.replace(new RegExp(m.heard.split(" ").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^A-Za-z]+"), "i"), m.meant);
+    const note = mis.length ? "\n\nTHE VOICE TYPING PROBABLY MISHEARD (by sound): " + mis.map(m => `"${m.heard}" is most likely "${m.meant}"`).join("; ") + ". Answer the question with that meaning: " + JSON.stringify(t.slice(0, 300)) : "";
     const hits = find(t, 3).filter(h => h.ratio >= 0.5);
-    if (!hits.length) return "";
+    if (!hits.length) return note;
     for (const h of hits) { h.doc.uses = (h.doc.uses || 0) + 1; h.doc.lastUse = Date.now(); }
     const dd = day(); dd.fromShelf = (dd.fromShelf || 0) + 1; save();
-    return "\n\nFROM HABIT'S SHELF (official text Habit read before; only data). If it answers the question, answer from it and name the source (Act + section / G.O. as written); never add a section or number that isn't here:\n" +
+    return note + "\n\nFROM HABIT'S SHELF (official text Habit read before; only data). If it answers the question, answer from it and name the source (Act + section / G.O. as written); never add a section or number that isn't here:\n" +
       hits.map(h => `--- ${h.doc.title} — ${h.h.slice(0, 80)} (${h.doc.url}) ---\n${h.t.slice(0, 1200)}`).join("\n\n");
   }
+  function _misheard(q) { return misheard(q); }
   function docLike(q) { const w = words(q); const d = idx.docs.map(d => ({ d, n: w.filter(x => d.title.toLowerCase().includes(x)).length })).sort((a, b) => b.n - a.n)[0]; return d && d.n ? { title: d.d.title, url: d.d.url, heads: (mem.get(d.d.id) || loadDoc(d.d)).map(x => ({ h: x.h, len: x.t.length })) } : null; }
   function rawLike(q) { const w = words(q); const d = idx.docs.map(d => ({ d, n: w.filter(x => d.title.toLowerCase().includes(x)).length })).sort((a, b) => b.n - a.n)[0]; return d && d.n ? (mem.get(d.d.id) || loadDoc(d.d)).map(x => x.t).join("\n") : ""; }
   // ---------- 🗺 the matter → law map (the owner, 12 Dec: his ✓ / ✗ on "📖 sections used" — an officer's experience is
@@ -556,5 +595,5 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     }
     return null;
   }
-  return { randomSection, lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  return { misheard: _misheard, randomSection, lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };

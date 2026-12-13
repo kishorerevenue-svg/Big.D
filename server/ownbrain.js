@@ -265,6 +265,12 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     lastAsked = t0;
     const lastText = Array.isArray(last.content) ? String((last.content.find(c => c.type === "text") || {}).text || "") : String(last.content || "");
     const question = lastText.replace(/^\[Your eyes:[^\]]*\]\s*(\(looking again\)\s*)?/, "");
+    // (13 Dec: with every cloud brain resting, the server's tiny brain answered "section 2A of the Inam Act" with ENO tablets.)
+    // The tiny brain here doesn't answer law, medicine or money rules: an honest "ask me again shortly" is better than a wrong answer.
+    if (here && !photo && /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|regulation|tablet|medicine|dose|mg|loan|interest|tax)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|పన్ను|వడ్డీ/i.test(question)) {
+      const te = /[\u0C00-\u0C7F]/.test(question) || lang === "te";
+      return { text: JSON.stringify({ reply: te ? "ఇది సరిగ్గా చెప్పాలంటే అసలు చట్టం / నియమం చదివి చెప్పాలి. ఇప్పుడు నేను పూర్తిగా సరిచూసి చెప్పలేను — తప్పు చెప్పడం ఇష్టం లేదు. 5–10 నిమిషాల్లో మళ్ళీ అడగండి, చదివి చెప్తాను. 🙏" : "To answer this correctly I need to read the actual Act or rule, and I can't check it properly right now — I don't want to tell you something wrong. Please ask me again in 5–10 minutes. 🙏", emotion: "thinking" }), sources: [], clean: true };
+    }
     const used = {};
     const found = photo ? [] : await facts(question, lang, used, (ctx && ctx.uid) || "");
     if (!photo && !found.length && answers && answers.missed) answers.missed(question, (ctx && ctx.device) || "?");   // (it will study this)

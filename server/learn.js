@@ -529,7 +529,11 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       // (9 Dec: study, growing lists and the Model box used most of the free open brains' day, and the junior and the Lab
       // found no room.) Low-priority background work (o.low) goes to Gemini's background share first, and to the open
       // brains only while more than half of their day is left: the rest is kept for the junior, the Lab and people.
-      const openRoomy = () => !o.low || !open.dayLeft || open.dayLeft() > 0.5;
+      // (13 Dec: by 11 am the open brains' whole day was used again by background work (o.bulk didn't look at the pace), and
+      // the owner's own question got a wrong answer from the smallest brain.) Every background call now keeps pace with the
+      // day AND leaves at least a third of the day for people.
+      const bg = !!(o.low || o.bulk);
+      const openRoomy = () => !bg || !open.dayLeft || (open.dayLeft() > (o.low ? 0.5 : 0.35) && (!open.paceOk || open.paceOk()));
       // the home big brain (only when the PC has a card for one): background work goes there first — free, no limits
       if ((o.low || o.bulk) && pcBig && pcBig.ok() && !late()) {
         try { const out = await pcBig.call(o); stats.pcBig = (stats.pcBig || 0) + 1; return out; } catch (e) { console.error("AI: the home big brain failed:", String(e.message).slice(0, 100)); }
@@ -547,7 +551,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
           await new Promise(r => setTimeout(r, 4000));
         }
       }
-      if (!triedOpen) { const out = await tryOpen(); if (out) return out; }
+      if (!triedOpen && openRoomy()) { const out = await tryOpen(); if (out) return out; }
       if (pcBig && pcBig.ok() && !late()) {          // every cloud brain rests: the home big brain answers
         try { const out = await pcBig.call(o); stats.pcBig = (stats.pcBig || 0) + 1; console.log("AI: the cloud brains rest, the home big brain answered"); return out; } catch (e) { }
       }
