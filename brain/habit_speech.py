@@ -243,6 +243,48 @@ def en_line(r):
     return s, s
 
 
+# ---------------------------------------------------------------- 2b. how people really ask (shapes only)
+PATTERNS = []
+
+
+def load_patterns():
+    """The kinds of things people say to Habit — shapes only (numbers are {n}), each seen 3+ times, never anyone's voice.
+    Given by the Habit server to a run it started (its one-run ticket)."""
+    t, srv = os.environ.get("HABIT_TICKET", "").strip(), os.environ.get("HABIT_SERVER", "").strip().rstrip("/")
+    if not (t and srv):
+        return []
+    import urllib.parse
+    import urllib.request
+    try:
+        txt = urllib.request.urlopen(f"{srv}/api/kaggle/patterns?" + urllib.parse.urlencode({"t": t}), timeout=30).read().decode("utf-8")
+        return [l.strip() for l in txt.splitlines() if l.strip()]
+    except Exception as e:
+        print("(couldn't get the ways people ask:", str(e)[:100], ")", flush=True)
+        return []
+
+
+SPOKEN_OF = sorted(((w.lower(), sp) for sp, w in TERMS), key=lambda x: -len(x[0]))
+
+
+def pattern_line(r, pat):
+    """(spoken, written, language) from a shape, or None when a Telugu voice couldn't say it."""
+    te = bool(re.search(r"[\u0C00-\u0C7F]", pat))
+    spoken, written = pat, pat
+    while "{n}" in written:
+        before = written.split("{n}", 1)[0].lower()
+        n = r.randint(1, 60) if re.search(r"(section|sec\.?|సెక్షన్)\s*$", before) else r.randint(1, 999)
+        written = written.replace("{n}", str(n), 1)
+        spoken = spoken.replace("{n}", te_num(n) if te else str(n), 1)
+    if te:
+        low = spoken
+        for w, sp in SPOKEN_OF:
+            low = re.sub(r"(?i)(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])", sp, low)
+        if re.search(r"[A-Za-z]", low):
+            return None
+        spoken = low
+    return spoken, written, ("te" if te else "en")
+
+
 _VOICES = {}
 
 
@@ -292,6 +334,12 @@ def synth(paths, count, seed, held):
     en = [n for n in paths if n.startswith("en_")]
     jobs, texts = [], []
     for i in range(count * 12 // 10):
+        if PATTERNS and r.random() < 0.3:                 # how people really ask, in free voices
+            pl = pattern_line(r, r.choice(PATTERNS))
+            if pl and ((pl[2] == "te" and te) or (pl[2] == "en" and en)):
+                jobs.append((r.choice(te if pl[2] == "te" else en), pl[0], r.randrange(1 << 30), held))
+                texts.append(pl[1])
+                continue
         if te and (not en or r.random() < 0.75):
             spoken, written = te_line(r)
             name = r.choice(te)
@@ -373,6 +421,8 @@ def main():
             say(f"  voice {name} not available ({str(e)[:60]})")
     if not any(n.startswith("te_") for n in paths):
         stop("the Telugu voices couldn't be downloaded. Check that Internet is on and run again.")
+    PATTERNS[:] = load_patterns()
+    say(f"  the ways people ask Habit (shapes only, no one's voice): {len(PATTERNS)}")
     office = synth(paths, cfg["synth"], 1, False)
     exam_office = synth(paths, cfg["synth_exam"], 99, True)
     say(f"  office talk: {len(office)} to practise, {len(exam_office)} for the exam (other speakers)")

@@ -8,7 +8,29 @@ Keep the speaker's meaning. Never turn a word into a different, rude or unrelate
 Remove only stutters and accidental repeats (e.g. "కానీ కానీ" → "కానీ") and fillers (అ, ఆ, umm). Add normal punctuation.
 If there is no speech at all, reply with exactly: (nothing)
 Reply with only the words.`;
-module.exports = function makeHear({ learn, shelf, lists }) {
+module.exports = function makeHear({ learn, shelf, lists, DATA_DIR }) {
+  // 🗣 THE KINDS OF THINGS PEOPLE SAY (13 Dec, the owner: "learning a skill and taking someone's data are different — the ear
+  // should learn the TYPES of voice commands"). The sound is never kept. Only the shape of what was said is counted —
+  // numbers become {n}, anything with a phone number or an email is dropped — and a shape is used only once it has come
+  // up at least 3 times (common ways of asking, not one person's private sentence). The ear's training (Kaggle,
+  // habit_speech.py) has free voices say these shapes, so Habit's own ear learns how people really ask, with no one's voice.
+  const fsx = require("fs"), pathx = require("path");
+  const PF = DATA_DIR ? pathx.join(DATA_DIR, "hearpatterns.json") : "";
+  let pats = {}; try { if (PF) pats = JSON.parse(fsx.readFileSync(PF, "utf8")); } catch (e) { }
+  let patSave = null;
+  function frame(t) {
+    let x = String(t || "");
+    if (/\S+@\S+\.\S+/.test(x) || /(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/.test(x)) return "";      // never a phone number or an email
+    x = x.replace(/\d+(?:[\/\-.]\d+)*[A-Za-z]?/g, "{n}").replace(/\s+/g, " ").trim();
+    const w = x.split(" ").length; if (w < 2 || w > 14) return "";
+    return x;
+  }
+  function notePattern(t) {
+    const f = frame(t); if (!f || !PF) return;
+    const e = pats[f] || (pats[f] = { n: 0 }); e.n++; e.at = Date.now();
+    const keys = Object.keys(pats); if (keys.length > 4000) keys.sort((a, b) => (pats[a].n - pats[b].n) || (pats[a].at - pats[b].at)).slice(0, keys.length - 3000).forEach(k => delete pats[k]);
+    clearTimeout(patSave); patSave = setTimeout(() => { try { fsx.writeFileSync(PF, JSON.stringify(pats)); } catch (e) { } }, 5000);
+  }
   // 🎯 LISTENING FOR THE RIGHT WORDS (13 Dec, the owner: "not only the G.O.s — people ask addresses, places, names, numbers:
   // how does the ear get those right?"). Big speech systems are tuned by "context": they are told the words this person
   // is likely to say. Habit gives its ear: the Acts on its shelf (most-asked first), office and land words, places in
@@ -87,6 +109,11 @@ module.exports = function makeHear({ learn, shelf, lists }) {
   let gemVoiceBadUntil = 0;
   const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + " took too long")), ms))]);
   async function hear(b64, lang, hint, quick) {
+    const r = await hear1(b64, lang, hint, quick);
+    if (!quick && r && r.text) try { notePattern(r.text); } catch (e) { }
+    return r;
+  }
+  async function hear1(b64, lang, hint, quick) {
     today();
     if (Date.now() < gemVoiceBadUntil) quick = true;            // Whisper first while Gemini is struggling
     const buf = Buffer.from(String(b64 || ""), "base64");

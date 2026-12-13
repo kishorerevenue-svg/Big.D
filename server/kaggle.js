@@ -192,9 +192,17 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
 
   /** GET /api/kaggle/secret?t=…&name=HF_TOKEN — only for a run this server started, while its ticket lasts. */
   async function handle(req, res, url, origin, { send }) {
-    if (url.pathname !== "/api/kaggle/secret") return false;
+    if (url.pathname !== "/api/kaggle/secret" && url.pathname !== "/api/kaggle/patterns") return false;
     const t = String(url.searchParams.get("t") || ""), name = String(url.searchParams.get("name") || "");
     const okT = (st.tickets || []).some(x => x.until > Date.now() && x.t.length === t.length && crypto.timingSafeEqual(Buffer.from(x.t), Buffer.from(t)));
+    // the kinds of things people say to Habit (shapes only, seen 3+ times) for the speech ear's training run
+    if (url.pathname === "/api/kaggle/patterns") {
+      if (!okT) { send(res, 403, { error: "no" }, origin); return true; }
+      let p = {}; try { p = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "hearpatterns.json"), "utf8")); } catch (e) { }
+      const lines = Object.entries(p).filter(([, v]) => v.n >= 3).sort((a, b) => b[1].n - a[1].n).slice(0, 2000).map(([k]) => k);
+      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }); res.end(lines.join("\n"));
+      return true;
+    }
     if (!okT || name !== "HF_TOKEN" || !process.env.HF_TOKEN) { send(res, 403, { error: "no" }, origin); return true; }
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }); res.end(String(process.env.HF_TOKEN).trim());
     return true;
