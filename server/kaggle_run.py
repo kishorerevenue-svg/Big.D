@@ -46,11 +46,12 @@ def main():
         if cmd == "who":
             return out({"user": a.config_values.get("username") or a.get_config_value("username")})
         if cmd == "find":
-            word = sys.argv[2] if len(sys.argv) > 2 else "habit"
-            ks = a.kernels_list(mine=True, search=word, page_size=50) or []
+            word = sys.argv[2] if len(sys.argv) > 2 else ""
+            ks = a.kernels_list(mine=True, search=(word or None), page_size=100) or []
             return out({"kernels": [{"ref": g(k, "ref"), "title": g(k, "title"), "last": g(k, "last_run_time", "lastRunTime")} for k in ks]})
         if cmd == "push":
-            r = a.kernels_push(sys.argv[2], acc="NvidiaTeslaT4")
+            gpu = (sys.argv[3] if len(sys.argv) > 3 else "gpu") == "gpu"
+            r = a.kernels_push(sys.argv[2], acc="NvidiaTeslaT4" if gpu else None)
             return out({"ref": g(r, "ref"), "url": g(r, "url"), "version": g(r, "version_number", "versionNumber"), "error": g(r, "error")})
         if cmd == "status":
             r = a.kernels_status(sys.argv[2])

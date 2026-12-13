@@ -18,8 +18,19 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
   const PY = process.env.PYTHON || "python3";
   const SCRIPT = path.join(SERVER_DIR, "kaggle_run.py");
   const RAW = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/brain/habit_gemma.py";
-  let st = { ref: "", title: "", runs: [], tickets: [], note: "" };
+  let st = { ref: "", title: "", runs: [], tickets: [], note: "", jobs: {} };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
+  // (13 Dec) more than one notebook: the brain's training (GPU) and the wake-word ear (CPU, no GPU hours)
+  const JOBS = {
+    gemma: { name: "🎓 habit-gemma training", script: "habit_gemma.py", args: "--full --phone no", gpu: true, env: "KAGGLE_NOTEBOOK",
+      pick: k => /habit[-_ ]?gemma/i.test(k.ref + " " + k.title) && !/wake|ear|cartoon/i.test(k.ref + " " + k.title) },
+    wake: { name: "👂 wake word / ear", script: "habit_wake.py", args: "--full", gpu: false, env: "KAGGLE_WAKE_NOTEBOOK",
+      pick: k => /c9053e4218|wake|habit[-_ ]?ear/i.test(k.ref + " " + k.title) }
+  };
+  st.jobs = st.jobs || {};
+  if (!st.jobs.gemma) st.jobs.gemma = { ref: st.ref || "", title: st.title || "", runs: st.runs || [] };
+  for (const k of Object.keys(JOBS)) st.jobs[k] = st.jobs[k] || { ref: "", title: "", runs: [] };
+  const J = k => st.jobs[k];
   const save = () => { try { fs.writeFileSync(FILE + ".tmp", JSON.stringify(st, null, 1)); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { } };
   const hasKey = () => !!(String(process.env.KAGGLE_API_TOKEN || "").trim() || (process.env.KAGGLE_USERNAME && process.env.KAGGLE_KEY));
   const ist = (t = Date.now()) => new Date(t + 5.5 * 3600e3);
@@ -49,16 +60,16 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
   }
 
   // ---------- which notebook ----------
-  async function notebook() {
-    if (process.env.KAGGLE_NOTEBOOK) { st.ref = process.env.KAGGLE_NOTEBOOK; return { ref: st.ref, title: st.title || st.ref.split("/")[1] }; }
-    if (st.ref && st.title) return { ref: st.ref, title: st.title };
-    const r = await py(["find", "habit"]);
+  async function notebook(job = "gemma") {
+    const jb = J(job), spec = JOBS[job];
+    if (process.env[spec.env]) { jb.ref = process.env[spec.env]; return { ref: jb.ref, title: jb.title || jb.ref.split("/")[1] }; }
+    if (jb.ref && jb.title) return { ref: jb.ref, title: jb.title };
+    const r = await py(["find", ""]);
     if (r.error) return r;
     const ks = (r.kernels || []).filter(k => k.ref);
-    // the training notebook: the one whose name says habit-gemma (not habit-wake / habit-cartoons)
-    const k = ks.find(k => /habit[-_ ]?gemma/i.test(k.ref + " " + k.title) && !/wake|ear|cartoon/i.test(k.ref + " " + k.title));
-    if (!k) return { error: "no habit-gemma notebook found among the owner's Kaggle notebooks (" + ks.map(k => k.ref).join(", ").slice(0, 200) + ")" };
-    st.ref = k.ref; st.title = k.title; save();
+    const k = ks.find(spec.pick);
+    if (!k) return { error: "no " + spec.name + " notebook found among the owner's Kaggle notebooks (" + ks.map(k => k.ref).join(", ").slice(0, 200) + ")" };
+    jb.ref = k.ref; jb.title = k.title; save();
     return { ref: k.ref, title: k.title };
   }
 
@@ -69,66 +80,79 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     save(); return t;
   }
   /** The notebook's one cell: the same line the owner pasted, plus where to ask for the token if the secret is unticked. */
-  function notebookText(t, args) {
+  function notebookText(t, args, script = "habit_gemma.py") {
     const cell = (src) => ({ cell_type: "code", execution_count: null, metadata: {}, outputs: [], source: src });
     const lines = [
       "import os\n",
       "os.environ['HABIT_SERVER'] = " + JSON.stringify(baseUrl) + "\n",
       "os.environ['HABIT_TICKET'] = " + JSON.stringify(t) + "   # works only for this run (16 hours)\n",
-      "!curl -fsSL " + RAW + " -o habit_gemma.py && python habit_gemma.py " + args + "\n"];
+      "!curl -fsSL " + RAW.replace("habit_gemma.py", script) + " -o " + script + " && python " + script + " " + args + "\n"];
     return JSON.stringify({ cells: [cell(lines)], metadata: { kernelspec: { name: "python3", display_name: "Python 3", language: "python" }, language_info: { name: "python" } }, nbformat: 4, nbformat_minor: 4 }, null, 1);
   }
   let starting = false;
-  async function start(why = "owner", args = "--full --phone no") {
+  async function start(why = "owner", args, job = "gemma") {
+    const spec = JOBS[job]; if (!spec) return { error: "unknown job " + job };
+    args = args || spec.args;
     if (starting) return { error: "already starting" };
     starting = true;
     try {
-      const nb = await notebook(); if (nb.error) return nb;
-      const now = await py(["status", nb.ref]);
-      if (/running|queued/.test(now.status || "")) return { error: "a run is already going on Kaggle (" + now.status + ")" };
-      const dir = path.join(DATA_DIR, "kaggle-push"); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+      // one Kaggle job at a time (the owner's rule): nothing else may be running
+      for (const other of Object.keys(JOBS)) {
+        const o = J(other); if (!o.ref) continue;
+        const sx = await py(["status", o.ref]);
+        if (/running|queued/.test(sx.status || "")) return { error: JOBS[other].name + " is running on Kaggle now (" + sx.status + "): one job at a time" };
+      }
+      const nb = await notebook(job); if (nb.error) return nb;
+      const dir = path.join(DATA_DIR, "kaggle-push-" + job); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
       const t = ticket();
-      fs.writeFileSync(path.join(dir, "habit-gemma.ipynb"), notebookText(t, args));
-      fs.writeFileSync(path.join(dir, "kernel-metadata.json"), JSON.stringify({ id: nb.ref, title: nb.title, code_file: "habit-gemma.ipynb", language: "python",
-        kernel_type: "notebook", is_private: true, enable_gpu: true, enable_tpu: false, enable_internet: true, dataset_sources: [], competition_sources: [], kernel_sources: [], model_sources: [] }, null, 1));
-      const r = await py(["push", dir], 300e3);
-      if (r.error || !r.ref) { st.note = "push failed: " + (r.error || "no answer"); save(); return { error: st.note }; }
-      st.runs.push({ at: Date.now(), why, version: r.version, url: r.url, status: "queued" }); st.runs = st.runs.slice(-30); st.note = ""; save();
-      return { ok: true, version: r.version, url: r.url };
+      fs.writeFileSync(path.join(dir, "notebook.ipynb"), notebookText(t, args, spec.script));
+      fs.writeFileSync(path.join(dir, "kernel-metadata.json"), JSON.stringify({ id: nb.ref, title: nb.title, code_file: "notebook.ipynb", language: "python",
+        kernel_type: "notebook", is_private: true, enable_gpu: spec.gpu, enable_tpu: false, enable_internet: true, dataset_sources: [], competition_sources: [], kernel_sources: [], model_sources: [] }, null, 1));
+      const r = await py(["push", dir, spec.gpu ? "gpu" : "cpu"], 300e3);
+      if (r.error || !r.ref) { st.note = spec.name + " push failed: " + (r.error || "no answer"); save(); return { error: st.note }; }
+      const jb = J(job); jb.runs.push({ at: Date.now(), why, version: r.version, url: r.url, status: "queued" }); jb.runs = jb.runs.slice(-30); st.note = ""; save();
+      return { ok: true, job, version: r.version, url: r.url };
     } finally { starting = false; }
   }
 
   // ---------- watching ----------
-  async function watch() {
-    if (!hasKey()) return;
-    const nb = await notebook(); if (nb.error) { st.note = nb.error; save(); return; }
+  async function watchJob(job) {
+    const jb = J(job); if (!jb.ref && job !== "gemma") return;          // the wake notebook is looked at once it was used
+    const nb = await notebook(job); if (nb.error) { st.note = nb.error; save(); return; }
     const s = await py(["status", nb.ref]); if (s.error) { st.note = "status: " + s.error; save(); return; }
-    st.note = ""; st.now = { status: s.status, failure: s.failure || "", at: Date.now() };
-    let last = st.runs[st.runs.length - 1];
-    // a run the owner started by hand (like run #5): note it too
+    jb.now = { status: s.status, failure: s.failure || "", at: Date.now() };
+    if (job === "gemma") st.now = jb.now;
+    let last = jb.runs[jb.runs.length - 1];
     if ((!last || ["complete", "error", "cancelled", "cancel_acknowledged"].includes(last.status)) && /running|queued/.test(s.status)) {
-      last = { at: Date.now(), why: "started on the Kaggle page", status: s.status }; st.runs.push(last);
+      last = { at: Date.now(), why: "started on the Kaggle page", status: s.status }; jb.runs.push(last);
     }
     if (!last) { save(); return; }
     const was = last.status; last.status = s.status || last.status; last.checked = Date.now();
     if (s.failure) last.failure = String(s.failure).slice(0, 300);
     if (was !== last.status && ["complete", "error"].includes(last.status)) {
       last.ended = Date.now();
-      const lg = await py(["log", nb.ref, path.join(DATA_DIR, "kaggle-out")], 600e3);
-      if (!lg.error) { last.tail = (lg.tail || []).slice(-40); last.files = (lg.files || []).slice(0, 30);
-        const ok = (lg.tail || []).some(l => /habit-gemma IS READY/i.test(l)), notOk = (lg.tail || []).some(l => /NOT READY|❌/.test(l));
-        last.result = ok ? "✅ habit-gemma is ready (passed the exam)" : notOk ? "❌ not kept (see the exam lines)" : last.status === "error" ? "❌ the run stopped" : "done"; }
+      const lg = await py(["log", nb.ref, path.join(DATA_DIR, "kaggle-out-" + job)], 600e3);
+      if (!lg.error) { last.tail = (lg.tail || []).slice(-40); last.last = (lg.last || []).slice(-25); last.files = (lg.files || []).slice(0, 30);
+        const all = (lg.tail || []).concat(lg.last || []);
+        const ok = all.some(l => /IS READY|✅/i.test(l)), notOk = all.some(l => /NOT READY|❌|Traceback|Error:/.test(l));
+        last.result = ok && !notOk ? "✅ done (see the lines)" : notOk ? "❌ see the lines" : last.status === "error" ? "❌ the run stopped" : "done"; }
       else last.result = last.status === "error" ? "❌ the run stopped" : "done (couldn't read the log: " + lg.error + ")";
     }
-    st.note = ""; save();
+    save();
+  }
+  async function watch() {
+    if (!hasKey()) return;
+    st.note = "";
+    for (const job of Object.keys(JOBS)) { try { await watchJob(job); } catch (e) { } }
+    st.ref = J("gemma").ref; st.title = J("gemma").title; st.runs = J("gemma").runs; save();
   }
   /** Weekly by itself: Saturday after 21:30 IST, at least 6 days after the last start, no run going. */
   async function weekly() {
     if (!hasKey() || process.env.KAGGLE_AUTO === "0") return;
     const d = ist(); if (d.getUTCDay() !== 6 || d.getUTCHours() * 60 + d.getUTCMinutes() < 21 * 60 + 30) return;
-    const last = st.runs[st.runs.length - 1];
+    const last = J("gemma").runs[J("gemma").runs.length - 1];
     if (last && Date.now() - last.at < 6 * 86400e3) return;
-    const r = await start("weekly (by itself)");
+    const r = await start("weekly (by itself)", null, "gemma");
     if (r.error) { st.note = "weekly start: " + r.error; save(); }
   }
   setTimeout(() => watch().catch(() => {}), 90e3).unref();
@@ -136,13 +160,15 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
 
   function report() {
     const L = [];
-    L.push("🚀 Kaggle by itself — " + (hasKey() ? "key ✓" : "NO KEY yet (board: 🔑 Kaggle key)") + (st.ref ? " · notebook " + st.ref : "") +
-      " · weekly start " + (process.env.KAGGLE_AUTO === "0" ? "OFF" : "ON (Saturday night)"));
+    L.push("🚀 Kaggle by itself — " + (hasKey() ? "key ✓" : "NO KEY yet (board: 🔑 Kaggle key)") + " · weekly training start " + (process.env.KAGGLE_AUTO === "0" ? "OFF" : "ON (Saturday night)"));
     if (st.note) L.push("⚠️ " + st.note);
-    if (st.now) L.push("Kaggle says now: " + st.now.status + (st.now.failure ? " — " + st.now.failure : "") + " (" + ist(st.now.at).toISOString().slice(11, 16) + " IST)");
-    for (const r of st.runs.slice(-5).reverse()) {
-      L.push(`• ${ist(r.at).toISOString().slice(0, 16).replace("T", " ")} IST — ${r.why} — ${r.status}${r.version ? " (version " + r.version + ")" : ""}${r.result ? " — " + r.result : ""}${r.failure ? " — " + r.failure : ""}`);
-      if (r.tail && r.tail.length) L.push("   " + r.tail.slice(-8).join("\n   "));
+    for (const job of Object.keys(JOBS)) {
+      const jb = J(job);
+      L.push("\n" + JOBS[job].name + (jb.ref ? " — " + jb.ref : "") + (jb.now ? " — Kaggle says: " + jb.now.status + (jb.now.failure ? " (" + jb.now.failure + ")" : "") : ""));
+      for (const r of jb.runs.slice(-3).reverse()) {
+        L.push(`• ${ist(r.at).toISOString().slice(0, 16).replace("T", " ")} IST — ${r.why} — ${r.status}${r.version ? " (v" + r.version + ")" : ""}${r.result ? " — " + r.result : ""}${r.failure ? " — " + r.failure : ""}`);
+        if (r.tail && r.tail.length) L.push("   " + r.tail.slice(-6).join("\n   "));
+      }
     }
     return L.join("\n");
   }
@@ -158,8 +184,8 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
   }
 
   /** The last run's important lines (for Claude). */
-  async function lastLog() { const nb = await notebook(); if (nb.error) return nb.error;
-    const lg = await py(["log", nb.ref, path.join(DATA_DIR, "kaggle-out")], 600e3); if (lg.error) return "log: " + lg.error;
+  async function lastLog(job = "gemma") { const nb = await notebook(job); if (nb.error) return nb.error;
+    const lg = await py(["log", nb.ref, path.join(DATA_DIR, "kaggle-out-" + job)], 600e3); if (lg.error) return "log: " + lg.error;
     return "files: " + (lg.files || []).join(", ").slice(0, 400) + "\n" + (lg.tail || []).join("\n") + "\n--- the last lines ---\n" + (lg.last || []).join("\n"); }
-  return { start, watch, report, handle, lastLog, status: () => ({ key: hasKey(), ref: st.ref, note: st.note, runs: st.runs.slice(-5) }) };
+  return { start, watch, report, handle, lastLog, status: () => ({ key: hasKey(), note: st.note, jobs: Object.fromEntries(Object.keys(JOBS).map(k => [k, { ref: J(k).ref, now: J(k).now, runs: J(k).runs.slice(-3) }])) }) };
 };
