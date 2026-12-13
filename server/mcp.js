@@ -170,6 +170,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
           return Object.entries(g).map(([k, v]) => `${k}: ${(v.topics || []).length} topic(s)` + ((v.topics || [])[0] ? ` — e.g. "${String(v.topics[0][0]).slice(0, 70)}"` + (v.topics[0][2] ? ` (+${String(v.topics[0][2]).length} letters of text)` : "") : "")).join("\n"); } catch (e) { return "Couldn't read it: " + e.message; } }
         if (id === "hf-push") { const g = gemmaRef && gemmaRef(); return g ? JSON.stringify(await g.pushToHf()) : "no gemma"; }
         if (id === "kaggle-log" && kaggle) return await kaggle.lastLog();
+        if (id.startsWith("model-plan:") && models) { try { const r = await models.plan(id.slice(11), true); return r.md ? r.md : JSON.stringify(r); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "kaggle" && kaggle) { await kaggle.watch().catch(() => {}); return kaggle.report(); }
         if (id.startsWith("kaggle-run") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test --phone no" : "--full --phone no"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id === "pc-big") return JSON.stringify(pcBig ? pcBig.status() : { none: true }, null, 1);

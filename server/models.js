@@ -177,12 +177,64 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     const it = st.items.find(i => i.id === String(id)); if (!it) return { status: 404, error: "Not found." };
     it.status = ok ? "ok" : "no"; it.ownerNote = String(note || "").slice(0, 300); it.markedAt = new Date().toISOString();
     if (it.ownerNote) st.notes = [(ok ? "liked “" : "didn't like “") + it.title + "”: " + it.ownerNote].concat(st.notes).slice(0, 30);
-    save(); return { ok: true };
+    save();
+    if (ok) plan(it.id, false).catch(e => console.error("Model box: plan later (" + String(e.message || e).slice(0, 80) + ")"));   // a liked design gets its real-app plan
+    return { ok: true };
   }
   function list(owner) { return st.items.filter(i => owner ? i.status !== "gone" : i.status === "ok").slice(0, 120); }
+  // ---------- 📋 THE REAL-APP PLAN (13 Dec, the owner: "a food-delivery model is only the screen — a real one needs a server,
+  // a back end, ads or hotel contracts… will Habit also tell people point by point how to build and run it, the way Claude
+  // tells me?"). For a design the owner likes (✅), or when someone asks, Habit writes the whole plan: what to build, the
+  // back end, what it costs, how it earns, what to agree with partners, the licences and rules, a launch in one area first,
+  // risks, and what Habit can do next. It is shown inside the model page (📋 button). Drafts only: money and legal points
+  // say where to check.
+  const PLAN = `You are Habit AI's product and business planner for ordinary people and small businesses in Andhra Pradesh, India.
+For the app design described, write a COMPLETE, practical plan to turn it into a real working service, point by point, in simple Telugu with English technical words (like a senior engineer and a business mentor explaining to a beginner). Sections (use "## " headings and "- " points):
+## 1. ఇది ఏంటి, ఎవరికి — the problem, the users, and the first place to start (one town or mandal)
+## 2. యాప్‌లో ఉండాల్సిన స్క్రీన్లు — the user app, the partner app (shops/restaurants/drivers…) and the admin panel, each a short list
+## 3. Back end — server, database, logins (OTP), payments (UPI gateway), maps, notifications, image storage, admin; for each a free or cheap way to start and what changes when it grows; rough monthly cost ranges in ₹ marked "approx — check current prices"
+## 4. ఎలా సంపాదిస్తుంది — the ways it earns (commission, delivery fee, ads, subscriptions, featured listings…) with typical ranges marked "typical"; a simple example month for 100 orders a day
+## 5. Partners & contracts — what to agree with partners point by point (commission, payout days, cancellations, quality, data) — say clearly: "this is a draft; get a lawyer/CA to check before signing"
+## 6. Licences & rules in India — which registrations and laws apply (e.g. GST, shop registration, food safety licence for food, the Digital Personal Data Protection Act 2023, payment-gateway rules, consumer protection e-commerce rules) and the OFFICIAL website to check each; NEVER invent fees, section numbers or deadlines
+## 7. Launch step by step — week by week for the first 3 months: build the smallest version, sign the first partners, test with real users in one area, then grow; what to measure each week
+## 8. Risks — the main ways it can fail and how to avoid each
+## 9. Habit తర్వాత చేయగలవి — what Habit can make next for them (more screens, the partner app and admin panel models, a contract draft, launch posts and ads, a pitch for investors or a bank loan)
+Be specific to the app and to Andhra Pradesh. Never name or copy a real company's brand. Reply with the plan text only.`;
+  const planFile = id => path.join(DIR, String(id) + ".plan.json");
+  const planBusy = new Set();
+  async function plan(id, person) {
+    const it = st.items.find(i => i.id === String(id)); if (!it) return { status: 404, error: "Not found." };
+    try { return Object.assign({ ok: true, cached: true }, JSON.parse(fs.readFileSync(planFile(it.id), "utf8"))); } catch (e) { }
+    if (planBusy.has(it.id)) return { ok: false, busy: true };
+    planBusy.add(it.id);
+    try {
+      const out = await learn.callClaude({ system: PLAN, maxTokens: 5000, bulk: !person, low: !person, search: false,
+        messages: [{ role: "user", content: "The app design: " + it.title + " — " + it.idea + "\nWhat it was made from: " + String(it.from || "").replace(/^\w+:/, "") }] });
+      const md = String(out.text || "").trim();
+      if (md.length < 400) throw new Error("the plan came out too short");
+      const p = { md: md.slice(0, 30000), at: new Date().toISOString(), by: out.model || out.via || "" };
+      fs.writeFileSync(planFile(it.id), JSON.stringify(p)); it.plan = true; save();
+      console.log("Model box: wrote the real-app plan for “" + it.title + "”");
+      return Object.assign({ ok: true }, p);
+    } finally { planBusy.delete(it.id); }
+  }
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function planHtml(md) {
+    const body = esc(md).split("\n").map(l => /^##\s+/.test(l) ? "<h3>" + l.replace(/^##\s+/, "") + "</h3>" : /^#\s+/.test(l) ? "<h2>" + l.replace(/^#\s+/, "") + "</h2>"
+      : /^\s*[-*]\s+/.test(l) ? "<li>" + l.replace(/^\s*[-*]\s+/, "") + "</li>" : l.trim() ? "<p>" + l + "</p>" : "").join("\n").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    return `<style>#hp-plan-btn{position:fixed;right:14px;top:14px;z-index:99999;padding:9px 14px;border:0;border-radius:999px;background:#1d2033;color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+#hp-plan{position:fixed;inset:0;z-index:99998;background:#f6f7fb;overflow:auto;padding:56px 18px 40px;display:none;font:15px/1.55 system-ui,"Noto Sans Telugu",sans-serif;color:#1d2033}
+#hp-plan h3{margin:18px 0 8px;font-size:16px}#hp-plan li{margin:4px 0 4px 18px}#hp-plan p{margin:6px 0}</style>
+<button id="hp-plan-btn" onclick="var p=document.getElementById('hp-plan');var o=p.style.display==='block';p.style.display=o?'none':'block';this.textContent=o?'📋 నిజమైన యాప్ ప్లాన్':'✕ డిజైన్‌కి'">📋 నిజమైన యాప్ ప్లాన్</button>
+<div id="hp-plan"><h2>📋 దీన్ని నిజమైన యాప్‌గా చేయడానికి ప్లాన్</h2><p style="color:#6b7089;font-size:13px">Habit రాసిన డ్రాఫ్ట్: డబ్బు, చట్టం విషయాలు అధికారిక సైట్లలో / CA, లాయర్‌తో సరిచూసుకోండి.</p>${body}</div>`;
+  }
   function get(id, owner) {
     const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok")) return null;
-    try { return Object.assign({}, it, { html: fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8") }); } catch (e) { return null; }
+    try {
+      let html = fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8");
+      try { const p = JSON.parse(fs.readFileSync(planFile(it.id), "utf8")); html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, planHtml(p.md) + "</body>") : html + planHtml(p.md); } catch (e) { }
+      return Object.assign({}, it, { html });
+    } catch (e) { return null; }
   }
 
   // a new model every 2 hours while the free brains have room (people's answers always come first)
@@ -199,5 +251,5 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
   }
   setTimeout(() => tick().catch(() => { }), 10 * 60000);
   setInterval(() => tick().catch(() => { }), 2 * 3600e3).unref();
-  return { make, mark, list, get, tick };
+  return { make, mark, list, get, tick, plan };
 };

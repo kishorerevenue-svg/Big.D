@@ -1392,6 +1392,12 @@ Reply with JSON only: {"text":"the fixed message"}`;
     const owner = ownerOrTeach(req);
     if (req.method === "GET" && url.pathname === "/api/models") return send(res, 200, { items: models.list(owner), owner }, origin);
     if (req.method === "GET" && url.pathname === "/api/models/item") { const it = models.get(url.searchParams.get("id"), owner); return it ? send(res, 200, it, origin) : send(res, 404, { error: "Not found." }, origin); }
+    if (req.method === "POST" && url.pathname === "/api/models/plan") {
+      let b; try { b = await readBody(req, 4 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+      if (!models.get(b.id, owner)) return send(res, 404, { error: "Not found." }, origin);
+      models.plan(String(b.id), true).catch(e => console.error("Model box: plan failed (" + String(e.message || e).slice(0, 80) + ")"));
+      return send(res, 200, { ok: true, started: true, note: "The plan is being written; open the design again in a minute (📋 button)." }, origin);
+    }
     if (req.method === "POST" && (url.pathname === "/api/models/mark" || url.pathname === "/api/models/make")) {
       if (!owner) return send(res, 403, { error: "Only the app's owner." }, origin);
       let b; try { b = await readBody(req, 16 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
