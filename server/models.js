@@ -133,7 +133,8 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
   }
 
   /** Makes one model: from the newest tech note that has none yet, else a design people want. */
-  async function make(what) {
+  async function make(what, opts) {
+    opts = opts || {};
     const done = new Set(st.items.map(i => i.from));
     const note = study ? study.list().find(n => !done.has("note:" + n.id) && (n.forHabit || []).length) : null;
     const k = st.k++;
@@ -167,7 +168,7 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     html = withKit(html, look);
     const id = crypto.randomBytes(4).toString("hex");
     fs.writeFileSync(path.join(DIR, id + ".html"), html);
-    const it = { id, at: new Date().toISOString(), checked, title: String(j.title || want).replace(BRANDS, "Habit").slice(0, 80), idea: String(j.idea || "").slice(0, 300), look, think, from, by: out.model || out.via || "", status: "new", bytes: html.length };
+    const it = { id, parent: opts.parent || undefined, at: new Date().toISOString(), checked, title: String(j.title || want).replace(BRANDS, "Habit").slice(0, 80), idea: String(j.idea || "").slice(0, 300), look, think, from, by: out.model || out.via || "", status: "new", bytes: html.length };
     st.items.unshift(it); st.items = st.items.slice(0, 300); save();
     console.log("Model box: made “" + it.title + "” (" + look.split(",")[0] + ")");
     return it;
@@ -181,7 +182,17 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     if (ok) plan(it.id, false).catch(e => console.error("Model box: plan later (" + String(e.message || e).slice(0, 80) + ")"));   // a liked design gets its real-app plan
     return { ok: true };
   }
-  function list(owner) { return st.items.filter(i => owner ? i.status !== "gone" : i.status === "ok").slice(0, 120); }
+  /** "What's inside": the page's own headings and buttons (kept once worked out). */
+  function partsOf(it) {
+    if (Array.isArray(it.parts)) return it.parts;
+    try {
+      const h = fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8").replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ");
+      const got = []; const re = /<(h1|h2|h3|button)[^>]*>([\s\S]*?)<\/\1>/gi; let m;
+      while ((m = re.exec(h)) && got.length < 10) { const t = m[2].replace(/<[^>]+>/g, " ").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ").trim(); if (t.length >= 2 && t.length <= 60 && !got.includes(t)) got.push(t); }
+      it.parts = got; save(); return got;
+    } catch (e) { return []; }
+  }
+  function list(owner) { return st.items.filter(i => !i.parent && (owner ? i.status !== "gone" : i.status === "ok")).slice(0, 120).map(i => Object.assign({}, i, { parts: partsOf(i), kit: kitState(i).filter(k => k.status === "done").length })); }
   // ---------- 📋 THE REAL-APP PLAN (13 Dec, the owner: "a food-delivery model is only the screen — a real one needs a server,
   // a back end, ads or hotel contracts… will Habit also tell people point by point how to build and run it, the way Claude
   // tells me?"). For a design the owner likes (✅), or when someone asks, Habit writes the whole plan: what to build, the
@@ -219,6 +230,11 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
     } finally { planBusy.delete(it.id); }
   }
   const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const KIT_CSS = () => KIT;
+  function mdHtml(md) {
+    return esc(md).split("\n").map(l => /^#{2,}\s+/.test(l) ? "<h3>" + l.replace(/^#{2,}\s+/, "") + "</h3>" : /^#\s+/.test(l) ? "<h2>" + l.replace(/^#\s+/, "") + "</h2>"
+      : /^\s*[-*]\s+/.test(l) ? "<li>" + l.replace(/^\s*[-*]\s+/, "") + "</li>" : l.trim() ? "<p>" + l + "</p>" : "").join("\n").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  }
   function planHtml(md) {
     const body = esc(md).split("\n").map(l => /^##\s+/.test(l) ? "<h3>" + l.replace(/^##\s+/, "") + "</h3>" : /^#\s+/.test(l) ? "<h2>" + l.replace(/^#\s+/, "") + "</h2>"
       : /^\s*[-*]\s+/.test(l) ? "<li>" + l.replace(/^\s*[-*]\s+/, "") + "</li>" : l.trim() ? "<p>" + l + "</p>" : "").join("\n").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
@@ -227,6 +243,67 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
 #hp-plan h3{margin:18px 0 8px;font-size:16px}#hp-plan li{margin:4px 0 4px 18px}#hp-plan p{margin:6px 0}</style>
 <button id="hp-plan-btn" onclick="var p=document.getElementById('hp-plan');var o=p.style.display==='block';p.style.display=o?'none':'block';this.textContent=o?'📋 నిజమైన యాప్ ప్లాన్':'✕ డిజైన్‌కి'">📋 నిజమైన యాప్ ప్లాన్</button>
 <div id="hp-plan"><h2>📋 దీన్ని నిజమైన యాప్‌గా చేయడానికి ప్లాన్</h2><p style="color:#6b7089;font-size:13px">Habit రాసిన డ్రాఫ్ట్: డబ్బు, చట్టం విషయాలు అధికారిక సైట్లలో / CA, లాయర్‌తో సరిచూసుకోండి.</p>${body}</div>`;
+  }
+  // ---------- 📦 THE FULL KIT, one by one (13 Dec, the owner: "first show only the picture and what's inside; then a box
+  // opens inside, like a chat, and everything comes down one by one"). Each step is made once and kept for everyone who
+  // opens the same design. No limits now (the owner: a paid version may come later — only a plan for now).
+  const DOCS = {
+    contract: ["📄 పార్ట్‌నర్ ఒప్పందం డ్రాఫ్ట్ · Partner agreement draft", "Write a clear partner agreement DRAFT (in simple English with a short Telugu summary of each clause at the end) between the app's owner and its partners (shops / restaurants / drivers — whoever serves the users) for the app below: parties, services, commission and fees, payout cycle, orders and cancellations, quality and complaints, customer data and privacy (Digital Personal Data Protection Act 2023), branding, term and ending, disputes (courts in Andhra Pradesh). Leave blanks like [__] for names, amounts and dates. Start with: 'DRAFT — have a lawyer check it before anyone signs.'"],
+    launch: ["📣 లాంచ్ పోస్టులు & యాడ్స్ · Launch posts and ads", "Write the launch kit for the app below for one town in Andhra Pradesh: 5 social media posts (Telugu + English), 3 short video ad scripts (15 seconds, scene by scene), a WhatsApp message for partners, a pamphlet text, and a 4-week posting calendar. Honest claims only; no other company's name."],
+    pitch: ["💼 బ్యాంక్ లోన్ / ఇన్వెస్టర్ పిచ్ · Pitch for a loan or investors", "Write a one-page business pitch for the app below (for a bank loan under a government scheme for small businesses, or for small investors): the problem, the solution, who pays, how big the local market is (say how to check, don't invent figures), costs for the first year (ranges, marked approx), how it earns, the team needed, what money is asked for and what it will be used for, and the first-year milestones. In simple English with a Telugu summary."]
+  };
+  const STEPS = [["design", "🎨 డిజైన్ · The screen"], ["plan", "📋 నిజమైన యాప్ ప్లాన్ · The real-app plan"],
+    ["partner", "🤝 పార్ట్‌నర్ యాప్ డిజైన్ · Partner app screen"], ["admin", "🛠 అడ్మిన్ ప్యానెల్ డిజైన్ · Admin panel screen"],
+    ...Object.entries(DOCS).map(([k, v]) => [k, v[0]])];
+  const docFile = (id, k) => path.join(DIR, String(id) + "." + k + ".json");
+  const kitWorking = new Map();   // "id:key" -> error text or ""
+  function kitState(it) {
+    it.kit = it.kit || {};
+    return STEPS.map(([key, title]) => {
+      let done = key === "design" || (key === "plan" ? fs.existsSync(planFile(it.id)) : (key === "partner" || key === "admin") ? !!(it.kit[key] && st.items.some(x => x.id === it.kit[key])) : fs.existsSync(docFile(it.id, key)));
+      const w = kitWorking.get(it.id + ":" + key);
+      return { key, title, status: done ? "done" : w === "" ? "working" : w ? "failed" : "waiting", error: w || undefined };
+    });
+  }
+  async function kitStep(it, key) {
+    const k = it.id + ":" + key; if (kitWorking.get(k) === "") return; kitWorking.set(k, "");
+    try {
+      if (key === "plan") { const r = await plan(it.id, true); if (!r.ok && !r.cached) throw new Error(r.error || "busy"); }
+      else if (key === "partner" || key === "admin") {
+        const what = key === "partner" ? `the PARTNER side of the app "${it.title}" (${it.idea}): the screen for the shops / restaurants / drivers / helpers who serve its users — new orders or jobs, accept/reject, today's earnings, payouts, ratings`
+          : `the ADMIN PANEL of the app "${it.title}" (${it.idea}): the owner's screen — today's orders and money, partners to approve, complaints, users, offers and settings`;
+        const child = await make(what, { parent: it.id }); it.kit = it.kit || {}; it.kit[key] = child.id; save();
+      } else if (DOCS[key]) {
+        const out = await learn.callClaude({ system: "You help an ordinary person or a small business in Andhra Pradesh turn an app idea into a real business. " + DOCS[key][1] + " Use '## ' headings and '- ' points. Reply with the text only.",
+          maxTokens: 4000, search: false, messages: [{ role: "user", content: "The app: " + it.title + " — " + it.idea }] });
+        const md = String(out.text || "").trim(); if (md.length < 300) throw new Error("it came out too short");
+        fs.writeFileSync(docFile(it.id, key), JSON.stringify({ md: md.slice(0, 30000), at: new Date().toISOString(), by: out.model || out.via || "" }));
+      }
+      kitWorking.delete(k);
+    } catch (e) { kitWorking.set(k, String(e.message || e).slice(0, 160) || "failed"); }
+  }
+  /** The kit's steps; next=true starts the first step not yet made (one at a time). */
+  function kit(id, owner, next) {
+    const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok")) return null;
+    let steps = kitState(it);
+    if (next && !steps.some(s => s.status === "working")) { const n = steps.find(s => s.status === "waiting" || s.status === "failed"); if (n) { kitStep(it, n.key).catch(() => {}); steps = kitState(it); } }
+    return { id: it.id, title: it.title, steps };
+  }
+  function docPage(title, md) {
+    return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>" + KIT_CSS() +
+      "body{padding:18px 18px 40px}h1{font-size:22px;margin-bottom:6px}h3{margin:18px 0 8px;font-size:16px}li{margin:4px 0 4px 18px}p{margin:6px 0}</style></head><body><h1>" + esc(title) + "</h1>" +
+      "<p class=\"sub\">Habit రాసిన డ్రాఫ్ట్ · a draft by Habit — check money and legal points with officials / a CA / a lawyer.</p>" + mdHtml(md) + "</body></html>";
+  }
+  /** One finished step as a page to open or save. */
+  function kitFile(id, key, owner) {
+    const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok")) return null;
+    const t = (STEPS.find(k => k[0] === key) || [])[1] || key;
+    try {
+      if (key === "design") return { title: it.title, html: fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8") };
+      if (key === "partner" || key === "admin") { const c = st.items.find(x => x.id === (it.kit || {})[key]); return c ? { title: it.title + " — " + c.title, html: fs.readFileSync(path.join(DIR, c.id + ".html"), "utf8") } : null; }
+      const j = JSON.parse(fs.readFileSync(key === "plan" ? planFile(it.id) : docFile(it.id, key), "utf8"));
+      return { title: it.title + " — " + t, html: docPage(it.title + " — " + t, j.md) };
+    } catch (e) { return null; }
   }
   function get(id, owner) {
     const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok")) return null;
@@ -251,5 +328,5 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
   }
   setTimeout(() => tick().catch(() => { }), 10 * 60000);
   setInterval(() => tick().catch(() => { }), 2 * 3600e3).unref();
-  return { make, mark, list, get, tick, plan };
+  return { make, mark, list, get, tick, plan, kit, kitFile };
 };

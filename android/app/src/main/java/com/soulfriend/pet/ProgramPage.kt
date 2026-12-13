@@ -420,15 +420,47 @@ class ProgramPage(private val m: MainActivity) {
         val list = models
         if (list == null) { body.addView(ui.text(t("Loading…", "తెస్తోంది…"), 13f, Ui.MUTED)); return }
         if (list.length() == 0) body.addView(ui.text(t("No models yet: Habit makes a new one every 2 hours from what it learns.", "ఇంకా మోడల్స్ లేవు: Habit నేర్చుకున్న దాని నుంచి ప్రతి 2 గంటలకి ఒకటి తయారుచేస్తుంది."), 13f, Ui.MUTED))
-        for (i in 0 until list.length()) { val o = list.optJSONObject(i) ?: continue; body.addView(modelRow(o), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == 0) 0 else 8) }) }
+        for (i in 0 until list.length()) { val o = list.optJSONObject(i) ?: continue; body.addView(modelRow(o, i < 6), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(if (i == 0) 0 else 8) }) }
         if (modelsOwner) body.addView(ui.button(t("➕ Ask Habit for a model", "➕ ఒక మోడల్ అడుగు"), "ghost") { askModel() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
     }
-    private fun modelRow(o: JSONObject): View = LinearLayout(m).apply {
+    // (13 Dec, the owner: "when the page opens, just show the picture and what's inside; then a box opens inside and
+    // everything comes down one by one") — a live picture of the design, its parts, and the 📦 full kit
+    private val modelHtml = HashMap<String, String>()
+    private fun preview(o: JSONObject, holder: android.widget.FrameLayout) {
+        val id = o.optString("id")
+        fun show(html: String) {
+            holder.removeAllViews()
+            val w = android.webkit.WebView(m).apply {
+                settings.javaScriptEnabled = true; settings.useWideViewPort = true; settings.loadWithOverviewMode = true
+                isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
+                setOnTouchListener { _, _ -> true }          // a picture: taps go to the card
+                loadDataWithBaseURL("https://habit.local/", html.replace(Regex("(?is)<button id=\"hp-plan-btn\".*?</button>"), ""), "text/html", "utf-8", null)
+            }
+            holder.addView(w, android.widget.FrameLayout.LayoutParams(-1, -1))
+            holder.addView(View(m).apply { setOnClickListener { CodeActivity.open(m, JSONObject().put("lang", "html").put("title", o.optString("title")).put("code", html).put("explain", o.optString("idea")).put("noSave", true)) } }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        }
+        modelHtml[id]?.let { show(it); return }
+        holder.addView(ui.text(t("🖼 Loading the picture…", "🖼 చిత్రం వస్తోంది…"), 12.5f, Ui.MUTED).apply { gravity = Gravity.CENTER }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        m.io.execute {
+            val r = Net.get(store, "/api/models/item?id=" + id, if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap())
+            val html = if (r.ok) r.json.optString("html") else ""
+            m.runOnUiThread { if (html.isNotBlank()) { modelHtml[id] = html; show(html) } }
+        }
+    }
+    private fun modelRow(o: JSONObject, pic: Boolean = true): View = LinearLayout(m).apply {
         orientation = LinearLayout.VERTICAL; setPadding(m.dp(12), m.dp(10), m.dp(12), m.dp(10))
         background = ui.round(Ui.SURFACE, 14, Ui.LINE)
         val st = o.optString("status")
         addView(ui.text((if (modelsOwner) when (st) { "ok" -> "✅ "; "no" -> "❌ "; else -> "🆕 " } else "🧩 ") + o.optString("title"), 14.5f, Ui.INK, bold = true))
+        // 🖼 the picture (the first few at once; the rest on a tap, to keep the phone light)
+        val holder = android.widget.FrameLayout(m).apply { background = ui.round(Ui.BG, 14, Ui.LINE); clipToOutline = true }
+        addView(holder, LinearLayout.LayoutParams(-1, m.dp(300)).apply { topMargin = m.dp(8) })
+        if (pic) preview(o, holder) else holder.addView(ui.chip("🖼 " + t("Show the picture", "చిత్రం చూపించు"), false) { holder.removeAllViews(); preview(o, holder) }, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        // 📋 what's inside
+        val parts = o.optJSONArray("parts")
+        if (parts != null && parts.length() > 0) addView(ui.text("📋 " + t("Inside: ", "లోపల: ") + (0 until parts.length()).joinToString(" · ") { parts.optString(it) }, 12.5f, Ui.INK), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
         o.optString("idea").takeIf { it.isNotBlank() }?.let { addView(ui.text(it, 12.5f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(3) }) }
+        addView(ui.button("📦 " + t("Get the full kit, one by one", "పూర్తి కిట్ — ఒక్కొక్కటిగా డౌన్‌లోడ్") + (o.optInt("kit").let { if (it > 1) " ($it/7)" else "" }), "primary") { kitBox(o) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
         if (modelsOwner) addView(ui.text("🎨 " + o.optString("look") + " · 🧠 " + o.optString("think") + (o.optString("ownerNote").let { if (it.isBlank()) "" else "\n📝 $it" }), 11f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
         addView(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -444,6 +476,78 @@ class ProgramPage(private val m: MainActivity) {
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
     }
+    /** 📦 The kit box: a chat-like box inside the page; each part comes down one by one (design → plan → partner app → admin
+     *  panel → partner agreement → launch posts → pitch). Each ready part opens in the code page: 💾 Save puts it in
+     *  Downloads › Habit AI, ▶ Run shows it. */
+    private fun kitBox(o: JSONObject) {
+        val id = o.optString("id")
+        val d = android.app.Dialog(m, android.R.style.Theme_Material_Light_NoActionBar)
+        val list = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(m.dp(16), m.dp(12), m.dp(16), m.dp(24)) }
+        val root = LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG)
+            addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(m.dp(14), m.dp(12), m.dp(8), m.dp(8))
+                addView(ui.text("📦 " + o.optString("title"), 17f, Ui.INK, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(ui.chip("✕", false) { d.dismiss() })
+            })
+            addView(android.widget.ScrollView(m).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        d.setContentView(root)
+        var open = true
+        d.setOnDismissListener { open = false }
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        fun bubble(sx: JSONObject): View = LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(m.dp(14), m.dp(12), m.dp(14), m.dp(12))
+            background = ui.round(Ui.SURFACE, 18, Ui.LINE)
+            val status = sx.optString("status")
+            addView(ui.text(sx.optString("title"), 14.5f, Ui.INK, bold = true))
+            addView(ui.text(when (status) {
+                "done" -> t("✅ Ready — open it, then 💾 Save to keep it on the phone", "✅ సిద్ధం — తెరిచి 💾 సేవ్ నొక్కితే ఫోన్‌లో ఉంటుంది")
+                "working" -> t("⏳ Habit is making it now… (1–3 minutes)", "⏳ Habit ఇప్పుడు తయారుచేస్తోంది… (1–3 నిమిషాలు)")
+                "failed" -> t("⚠️ Didn't come this time: ", "⚠️ ఈసారి రాలేదు: ") + sx.optString("error")
+                else -> t("⏸ Next in line", "⏸ వరుసలో తర్వాత")
+            }, 12.5f, if (status == "done") Ui.GOOD else Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(4) })
+            if (status == "done") addView(ui.chip("📂 " + t("Open", "తెరువు"), false) {
+                m.io.execute {
+                    val r = Net.get(store, "/api/models/kit/file?id=" + id + "&key=" + sx.optString("key"), if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap())
+                    m.runOnUiThread { if (r.ok) CodeActivity.open(m, JSONObject().put("lang", "html").put("title", r.json.optString("title")).put("code", r.json.optString("html")).put("explain", o.optString("idea")).put("noSave", true)) else m.toast(r.error(t("Not ready yet.", "ఇంకా సిద్ధం కాలేదు."))) }
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(8) })
+            if (status == "failed") addView(ui.chip("🔁 " + t("Try again", "మళ్ళీ ప్రయత్నించు"), false) { step(true) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(8) })
+        }
+        fun show(k: JSONObject) {
+            list.removeAllViews()
+            list.addView(ui.text(t("Everything to turn this design into a real app comes here one by one. Drafts by Habit: check money and legal points with officials, a CA or a lawyer.",
+                "ఈ డిజైన్‌ని నిజమైన యాప్‌గా చేయడానికి కావాల్సినవన్నీ ఇక్కడ ఒక్కొక్కటిగా వస్తాయి. ఇవి Habit డ్రాఫ్ట్‌లు: డబ్బు, చట్టం విషయాలు అధికారులు / CA / లాయర్‌తో సరిచూసుకోండి."), 12.5f, Ui.MUTED))
+            val steps = k.optJSONArray("steps") ?: JSONArray()
+            for (i in 0 until steps.length()) { val sx = steps.optJSONObject(i) ?: continue; if (sx.optString("status") == "waiting" && i > 0 && steps.optJSONObject(i - 1)?.optString("status") == "waiting") continue
+                list.addView(bubble(sx), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) }) }
+        }
+        fun poll(next: Boolean) {
+            if (!open) return
+            m.io.execute {
+                val hdr = if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap()
+                val r = if (next) Net.post(store, "/api/models/kit/next", JSONObject().put("id", id), hdr) else Net.get(store, "/api/models/kit?id=" + id, hdr)
+                m.runOnUiThread {
+                    if (!open) return@runOnUiThread
+                    if (!r.ok) { m.toast(r.error(t("Couldn't reach the server.", "సర్వర్ అందలేదు."))); return@runOnUiThread }
+                    show(r.json)
+                    val steps = r.json.optJSONArray("steps") ?: JSONArray()
+                    val all = (0 until steps.length()).map { steps.optJSONObject(it)?.optString("status") ?: "" }
+                    if (all.all { it == "done" }) { loadModels(true); return@runOnUiThread }
+                    // one by one: when nothing is being made and the next one waits, start it; else look again shortly
+                    val again = !all.contains("working") && all.contains("waiting")
+                    if (all.contains("failed") && !all.contains("working") && !again) return@runOnUiThread
+                    h.postDelayed({ poll(again) }, if (again) 600L else 4000L)
+                }
+            }
+        }
+        stepFn = { poll(true) }
+        d.show()
+        poll(true)
+    }
+    private var stepFn: (() -> Unit)? = null
+    private fun step(@Suppress("UNUSED_PARAMETER") retry: Boolean) { stepFn?.invoke() }
     private fun withModel(o: JSONObject, use: (String) -> Unit) {
         m.toast(t("Opening…", "తెరుస్తోంది…"))
         m.io.execute {

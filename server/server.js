@@ -1392,6 +1392,13 @@ Reply with JSON only: {"text":"the fixed message"}`;
     const owner = ownerOrTeach(req);
     if (req.method === "GET" && url.pathname === "/api/models") return send(res, 200, { items: models.list(owner), owner }, origin);
     if (req.method === "GET" && url.pathname === "/api/models/item") { const it = models.get(url.searchParams.get("id"), owner); return it ? send(res, 200, it, origin) : send(res, 404, { error: "Not found." }, origin); }
+    // 📦 the full kit, one step at a time (anyone who can see the design; no limits for now)
+    if (req.method === "GET" && url.pathname === "/api/models/kit") { const k = models.kit(url.searchParams.get("id"), owner, false); return k ? send(res, 200, k, origin) : send(res, 404, { error: "Not found." }, origin); }
+    if (req.method === "GET" && url.pathname === "/api/models/kit/file") { const f = models.kitFile(url.searchParams.get("id"), String(url.searchParams.get("key") || ""), owner); return f ? send(res, 200, f, origin) : send(res, 404, { error: "Not ready yet." }, origin); }
+    if (req.method === "POST" && url.pathname === "/api/models/kit/next") {
+      let b; try { b = await readBody(req, 4 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+      const k = models.kit(b.id, owner, true); return k ? send(res, 200, k, origin) : send(res, 404, { error: "Not found." }, origin);
+    }
     if (req.method === "POST" && url.pathname === "/api/models/plan") {
       let b; try { b = await readBody(req, 4 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
       if (!models.get(b.id, owner)) return send(res, 404, { error: "Not found." }, origin);
