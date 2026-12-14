@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-14T18:20+05:30",
+ "updated": "2026-12-14T19:25+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -638,7 +638,7 @@
    "id": "d-brain-home",
    "who": "claude",
    "title": "🏠 The 88% habit-gemma is coming to the home PC (14 Dec): made small on Kaggle (9.3 GB → 3.27 GB, Q4), and the PC helper (v7) downloads it by itself, keeps the old brain as habit-gemma-old and switches when done",
-   "why": "Self-audit item 1. The download carries on by itself after a restart. At the PC's internet speed now (~4 MB a minute) it takes about 13 hours. From now on, after every Saturday training the same steps can run by themselves."
+   "why": "Self-audit item 1. Now automatic: every passed Saturday training makes the Q4 (≈3.3 GB) and Q6 (≈4.4 GB) copies by itself and the PC takes the one that fits. No graphics card → Q4; a card with ~6 GB → Q6; 11 GB or more → the full trained brain (Q8, 9.3 GB); the PC also downloads the bigger helper brain (qwen3 / gpt-oss) by itself when a card goes in. Ollama splits the brain between the card and RAM by itself. Download at the PC's speed now (~4 MB a minute): about 13 hours. Tomorrow 9:10 Claude runs the 88% exam on the PC copy and picks Q4 or Q6."
   },
   {
    "id": "d-speakers",
