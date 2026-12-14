@@ -3,6 +3,19 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "c-studio-style",
+   "who": "claude",
+   "prio": "next",
+   "title": "🎬 Habit Studio v3 — the 'video engine' from the owner's reel (14 Dec): learn a style from reference videos, then make 9:16 reels by itself",
+   "why": "The reel showed 4 free tools: animations from HTML, FFmpeg cuts, Whisper captions, free narration voice. Habit already has FFmpeg, Whisper and a free Telugu voice; new: a STYLE SHEET learned from reference reels (cut speed, word-by-word animated captions, soft sound effects) used for every reel. Starts after the stabilize week (from 16 Dec). No AI video goes to YouTube by itself — only the owner presses Release.",
+   "steps": [
+    "Nothing for the owner now",
+    "Later: upload 3-5 reels whose style you like into Studio › Style reference",
+    "Habit writes the style sheet; you ✓/✗ it",
+    "Then: give a voice recording or a topic → Habit makes the 9:16 reel → you watch → you press Release"
+   ]
+  },
+  {
    "id": "c-speech",
    "who": "claude",
    "prio": "now",
