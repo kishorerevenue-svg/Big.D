@@ -233,6 +233,9 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
 
     for (let n = 1; n <= MAX_STEPS && !final; n++) {
       fit();
+      // (14 Dec: a long job used the open brains' whole day by afternoon) the junior stops when only the people's third of
+      // the day is left — the job waits and is tried again tomorrow
+      if (open.dayLeft && open.dayLeft() < 0.35) return { ok: false, retryLater: true, why: "the open brains' day is kept for people now: the job waits", steps, tokens };
       const msgs = [head].concat(log);
       if (!log.length || log[log.length - 1].role === "assistant") msgs.push({ role: "user", content: "Your next step: call one tool." });
       let r;
