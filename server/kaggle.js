@@ -18,6 +18,7 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
   const PY = process.env.PYTHON || "python3";
   const SCRIPT = path.join(SERVER_DIR, "kaggle_run.py");
   const RAW = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/brain/habit_gemma.py";
+  const hooks = [];   // (14 Dec) what to do by itself when a job ends (e.g. the small brain → the home PC takes it)
   let st = { ref: "", title: "", runs: [], tickets: [], note: "", jobs: {} };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
   // (13 Dec) more than one notebook: the brain's training (GPU) and the wake-word ear (CPU, no GPU hours)
@@ -152,6 +153,7 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
         const ok = all.some(l => /IS READY|✅/i.test(l)), notOk = all.some(l => /NOT READY|❌|Traceback|Error:/.test(l));
         last.result = ok && !notOk ? "✅ done (see the lines)" : notOk ? "❌ see the lines" : last.status === "error" ? "❌ the run stopped" : "done"; }
       else last.result = last.status === "error" ? "❌ the run stopped" : "done (couldn't read the log: " + lg.error + ")";
+      for (const fn of hooks) { try { fn(job, last); } catch (e) { } }
     }
     save();
   }
@@ -218,5 +220,5 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
   async function lastLog(job = "gemma") { const nb = await notebook(job); if (nb.error) return nb.error;
     const lg = await py(["log", nb.ref, path.join(DATA_DIR, "kaggle-out-" + job)], 600e3); if (lg.error) return "log: " + lg.error;
     return "files: " + (lg.files || []).join(", ").slice(0, 400) + "\n" + (lg.tail || []).join("\n") + "\n--- the last lines ---\n" + (lg.last || []).join("\n"); }
-  return { start, queue, watch, report, handle, lastLog, status: () => ({ key: hasKey(), note: st.note, jobs: Object.fromEntries(Object.keys(JOBS).map(k => [k, { ref: J(k).ref, now: J(k).now, runs: J(k).runs.slice(-3) }])) }) };
+  return { onDone: fn => hooks.push(fn), start, queue, watch, report, handle, lastLog, status: () => ({ key: hasKey(), note: st.note, jobs: Object.fromEntries(Object.keys(JOBS).map(k => [k, { ref: J(k).ref, now: J(k).now, runs: J(k).runs.slice(-3) }])) }) };
 };

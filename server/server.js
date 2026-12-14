@@ -47,6 +47,11 @@ const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain,
 // 🗣 Habit's own ear (habit-speech): hears when the cloud ears rest
 const ownEar = require("./speechear.js")({ SERVER_DIR: __dirname });
 const kaggle = require("./kaggle.js")({ DATA_DIR, SERVER_DIR: __dirname, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech" });
+// (14 Dec) when the small habit-gemma is made, the home PC takes it by itself (no one has to ask)
+kaggle.onDone((job, r) => {
+  if (job !== "gemmaq4" || !/✅/.test(r.result || "")) return;
+  setTimeout(() => { try { homeRelay.ask("/habit/model", "{}", 60e3).then(() => console.log("Home brain: asked the PC to take the small habit-gemma")).catch(e => console.log("Home brain: the PC couldn't be asked: " + e.message)); } catch (e) { } }, 5000);
+});
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const lists = require("./growlists.js")({ dataDir: DATA_DIR, learn });   // 🌱 idea lists that grow by themselves
 // 🎓 Habit's skills — an open list (the owner, 11 Dec: "teach him everything, not only what I say"): it grows by itself, and
