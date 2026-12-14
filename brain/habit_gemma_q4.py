@@ -15,6 +15,10 @@ import urllib.request
 T0 = time.time()
 WORK = "/kaggle/working" if os.path.isdir("/kaggle") else os.path.abspath("q4work")
 os.makedirs(WORK, exist_ok=True)
+# the tools and the big files live OUTSIDE the saved output (14 Dec: run v1 kept the whole llama.cpp tree in the output,
+# thousands of files, so Kaggle refused to list it and nobody could read what happened)
+BIG = "/tmp/q4" if os.path.isdir("/kaggle") else os.path.abspath("q4big")
+os.makedirs(BIG, exist_ok=True)
 
 
 def say(m):
@@ -62,20 +66,24 @@ if str(g.get("quant", "")).lower().startswith("q4"):
 say(f"the brain to make small: {src_name} ({(g.get('bytes') or 0) / 2**30:.1f} GB, {g.get('quant')})")
 
 say("building llama.cpp's tools (5-10 minutes)…")
-lc = os.path.join(WORK, "llama.cpp")
+lc = os.path.join(BIG, "llama.cpp")
 if not os.path.isdir(lc):
     subprocess.run(["git", "clone", "--depth", "1", "https://github.com/ggml-org/llama.cpp", lc], check=True)
 subprocess.run(["cmake", "-S", lc, "-B", os.path.join(lc, "build"), "-DGGML_NATIVE=OFF", "-DLLAMA_CURL=OFF", "-DCMAKE_BUILD_TYPE=Release"], check=True,
                stdout=subprocess.DEVNULL)
-subprocess.run(["cmake", "--build", os.path.join(lc, "build"), "--target", "llama-quantize", "llama-cli", "-j", str(os.cpu_count() or 4)], check=True,
+subprocess.run(["cmake", "--build", os.path.join(lc, "build"), "--target", "llama-quantize", "-j", str(os.cpu_count() or 4)], check=True,
                stdout=subprocess.DEVNULL)
+# the program that answers changed names over time (llama-cli → llama-completion for one-shot answers): build what exists
+for tgt in ("llama-completion", "llama-simple", "llama-cli"):
+    subprocess.run(["cmake", "--build", os.path.join(lc, "build"), "--target", tgt, "-j", str(os.cpu_count() or 4)], check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 binq = os.path.join(lc, "build", "bin", "llama-quantize")
-binc = os.path.join(lc, "build", "bin", "llama-cli")
+B = lambda n: os.path.join(lc, "build", "bin", n)
 
 say("downloading the big brain…")
-src = hf_hub_download(repo, src_name, token=hf, local_dir=WORK)
+src = hf_hub_download(repo, src_name, token=hf, local_dir=BIG)
 out_name = "habit-gemma-q4_k_m.gguf"
-out = os.path.join(WORK, out_name)
+out = os.path.join(BIG, out_name)
 say("making it small (Q4_K_M)…")
 r = subprocess.run([binq, "--allow-requantize", src, out, "Q4_K_M", str(os.cpu_count() or 4)], capture_output=True, text=True)
 if r.returncode != 0 or not os.path.exists(out):
@@ -87,12 +95,23 @@ say(f"small file: {size / 2**30:.2f} GB")
 
 say("checking that it loads and answers…")
 ok, said, err = False, "", ""
-try:
-    c = subprocess.run([binc, "-m", out, "-p", "Say hello in Telugu.", "-n", "24", "-no-cnv", "--temp", "0"], capture_output=True, text=True, timeout=900)
-    said, err = (c.stdout or "")[-300:], (c.stderr or "")[-800:]
-    ok = c.returncode == 0 and bool(said.strip())
-except Exception as e:
-    err = str(e)[:200]
+P = "Say hello in Telugu."
+tries = [[B("llama-completion"), "-m", out, "-p", P, "-n", "24", "-no-cnv", "--temp", "0"],
+         [B("llama-simple"), "-m", out, "-n", "24", P],
+         [B("llama-cli"), "-m", out, "-p", P, "-n", "24", "-no-cnv", "--temp", "0"],
+         [B("llama-cli"), "-m", out, "-p", P, "-n", "24", "-st", "--temp", "0"]]
+for cmd in tries:
+    if not os.path.exists(cmd[0]):
+        continue
+    try:
+        c = subprocess.run(cmd, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+        said, err = (c.stdout or "")[-300:], (c.stderr or "")[-800:]
+        ok = c.returncode == 0 and bool(said.strip())
+        say(os.path.basename(cmd[0]) + (" answered" if ok else f" didn't (code {c.returncode})"))
+    except Exception as e:
+        err = str(e)[:200]
+    if ok:
+        break
 if not ok:
     print(err)
     stop("the small brain didn't load")
@@ -106,8 +125,8 @@ p = os.path.join(WORK, "report.json")
 json.dump(rep, open(p, "w"), indent=1)
 api.upload_file(path_or_fileobj=p, path_in_repo="report.json", repo_id=repo, commit_message="report: the home PC gets the small brain")
 # don't keep 13 GB of brain files in the notebook's saved output
-for f in os.listdir(WORK):
+for f in os.listdir(BIG):
     if f.endswith(".gguf"):
-        try: os.remove(os.path.join(WORK, f))
+        try: os.remove(os.path.join(BIG, f))
         except Exception: pass
 print(f"\n✅ habit-gemma SMALL IS READY: {out_name} ({size / 2**30:.2f} GB) — the home PC can take it now", flush=True)
