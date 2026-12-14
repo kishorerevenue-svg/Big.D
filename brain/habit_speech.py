@@ -559,6 +559,8 @@ def main():
     out = os.path.join(a.work, "habit-speech")
     model.float().save_pretrained(out)
     proc.save_pretrained(out)
+    from transformers import WhisperTokenizerFast
+    WhisperTokenizerFast.from_pretrained(BASE).save_pretrained(out)      # tokenizer.json: the fast copy needs it
     try:                                                   # the small fast copy for a computer without a GPU
         pip("ctranslate2", "faster-whisper")
         subprocess.run(["ct2-transformers-converter", "--model", out, "--output_dir", os.path.join(out, "ct2"), "--quantization", "int8",
