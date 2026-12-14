@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
-$HelperVersion = 6
+$HelperVersion = 7
 $SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
@@ -85,14 +85,24 @@ function Start-ModelUpdate([string]$key) {
         $gguf = Join-Path $dir "habit-gemma-new.gguf"
         $log = Join-Path $dir "update.log"
         function L([string]$t) { Add-Content -Path $log -Value ((Get-Date -Format "dd-MM HH:mm:ss") + " " + $t); Write-Output $t }
+        # a file left from an EARLIER finished update is not part of this one (Ollama keeps its own copy)
+        if ((Test-Path $log) -and ((Get-Content $log -Tail 1) -match "Done:") -and (Test-Path $gguf)) { Remove-Item $gguf -Force -ErrorAction SilentlyContinue }
         L "Getting the new brain from the Habit server..."
         $total = -1; $tries = 0
+        # (v7) straight from Hugging Face's file servers with a short-lived signed link the server gives (much faster);
+        # the link carries no key or token; if it runs out, ask for a new one; no link -> through the Habit server
+        function DirectLink {
+            try { $w = New-Object Net.WebClient; $w.Headers.Add("X-Home-Key", $key); $j = $w.DownloadString("$Server/api/home/model?direct=1") | ConvertFrom-Json; return [string]$j.url } catch { return "" }
+        }
+        $direct = DirectLink
+        if ($direct) { L "  (straight from the Hugging Face file servers)" }
         while ($true) {
             $have = 0; if (Test-Path $gguf) { $have = (Get-Item $gguf).Length }
             if ($total -gt 0 -and $have -ge $total) { break }
             try {
-                $rq = [Net.HttpWebRequest]::Create("$Server/api/home/model")
-                $rq.Headers.Add("X-Home-Key", $key); $rq.Timeout = 60000; $rq.ReadWriteTimeout = 120000
+                if ($direct) { $rq = [Net.HttpWebRequest]::Create($direct) }
+                else { $rq = [Net.HttpWebRequest]::Create("$Server/api/home/model"); $rq.Headers.Add("X-Home-Key", $key) }
+                $rq.Timeout = 60000; $rq.ReadWriteTimeout = 120000
                 if ($have -gt 0) { $rq.AddRange([long]$have) }
                 $rs = $rq.GetResponse()
                 $len = $rs.ContentLength
@@ -107,6 +117,7 @@ function Start-ModelUpdate([string]$key) {
                 $fs.Close(); $rs.Close()
             } catch {
                 try { $fs.Close() } catch { }
+                if ($direct -and $_.Exception.Message -match "\((40[0-9]|41[0-9])\)") { L "  the direct link ran out; asking for a new one"; $direct = DirectLink; $tries++; if ($tries -gt 30) { L "Gave up for now."; return }; continue }
                 if ($_.Exception.Message -match "\((40[0-9]|41[0-9])\)") { L ("  the server says not now (" + $_.Exception.Message + "). Stopped; Claude will ask again."); return }
                 $tries++; L ("  the download stopped (" + $_.Exception.Message + "); trying again in 20 s")
                 if ($tries -gt 30) { L "Gave up for now."; return }
@@ -173,6 +184,14 @@ if (-not (Test-Path $KeyFile)) { Pair }
 $key = (Get-Content $KeyFile -Raw).Trim()
 Write-Host ""
 Write-Host "Habit home brain link is ON. Keep this window open (you can minimise it)." -ForegroundColor Green
+# (v7) a brain download cut by a restart (or a helper update) carries on by itself
+try {
+    $lg = "C:\habit\update.log"
+    if ((Test-Path "C:\habit\habit-gemma-new.gguf") -and (Test-Path $lg)) {
+        $lastLine = (Get-Content $lg -Tail 1)
+        if ($lastLine -notmatch "Done:|Gave up|not now|couldn't make") { Write-Host "Carrying on the new brain's download..."; Start-ModelUpdate $key | Out-Null }
+    }
+} catch { }
 $quiet = 0
 $first = $true
 

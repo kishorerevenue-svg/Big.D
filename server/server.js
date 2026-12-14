@@ -822,6 +822,14 @@ const server = http.createServer(async (req, res) => {
       if (!name || !/^[\w.\-]+$/.test(name)) return send(res, 404, { error: "No habit-gemma in the Hugging Face yet." }, origin);
       // (14 Dec) a brain file too big for a PC without a graphics card is not sent (the small Q4 copy is made on Kaggle first)
       if (name !== "Modelfile" && rep.gguf && Number(rep.gguf.bytes) > 6.5e9 && url.searchParams.get("big") !== "1") return send(res, 409, { error: "The brain file is too big for this PC; the small copy is being made." }, origin);
+      // (14 Dec) the PC downloads straight from Hugging Face's file servers with a short-lived signed link (the token
+      // stays here; relaying 3 GB through this server ran at ~65 KB/s). No signed link → the helper uses the relay below.
+      if (url.searchParams.get("direct") === "1" && name !== "Modelfile") {
+        const r0 = await fetch(`https://huggingface.co/${repo}/resolve/main/${name}`, { headers: HFH, redirect: "manual", signal: AbortSignal.timeout(15000) });
+        const loc = r0.headers.get("location") || "";
+        if (r0.status >= 300 && r0.status < 400 && /^https:\/\//.test(loc) && !/^https:\/\/huggingface\.co\//.test(loc)) return send(res, 200, { url: loc, bytes: Number(rep.gguf.bytes) || 0 }, origin);
+        return send(res, 404, { error: "no direct link" }, origin);
+      }
       if (name === "Modelfile") {   // run #4's Modelfile has a DRAFT line pointing at a Kaggle file: leave it out
         const t = await fetch(`https://huggingface.co/${repo}/resolve/main/Modelfile`, { headers: HFH, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.text() : "");
         if (!t) return send(res, 502, { error: "No Modelfile in the Hugging Face." }, origin);
