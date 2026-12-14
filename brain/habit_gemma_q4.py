@@ -57,13 +57,21 @@ api = HfApi(token=hf)
 repo = os.environ.get("HABIT_MODEL_REPO") or api.whoami()["name"] + "/habit-gemma"
 rep = json.load(open(hf_hub_download(repo, "report.json", token=hf, local_dir=WORK)))
 g = rep.get("gguf") or {}
+# (14 Dec evening) TWO copies from the trained brain: Q4 (≈3.3 GB, today's PC, fast) and Q6 (≈4.4 GB, almost no loss:
+# for a measured choice on the 16 GB PC and for a small graphics card); the trained file itself (Q8, ≈9.3 GB for E4B)
+# stays as gguf_big for a card that holds it
+if str(g.get("quant", "")).lower().startswith("q") and rep.get("gguf_big"):
+    g = rep["gguf_big"]
 src_name = g.get("file")
 if not src_name:
     stop("report.json has no GGUF file")
-if str(g.get("quant", "")).lower().startswith("q4"):
-    print(f"\n✅ already small: {src_name} ({g.get('quant')}) — nothing to do", flush=True)
+WANT = [("q4_k_m", "Q4_K_M", "gguf"), ("q6_k", "Q6_K", "gguf_q6")]
+WANT = [w for w in WANT if w[0] != str(g.get("quant", "")).lower()]     # never "make" the copy the source already is
+todo = [w for w in WANT if not ((rep.get(w[2]) or {}).get("quant") == w[0] and (rep.get(w[2]) or {}).get("from") == src_name)]
+if not todo:
+    print(f"\n✅ already made: Q4 and Q6 from {src_name} — nothing to do", flush=True)
     sys.exit(0)
-say(f"the brain to make small: {src_name} ({(g.get('bytes') or 0) / 2**30:.1f} GB, {g.get('quant')})")
+say(f"the brain to make small: {src_name} ({(g.get('bytes') or 0) / 2**30:.1f} GB, {g.get('quant')}) → " + ", ".join(w[1] for w in todo))
 
 say("building llama.cpp's tools (5-10 minutes)…")
 lc = os.path.join(BIG, "llama.cpp")
@@ -82,51 +90,60 @@ B = lambda n: os.path.join(lc, "build", "bin", n)
 
 say("downloading the big brain…")
 src = hf_hub_download(repo, src_name, token=hf, local_dir=BIG)
-out_name = "habit-gemma-q4_k_m.gguf"
-out = os.path.join(BIG, out_name)
-say("making it small (Q4_K_M)…")
-r = subprocess.run([binq, "--allow-requantize", src, out, "Q4_K_M", str(os.cpu_count() or 4)], capture_output=True, text=True)
-if r.returncode != 0 or not os.path.exists(out):
-    print(r.stdout[-1500:], r.stderr[-1500:])
-    stop("llama-quantize couldn't make the small file")
-os.remove(src)
-size = os.path.getsize(out)
-say(f"small file: {size / 2**30:.2f} GB")
-
-say("checking that it loads and answers…")
-ok, said, err = False, "", ""
 P = "Say hello in Telugu."
-tries = [[B("llama-completion"), "-m", out, "-p", P, "-n", "24", "-no-cnv", "--temp", "0"],
-         [B("llama-simple"), "-m", out, "-n", "24", P],
-         [B("llama-cli"), "-m", out, "-p", P, "-n", "24", "-no-cnv", "--temp", "0"],
-         [B("llama-cli"), "-m", out, "-p", P, "-n", "24", "-st", "--temp", "0"]]
-for cmd in tries:
-    if not os.path.exists(cmd[0]):
-        continue
-    try:
-        c = subprocess.run(cmd, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
-        said, err = (c.stdout or "")[-300:], (c.stderr or "")[-800:]
-        ok = c.returncode == 0 and bool(said.strip())
-        say(os.path.basename(cmd[0]) + (" answered" if ok else f" didn't (code {c.returncode})"))
-    except Exception as e:
-        err = str(e)[:200]
-    if ok:
-        break
-if not ok:
-    print(err)
-    stop("the small brain didn't load")
-say("it answered: " + said.strip().replace("\n", " ")[-160:])
 
-say("putting it in your Hugging Face…")
-api.upload_file(path_or_fileobj=out, path_in_repo=out_name, repo_id=repo, commit_message="habit-gemma small (Q4_K_M) for a home PC without a GPU")
+
+def answers(out):
+    """Does the made file load and answer? (llama-cli no longer takes -no-cnv: llama-completion first)"""
+    said, err = "", ""
+    for cmd in ([B("llama-completion"), "-m", out, "-p", P, "-n", "24", "-no-cnv", "--temp", "0"],
+                [B("llama-simple"), "-m", out, "-n", "24", P],
+                [B("llama-cli"), "-m", out, "-p", P, "-n", "24", "-st", "--temp", "0"]):
+        if not os.path.exists(cmd[0]):
+            continue
+        try:
+            c = subprocess.run(cmd, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+            said, err = (c.stdout or "")[-300:], (c.stderr or "")[-800:]
+            if c.returncode == 0 and said.strip():
+                say(os.path.basename(cmd[0]) + " answered: " + said.strip().replace("\n", " ")[-160:])
+                return True
+            say(os.path.basename(cmd[0]) + f" didn't (code {c.returncode})")
+        except Exception as e:
+            err = str(e)[:200]
+    print(err)
+    return False
+
+
+made = []
+for quant, QT, key in todo:
+    out_name = f"habit-gemma-{quant}.gguf"
+    out = os.path.join(BIG, out_name)
+    say(f"making the {QT} copy…")
+    r = subprocess.run([binq, "--allow-requantize", src, out, QT, str(os.cpu_count() or 4)], capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.exists(out):
+        print(r.stdout[-1500:], r.stderr[-1500:])
+        say(f"❌ llama-quantize couldn't make {QT}")
+        continue
+    size = os.path.getsize(out)
+    say(f"{QT}: {size / 2**30:.2f} GB — checking that it loads and answers…")
+    if not answers(out):
+        say(f"❌ the {QT} copy didn't answer; not sent")
+        os.remove(out)
+        continue
+    api.upload_file(path_or_fileobj=out, path_in_repo=out_name, repo_id=repo, commit_message=f"habit-gemma {QT} for the home PC")
+    rep[key] = {"file": out_name, "bytes": size, "quant": quant, "from": src_name}
+    made.append(f"{QT} {size / 2**30:.2f} GB")
+    os.remove(out)          # room for the next copy (the notebook's disk)
+if not made:
+    stop("no small copy could be made")
 rep["gguf_big"] = g
-rep["gguf"] = {"file": out_name, "bytes": size, "quant": "q4_k_m", "from": src_name}
+if not str((rep.get("gguf") or {}).get("quant", "")).startswith("q"):
+    rep["gguf"] = rep.get("gguf_q6") or g      # (never leave the PC pointed at the big file)
 p = os.path.join(WORK, "report.json")
 json.dump(rep, open(p, "w"), indent=1)
-api.upload_file(path_or_fileobj=p, path_in_repo="report.json", repo_id=repo, commit_message="report: the home PC gets the small brain")
-# don't keep 13 GB of brain files in the notebook's saved output
-for f in os.listdir(BIG):
-    if f.endswith(".gguf"):
-        try: os.remove(os.path.join(BIG, f))
-        except Exception: pass
-print(f"\n✅ habit-gemma SMALL IS READY: {out_name} ({size / 2**30:.2f} GB) — the home PC can take it now", flush=True)
+api.upload_file(path_or_fileobj=p, path_in_repo="report.json", repo_id=repo, commit_message="report: the home PC's copies (Q4 / Q8 / full)")
+try:
+    os.remove(src)
+except Exception:
+    pass
+print(f"\n✅ habit-gemma SMALL IS READY: {', '.join(made)} — the home PC can take it now", flush=True)

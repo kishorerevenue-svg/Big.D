@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
-$HelperVersion = 7
+$HelperVersion = 8
 $SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
@@ -139,6 +139,30 @@ function Start-ModelUpdate([string]$key) {
     }
     return '{"ok":true,"started":true}'
 }
+# (v8) when a graphics card arrives, the server asks for the bigger brain that fits it (gpt-oss / qwen from Ollama's own
+# library); it downloads in the background, the window keeps answering meanwhile
+$global:PullJob = $null
+function Start-Pull([byte[]]$body) {
+    $m = ""; try { $m = [string](([Text.Encoding]::UTF8.GetString($body)) | ConvertFrom-Json).model } catch { }
+    if ($m -notmatch '^[a-z0-9][a-z0-9._:\-]{1,60}$') { return '{"ok":false,"error":"bad model name"}' }
+    if ($global:PullJob -and $global:PullJob.State -eq "Running") { return '{"ok":true,"already":true}' }
+    $global:PullJob = Start-Job -ArgumentList $m -ScriptBlock {
+        param($m)
+        $ErrorActionPreference = "Continue"
+        $log = "C:\habit\pull.log"; New-Item -ItemType Directory -Force -Path "C:\habit" | Out-Null
+        Add-Content $log ((Get-Date -Format "dd-MM HH:mm:ss") + " Getting " + $m + " (Ollama's library)...")
+        $ol = "ollama"; $alt = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"; if (Test-Path $alt) { $ol = $alt }
+        & $ol pull $m 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { Add-Content $log ((Get-Date -Format "dd-MM HH:mm:ss") + " Done: " + $m + " is ready.") }
+        else { Add-Content $log ((Get-Date -Format "dd-MM HH:mm:ss") + " Couldn't get " + $m + " (code " + $LASTEXITCODE + ").") }
+    }
+    return '{"ok":true,"started":true}'
+}
+function Get-Pull {
+    $state = "none"; if ($global:PullJob) { $state = "" + $global:PullJob.State }
+    $tail = ""; $lg = "C:\habit\pull.log"; if (Test-Path $lg) { $tail = ((Get-Content $lg -Tail 6) -join "`n") }
+    return (@{ state = $state; log = $tail } | ConvertTo-Json -Compress)
+}
 function Get-ModelUpdate {
     $state = "none"; if ($global:ModelJob) { $state = "" + $global:ModelJob.State }
     $tail = ""; $lg = "C:\habit\update.log"; if (Test-Path $lg) { $tail = ((Get-Content $lg -Tail 8) -join "`n") }
@@ -220,6 +244,8 @@ while ($true) {
         $t0 = Get-Date
         if ($path -eq "/habit/model") { $out = [Text.Encoding]::UTF8.GetBytes((Start-ModelUpdate $key)) }
         elseif ($path -eq "/habit/model-status") { $out = [Text.Encoding]::UTF8.GetBytes((Get-ModelUpdate)) }
+        elseif ($path -eq "/habit/pull") { $out = [Text.Encoding]::UTF8.GetBytes((Start-Pull $job)) }
+        elseif ($path -eq "/habit/pull-status") { $out = [Text.Encoding]::UTF8.GetBytes((Get-Pull)) }
         elseif ($path -eq "/habit/read") {
             try { $out = Read-Page $job } catch { $status = 502; $out = [Text.Encoding]::UTF8.GetBytes((@{ error = ("" + $_.Exception.Message) } | ConvertTo-Json -Compress)) }
         } else { try {

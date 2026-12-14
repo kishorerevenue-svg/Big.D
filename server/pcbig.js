@@ -42,5 +42,5 @@ module.exports = function makePcBig({ homeRelay }) {
     return { text, model, sources: [] };
   }
   function status() { return { wanted: wanted() || "none (this card can't run a bigger brain)", vram: vram(), ready: ok(), downloaded: tags.names, ...stats }; }
-  return { ok, call, status, wanted };
+  return { ok, call, status, wanted, vram };
 };

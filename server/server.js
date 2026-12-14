@@ -49,6 +49,8 @@ const ownEar = require("./speechear.js")({ SERVER_DIR: __dirname });
 const kaggle = require("./kaggle.js")({ DATA_DIR, SERVER_DIR: __dirname, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech" });
 // (14 Dec) when the small habit-gemma is made, the home PC takes it by itself (no one has to ask)
 kaggle.onDone((job, r) => {
+  // (14 Dec evening) after every passed training run (Saturday), the small copies are made by themselves
+  if (job === "gemma" && /✅/.test(r.result || "") && !/❌|NOT READY/i.test(r.result || "")) { kaggle.queue("gemmaq4", "after training (by itself)"); setTimeout(() => kaggle.watch().catch(() => {}), 60e3); return; }
   if (job !== "gemmaq4" || !/✅/.test(r.result || "")) return;
   setTimeout(() => { try { homeRelay.ask("/habit/model", "{}", 60e3).then(() => console.log("Home brain: asked the PC to take the small habit-gemma")).catch(e => console.log("Home brain: the PC couldn't be asked: " + e.message)); } catch (e) { } }, 5000);
 });
@@ -765,6 +767,32 @@ try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD
 // 🖥 the home big brain: sleeps until the PC has a graphics card for one (the PC helper reports it), then takes the
 // background work so the cloud brains' shares stay for people
 const pcBig = require("./pcbig.js")({ homeRelay });
+// (14 Dec evening) when a graphics card goes into the home PC (or changes), the PC takes by itself the habit-gemma copy
+// that fits the card and downloads the bigger brain pcBig picked for it — no one has to remember
+setInterval(async () => {
+  try {
+    if (!homeRelay.alive()) return;
+    const f = path.join(DATA_DIR, "homecard.json"); let was = null; try { was = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { }
+    const v = pcBig.vram(); fs.writeFileSync(f, JSON.stringify({ vram: v, at: Date.now(), gpu: (homeRelay.status() || {}).gpu || "" }));
+    if (!was || Math.abs((was.vram || 0) - v) < 1) return;
+    console.log("Home PC: a new graphics card (" + v.toFixed(1) + " GB) — taking the brains that fit it");
+    await homeRelay.ask("/habit/model", "{}", 60e3).catch(() => {});
+    const m = pcBig.wanted(); if (m) await homeRelay.ask("/habit/pull", JSON.stringify({ model: m }), 60e3).catch(() => {});
+  } catch (e) { }
+}, 10 * 60e3).unref();
+/** Which habit-gemma copy the home PC should have (see /api/home/model). */
+function homeCopy(rep) {
+  if (!rep) return null;
+  let want = "auto"; try { want = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "homecopy.json"), "utf8")).want || "auto"; } catch (e) { }
+  const q4 = rep.gguf && /^q4/i.test(String(rep.gguf.quant || "")) ? rep.gguf : null, q6 = rep.gguf_q6 || null;
+  const big = rep.gguf_big || (rep.gguf && !/^q[46]/i.test(String(rep.gguf.quant || "")) ? rep.gguf : null);
+  const v = pcBig.vram(), fits = c => c && v >= Number(c.bytes || 0) / 1e9 + 1.5;
+  if (want === "q6" && q6) return fits(big) ? big : q6;          // a card that holds the full brain still gets it
+  if (want === "big" && big) return big;
+  if (fits(big)) return big;
+  if (fits(q6)) return q6;
+  return q4 || q6 || (rep.gguf && rep.gguf !== big ? rep.gguf : big);
+}
 learn.setPcBig(pcBig);
 const shelf = require("./shelf.js")({ DATA_DIR, learn, homeRelay, SMART_MODEL });
 shelf.startStudy(lists);
@@ -818,16 +846,18 @@ const server = http.createServer(async (req, res) => {
       const who = await fetch("https://huggingface.co/api/whoami-v2", { headers: HFH, signal: AbortSignal.timeout(10000) }).then(r => r.json());
       const repo = process.env.HABIT_MODEL_REPO || (who.name + "/habit-gemma");
       const rep = await fetch(`https://huggingface.co/${repo}/resolve/main/report.json`, { headers: HFH, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null);
-      const name = url.searchParams.get("f") === "modelfile" ? "Modelfile" : rep && rep.gguf && rep.gguf.file;
+      // (14 Dec evening) which copy this PC gets: Claude's measured choice (homecopy.json: q4 / q6 / big), else by the
+      // graphics card's memory — a card that holds the full brain gets it, one that holds Q6 gets Q6, otherwise Q4
+      const pick = homeCopy(rep);
+      const name = url.searchParams.get("f") === "modelfile" ? "Modelfile" : pick && pick.file;
       if (!name || !/^[\w.\-]+$/.test(name)) return send(res, 404, { error: "No habit-gemma in the Hugging Face yet." }, origin);
-      // (14 Dec) a brain file too big for a PC without a graphics card is not sent (the small Q4 copy is made on Kaggle first)
-      if (name !== "Modelfile" && rep.gguf && Number(rep.gguf.bytes) > 6.5e9 && url.searchParams.get("big") !== "1") return send(res, 409, { error: "The brain file is too big for this PC; the small copy is being made." }, origin);
+      if (name !== "Modelfile" && Number(pick.bytes) > 6.5e9 && pcBig.vram() < Number(pick.bytes) / 1e9 + 1.5) return send(res, 409, { error: "The brain file is too big for this PC; the small copy is being made." }, origin);
       // (14 Dec) the PC downloads straight from Hugging Face's file servers with a short-lived signed link (the token
       // stays here; relaying 3 GB through this server ran at ~65 KB/s). No signed link → the helper uses the relay below.
       if (url.searchParams.get("direct") === "1" && name !== "Modelfile") {
         const r0 = await fetch(`https://huggingface.co/${repo}/resolve/main/${name}`, { headers: HFH, redirect: "manual", signal: AbortSignal.timeout(15000) });
         const loc = r0.headers.get("location") || "";
-        if (r0.status >= 300 && r0.status < 400 && /^https:\/\//.test(loc) && !/^https:\/\/huggingface\.co\//.test(loc)) return send(res, 200, { url: loc, bytes: Number(rep.gguf.bytes) || 0 }, origin);
+        if (r0.status >= 300 && r0.status < 400 && /^https:\/\//.test(loc) && !/^https:\/\/huggingface\.co\//.test(loc)) return send(res, 200, { url: loc, bytes: Number(pick.bytes) || 0 }, origin);
         return send(res, 404, { error: "no direct link" }, origin);
       }
       if (name === "Modelfile") {   // run #4's Modelfile has a DRAFT line pointing at a Kaggle file: leave it out
