@@ -82,6 +82,7 @@ skillBook.setMaterials({
   junior: () => { const l = junior.list(); return JSON.stringify((l.items || []).slice(0, 10).map(i => ({ job: String(i.request || i.error).slice(0, 200), status: i.status, cause: i.cause, test: i.test, steps: (i.steps || []).length }))).slice(0, 5000) + "\n\nLESSONS:\n" + JSON.stringify(l.lessons || []).slice(0, 2000); },
 });
 const models = require("./models.js")({ dataDir: DATA_DIR, learn, study, lists });   // 🧩 the Model box: what Habit learned, as small working designs
+const instagram = require("./instagram.js")({ DATA_DIR, SERVER_DIR: __dirname, models, learn, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech" });   // 📸 Habit's own Instagram page
 const career = require("./career.js")({ dataDir: DATA_DIR, junior, selfBuild, lab });   // 🎓 junior → senior → … → pro; Lab learner → … → visionary
 junior.setCareer(career); lab.setCareer(career);
 // 📖 what Habit needs right now decides what it studies first: the owner's reports, jobs that failed, the Lab's missions
@@ -801,7 +802,7 @@ const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, ho
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -1449,6 +1450,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
     if (req.method === "POST") { drill.run(12, "owner").catch(() => {}); return send(res, 200, { ok: true, note: "started: the result comes in a few minutes" }, origin); }
     return send(res, 200, drill.report(), origin);
   }
+  if (req.method === "GET" && url.pathname.startsWith("/ig/") && instagram.serve(url.pathname, res)) return;
   if (url.pathname.startsWith("/api/models")) {
     const owner = ownerOrTeach(req);
     if (req.method === "GET" && url.pathname === "/api/models") return send(res, 200, { items: models.list(owner), owner }, origin);

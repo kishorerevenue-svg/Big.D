@@ -1,20 +1,35 @@
 {
- "updated": "2026-12-14T21:00+05:30",
+ "updated": "2026-12-14T23:00+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-insta-key",
+   "who": "owner",
+   "prio": "now",
+   "title": "📸 Make Habit's own Instagram page and give its key (about 15 minutes)",
+   "steps": [
+    "PART A — the new Instagram page (phone, Instagram app):",
+    "1. Open Instagram › tap your profile picture (bottom right) › tap ☰ (top right) › scroll down › 'Add account' › 'Create new account'.",
+    "2. Username: something like habit.ai.telugu · Name: Habit AI · use the email bigdai.new@gmail.com · finish the steps it shows.",
+    "3. In the NEW account: profile › ☰ › 'Account type and tools' › 'Switch to professional account' › choose 'Creator' (or 'Business') › category 'App page' › Done.",
+    "PART B — the key (Chrome on phone or PC):",
+    "4. Open developers.facebook.com › 'Log in' (your Facebook) › top right 'My Apps' › 'Create app'.",
+    "5. App name: Habit AI Poster › Next › use case 'Manage messaging & content on Instagram' › Next › Next › 'Create app' (it may ask your Facebook password).",
+    "6. Left menu › 'Instagram' › 'API setup with Instagram login' › in '1. Generate access tokens' tap 'Add account' › log in with the NEW Habit AI Instagram › Allow.",
+    "   (If it says the account must be a tester: left menu 'App roles' › 'Roles' › 'Add people' › 'Instagram Tester' › type the new username › then in the Instagram app: ☰ › 'Website permissions' or 'Apps and websites' › 'Tester invites' › Accept, and do step 6 again.)",
+    "7. Tap 'Generate token' next to the account › log in again if asked › tick 'I understand' › tap 'Copy'. Don't screenshot it.",
+    "PART C — give it to the server:",
+    "8. Open the server terminal › type:  bash /root/Big.D/server/set-key.sh IG_TOKEN  › Enter › paste › Enter (it stays hidden).",
+    "9. Tell Claude 'IG key set'. The first post goes up the same evening between 6 and 9 pm; delete any post you don't like straight from Instagram."
+   ],
+   "why": "Everything else is ready on the server; only the key is missing."
+  },
   {
    "id": "c-team-agents",
    "who": "claude",
    "prio": "next",
    "title": "👥 Habit team mode (from the owner's '/ultracode' reel): one request → Research, Design, Build and Test helpers work on their own parts, then a checker joins them",
    "why": "Like the reel's 4 agents. Habit already has the pieces (study, Model box, junior, checker); next: run them as one team per request, parts side by side, using the free brains within the day's room. Plan → parts → check each part (the new principal skill)."
-  },
-  {
-   "id": "c-insta-plan",
-   "who": "claude",
-   "prio": "later",
-   "title": "📸 Weekly reel plan for Habit's own channels (from the Claude × Instagram reel): read our channel's numbers, find what works, plan 7 reels in our brand (colours, fonts, voice)",
-   "why": "Plan and drafts only. Posting stays the owner's 🚀 Release button (no auto-posting; no AI videos on YouTube/Instagram until the owner says the quality is right). The reel's tool is a third-party service that would get access to the Instagram account: not used."
   },
   {
    "id": "c-studio-style",
@@ -648,6 +663,18 @@
   }
  ],
  "done": [
+  {
+   "id": "d-model-chat",
+   "who": "claude",
+   "title": "💬 Model box chat box (14 Dec): under a running design, say what to change → Habit makes a new version and runs it (old versions kept); the tall green bar / mixed styles fixed on the server for every design",
+   "why": "The owner's 2nd video: a strange bar over the page, and no way to keep changing a model."
+  },
+  {
+   "id": "d-insta-auto",
+   "who": "claude",
+   "title": "📸 Habit's own Instagram page — auto posting built (14 Dec): every evening 6–9 pm one working model goes up as a carousel (the model in a phone · the same after a tap · its other screens · what's inside), caption in Telugu + English; the key renews itself every 60 days",
+   "why": "The owner: a separate Habit page (not his personal one), post by itself; he deletes any post he doesn't like. Waits only for the key (owner item o-insta-key)."
+  },
   {
    "id": "d-model-runfirst",
    "who": "claude",

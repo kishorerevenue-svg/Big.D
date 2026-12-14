@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -173,6 +173,11 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("kaggle-wake") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test" : "--full", "wake"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id.startsWith("model-plan:") && models) { try { const r = await models.plan(id.slice(11), true); return r.md ? r.md : JSON.stringify(r); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "own-ear" && ownEar) { const ok = await Promise.race([ownEar.start(true), new Promise(r => setTimeout(() => r("still starting"), 50000))]); return JSON.stringify({ started: ok, ...ownEar.status() }); }
+        if (id === "ig" && instagram) return instagram.status();
+        if (id.startsWith("ig-preview") && instagram) { const r = await instagram.run(false, id.split(":")[1]); return JSON.stringify(r, null, 1).slice(0, 3000); }
+        if (id.startsWith("ig-post-now") && instagram) { const r = await instagram.run(true, id.split(":")[1]); return JSON.stringify(r, null, 1).slice(0, 2000); }
+        if (id === "ig-pause" && instagram) return instagram.pause(true);
+        if (id === "ig-resume" && instagram) return instagram.pause(false);
         if (id.startsWith("pc-model-copy:")) { const w = id.slice(14); if (!/^(q4|q6|big|auto)$/.test(w)) return "q4 / q6 / big / auto"; fs.writeFileSync(path.join(dataDir, "homecopy.json"), JSON.stringify({ want: w, at: Date.now() })); return "The home PC's copy: " + w + " (ask pc-model to fetch it)"; }
         if (id.startsWith("pc-pull:") && homeRelay) { try { return String((await homeRelay.ask("/habit/pull", JSON.stringify({ model: id.slice(8) }), 60e3)).body || "").slice(0, 400); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "pc-pull-status" && homeRelay) { try { return String((await homeRelay.ask("/habit/pull-status", "{}", 60e3)).body || "").slice(0, 1500); } catch (e) { return "Couldn't: " + e.message; } }
