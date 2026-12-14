@@ -14,8 +14,12 @@ module.exports = function makeSpeechEar({ SERVER_DIR }) {
   function install() {
     return new Promise(res => exec(PY + ' -c "import faster_whisper, huggingface_hub"', { timeout: 60e3 }, e => {
       if (!e) return res(true);
-      exec(PY + " -m pip install -q --break-system-packages faster-whisper huggingface_hub", { timeout: 900e3 }, () =>
-        exec(PY + ' -c "import faster_whisper, huggingface_hub"', { timeout: 60e3 }, e2 => { if (e2) note = "couldn't install faster-whisper"; res(!e2); }));
+      // (Ubuntu's own certifi can't be replaced by pip: --ignore-installed certifi, as for the Kaggle tool)
+      exec(PY + " -m pip install -q --break-system-packages --ignore-installed certifi faster-whisper huggingface_hub", { timeout: 900e3, maxBuffer: 4e6 }, (e1, o1, err1) =>
+        exec(PY + ' -c "import faster_whisper, huggingface_hub"', { timeout: 60e3 }, (e2, o2, err2) => {
+          if (e2) note = "couldn't install faster-whisper: " + String(err1 || err2 || "").split("\n").filter(l => /error|ERROR|No matching|Could not/i.test(l)).slice(-3).join(" ").slice(0, 300);
+          res(!e2);
+        }));
     }));
   }
   function start() {
