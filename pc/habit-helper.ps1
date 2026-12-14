@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
-$HelperVersion = 5
+$HelperVersion = 6
 $SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
@@ -107,6 +107,7 @@ function Start-ModelUpdate([string]$key) {
                 $fs.Close(); $rs.Close()
             } catch {
                 try { $fs.Close() } catch { }
+                if ($_.Exception.Message -match "\((40[0-9]|41[0-9])\)") { L ("  the server says not now (" + $_.Exception.Message + "). Stopped; Claude will ask again."); return }
                 $tries++; L ("  the download stopped (" + $_.Exception.Message + "); trying again in 20 s")
                 if ($tries -gt 30) { L "Gave up for now."; return }
                 Start-Sleep -Seconds 20
