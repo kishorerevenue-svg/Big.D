@@ -105,4 +105,9 @@ rep["gguf"] = {"file": out_name, "bytes": size, "quant": "q4_k_m", "from": src_n
 p = os.path.join(WORK, "report.json")
 json.dump(rep, open(p, "w"), indent=1)
 api.upload_file(path_or_fileobj=p, path_in_repo="report.json", repo_id=repo, commit_message="report: the home PC gets the small brain")
+# don't keep 13 GB of brain files in the notebook's saved output
+for f in os.listdir(WORK):
+    if f.endswith(".gguf"):
+        try: os.remove(os.path.join(WORK, f))
+        except Exception: pass
 print(f"\n✅ habit-gemma SMALL IS READY: {out_name} ({size / 2**30:.2f} GB) — the home PC can take it now", flush=True)
