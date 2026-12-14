@@ -646,7 +646,18 @@ class ChatActivity : Activity() {
         }
         if (media && m.body.optString("text").isNotBlank())
             box.addView(ui.text("", 15.5f * fs, k.txt).apply { text = rich(m.body.optString("text")); setPadding(dp(6), dp(6), dp(6), 0); Linkify.addLinks(this, Linkify.WEB_URLS); setLinkTextColor(k.link); setLineSpacing(0f, 1.15f) })
-        if (m.sender == "ai") m.body.optJSONObject("_rate")?.let { box.addView(rateRow(m, it, k)) }
+        if (m.sender == "ai") {
+            if (store.teamKey.isNotBlank()) m.body.optJSONObject("_rate")?.let { box.addView(rateRow(m, it, k)) }   // (the owner: which brain answered)
+            // 🧰 under every Habit answer: copy · listen · share · 👍 👎 · again · sources · more (AnswerBar, the same on every page)
+            if (m.kind == "text") box.addView(AnswerBar.row(this, store, m.body.optString("text"), k.sub, AnswerBar.Hooks(
+                rated = m.body.optString("_rated"),
+                rate = { good -> if (m.body.optJSONObject("_rate") != null && store.learnShare) rateAi(m, good)
+                    else { m.body.put("_rated", if (good) "up" else "down"); db.setBody(cid, m.id, m.body); render(); toast(t("Thank you!", "ధన్యవాదాలు!")) } },
+                ask = { q -> input.setText(q); sendText() },
+                sources = m.body.optJSONArray("_sources"),
+                question = m.body.optJSONObject("_rate")?.optString("q").orEmpty(),
+                where = "Habit chat")))
+        }
         // the time and the ticks (voice notes have them next to their length)
         if (m.kind != "voice") box.addView(foot, LinearLayout.LayoutParams(if (bare) -2 else -1, -2).apply { gravity = Gravity.END; if (media) marginEnd = dp(6) })
         if (m.state == -1) box.addView(ui.text(t("Not sent. Tap to try again.", "పంపలేదు. మళ్ళీ ప్రయత్నించడానికి నొక్కండి."), 12f, if (mine) k.txt else ChatTheme.DANGER, bold = true).apply { setPadding(inset, dp(2), 0, 0) })
@@ -676,17 +687,7 @@ class ChatActivity : Activity() {
         val label = if (store.teamKey.isNotBlank()) "🧠 " + (if (self) t("Habit's own brain", "హ్యాబిట్ సొంత మెదడు") else t("Habit's own AI (Gemma)", "హ్యాబిట్ సొంత AI (జెమ్మా)"))
             else if (store.learnShare) t("Was this answer good?", "ఈ జవాబు బాగుందా?") else ""
         row.addView(ui.text(label, 12f, k.sub), LinearLayout.LayoutParams(0, -2, 1f))
-        if (!store.learnShare) return row
-        val rated = m.body.optString("_rated")
-        if (rated.isNotEmpty()) { row.addView(ui.text(t("Thank you ", "ధన్యవాదాలు ") + (if (rated == "up") "👍" else "👎"), 12f, k.sub)); return row }
-        fun chip(e: String, good: Boolean, say: String) = ui.text(e, 15f, k.txt).apply {
-            gravity = Gravity.CENTER; setPadding(dp(10), dp(3), dp(10), dp(3)); contentDescription = say
-            background = ChatTheme.round(AppLook.mix(k.bg, k.txt, 0.12f), dp(14).toFloat())
-            setOnClickListener { rateAi(m, good) }
-        }
-        row.addView(chip("👍", true, t("Good answer", "మంచి జవాబు")), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        row.addView(chip("👎", false, t("Wrong answer", "తప్పు జవాబు")), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-        return row
+        return row   // (👍 / 👎 are in the answer bar under every answer now)
     }
     private val rater by lazy { Brain(store) }
     private fun rateAi(m: ChatMsg, good: Boolean) {

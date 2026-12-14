@@ -181,9 +181,7 @@ class GovtPage(private val m: MainActivity) {
                 }, 4)
             }
         }
-        put(ui.row(ui.button("🔊 Listen") { m.speakOut(answer) }, ui.button("📋 Copy") {
-            m.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("answer", answer)); m.toast("Copied")
-        }), 12)
+        put(AnswerBar.row(m, store, answer, Ui.MUTED, AnswerBar.Hooks(question = asked, where = "Govt services")), 12)   // 🧰 the same row as under every answer
         put(ui.text("Written by AI from official websites. It can make mistakes: please check on the official website.  🚩 Report", 12.5f, Ui.MUTED).apply {
             setOnClickListener { m.reportAi("Govt services", answer, asked) }
         }, 10)

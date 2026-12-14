@@ -542,13 +542,14 @@ object ChatSync {
         }
         val rate = if (json.optString("rid").isNotEmpty()) JSONObject().put("rid", json.optString("rid")).put("q", q.take(600))
             .put("r", json.optString("reply")).put("b", json.optString("brain")) else null
-        aiSay(ctx, (Talk.plain(json.optString("reply", "")).ifBlank { "🐾" } + if (lines.isEmpty()) "" else "\n\n" + lines.joinToString("\n")).trim(), rate)
+        aiSay(ctx, (Talk.plain(json.optString("reply", "")).ifBlank { "🐾" } + if (lines.isEmpty()) "" else "\n\n" + lines.joinToString("\n")).trim(), rate, json.optJSONArray("sources"))
         try { Diary.add(Store(ctx), "", q, json.optString("reply", "")); Diary.tidy(ctx) } catch (e: Exception) { }   // (the AI chat goes into the memory too)
     }
-    private fun aiSay(ctx: Context, text: String, rate: JSONObject? = null) {
+    private fun aiSay(ctx: Context, text: String, rate: JSONObject? = null, sources: JSONArray? = null) {
         val db = ChatDb.get(ctx)
         val body = JSONObject().put("t", "text").put("text", text.take(8000))
         if (rate != null) body.put("_rate", rate)
+        if (sources != null && sources.length() > 0) body.put("_sources", sources)   // 🔗 under the answer
         val m = ChatMsg(ChatDb.AI, newId(), 0, "ai", System.currentTimeMillis(), "text", body, 1)
         db.putMsg(m); db.touch(ChatDb.AI, m.at, "🐾 " + text.take(80), openCid != ChatDb.AI); changed()
         if (openCid != ChatDb.AI) notify(ctx, listOf(m))
