@@ -44,6 +44,8 @@ const talkSkills = require("./talkskills.js");
 // Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
 const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
 // 🚀 Kaggle by itself: watches the training runs and starts the weekly one (one key from the owner: KAGGLE_API_TOKEN)
+// 🗣 Habit's own ear (habit-speech): hears when the cloud ears rest
+const ownEar = require("./speechear.js")({ SERVER_DIR: __dirname });
 const kaggle = require("./kaggle.js")({ DATA_DIR, SERVER_DIR: __dirname, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech" });
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const lists = require("./growlists.js")({ dataDir: DATA_DIR, learn });   // 🌱 idea lists that grow by themselves
@@ -969,7 +971,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/api/voice/hear") {
     if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a moment." }, origin);
     let b; try { b = await readBody(req, 6 * 1024 * 1024); } catch (e) { return send(res, 413, { error: "Too long: speak a little shorter." }, origin); }
-    try { if (!hear) hear = require("./hear.js")({ learn, shelf, lists, DATA_DIR }); return send(res, 200, await hear.hear(b.audio, String(b.lang || "").slice(0, 10), String(b.hint || "").slice(0, 300), !!b.quick), origin); }
+    try { if (!hear) hear = require("./hear.js")({ learn, shelf, lists, DATA_DIR, ownEar }); return send(res, 200, await hear.hear(b.audio, String(b.lang || "").slice(0, 10), String(b.hint || "").slice(0, 300), !!b.quick), origin); }
     catch (e) { return send(res, e.status || 500, { error: e.message || "Couldn't write it down." }, origin); }
   }
   // ✨ smart listening: the phone's voice typing often mis-hears Telugu-English talk (repeats, a word turned into another,

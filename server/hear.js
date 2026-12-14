@@ -8,7 +8,7 @@ Keep the speaker's meaning. Never turn a word into a different, rude or unrelate
 Remove only stutters and accidental repeats (e.g. "కానీ కానీ" → "కానీ") and fillers (అ, ఆ, umm). Add normal punctuation.
 If there is no speech at all, reply with exactly: (nothing)
 Reply with only the words.`;
-module.exports = function makeHear({ learn, shelf, lists, DATA_DIR }) {
+module.exports = function makeHear({ learn, shelf, lists, DATA_DIR, ownEar }) {
   // 🗣 THE KINDS OF THINGS PEOPLE SAY (13 Dec, the owner: "learning a skill and taking someone's data are different — the ear
   // should learn the TYPES of voice commands"). The sound is never kept. Only the shape of what was said is counted —
   // numbers become {n}, anything with a phone number or an email is dropped — and a shape is used only once it has come
@@ -135,6 +135,11 @@ module.exports = function makeHear({ learn, shelf, lists, DATA_DIR }) {
     } catch (e) { errs.push("Whisper: " + String(e.message || e).slice(0, 80)); }
     if (quick && learn.geminiOn() && v.gem < Number(process.env.VOICE_GEM_DAILY || 400)) {
       try { const t = await within(viaGemini(b64, lang, hint), 11000, "Gemini"); v.gem++; return { text: t, via: "gemini", complete: complete(t) }; } catch (e) { gemVoiceBadUntil = Date.now() + 10 * 60e3; errs.push("Gemini: " + String(e.message || e).slice(0, 80)); }
+    }
+    // 🗣 Habit's own ear (habit-speech on the server): when the cloud ears are resting or failed
+    if (ownEar) {
+      try { const t = fix(await ownEar.hear(b64, lang)); if (t && !junk(t)) { v.own = (v.own || 0) + 1; return { text: t, via: "own", complete: complete(t) }; } }
+      catch (e) { errs.push("own ear: " + String(e.message || e).slice(0, 60)); }
     }
     console.error("Smart listening: couldn't write it down (" + errs.join("; ") + ")");
     throw Object.assign(new Error("Couldn't write it down just now."), { status: 503 });
