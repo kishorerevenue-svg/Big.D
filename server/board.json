@@ -1,7 +1,21 @@
 {
- "updated": "2026-12-14T19:25+05:30",
+ "updated": "2026-12-14T21:00+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "c-team-agents",
+   "who": "claude",
+   "prio": "next",
+   "title": "👥 Habit team mode (from the owner's '/ultracode' reel): one request → Research, Design, Build and Test helpers work on their own parts, then a checker joins them",
+   "why": "Like the reel's 4 agents. Habit already has the pieces (study, Model box, junior, checker); next: run them as one team per request, parts side by side, using the free brains within the day's room. Plan → parts → check each part (the new principal skill)."
+  },
+  {
+   "id": "c-insta-plan",
+   "who": "claude",
+   "prio": "later",
+   "title": "📸 Weekly reel plan for Habit's own channels (from the Claude × Instagram reel): read our channel's numbers, find what works, plan 7 reels in our brand (colours, fonts, voice)",
+   "why": "Plan and drafts only. Posting stays the owner's 🚀 Release button (no auto-posting; no AI videos on YouTube/Instagram until the owner says the quality is right). The reel's tool is a third-party service that would get access to the Instagram account: not used."
+  },
   {
    "id": "c-studio-style",
    "who": "claude",
@@ -634,6 +648,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-model-runfirst",
+   "who": "claude",
+   "title": "▶ Model box opens RUNNING, full screen (14 Dec, from the owner's video): code hidden behind </> Code; blank text fixed; Save keeps .html (opens in Chrome); 📦 kit saves all parts to the phone in one tap; errors show as a red line → Habit fixes (app 1.0.461)",
+   "why": "The owner: too much code on show, pictures blank, download/run felt like a dummy."
+  },
   {
    "id": "d-brain-home",
    "who": "claude",
