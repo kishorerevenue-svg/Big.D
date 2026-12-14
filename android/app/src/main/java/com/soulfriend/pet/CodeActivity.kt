@@ -36,6 +36,39 @@ class CodeActivity : Activity() {
             true
         } catch (e: Exception) { false }
 
+        /** (14 Dec, the owner: "parts of the pictures are blank") Some designs set white text on a light card (the design kit's
+         *  colours under the page's own): any text that can't be read against what is behind it gets a readable colour. */
+        const val FIX_JS = "(function(){function rgb(s){var m=String(s).match(/rgba?\\(([^)]+)\\)/);if(!m)return null;var p=m[1].split(',').map(Number);return{r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1};}" +
+            "function lum(c){function f(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}return .2126*f(c.r)+.7152*f(c.g)+.0722*f(c.b);}" +
+            "function bg(el){while(el&&el.nodeType===1){var cs=getComputedStyle(el);if(cs.backgroundImage&&cs.backgroundImage!=='none')return null;var c=rgb(cs.backgroundColor);if(c&&c.a>.5)return c;el=el.parentElement;}return{r:255,g:255,b:255,a:1};}" +
+            "function fix(){var all=document.querySelectorAll('body *');for(var i=0;i<all.length;i++){var el=all[i],t=false;for(var j=0;j<el.childNodes.length;j++){var n=el.childNodes[j];if(n.nodeType===3&&n.textContent.trim()){t=true;break;}}if(!t)continue;" +
+            "var fg=rgb(getComputedStyle(el).color),b=bg(el);if(!fg||!b)continue;var a=lum(fg),c=lum(b),r=(Math.max(a,c)+.05)/(Math.min(a,c)+.05);if(r<2.2)el.style.setProperty('color',c>.4?'#1d2033':'#ffffff','important');}}" +
+            "if(document.readyState!=='loading')fix();else document.addEventListener('DOMContentLoaded',fix);setTimeout(fix,700);setTimeout(fix,2500);document.addEventListener('click',function(){setTimeout(fix,60)},true);})();"
+        /** The page with the readability fix put in (before </body>, or at the end). */
+        fun withFix(html: String): String {
+            val tag = "<script>" + FIX_JS + "</script>"
+            val i = html.lastIndexOf("</body>", ignoreCase = true)
+            return if (i >= 0) html.substring(0, i) + tag + html.substring(i) else html + tag
+        }
+        /** Save a text file into Downloads › Habit AI (› folder), with its real type so the name keeps its ending. */
+        fun saveTo(ctx: Context, name: String, text: String, folder: String = ""): Boolean = try {
+            val ext = name.substringAfterLast('.', "txt").lowercase()
+            val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+            val sub = if (folder.isBlank()) "" else "/" + folder.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(40)
+            if (Build.VERSION.SDK_INT >= 29) {
+                val v = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Habit AI" + sub)
+                }
+                val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw Exception("no place")
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+            } else {
+                val dir = java.io.File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw Exception("no place"), sub.trimStart('/'))
+                dir.mkdirs(); java.io.File(dir, name).writeText(text)
+            }
+            true
+        } catch (e: Exception) { false }
+
         private val EXT = mapOf("python" to "py", "py" to "py", "javascript" to "js", "js" to "js", "html" to "html", "css" to "css", "java" to "java",
             "kotlin" to "kt", "c" to "c", "cpp" to "cpp", "c++" to "cpp", "sql" to "sql", "excel" to "txt", "bash" to "sh", "shell" to "sh", "json" to "json", "php" to "php")
     }
@@ -65,7 +98,7 @@ class CodeActivity : Activity() {
         val lang = normLang(intent.getStringExtra("lang").orEmpty(), intent.getStringExtra("code").orEmpty())
         val data = JSONObject().put("lang", lang).put("title", intent.getStringExtra("title").orEmpty())
             .put("code", intent.getStringExtra("code").orEmpty()).put("explain", intent.getStringExtra("explain").orEmpty())
-            .put("te", Store(this).lang == "te")
+            .put("te", Store(this).lang == "te").put("fix", FIX_JS)
         if (!intent.getBooleanExtra("noSave", false)) ProgramPage.remember(this, data.optString("title"), lang, data.optString("code"), data.optString("explain"))   // 📂 My programs (Program tab)
         web = WebView(this)
         web.settings.apply {
@@ -111,20 +144,9 @@ class CodeActivity : Activity() {
         val ext = EXT[lang] ?: "txt"
         val name = (title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().replace(' ', '_').ifBlank { "habit-code" }).take(40) + "." + ext
         val te = Store(this).lang == "te"
-        try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                val v = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Habit AI")
-                }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw Exception("no place")
-                contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
-            } else {
-                val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw Exception("no place")
-                java.io.File(dir, name).writeText(text)
-            }
-            Toast.makeText(this, (if (te) "సేవ్ అయింది: Downloads › Habit AI › " else "Saved: Downloads › Habit AI › ") + name, Toast.LENGTH_LONG).show()
-        } catch (e: Exception) { Toast.makeText(this, if (te) "సేవ్ కాలేదు" else "Couldn't save", Toast.LENGTH_SHORT).show() }
+        if (saveTo(this, name, text)) Toast.makeText(this, (if (te) "సేవ్ అయింది: Downloads › Habit AI › " else "Saved: Downloads › Habit AI › ") + name +
+            (if (ext == "html") (if (te) "\nదాన్ని నొక్కితే Chrome లో తెరుచుకుంటుంది" else "\nTap it to open in Chrome") else ""), Toast.LENGTH_LONG).show()
+        else Toast.makeText(this, if (te) "సేవ్ కాలేదు" else "Couldn't save", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroy() { try { web.destroy() } catch (e: Exception) { }; super.onDestroy() }
@@ -149,16 +171,25 @@ textarea{box-sizing:border-box;width:calc(100% - 28px);margin:6px 14px 12px;font
 .note{font-size:12.5px;color:var(--sub);padding:0 14px 12px}
 .how{margin:0 14px 12px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfcff}.how summary{font-weight:700;font-size:14px}
 .how ol{margin:8px 0 2px;padding-left:20px;font-size:14px;line-height:1.5}.how li{margin-bottom:5px}
+body.runmode{padding-bottom:64px}body.runmode #frameBox{display:block!important;margin:0;border:0;border-radius:0}
+body.runmode iframe{height:calc(100vh - 52px - 64px)}body.runmode header{padding:10px 14px}
+#dock{display:none;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 6px;gap:4px;z-index:5}
+body.runmode #dock{display:flex}#dock button{flex:1;border:0;background:none;font-size:12px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0}
+#dock button b{font-size:19px;font-weight:400}body.runmode .codepart{display:none}body.runmode.showcode .codepart{display:block}
+#errLine{display:none;position:fixed;left:8px;right:8px;bottom:70px;z-index:6;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:10px 12px;border-radius:10px;background:#fdeaea;color:#a32121;font-size:13px}
 #fixB{display:none;margin:8px 0 0;width:100%;padding:11px;border-radius:10px;border:0;background:#c0392b;color:#fff;font-weight:700;font-size:14px}
 </style></head><body>
 <header><h1 id="t"></h1><button onclick="go('close')">✕</button></header>
-<div class="box" id="exBox"><div class="ex" id="ex"></div></div>
-<div class="box"><div class="lang" id="lg"></div><pre id="code"></pre>
+<div class="box" id="frameTop"></div>
+<div id="errLine"></div>
+<div class="box codepart" id="exBox"><div class="ex" id="ex"></div></div>
+<div class="box codepart"><div class="lang" id="lg"></div><pre id="code"></pre>
 <div class="bar"><button onclick="go('copy')" id="b1"></button><button onclick="go('share')" id="b2"></button><button onclick="go('save')" id="b3"></button><button class="run" id="run" onclick="run()"></button></div>
 <div class="bar" id="appBar" style="display:none;padding-top:0"><button class="app" onclick="go('app')" id="b4"></button></div>
 <div class="note" id="note"></div><details class="how"><summary id="howT"></summary><ol id="how"></ol></details></div>
 <div class="box" id="inBox" style="display:none"><div class="lang" id="inL"></div><textarea id="inp" rows="3"></textarea></div>
-<div id="out"><pre id="o"></pre><button id="fixB" onclick="fixIt()"></button></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts"></iframe></div>
+<div id="out" class="codepart"><pre id="o"></pre><button id="fixB" onclick="fixIt()"></button></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts allow-forms allow-modals"></iframe></div>
+<div id="dock"><button onclick="go('save')"><b>💾</b><span id="d1"></span></button><button onclick="go('app')"><b>📲</b><span id="d2"></span></button><button onclick="go('share')"><b>📤</b><span id="d3"></span></button><button onclick="run()"><b>🔄</b><span id="d4"></span></button><button onclick="toggleCode()"><b>&lt;/&gt;</b><span id="d5"></span></button></div>
 <script>
 const D=${d.toString().replace("</", "<\\/")}; const C=D.code; const go=a=>{location.href="habit-action:"+a;}; const te=D.te; const L=(D.lang||"").toLowerCase();
 const T=(e,t)=>te?t:e;
@@ -206,11 +237,25 @@ HOW.javascript=HOW.html; HOW.js=HOW.html; HOW.c=HOW.cpp;
   const ol=document.getElementById("how"); steps.forEach(x=>{const li=document.createElement("li");li.textContent=x;ol.appendChild(li);});
   if(!canRun) document.querySelector(".how").open=true;
   document.getElementById("fixB").textContent="🛠 "+T("Ask Habit to fix","Habit తో సరిచేయించు"); })();
+// (14 Dec, the owner: "why show all the code? keep it in the background; the app must open and run") — a web page
+// opens running, full screen; the code, copy and the steps stay behind </> Code
+function toggleCode(){ document.body.classList.toggle("showcode"); if(document.body.classList.contains("showcode")) setTimeout(()=>document.getElementById("exBox").scrollIntoView({behavior:"smooth"}),50); }
+if(L==="html"){ document.body.classList.add("runmode");
+  const ft=document.getElementById("frameTop"); ft.replaceWith(document.getElementById("frameBox"));
+  [["d1","Save","సేవ్"],["d2","App icon","యాప్ ఐకాన్"],["d3","Share","షేర్"],["d4","Restart","మళ్ళీ"],["d5","Code","కోడ్"]].forEach(x=>document.getElementById(x[0]).textContent=T(x[1],x[2]));
+  setTimeout(run,30); }
 function fixIt(){ const t=document.getElementById("o").textContent||""; go("fix:"+encodeURIComponent(t.slice(0,1500))); }
 function run(){
   const out=document.getElementById("out"),o=document.getElementById("o"),fb=document.getElementById("frameBox"),f=document.getElementById("f");
   o.textContent=""; out.className=""; out.style.display="block"; document.getElementById("fixB").style.display="none";
-  if(L==="html"){ fb.style.display="block"; f.srcdoc=C; o.textContent=T("Shown below ↓","కింద చూపించింది ↓"); return; }
+  if(L==="html"){ fb.style.display="block"; document.getElementById("errLine").style.display="none"; out.style.display="none";
+    // the page's own errors come back here (a red line + 🛠 fix), and unreadable text is made readable
+    const pre="<script>window.onerror=function(m,s,l){parent.postMessage({k:'err',t:'Error: '+m+(l?' (line '+l+')':'')},'*')};<\/script>";
+    const fixTag="<script>"+(D.fix||"")+"<\/script>";
+    let h=C; const hi=h.search(/<head[^>]*>/i);
+    h = hi>=0 ? h.replace(/<head[^>]*>/i, m=>m+pre) : pre+h;
+    const bi=h.toLowerCase().lastIndexOf("</body>"); h = bi>=0 ? h.slice(0,bi)+fixTag+h.slice(bi) : h+fixTag;
+    f.srcdoc=h; return; }
   fb.style.display="none";
   const ins=JSON.stringify((document.getElementById("inp").value||"").split("\n")).replace(/</g,"\\u003c");
   // alert / confirm / prompt and a small readline + process work on the phone too; what the program draws on the page is shown below
@@ -233,6 +278,7 @@ function run(){
   setTimeout(()=>{ if(!o.textContent && fb.style.display==="none") o.textContent=T("(no output: use console.log to show something)","(ఏమీ రాలేదు: చూపించడానికి console.log వాడండి)"); },3000);
 }
 window.addEventListener("message",e=>{const o=document.getElementById("o"),out=document.getElementById("out");
-  if(!e.data)return; if(e.data.k==="end"){ if(e.data.n>0) document.getElementById("frameBox").style.display="block"; return; } if(e.data.k==="err"){out.className="err";document.getElementById("fixB").style.display="block";} o.textContent+=(o.textContent?"\n":"")+e.data.t;});
+  if(!e.data)return; if(e.data.k==="end"){ if(e.data.n>0) document.getElementById("frameBox").style.display="block"; return; } if(e.data.k==="err"){out.className="err";document.getElementById("fixB").style.display="block";
+    if(L==="html"){const el=document.getElementById("errLine");el.style.display="block";el.textContent="⚠️ "+e.data.t+" — "+T("tap here: Habit fixes it","ఇక్కడ నొక్కండి: Habit సరిచేస్తుంది");el.onclick=()=>go("fix:"+encodeURIComponent(e.data.t.slice(0,1500)));return;}} o.textContent+=(o.textContent?"\n":"")+e.data.t;});
 </script></body></html>"""
 }

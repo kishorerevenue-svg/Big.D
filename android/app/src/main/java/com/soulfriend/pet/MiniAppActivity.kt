@@ -86,7 +86,7 @@ class MiniAppActivity : Activity() {
             override fun shouldOverrideUrlLoading(v: WebView, req: android.webkit.WebResourceRequest) = true   // it can't leave its page
         }
         val code = app.optString("code")
-        val page = if (app.optString("lang") == "html") code else """<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        val page = if (app.optString("lang") == "html") CodeActivity.withFix(code) else """<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0;background:#0b1220;color:#e6edf6;font-family:system-ui,sans-serif}h1{font-size:18px;padding:14px 16px;margin:0;background:#0f2a4d}pre{padding:14px 16px;white-space:pre-wrap;font:14px/1.5 ui-monospace,monospace}</style></head>
 <body><h1></h1><pre id="o"></pre><script>document.querySelector("h1").textContent=document.title;const o=document.getElementById("o");const out=(...a)=>{o.textContent+=a.map(x=>typeof x==="object"?JSON.stringify(x):String(x)).join(" ")+"\n"};console.log=out;console.error=out;console.warn=out;window.onerror=m=>out("Error: "+m);</script>
 <script>""" + code.replace("</script", "<\\/script") + "</script></body></html>"

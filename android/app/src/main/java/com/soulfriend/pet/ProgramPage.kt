@@ -434,7 +434,7 @@ class ProgramPage(private val m: MainActivity) {
                 settings.javaScriptEnabled = true; settings.useWideViewPort = true; settings.loadWithOverviewMode = true
                 isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
                 setOnTouchListener { _, _ -> true }          // a picture: taps go to the card
-                loadDataWithBaseURL("https://habit.local/", html.replace(Regex("(?is)<button id=\"hp-plan-btn\".*?</button>"), ""), "text/html", "utf-8", null)
+                loadDataWithBaseURL("https://habit.local/", CodeActivity.withFix(html.replace(Regex("(?is)<button id=\"hp-plan-btn\".*?</button>"), "")), "text/html", "utf-8", null)
             }
             holder.addView(w, android.widget.FrameLayout.LayoutParams(-1, -1))
             holder.addView(View(m).apply { setOnClickListener { CodeActivity.open(m, JSONObject().put("lang", "html").put("title", o.optString("title")).put("code", html).put("explain", o.optString("idea")).put("noSave", true)) } }, android.widget.FrameLayout.LayoutParams(-1, -1))
@@ -520,6 +520,22 @@ class ProgramPage(private val m: MainActivity) {
             list.addView(ui.text(t("Everything to turn this design into a real app comes here one by one. Drafts by Habit: check money and legal points with officials, a CA or a lawyer.",
                 "ఈ డిజైన్‌ని నిజమైన యాప్‌గా చేయడానికి కావాల్సినవన్నీ ఇక్కడ ఒక్కొక్కటిగా వస్తాయి. ఇవి Habit డ్రాఫ్ట్‌లు: డబ్బు, చట్టం విషయాలు అధికారులు / CA / లాయర్‌తో సరిచూసుకోండి."), 12.5f, Ui.MUTED))
             val steps = k.optJSONArray("steps") ?: JSONArray()
+            // 💾 (14 Dec, the owner: "nothing downloads") every ready part straight into Downloads › Habit AI › <title>
+            val ready = (0 until steps.length()).mapNotNull { steps.optJSONObject(it) }.filter { it.optString("status") == "done" }
+            if (ready.isNotEmpty()) list.addView(ui.button("💾 " + t("Save the ready parts to the phone", "సిద్ధమైనవన్నీ ఫోన్‌లో సేవ్ చేయి") + " (" + ready.size + ")", "primary") {
+                m.toast(t("Saving…", "సేవ్ చేస్తోంది…"))
+                m.io.execute {
+                    val hdr = if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap()
+                    var n = 0
+                    ready.forEachIndexed { i, sx ->
+                        val r = Net.get(store, "/api/models/kit/file?id=" + id + "&key=" + sx.optString("key"), hdr)
+                        val html = if (r.ok) r.json.optString("html") else ""
+                        if (html.isNotBlank() && CodeActivity.saveTo(m, (i + 1).toString() + "-" + sx.optString("key", "part") + ".html", html, o.optString("title"))) n++
+                    }
+                    m.runOnUiThread { m.toast(if (n > 0) t("Saved $n file(s): Downloads › Habit AI › ", "$n ఫైల్(లు) సేవ్ అయ్యాయి: Downloads › Habit AI › ") + o.optString("title") + t(" — tap one to open it in Chrome", " — ఏదైనా నొక్కితే Chrome లో తెరుచుకుంటుంది")
+                        else t("Couldn't save now.", "ఇప్పుడు సేవ్ కాలేదు.")) }
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             for (i in 0 until steps.length()) { val sx = steps.optJSONObject(i) ?: continue; if (sx.optString("status") == "waiting" && i > 0 && steps.optJSONObject(i - 1)?.optString("status") == "waiting") continue
                 list.addView(bubble(sx), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) }) }
         }
