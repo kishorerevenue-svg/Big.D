@@ -23,20 +23,21 @@ module.exports = function makeSpeechEar({ SERVER_DIR }) {
     if (starting) return starting;
     if (process.env.OWN_EAR === "0") return Promise.resolve(false);
     starting = (async () => {
-      if (!(await install())) { starting = null; return false; }
+      if (!(await install())) { console.error("Own ear: " + note); starting = null; return false; }
       return await new Promise(res => {
-        proc = spawn(PY, [path.join(SERVER_DIR, "speech_worker.py")], { stdio: ["pipe", "pipe", "ignore"] });
+        proc = spawn(PY, [path.join(SERVER_DIR, "speech_worker.py")], { stdio: ["pipe", "pipe", "pipe"] });
+        let errTail = ""; proc.stderr.on("data", d => { errTail = (errTail + d.toString()).slice(-400); });
         let first = true;
         proc.stdout.on("data", d => {
           buf += d.toString();
           let i; while ((i = buf.indexOf("\n")) >= 0) {
             const line = buf.slice(0, i); buf = buf.slice(i + 1);
             let j; try { j = JSON.parse(line); } catch (e) { continue; }
-            if (first) { first = false; ready = !!j.ready; note = j.ready ? "" : "the ear couldn't start: " + (j.error || ""); if (ready) console.log("Own ear: habit-speech is listening on the server"); res(ready); continue; }
+            if (first) { first = false; ready = !!j.ready; note = j.ready ? "" : "the ear couldn't start: " + (j.error || ""); console.log(ready ? "Own ear: habit-speech is listening on the server" : "Own ear: " + note); res(ready); continue; }
             const w = waiting.get(j.id); if (w) { waiting.delete(j.id); w(j); }
           }
         });
-        proc.on("exit", () => { ready = false; proc = null; starting = null; for (const w of waiting.values()) w({ error: "the ear stopped" }); waiting.clear(); if (first) res(false); });
+        proc.on("exit", () => { ready = false; proc = null; starting = null; for (const w of waiting.values()) w({ error: "the ear stopped" }); waiting.clear(); if (first) { note = "the ear stopped while starting: " + errTail.replace(/\s+/g, " ").slice(-200); console.error("Own ear: " + note); res(false); } });
         setTimeout(() => { if (first) { first = false; note = "the ear took too long to start"; res(false); } }, 600e3).unref();
       });
     })();
