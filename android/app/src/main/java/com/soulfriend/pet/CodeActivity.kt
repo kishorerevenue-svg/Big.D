@@ -32,6 +32,7 @@ class CodeActivity : Activity() {
                 .putExtra("code", a.optString("code").take(60_000))
                 .putExtra("explain", a.optString("explain").take(4000))
                 .putExtra("noSave", a.optBoolean("noSave"))           // (a Model box design is only tried, not added to My programs)
+                .putExtra("modelId", a.optString("modelId").take(24))   // 💬 a Model box design can be changed by chat
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             true
         } catch (e: Exception) { false }
@@ -98,7 +99,7 @@ class CodeActivity : Activity() {
         val lang = normLang(intent.getStringExtra("lang").orEmpty(), intent.getStringExtra("code").orEmpty())
         val data = JSONObject().put("lang", lang).put("title", intent.getStringExtra("title").orEmpty())
             .put("code", intent.getStringExtra("code").orEmpty()).put("explain", intent.getStringExtra("explain").orEmpty())
-            .put("te", Store(this).lang == "te").put("fix", FIX_JS)
+            .put("te", Store(this).lang == "te").put("fix", FIX_JS).put("model", intent.getStringExtra("modelId").orEmpty())
         if (!intent.getBooleanExtra("noSave", false)) ProgramPage.remember(this, data.optString("title"), lang, data.optString("code"), data.optString("explain"))   // 📂 My programs (Program tab)
         web = WebView(this)
         web.settings.apply {
@@ -109,7 +110,22 @@ class CodeActivity : Activity() {
         }
         // the buttons ask the app by a link (habit-action:copy …); the app uses its OWN copy of the code. No JavaScript bridge:
         // the code that runs (in a sandboxed frame) can't reach the app at all.
-        val code = intent.getStringExtra("code").orEmpty()
+        var code = intent.getStringExtra("code").orEmpty()
+        var modelId = intent.getStringExtra("modelId").orEmpty()
+        val store = Store(this)
+        // 💬 one change asked in words → the server makes a new version → it runs again here
+        fun askChange(ask: String) {
+            Thread {
+                val hdr = if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap()
+                val r = try { Net.post(store, "/api/models/change", JSONObject().put("id", modelId).put("ask", ask), hdr, 240_000) } catch (e: Exception) { null }
+                runOnUiThread {
+                    if (r != null && r.ok && r.json.optString("html").isNotBlank()) {
+                        code = r.json.optString("html"); modelId = r.json.optString("id", modelId)
+                        web.evaluateJavascript("onChanged(" + JSONObject().put("html", code).put("done", r.json.optString("done")).toString() + ")", null)
+                    } else web.evaluateJavascript("onChangeFail(" + JSONObject.quote((r?.json?.optString("error")).orEmpty().ifBlank { if (data.optBoolean("te")) "ఇప్పుడు మార్చలేకపోయింది, మళ్ళీ ప్రయత్నించండి" else "Couldn't change it now; try again" }) + ")", null)
+                }
+            }.start()
+        }
         web.webViewClient = object : android.webkit.WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, req: android.webkit.WebResourceRequest): Boolean {
                 if (!req.isForMainFrame) return true
@@ -124,7 +140,13 @@ class CodeActivity : Activity() {
                     "close" -> finish()
                     else -> {
                         val u = req.url.toString().removePrefix("habit-action:")
-                        if (u.startsWith("fix:")) {
+                        if (u.startsWith("change:") && modelId.isNotBlank()) {
+                            askChange(try { java.net.URLDecoder.decode(u.removePrefix("change:"), "UTF-8") } catch (e: Exception) { "" })
+                        } else if (u.startsWith("fix:") && modelId.isNotBlank()) {
+                            val err = try { java.net.URLDecoder.decode(u.removePrefix("fix:"), "UTF-8") } catch (e: Exception) { "" }
+                            web.evaluateJavascript("onAsked(" + JSONObject.quote("🛠 " + err.take(200)) + ")", null)
+                            askChange("Fix this error: " + err)
+                        } else if (u.startsWith("fix:")) {
                             val err = try { java.net.URLDecoder.decode(u.removePrefix("fix:"), "UTF-8") } catch (e: Exception) { "" }
                             val te = data.optBoolean("te")
                             val msg = (if (te) "ఈ ప్రోగ్రామ్‌లో ఎర్రర్ వస్తోంది, సరిచేయి.\nఎర్రర్: " else "This program gives an error, please fix it.\nError: ") + err.take(1500) + "\n\n" + code.take(20000)
@@ -171,7 +193,13 @@ textarea{box-sizing:border-box;width:calc(100% - 28px);margin:6px 14px 12px;font
 .note{font-size:12.5px;color:var(--sub);padding:0 14px 12px}
 .how{margin:0 14px 12px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfcff}.how summary{font-weight:700;font-size:14px}
 .how ol{margin:8px 0 2px;padding-left:20px;font-size:14px;line-height:1.5}.how li{margin-bottom:5px}
-body.runmode{padding-bottom:64px}body.runmode #frameBox{display:block!important;margin:0;border:0;border-radius:0}
+body.runmode{padding-bottom:64px}body.runmode.chat iframe{height:calc(100vh - 52px - 64px - 58px)}
+#chat{display:none;position:fixed;left:0;right:0;bottom:62px;background:#f4f6fb;border-top:1px solid var(--line);padding:8px 10px;z-index:5}
+body.chat #chat{display:block}#chat .in{display:flex;gap:8px}#chat input{flex:1;border:1.5px solid var(--line);border-radius:22px;padding:10px 14px;font:inherit;font-size:14px;background:#fff;outline:none}
+#chat .send{border:0;border-radius:50%;width:42px;height:42px;background:#1d4ed8;color:#fff;font-size:18px}
+#msgs{max-height:34vh;overflow:auto;display:none;flex-direction:column;gap:6px;margin-bottom:8px}#msgs.on{display:flex}
+.mb{max-width:86%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.4}.mb.me{align-self:flex-end;background:#1d4ed8;color:#fff}.mb.h{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+body.runmode #frameBox{display:block!important;margin:0;border:0;border-radius:0}
 body.runmode iframe{height:calc(100vh - 52px - 64px)}body.runmode header{padding:10px 14px}
 #dock{display:none;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 6px;gap:4px;z-index:5}
 body.runmode #dock{display:flex}#dock button{flex:1;border:0;background:none;font-size:12px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0}
@@ -189,9 +217,10 @@ body.runmode #dock{display:flex}#dock button{flex:1;border:0;background:none;fon
 <div class="note" id="note"></div><details class="how"><summary id="howT"></summary><ol id="how"></ol></details></div>
 <div class="box" id="inBox" style="display:none"><div class="lang" id="inL"></div><textarea id="inp" rows="3"></textarea></div>
 <div id="out" class="codepart"><pre id="o"></pre><button id="fixB" onclick="fixIt()"></button></div><div class="box" id="frameBox" style="display:none"><iframe id="f" sandbox="allow-scripts allow-forms allow-modals"></iframe></div>
+<div id="chat"><div id="msgs"></div><div class="in"><input id="ask" enterkeyhint="send"><button class="send" onclick="sendAsk()">➤</button></div></div>
 <div id="dock"><button onclick="go('save')"><b>💾</b><span id="d1"></span></button><button onclick="go('app')"><b>📲</b><span id="d2"></span></button><button onclick="go('share')"><b>📤</b><span id="d3"></span></button><button onclick="run()"><b>🔄</b><span id="d4"></span></button><button onclick="toggleCode()"><b>&lt;/&gt;</b><span id="d5"></span></button></div>
 <script>
-const D=${d.toString().replace("</", "<\\/")}; const C=D.code; const go=a=>{location.href="habit-action:"+a;}; const te=D.te; const L=(D.lang||"").toLowerCase();
+const D=${d.toString().replace("</", "<\\/")}; let C=D.code; const go=a=>{location.href="habit-action:"+a;}; const te=D.te; const L=(D.lang||"").toLowerCase();
 const T=(e,t)=>te?t:e;
 document.getElementById("t").textContent="💻 "+(D.title||T("Code","కోడ్"));
 document.getElementById("ex").textContent=D.explain||""; if(!D.explain) document.getElementById("exBox").style.display="none";
@@ -239,10 +268,19 @@ HOW.javascript=HOW.html; HOW.js=HOW.html; HOW.c=HOW.cpp;
   document.getElementById("fixB").textContent="🛠 "+T("Ask Habit to fix","Habit తో సరిచేయించు"); })();
 // (14 Dec, the owner: "why show all the code? keep it in the background; the app must open and run") — a web page
 // opens running, full screen; the code, copy and the steps stay behind </> Code
+// 💬 (14 Dec, the owner: "a chat box under the model, to keep changing it") — say what to change; Habit makes a new version
+const msgs=()=>document.getElementById("msgs");
+function bubble(t,me){const m=msgs();m.classList.add("on");const b=document.createElement("div");b.className="mb "+(me?"me":"h");b.textContent=t;m.appendChild(b);m.scrollTop=m.scrollHeight;return b;}
+let waitB=null;
+function onAsked(t){bubble(t,true);waitB=bubble(T("⏳ Habit is changing it…","⏳ Habit మారుస్తోంది…"),false);}
+function sendAsk(){const i=document.getElementById("ask");const t=(i.value||"").trim();if(!t||waitB)return;i.value="";onAsked(t);go("change:"+encodeURIComponent(t));}
+function onChanged(j){if(waitB){waitB.textContent="✅ "+(j.done||T("Changed","మార్చింది"));waitB=null;}C=j.html;document.getElementById("code").textContent=C;run();}
+function onChangeFail(t){if(waitB){waitB.textContent="⚠️ "+t;waitB=null;}}
 function toggleCode(){ document.body.classList.toggle("showcode"); if(document.body.classList.contains("showcode")) setTimeout(()=>document.getElementById("exBox").scrollIntoView({behavior:"smooth"}),50); }
 if(L==="html"){ document.body.classList.add("runmode");
   const ft=document.getElementById("frameTop"); ft.replaceWith(document.getElementById("frameBox"));
   [["d1","Save","సేవ్"],["d2","App icon","యాప్ ఐకాన్"],["d3","Share","షేర్"],["d4","Restart","మళ్ళీ"],["d5","Code","కోడ్"]].forEach(x=>document.getElementById(x[0]).textContent=T(x[1],x[2]));
+  if(D.model){ document.body.classList.add("chat"); const i=document.getElementById("ask"); i.placeholder=T("💬 Say what to change… (e.g. make the button green)","💬 ఏం మార్చాలో చెప్పండి… (ఉదా: బటన్ ఆకుపచ్చగా చేయి)"); i.addEventListener("keydown",e=>{if(e.key==="Enter")sendAsk();}); }
   setTimeout(run,30); }
 function fixIt(){ const t=document.getElementById("o").textContent||""; go("fix:"+encodeURIComponent(t.slice(0,1500))); }
 function run(){

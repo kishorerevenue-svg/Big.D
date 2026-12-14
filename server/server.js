@@ -1466,6 +1466,14 @@ Reply with JSON only: {"text":"the fixed message"}`;
       models.plan(String(b.id), true).catch(e => console.error("Model box: plan failed (" + String(e.message || e).slice(0, 80) + ")"));
       return send(res, 200, { ok: true, started: true, note: "The plan is being written; open the design again in a minute (📋 button)." }, origin);
     }
+    // 💬 change a design by saying what to change (the owner: the design itself; others: their own copy)
+    if (req.method === "POST" && url.pathname === "/api/models/change") {
+      let b; try { b = await readBody(req, 64 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+      const who = social.who(req) || "";
+      if (!owner && !who) return send(res, 401, { error: "Please log in first." }, origin);
+      try { const r = await models.change(b.id, b.ask, owner, who); return send(res, r.status || 200, r, origin); }
+      catch (e) { return send(res, 502, { error: "Habit couldn't make that change just now (" + String(e.message || e).slice(0, 80) + ")." }, origin); }
+    }
     if (req.method === "POST" && (url.pathname === "/api/models/mark" || url.pathname === "/api/models/make")) {
       if (!owner) return send(res, 403, { error: "Only the app's owner." }, origin);
       let b; try { b = await readBody(req, 16 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }

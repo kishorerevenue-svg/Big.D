@@ -94,6 +94,59 @@ ${lessons ? "What the owner taught about earlier models (follow it):\n" + lesson
     const tag = "<style>" + KIT + "\n:root{--brand:" + b1 + ";--brand2:" + b2 + ";--tint:" + b1 + "1a}</style>";
     return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + "\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" + tag) : html.replace(/<html[^>]*>/i, m => m + tag);
   }
+  // (14 Dec, the owner's video: a tall green bar over the page) The kit's rule for a part the page styles itself mixes
+  // with the page's own: e.g. the kit's toast (bottom:96px) + the page's toast (top:20px) = a bar from top to bottom.
+  // So a kit rule is kept only for parts the page does NOT style itself.
+  const KIT_RE = /<style>\/\* Habit design kit[\s\S]*?<\/style>/i;
+  function tidyKit(html) {
+    html = String(html || "");
+    const m = html.match(KIT_RE); if (!m) return html;
+    const own = html.replace(KIT_RE, "").match(/<style[^>]*>[\s\S]*?<\/style>/gi) || [];
+    const sels = own.join("\n").replace(/<\/?style[^>]*>/gi, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{[^{}]*\}/g, "{}");
+    const mine = new Set((sels.match(/\.[a-zA-Z][\w-]*/g) || []).concat((sels.match(/(^|[\s,}>+~])(html|body|input|select|textarea|button)\b/g) || []).map(x => x.replace(/^[\s,}>+~]/, ""))));
+    const block = m[0].replace(/^<style>|<\/style>$/g, "");
+    const kept = [];
+    for (const r of block.replace(/\/\*[\s\S]*?\*\//g, "").split("}")) {
+      const i = r.indexOf("{"); if (i < 0) continue;
+      const sel = r.slice(0, i).trim(); if (!sel) continue;
+      const toks = (sel.match(/\.[a-zA-Z][\w-]*/g) || []).concat((sel.match(/(^|[\s,>+~])(html|body|input|select|textarea|button)\b/g) || []).map(x => x.replace(/^[\s,>+~]/, "")));
+      if (sel !== ":root" && sel !== "*" && toks.some(t => mine.has(t))) continue;
+      kept.push(r.trim() + "}");
+    }
+    return html.replace(KIT_RE, "<style>/* Habit design kit (only for parts this page doesn't style) */\n" + kept.join("\n") + "</style>");
+  }
+  const CHANGE = `You change an existing small phone app page (one HTML file, Telugu + English) exactly as the person asks, like a careful developer.
+Keep everything else the same: its look, parts, texts and working buttons. Make the change complete and working (no "coming soon", no dead buttons).
+Rules: one self-contained HTML file; nothing from the internet (no external scripts, styles, fonts, images, fetch); fits a 360px phone screen;
+readable text (dark on light, light on dark); never a real company's name. If the ask is an error message, find its cause and fix it.
+Reply with JSON only: {"html":"<!DOCTYPE html>…the whole changed page…","done":"one short line: what you changed, in the person's language"}`;
+  /** 💬 (14 Dec, the owner: "a chat box under the model to keep changing it") one change asked in words → a new version.
+   *  The owner changes the design itself (the old version is kept); anyone else gets their own copy to change. */
+  async function change(id, ask, owner, who) {
+    const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok" && it.by !== "copy:" + who)) return { status: 404, error: "Not found." };
+    ask = String(ask || "").trim().slice(0, 1500); if (!ask) return { status: 400, error: "Say what to change." };
+    let html; try { html = fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8"); } catch (e) { return { status: 404, error: "Not found." }; }
+    const out = await learn.callClaude({ system: CHANGE, maxTokens: 9000, search: false,
+      messages: [{ role: "user", content: "THE CHANGE ASKED: " + ask + "\n\nTHE PAGE:\n" + html.replace(KIT_RE, "") }] });
+    const j = pj(out.text); let nh = j && safe(j.html);
+    if (!nh) return { status: 502, error: "Habit couldn't make that change just now. Say it another way, or try again in a minute." };
+    if (BRANDS.test(nh.replace(/<[^>]+>/g, " "))) nh = nh.replace(BRANDS, "Habit");
+    nh = withKit(nh, it.look);
+    const done = String(j.done || "").slice(0, 300) || "changed";
+    let t = it;
+    if (owner || it.by === "copy:" + who) {
+      const v = (it.changes || []).length + 1;
+      try { fs.copyFileSync(path.join(DIR, it.id + ".html"), path.join(DIR, it.id + ".v" + v + ".html")); } catch (e) { }
+    } else {   // someone else's change: their own copy (the shared design stays as it is)
+      t = Object.assign({}, it, { id: crypto.randomBytes(4).toString("hex"), parent: it.id, at: new Date().toISOString(), by: "copy:" + who, changes: [], kit: {} });
+      st.items.unshift(t);
+    }
+    fs.writeFileSync(path.join(DIR, t.id + ".html"), nh);
+    t.changes = (t.changes || []).concat([{ at: new Date().toISOString(), ask, done, by: out.model || out.via || "" }]).slice(-40);
+    t.bytes = nh.length; save();
+    console.log("Model box: changed “" + t.title + "” — " + done);
+    return { ok: true, id: t.id, html: tidyKit(nh), done, changes: t.changes };
+  }
   const BRANDS = /\b(Google Gemini|Gemini|ChatGPT|OpenAI|Meta AI|WhatsApp|Microsoft Copilot|Copilot|Google Assistant|Google Lens|Alexa|Truecaller|DigiLocker|UMANG|Replika|Character\.AI|Sarvam|Krutrim)\b/g;
   const CHECK = `You check a small model app page made for Habit AI, like a strict teacher, against the request. Problems to look for:
 0) text that can't be read: light or white text on a light card or background (the design kit's .hero has white text on a colour — a page that gives .hero or a card a light background must also give it a dark text colour), or dark text on a dark one;
@@ -300,8 +353,8 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
     const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok")) return null;
     const t = (STEPS.find(k => k[0] === key) || [])[1] || key;
     try {
-      if (key === "design") return { title: it.title, html: fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8") };
-      if (key === "partner" || key === "admin") { const c = st.items.find(x => x.id === (it.kit || {})[key]); return c ? { title: it.title + " — " + c.title, html: fs.readFileSync(path.join(DIR, c.id + ".html"), "utf8") } : null; }
+      if (key === "design") return { title: it.title, html: tidyKit(fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8")) };
+      if (key === "partner" || key === "admin") { const c = st.items.find(x => x.id === (it.kit || {})[key]); return c ? { title: it.title + " — " + c.title, html: tidyKit(fs.readFileSync(path.join(DIR, c.id + ".html"), "utf8")) } : null; }
       const j = JSON.parse(fs.readFileSync(key === "plan" ? planFile(it.id) : docFile(it.id, key), "utf8"));
       return { title: it.title + " — " + t, html: docPage(it.title + " — " + t, j.md) };
     } catch (e) { return null; }
@@ -309,7 +362,7 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
   function get(id, owner) {
     const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok")) return null;
     try {
-      let html = fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8");
+      let html = tidyKit(fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8"));
       try { const p = JSON.parse(fs.readFileSync(planFile(it.id), "utf8")); html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, planHtml(p.md) + "</body>") : html + planHtml(p.md); } catch (e) { }
       return Object.assign({}, it, { html });
     } catch (e) { return null; }
@@ -329,5 +382,5 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
   }
   setTimeout(() => tick().catch(() => { }), 10 * 60000);
   setInterval(() => tick().catch(() => { }), 2 * 3600e3).unref();
-  return { make, mark, list, get, tick, plan, kit, kitFile };
+  return { make, mark, list, get, tick, plan, kit, kitFile, change, tidyKit };
 };

@@ -437,7 +437,7 @@ class ProgramPage(private val m: MainActivity) {
                 loadDataWithBaseURL("https://habit.local/", CodeActivity.withFix(html.replace(Regex("(?is)<button id=\"hp-plan-btn\".*?</button>"), "")), "text/html", "utf-8", null)
             }
             holder.addView(w, android.widget.FrameLayout.LayoutParams(-1, -1))
-            holder.addView(View(m).apply { setOnClickListener { CodeActivity.open(m, JSONObject().put("lang", "html").put("title", o.optString("title")).put("code", html).put("explain", o.optString("idea")).put("noSave", true)) } }, android.widget.FrameLayout.LayoutParams(-1, -1))
+            holder.addView(View(m).apply { setOnClickListener { CodeActivity.open(m, JSONObject().put("lang", "html").put("title", o.optString("title")).put("code", html).put("explain", o.optString("idea")).put("noSave", true).put("modelId", o.optString("id"))) } }, android.widget.FrameLayout.LayoutParams(-1, -1))
         }
         modelHtml[id]?.let { show(it); return }
         holder.addView(ui.text(t("🖼 Loading the picture…", "🖼 చిత్రం వస్తోంది…"), 12.5f, Ui.MUTED).apply { gravity = Gravity.CENTER }, android.widget.FrameLayout.LayoutParams(-1, -1))
@@ -465,7 +465,7 @@ class ProgramPage(private val m: MainActivity) {
         addView(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL
             val gap = { k: Int -> LinearLayout.LayoutParams(-2, -2).apply { if (k > 0) marginStart = m.dp(6) } }
-            addView(ui.chip("▶ " + t("Try", "ప్రయత్నించు"), false) { withModel(o) { html -> CodeActivity.open(m, JSONObject().put("lang", "html").put("title", o.optString("title")).put("code", html).put("explain", o.optString("idea")).put("noSave", true)) } }, gap(0))
+            addView(ui.chip("▶ " + t("Try", "ప్రయత్నించు"), false) { withModel(o) { html -> CodeActivity.open(m, JSONObject().put("lang", "html").put("title", o.optString("title")).put("code", html).put("explain", o.optString("idea")).put("noSave", true).put("modelId", o.optString("id"))) } }, gap(0))
             addView(ui.chip("🛠 " + t("Make me one like this", "ఇలాంటిది నాకు చేయి"), false) { withModel(o) { html ->
                 docs.add(o.optString("title") + " (model).html" to html)
                 write(t("Make me an app like this model design, with the same look and parts (the model's code is attached): ", "ఈ మోడల్ డిజైన్ లాగా, అదే రూపం, అవే భాగాలతో నాకు ఒక యాప్ చేయి (మోడల్ కోడ్ జత చేశాను): ") + o.optString("title"))
@@ -510,7 +510,7 @@ class ProgramPage(private val m: MainActivity) {
             if (status == "done") addView(ui.chip("📂 " + t("Open", "తెరువు"), false) {
                 m.io.execute {
                     val r = Net.get(store, "/api/models/kit/file?id=" + id + "&key=" + sx.optString("key"), if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap())
-                    m.runOnUiThread { if (r.ok) CodeActivity.open(m, JSONObject().put("lang", "html").put("title", r.json.optString("title")).put("code", r.json.optString("html")).put("explain", o.optString("idea")).put("noSave", true)) else m.toast(r.error(t("Not ready yet.", "ఇంకా సిద్ధం కాలేదు."))) }
+                    m.runOnUiThread { if (r.ok) CodeActivity.open(m, JSONObject().put("lang", "html").put("title", r.json.optString("title")).put("code", r.json.optString("html")).put("explain", o.optString("idea")).put("noSave", true).put("modelId", if (sx.optString("key") == "design") id else "")) else m.toast(r.error(t("Not ready yet.", "ఇంకా సిద్ధం కాలేదు."))) }
                 }
             }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(8) })
             if (status == "failed") addView(ui.chip("🔁 " + t("Try again", "మళ్ళీ ప్రయత్నించు"), false) { step(true) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(8) })
