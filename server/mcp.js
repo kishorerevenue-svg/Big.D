@@ -173,6 +173,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("kaggle-wake") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test" : "--full", "wake"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id.startsWith("model-plan:") && models) { try { const r = await models.plan(id.slice(11), true); return r.md ? r.md : JSON.stringify(r); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "own-ear" && ownEar) { const ok = await Promise.race([ownEar.start(true), new Promise(r => setTimeout(() => r("still starting"), 50000))]); return JSON.stringify({ started: ok, ...ownEar.status() }); }
+        if (id === "pc-model" && homeRelay) { try { return String((await homeRelay.ask("/habit/model", "{}", 60e3)).body || "").slice(0, 400) || "asked"; } catch (e) { return "Couldn't: " + e.message; } }
+        if (id === "pc-model-status" && homeRelay) { try { const r = await homeRelay.ask("/habit/model-status", "{}", 60e3); return String(r.body || r).slice(0, 1500); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "kaggle" && kaggle) { await kaggle.watch().catch(() => {}); return kaggle.report(); }
         if (id.startsWith("kaggle-queue:") && kaggle) { kaggle.queue(id.slice(13), "Claude (queued)"); await kaggle.watch().catch(() => {}); return kaggle.report(); }
         if (id.startsWith("kaggle-run") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test --phone no" : "--full --phone no", "gemma"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }

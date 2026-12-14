@@ -1,9 +1,12 @@
-# Habit AI - PC helper (the home brain link, version 3: no SSH, no open ports).
+﻿# Habit AI - PC helper (the home brain link, version 3: no SSH, no open ports).
 # Version 3 (11 Dec): also READS PUBLIC WEB PAGES for Habit's shelf (some government sites, like India Code, don't open
 # from the cloud server but do from a home connection) - only public http/https addresses, never this PC's own network.
 # It also updates itself: every 30 minutes it checks for a newer helper and restarts into it.
 # Version 4 (12 Dec): tells the server this PC's graphics card and memory (only the names and sizes), so Claude can
 # choose a bigger free brain that fits this PC - nothing for the owner to look up.
+# Version 5 (14 Dec): can take a NEW habit-gemma by itself when the server asks — it downloads the brain file from the
+# Habit server (resumable; the Hugging Face token never comes to this PC) into C:\habit, keeps the old brain as
+# habit-gemma-old, and makes the new one with Ollama. Habit keeps answering with its other brains meanwhile.
 # It asks the Habit server "any work for me?" over normal HTTPS, runs the work on this PC's Ollama brain
 # (http://127.0.0.1:11434), and sends the answer back. Keep this window open; you can minimise it.
 # The pairing key is kept only on this PC, in %APPDATA%\habit-home.key.
@@ -12,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
-$HelperVersion = 4
+$HelperVersion = 5
 $SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
@@ -70,6 +73,66 @@ $PcGpu = ($PcGpu -replace '[^\x20-\x7E]', '')
 
 # a newer helper on GitHub? take it and restart (the start window runs it again in 10 s)
 $lastCheck = Get-Date
+# 🎓 a new brain for this PC (version 5): runs in the background, so the window keeps answering meanwhile
+$global:ModelJob = $null
+function Start-ModelUpdate([string]$key) {
+    if ($global:ModelJob -and $global:ModelJob.State -eq "Running") { return '{"ok":true,"already":true}' }
+    $global:ModelJob = Start-Job -ArgumentList $Server, $key -ScriptBlock {
+        param($Server, $key)
+        $ErrorActionPreference = "Stop"
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $dir = "C:\habit"; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $gguf = Join-Path $dir "habit-gemma-new.gguf"
+        $log = Join-Path $dir "update.log"
+        function L([string]$t) { Add-Content -Path $log -Value ((Get-Date -Format "dd-MM HH:mm:ss") + " " + $t); Write-Output $t }
+        L "Getting the new brain from the Habit server..."
+        $total = -1; $tries = 0
+        while ($true) {
+            $have = 0; if (Test-Path $gguf) { $have = (Get-Item $gguf).Length }
+            if ($total -gt 0 -and $have -ge $total) { break }
+            try {
+                $rq = [Net.HttpWebRequest]::Create("$Server/api/home/model")
+                $rq.Headers.Add("X-Home-Key", $key); $rq.Timeout = 60000; $rq.ReadWriteTimeout = 120000
+                if ($have -gt 0) { $rq.AddRange([long]$have) }
+                $rs = $rq.GetResponse()
+                $len = $rs.ContentLength
+                if ($rs.StatusCode -eq 206) { $total = $have + $len } else { $total = $len; $have = 0 }
+                $in = $rs.GetResponseStream()
+                $fs = New-Object IO.FileStream($gguf, $(if ($have -gt 0) { [IO.FileMode]::Append } else { [IO.FileMode]::Create }))
+                $b = New-Object byte[] 1048576; $n = 0; $last = Get-Date
+                while (($n = $in.Read($b, 0, $b.Length)) -gt 0) {
+                    $fs.Write($b, 0, $n); $have += $n
+                    if (((Get-Date) - $last).TotalSeconds -ge 30) { $last = Get-Date; L ("  " + [int]($have / 1MB) + " of " + [int]($total / 1MB) + " MB") }
+                }
+                $fs.Close(); $rs.Close()
+            } catch {
+                try { $fs.Close() } catch { }
+                $tries++; L ("  the download stopped (" + $_.Exception.Message + "); trying again in 20 s")
+                if ($tries -gt 30) { L "Gave up for now."; return }
+                Start-Sleep -Seconds 20
+            }
+        }
+        L ("Downloaded " + [int]((Get-Item $gguf).Length / 1MB) + " MB. Making it ready in Ollama...")
+        $mf = ""
+        try { $w = New-Object Net.WebClient; $w.Headers.Add("X-Home-Key", $key); $w.Encoding = [Text.Encoding]::UTF8; $mf = $w.DownloadString("$Server/api/home/model?f=modelfile") } catch { }
+        $rest = ($mf -split "`n" | Where-Object { $_ -notmatch '^\s*FROM\b' }) -join "`n"
+        $mfPath = Join-Path $dir "Modelfile.new"
+        [IO.File]::WriteAllText($mfPath, ("FROM " + $gguf + "`n" + $rest), (New-Object Text.UTF8Encoding $false))
+        $ErrorActionPreference = "Continue"    # (Windows PowerShell stops on a program's progress lines otherwise)
+        $ol = "ollama"; $alt = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"; if (Test-Path $alt) { $ol = $alt }
+        & $ol cp habit-gemma habit-gemma-old 2>&1 | Out-Null
+        $o = & $ol create habit-gemma -f $mfPath 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { L ("Ollama couldn't make it: " + $o.Trim()); return }
+        L "Done: the new habit-gemma is ready (the old one is kept as habit-gemma-old)."
+    }
+    return '{"ok":true,"started":true}'
+}
+function Get-ModelUpdate {
+    $state = "none"; if ($global:ModelJob) { $state = "" + $global:ModelJob.State }
+    $tail = ""; $lg = "C:\habit\update.log"; if (Test-Path $lg) { $tail = ((Get-Content $lg -Tail 8) -join "`n") }
+    return (@{ state = $state; log = $tail } | ConvertTo-Json -Compress)
+}
+
 function Update-Self {
     try {
         $t = (New-Client 20000).DownloadString($SelfUrl)
@@ -135,7 +198,9 @@ while ($true) {
         $path = $c.ResponseHeaders["X-Job-Path"]; $method = $c.ResponseHeaders["X-Job-Method"]
         $status = 200; $out = [byte[]]@()
         $t0 = Get-Date
-        if ($path -eq "/habit/read") {
+        if ($path -eq "/habit/model") { $out = [Text.Encoding]::UTF8.GetBytes((Start-ModelUpdate $key)) }
+        elseif ($path -eq "/habit/model-status") { $out = [Text.Encoding]::UTF8.GetBytes((Get-ModelUpdate)) }
+        elseif ($path -eq "/habit/read") {
             try { $out = Read-Page $job } catch { $status = 502; $out = [Text.Encoding]::UTF8.GetBytes((@{ error = ("" + $_.Exception.Message) } | ConvertTo-Json -Compress)) }
         } else { try {
             $o = New-Client 300000

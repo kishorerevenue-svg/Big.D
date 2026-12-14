@@ -23,13 +23,16 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
   // (13 Dec) more than one notebook: the brain's training (GPU) and the wake-word ear (CPU, no GPU hours)
   const JOBS = {
     gemma: { name: "🎓 habit-gemma training", script: "habit_gemma.py", args: "--full --phone no", gpu: true, env: "KAGGLE_NOTEBOOK",
-      pick: k => /habit[-_ ]?gemma/i.test(k.ref + " " + k.title) && !/wake|ear|cartoon/i.test(k.ref + " " + k.title) },
+      pick: k => /habit[-_ ]?gemma/i.test(k.ref + " " + k.title) && !/wake|ear|cartoon|q4/i.test(k.ref + " " + k.title) },
     wake: { name: "👂 wake word / ear", script: "habit_wake.py", args: "--full", gpu: false, env: "KAGGLE_WAKE_NOTEBOOK",
       pick: k => /c9053e4218|wake|habit[-_ ]?ear/i.test(k.ref + " " + k.title) },
     // (13 Dec, the owner: "do the pending ear work") Habit's own speech-to-text ear (Whisper small taught Telugu and office
     // talk): a new notebook the server makes itself; it runs after the wake-word run (one job at a time)
     speech: { name: "🗣 speech ear (Whisper)", script: "habit_speech.py", args: "--full", gpu: true, env: "KAGGLE_SPEECH_NOTEBOOK",
       pick: k => /habit[-_ ]?speech/i.test(k.ref + " " + k.title), create: "habit-speech" },
+    // the trained brain made small (Q4_K_M) for a home PC without a graphics card (CPU, ~20-30 minutes)
+    gemmaq4: { name: "🎓 habit-gemma made small for the PC", script: "habit_gemma_q4.py", args: "", gpu: false, env: "KAGGLE_GEMMAQ4_NOTEBOOK",
+      pick: k => /habit[-_ ]?gemma[-_ ]?q4/i.test(k.ref + " " + k.title), create: "habit-gemma-q4" },
     // the fast copy of the speech ear for the server (CPU, a few minutes)
     speechct2: { name: "🗣 speech ear — fast copy", script: "habit_speech_ct2.py", args: "", gpu: false, env: "KAGGLE_SPEECHCT2_NOTEBOOK",
       pick: k => /habit[-_ ]?speech[-_ ]?ct2/i.test(k.ref + " " + k.title), create: "habit-speech-ct2" }

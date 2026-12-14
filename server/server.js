@@ -815,6 +815,8 @@ const server = http.createServer(async (req, res) => {
       const rep = await fetch(`https://huggingface.co/${repo}/resolve/main/report.json`, { headers: HFH, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null);
       const name = url.searchParams.get("f") === "modelfile" ? "Modelfile" : rep && rep.gguf && rep.gguf.file;
       if (!name || !/^[\w.\-]+$/.test(name)) return send(res, 404, { error: "No habit-gemma in the Hugging Face yet." }, origin);
+      // (14 Dec) a brain file too big for a PC without a graphics card is not sent (the small Q4 copy is made on Kaggle first)
+      if (name !== "Modelfile" && rep.gguf && Number(rep.gguf.bytes) > 6.5e9 && url.searchParams.get("big") !== "1") return send(res, 409, { error: "The brain file is too big for this PC; the small copy is being made." }, origin);
       if (name === "Modelfile") {   // run #4's Modelfile has a DRAFT line pointing at a Kaggle file: leave it out
         const t = await fetch(`https://huggingface.co/${repo}/resolve/main/Modelfile`, { headers: HFH, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.text() : "");
         if (!t) return send(res, 502, { error: "No Modelfile in the Hugging Face." }, origin);
