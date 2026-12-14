@@ -29,7 +29,10 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     // (13 Dec, the owner: "do the pending ear work") Habit's own speech-to-text ear (Whisper small taught Telugu and office
     // talk): a new notebook the server makes itself; it runs after the wake-word run (one job at a time)
     speech: { name: "🗣 speech ear (Whisper)", script: "habit_speech.py", args: "--full", gpu: true, env: "KAGGLE_SPEECH_NOTEBOOK",
-      pick: k => /habit[-_ ]?speech/i.test(k.ref + " " + k.title), create: "habit-speech" }
+      pick: k => /habit[-_ ]?speech/i.test(k.ref + " " + k.title), create: "habit-speech" },
+    // the fast copy of the speech ear for the server (CPU, a few minutes)
+    speechct2: { name: "🗣 speech ear — fast copy", script: "habit_speech_ct2.py", args: "", gpu: false, env: "KAGGLE_SPEECHCT2_NOTEBOOK",
+      pick: k => /habit[-_ ]?speech[-_ ]?ct2/i.test(k.ref + " " + k.title), create: "habit-speech-ct2" }
   };
   st.jobs = st.jobs || {};
   if (!st.jobs.gemma) st.jobs.gemma = { ref: st.ref || "", title: st.title || "", runs: st.runs || [] };

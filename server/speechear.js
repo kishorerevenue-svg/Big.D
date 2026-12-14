@@ -22,11 +22,13 @@ module.exports = function makeSpeechEar({ SERVER_DIR }) {
         }));
     }));
   }
-  function start() {
+  let failedAt = 0;
+  function start(force) {
     if (ready) return Promise.resolve(true);
+    if (!force && Date.now() - failedAt < 30 * 60e3) return Promise.resolve(false);     // a failed start is tried again after 30 minutes
     if (starting) return starting;
     if (process.env.OWN_EAR === "0") return Promise.resolve(false);
-    starting = (async () => {
+    starting = (async () => { const ok = await (async () => {
       if (!(await install())) { console.error("Own ear: " + note); starting = null; return false; }
       return await new Promise(res => {
         proc = spawn(PY, [path.join(SERVER_DIR, "speech_worker.py")], { stdio: ["pipe", "pipe", "pipe"] });
@@ -44,7 +46,7 @@ module.exports = function makeSpeechEar({ SERVER_DIR }) {
         proc.on("exit", () => { ready = false; proc = null; starting = null; for (const w of waiting.values()) w({ error: "the ear stopped" }); waiting.clear(); if (first) { note = "the ear stopped while starting: " + errTail.replace(/\s+/g, " ").slice(-200); console.error("Own ear: " + note); res(false); } });
         setTimeout(() => { if (first) { first = false; note = "the ear took too long to start"; res(false); } }, 600e3).unref();
       });
-    })();
+    })(); if (!ok) { failedAt = Date.now(); starting = null; } return ok; })();
     return starting;
   }
   /** WAV (base64) → text, or throws. */
