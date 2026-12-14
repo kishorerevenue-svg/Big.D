@@ -60,6 +60,9 @@ def main():
             return out({"status": st, "failure": g(r, "failure_message", "failureMessage")})
         if cmd == "log":
             ref, d = sys.argv[2], sys.argv[3]
+            # (14 Dec) start clean: files left from an older run mixed into the new run's lines
+            import shutil
+            shutil.rmtree(d, ignore_errors=True)
             os.makedirs(d, exist_ok=True)
             try:
                 a.kernels_output(ref, d, force=True, quiet=True, file_pattern=r".*\.(log|txt|json)$")
@@ -69,8 +72,8 @@ def main():
             for root, _, names in os.walk(d):
                 for n in names:
                     files.append(n)
-                    if not n.endswith(".log"):
-                        continue
+                    if not n.endswith(".log") or os.path.abspath(root) != os.path.abspath(d):
+                        continue   # only the run's own log (not logs inside tools it cloned)
                     raw = open(os.path.join(root, n), encoding="utf-8", errors="replace").read()
                     # a Kaggle log is a JSON list of {"data": "..."}; plain text otherwise
                     try:
