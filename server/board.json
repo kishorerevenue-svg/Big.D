@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T10:30+05:30 (Sunday plan)",
+ "updated": "2026-12-14T18:20+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -634,6 +634,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-brain-home",
+   "who": "claude",
+   "title": "🏠 The 88% habit-gemma is coming to the home PC (14 Dec): made small on Kaggle (9.3 GB → 3.27 GB, Q4), and the PC helper (v7) downloads it by itself, keeps the old brain as habit-gemma-old and switches when done",
+   "why": "Self-audit item 1. The download carries on by itself after a restart. At the PC's internet speed now (~4 MB a minute) it takes about 13 hours. From now on, after every Saturday training the same steps can run by themselves."
+  },
   {
    "id": "d-speakers",
    "who": "claude",
