@@ -35,13 +35,12 @@ if not hf:
     print("❌ no Hugging Face token"); sys.exit(1)
 api = HfApi(token=hf)
 repo = api.whoami()["name"] + "/habit-speech"
-src = snapshot_download(repo, token=hf, ignore_patterns=["ct2/*"])
-print("downloaded", src, flush=True)
-tok_dir = "/kaggle/working/tok" if os.path.isdir("/kaggle") else "tok"
-WhisperTokenizerFast.from_pretrained(src).save_pretrained(tok_dir)          # makes tokenizer.json
 work = "/kaggle/working/hs" if os.path.isdir("/kaggle") else "hs"
-subprocess.run(["cp", "-r", src + "/.", work], check=True) if not os.path.exists(work) else None
-subprocess.run(["cp", os.path.join(tok_dir, "tokenizer.json"), work], check=True)
+snapshot_download(repo, token=hf, local_dir=work, ignore_patterns=["ct2/*"])       # real files, not links
+print("downloaded", os.listdir(work), flush=True)
+if not os.path.exists(os.path.join(work, "tokenizer.json")):
+    WhisperTokenizerFast.from_pretrained("openai/whisper-small").save_pretrained(work)   # the same words list; makes tokenizer.json
+print("files:", sorted(os.listdir(work)), flush=True)
 out = os.path.join(work, "ct2")
 copy = [f for f in ["tokenizer.json", "preprocessor_config.json"] if os.path.exists(os.path.join(work, f))]
 r = subprocess.run(["ct2-transformers-converter", "--model", work, "--output_dir", out, "--quantization", "int8", "--force", "--copy_files", *copy])
