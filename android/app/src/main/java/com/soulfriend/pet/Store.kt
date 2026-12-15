@@ -442,6 +442,14 @@ class Store(context: Context) {
         set(v) { p.edit().putBoolean("sosAutoCall", v).apply() }
 
     /** Double-tap on the floating pet: "edge" = a little tab at the side, "bar" = a thin line at the bottom (like Gemini), "off" = nothing. */
+    /** ✨ The listening light's design (GlowView.STYLES), or "off". */
+    var glowStyle: String
+        get() = p.getString("glowStyle", "aurora") ?: "aurora"
+        set(v) { p.edit().putString("glowStyle", v).apply() }
+    /** Habit was once set as the phone's assistant (to notice when an update unsets it). */
+    var wasAssistant: Boolean
+        get() = p.getBoolean("wasAssistant", false)
+        set(v) { p.edit().putBoolean("wasAssistant", v).apply() }
     var tuckStyle: String
         get() = p.getString("tuckStyle", "edge") ?: "edge"
         set(v) { p.edit().putString("tuckStyle", v).apply() }

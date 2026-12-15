@@ -188,7 +188,16 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                     prefix = intent.getStringExtra("prefix") ?: "⏰ ", local = intent.getBooleanExtra("local", false))
             }
             ACTION_HUSH -> hush()
-            ACTION_LISTEN -> if (pet.talking || greeting) {
+            ACTION_LISTEN -> if (intent.getBooleanExtra("assist", false) && !listening) {
+                // 📲 the power button / assistant gesture: out of the pocket, a hello in the light's own words, then it listens
+                if (tucked) untuck()
+                showPetAgain()
+                val hi = GlowView.of(store.glowStyle).hello.random()
+                say(if (store.lang == "en") "Yes? Tell me." else hi, PuppyView.Mood.HAPPY, prefix = "")
+                val go = { autoListen = true; startListening() }
+                afterSpeech = go
+                main.postDelayed({ if (afterSpeech === go && !pet.talking && !listening) { afterSpeech = null; go() } }, 6_000)
+            } else if (pet.talking || greeting) {
                 greeting = false
                 val go = { autoListen = true; startListening() }
                 afterSpeech = go
@@ -374,13 +383,14 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         val right = petParams.x + petParams.width / 2 >= screenW / 2
         val colors = intArrayOf(Color.parseColor("#4F7CFF"), Color.parseColor("#9B5CFF"), Color.parseColor("#FF6FA0"))
         val box = android.widget.FrameLayout(this)
-        val line = View(this).apply {
-            background = GradientDrawable(if (bar) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM, colors).apply { cornerRadius = dp(6).toFloat() }
+        // (15 Dec, the owner: "a thin line like a stain") at the bottom it is a living light now (GlowView, pocket form)
+        val line: View = if (bar) GlowView(this, store.glowStyle, compact = true) else View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply { cornerRadius = dp(6).toFloat() }
             alpha = 0.9f
         }
         val params: WindowManager.LayoutParams
         if (bar) {
-            box.addView(line, android.widget.FrameLayout.LayoutParams(dp(120), dp(5), Gravity.CENTER))
+            box.addView(line, android.widget.FrameLayout.LayoutParams(dp(170), dp(22), Gravity.CENTER))
             // (9 Dec video: the touch area hung under the phone's ◁ ▢ ≡ buttons, so a tap pressed Home and Gemini opened)
             // a finger-sized area, wholly above the navigation buttons; the overlay's 0 is under the status bar
             val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -442,7 +452,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
 
     private fun startBarLive() {
         barLive = true
-        barLine?.animate()?.scaleX(1.25f)?.alpha(1f)?.setDuration(200)?.start()
+        if (barLine !is GlowView) barLine?.animate()?.scaleX(1.25f)?.alpha(1f)?.setDuration(200)?.start()
         convoStay = true; convoOn = true
         if (!listening) startListening()
     }
@@ -450,11 +460,12 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         barLive = false
         if (listening) quietStop()
         endConvo(quiet = true); removeBubble()
-        barLine?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(0.9f)?.setDuration(200)?.start()
+        if (barLine !is GlowView) barLine?.animate()?.scaleX(1f)?.scaleY(1f)?.alpha(0.9f)?.setDuration(200)?.start()
     }
     /** The live line moves with the voice: taller and brighter while someone speaks. */
     private fun barLevel(lv: Int) {
         val l = barLine ?: return
+        if (l is GlowView) { l.setLevel(lv / 7f); return }
         l.animate().scaleY(1f + lv * 0.45f).scaleX(1.25f + lv * 0.05f).alpha(0.7f + lv * 0.04f).setDuration(90).start()
     }
 
@@ -1363,6 +1374,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         val ear = SmartEar(convoOn, onLevel = { lv ->
             if (smartToken == token && petSmart != null) {
                 if (lv > 0) { heardSpeech = true; heardNow = true }
+                glow?.setLevel(lv / 7f)
                 wave.addLast(lv); while (wave.size > 7) wave.removeFirst()
                 if (barLive) { barLevel(if (heardNow) lv else 0); return@SmartEar }
                 if (heardNow) {
@@ -1542,6 +1554,26 @@ class PetService : Service(), TextToSpeech.OnInitListener {
     private fun setListening(on: Boolean) {
         listening = on; pet.listening = on
         if (on) pet.mood = PuppyView.Mood.HAPPY
+        if (on) showGlow() else hideGlow()
+    }
+
+    // ---------------- ✨ the listening light (GlowView): like Gemini's, in the style the person chose ----------------
+    private var glow: GlowView? = null
+    private fun showGlow() {
+        val st = store.glowStyle
+        if (st == "off" || glow != null) return
+        val edge = st == "edge"
+        val v = GlowView(this, st)
+        val h = if (edge) WindowManager.LayoutParams.MATCH_PARENT else dp(if (st == "orb" || st == "ripple") 260 else 230)
+        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply { gravity = if (edge) Gravity.TOP or Gravity.START else Gravity.BOTTOM or Gravity.START }
+        try { wm.addView(v, lp); glow = v; v.alpha = 0f; v.animate().alpha(1f).setDuration(220).start(); GlowView.buzz(this, st) } catch (e: Exception) { }
+    }
+    private fun hideGlow() {
+        val v = glow ?: return
+        glow = null
+        v.animate().alpha(0f).setDuration(260).withEndAction { try { wm.removeView(v) } catch (e: Exception) { } }.start()
     }
 
     // ---------------- asking the brain ----------------

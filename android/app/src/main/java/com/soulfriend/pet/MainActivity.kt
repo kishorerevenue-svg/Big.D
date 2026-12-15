@@ -1089,6 +1089,43 @@ class MainActivity : Activity() {
         }
     }
 
+    /** ✨ A 3-second look at a listening-light design: the light, its vibration and its hello. */
+    private fun glowPreview(code: String) {
+        val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+        val box = android.widget.FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.argb(150, 5, 8, 20)) }
+        val g = GlowView(this, code)
+        box.addView(g, android.widget.FrameLayout.LayoutParams(-1, if (code == "edge") -1 else dp(240), android.view.Gravity.BOTTOM))
+        val st = GlowView.of(code)
+        val hi = if (store.lang == "en") "Yes? Tell me." else st.hello.random()
+        box.addView(ui.text(hi, 24f, android.graphics.Color.WHITE).apply { gravity = android.view.Gravity.CENTER },
+            android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.CENTER))
+        box.setOnClickListener { d.dismiss() }
+        d.setContentView(box); d.show()
+        GlowView.buzz(this, code)
+        AnswerBar.listen(this, store, hi) { }
+        // the light moves as if someone is speaking
+        val h = android.os.Handler(mainLooper); var n = 0
+        val r = object : Runnable { override fun run() { if (!d.isShowing) return; g.setLevel((0.3f + 0.7f * Math.random().toFloat()) * (if (n % 6 < 4) 1f else 0.2f)); n++; if (n < 40) h.postDelayed(this, 90) else d.dismiss() } }
+        h.postDelayed(r, 400)
+        d.setOnDismissListener { AnswerBar.stop() }
+    }
+
+    /** Where this phone keeps the power-button setting (it differs by maker). */
+    private fun assistSteps(): String {
+        val mk = android.os.Build.MANUFACTURER.lowercase()
+        val en = store.lang == "en"
+        val first = if (en) "1. Tap the button below › 'Digital assistant app' (or 'Assist app') › choose Habit AI." else "1. కింది బటన్ నొక్కండి › 'Digital assistant app' (లేదా 'Assist app') › Habit AI ఎంచుకోండి."
+        val second = when {
+            "samsung" in mk -> if (en) "2. Samsung: Settings › Advanced features › Side button › Double press › Open app › Habit AI (or Press and hold › Digital assistant)." else "2. Samsung: Settings › Advanced features › Side button › Double press › Open app › Habit AI (లేదా Press and hold › Digital assistant)."
+            "oppo" in mk || "realme" in mk || "oneplus" in mk -> if (en) "2. Settings › Additional settings › Power button › 'Press and hold the power button' › Voice assistant." else "2. Settings › Additional settings › Power button › 'Press and hold the power button' › Voice assistant."
+            "xiaomi" in mk || "redmi" in mk || "poco" in mk -> if (en) "2. Settings › Additional settings › Gesture shortcuts › 'Launch assistant' › Press and hold the power button." else "2. Settings › Additional settings › Gesture shortcuts › 'Launch assistant' › Press and hold the power button."
+            "vivo" in mk || "iqoo" in mk -> if (en) "2. Settings › Shortcuts & accessibility › Power button › Press and hold › Voice assistant." else "2. Settings › Shortcuts & accessibility › Power button › Press and hold › Voice assistant."
+            else -> if (en) "2. Settings › System › Gestures › 'Press and hold power button' › Digital assistant." else "2. Settings › System › Gestures › 'Press and hold power button' › Digital assistant."
+        }
+        val third = if (en) "3. Hold the power button: Habit comes with its light. On the lock screen the phone unlocks itself if face / fingerprint unlock is on." else "3. పవర్ బటన్ పట్టుకోండి: Habit వెలుగుతో వస్తుంది. లాక్ స్క్రీన్‌పై ఫేస్ / ఫింగర్‌ప్రింట్ అన్‌లాక్ ఉంటే ఫోన్ తనే అన్‌లాక్ అవుతుంది."
+        return first + "\n" + second + "\n" + third
+    }
+
     private fun togglePet() {
         if (PetService.running) stopService(Intent(this, PetService::class.java))
         else if (!Settings.canDrawOverlays(this)) { toast("First allow \"Show over other apps\" on the Pet page."); go("pet"); return }
@@ -1131,6 +1168,31 @@ class MainActivity : Activity() {
                     addView(ui.chip(label, store.tuckStyle == code) { store.tuckStyle = code; render() }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8) })
                 }
             }, 6)
+            // ✨ (15 Dec) the listening light: like Gemini's, in a design they pick — tap one to see, feel and hear it
+            put(ui.text(t("✨ Listening light — tap one to try it:", "✨ వినేటప్పుడు వెలుగు — ఒకటి నొక్కి చూడండి:"), 14f, Ui.INK).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, 14)
+            put(android.widget.HorizontalScrollView(this@MainActivity).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    (GlowView.STYLES.map { it.id to (if (store.lang == "en") it.en else it.te).substringBefore(" —") } + ("off" to t("Off", "వద్దు"))).forEachIndexed { i, (code, label) ->
+                        addView(ui.chip(label, store.glowStyle == code) { store.glowStyle = code; render(); if (code != "off") glowPreview(code) }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8) })
+                    }
+                })
+            }, 6)
+            GlowView.STYLES.firstOrNull { it.id == store.glowStyle }?.let { put(ui.text(if (store.lang == "en") it.en else it.te, 12f, Ui.MUTED), 4) }
+            // 📲 the power button (Android: the "digital assistant app")
+            val isAssist = try { android.os.Build.VERSION.SDK_INT >= 29 && getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) } catch (e: Exception) { false }
+            if (isAssist) store.wasAssistant = true
+            put(ui.text(if (isAssist) t("📲 Habit is your phone's assistant ✓ — hold (or double-press) the power button, or swipe up from a bottom corner.", "📲 Habit మీ ఫోన్ అసిస్టెంట్ ✓ — పవర్ బటన్ పట్టుకోండి (లేదా రెండుసార్లు నొక్కండి), లేదా కింది మూల నుండి పైకి స్వైప్ చేయండి.")
+                else if (store.wasAssistant) t("📲 An update took Habit off the power button — tap below to set it again.", "📲 అప్‌డేట్ వల్ల పవర్ బటన్ నుండి Habit తొలగిపోయింది — కింద నొక్కి మళ్ళీ పెట్టండి.")
+                else t("📲 Bring Habit with the power button (like Gemini), even on the lock screen:", "📲 పవర్ బటన్‌తో Habit రావాలంటే (Gemini లాగా), లాక్ స్క్రీన్ మీద కూడా:"), 13f, if (isAssist) Ui.MUTED else Ui.INK), 14)
+            if (!isAssist) {
+                put(ui.text(assistSteps(), 12.5f, Ui.MUTED), 4)
+                put(ui.button(t("📲 Open: Default apps › Digital assistant", "📲 తెరువు: Default apps › Digital assistant"), "primary") {
+                    try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                    catch (e: Exception) { try { startActivity(Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS)) } catch (x: Exception) { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } }
+                }, 8)
+            }
         }, 14)
 
         add(brainCard(), 12)

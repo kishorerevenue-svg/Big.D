@@ -44,6 +44,15 @@
         <item name="android:fontFamily">@font/jakarta</item>
     </style>
     <!-- A floating card over whatever is on the screen (the games). -->
+    <!-- 📲 the assistant screen (power button): see-through, the phone's screen dimmed behind the listening light -->
+    <style name="Habit.Assist" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
     <style name="Habit.Float" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">@font/jakarta</item>
         <item name="android:windowIsFloating">true</item>

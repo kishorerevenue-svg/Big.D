@@ -285,6 +285,28 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Habit.Black" />
+        <!-- 📲 Habit as the phone's digital assistant (Settings › Apps › Default apps › Digital assistant app): holding /
+             double-pressing the power button (as the phone allows) or swiping up from a corner brings Habit, also on the lock screen -->
+        <activity
+            android:name=".AssistActivity"
+            android:exported="true"
+            android:label="Habit AI"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.assist"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Habit.Assist">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- Habit Chat: a quiet check for new messages every 15 minutes while the app is closed -->
         <receiver android:name=".ChatAlarm" android:exported="false" />
         <!-- Habit voice and video calls (CallManager): the call screen, "Decline" on the ring, and staying on during a call -->
