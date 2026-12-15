@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-15T09:30+05:30",
+ "updated": "2026-12-15T15:20+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -663,6 +663,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-reels",
+   "who": "claude",
+   "title": "🎬 Instagram REELS from the owner's two reels (15 Dec): the working model recorded while being tapped, a big Telugu hook line, Habit's own Telugu voice (1080×1920); hook formulas as a growing list, self-scored; every post's numbers read back daily and used for the next captions; the next 7 evenings planned (status: id ig)",
+   "why": "Studied 'Claude runs my YouTube — 6 steps' (idea → script with hook formulas → voice → video as code → title/thumbnail check → upload) and 'Claude × Instagram' (read the page, plan a week, brand kit, auto-post). First Reel made on the server ('Live Talk Demo'). Waits only for IG_TOKEN."
+  },
   {
    "id": "d-model-chat",
    "who": "claude",
