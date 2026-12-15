@@ -33,6 +33,9 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
   const smallModel = () => String(process.env.HOME_BRAIN_SMALL || "gemma3:1b").trim();
   let pcHas = [], lightUntil = 0, lightWhy = "";
   const has = m => pcHas.includes(m) || pcHas.includes(m + ":latest");
+  // (16 Dec, tested on the PC: the old habit-gemma wrote a 620-word Telugu answer in 113 s; the new 88% Q4 copy didn't finish
+  // in 5 minutes, and it broke off Feeds' posts again and again) long writing goes to the brain that finishes; chat stays on the new one
+  const longModel = () => String(process.env.PC_LONG_MODEL || (has("habit-gemma-old") ? "habit-gemma-old" : homeModel())).trim();
   const homeModel = () => {
     if (!has(bigModel()) && has(smallModel())) return smallModel();
     if (Date.now() < lightUntil && has(smallModel())) return smallModel();
@@ -360,7 +363,7 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     if (Date.now() >= (home.writeRest || 0) && await homeReady()) {
       try {
         const r = await fetch(homeUrl() + "/api/chat", { method: "POST", signal: AbortSignal.timeout(Math.max(timeoutMs, 300000)), body: JSON.stringify({
-          model: homeModel(), stream: false, keep_alive: "30m", format: schema,
+          model: longModel(), stream: false, keep_alive: "30m", format: schema,
           messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
           options: { num_ctx: fitCtx(system + prompt, maxTokens), num_predict: maxTokens, temperature: 0.5 } }) });
         const j = await r.json();
