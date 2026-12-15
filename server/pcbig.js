@@ -33,9 +33,9 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
   // small background work (growing lists, skill notes), so the junior and the Lab found no room. From midnight to 6:30
   // (India time), when nobody is talking to the pet, that small work goes to the home PC's own brain (habit-gemma): free
   // and unlimited, slow but nobody is waiting (each piece fits the PC's 5-minute window). Only while the PC is connected and not busy.
-  let nightBusy = 0;
+  let nightBusy = 0, nightFails = 0, nightRestUntil = 0;   // (16 Dec: the PC's Ollama broke off long answers again and again → it rests)
   function nightOk() {
-    if (process.env.PC_NIGHT === "0" || !homeRelay.alive() || nightBusy > 0) return false;
+    if (process.env.PC_NIGHT === "0" || !homeRelay.alive() || nightBusy > 0 || Date.now() < nightRestUntil) return false;
     const ist = new Date(Date.now() + 5.5 * 3600e3), h = ist.getUTCHours() + ist.getUTCMinutes() / 60;
     // (16 Dec, the owner: "give the PC more work") by day too — but only when nobody has talked to the pet for 20 minutes
     const quiet = !homeRelay.lastPet || Date.now() - homeRelay.lastPet() > 20 * 60e3;
@@ -46,13 +46,15 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
   async function call({ system, messages, maxTokens = 1500 }, night = false) {
     const model = night ? "habit-gemma" : wanted();
     if (night) nightBusy++;
-    try { return await callWith(model, { system, messages, maxTokens }, night); } finally { if (night) nightBusy--; }
+    try { const out = await callWith(model, { system, messages, maxTokens }, night); if (night) nightFails = 0; return out; }
+    catch (e) { if (night && ++nightFails >= 2) { nightRestUntil = Date.now() + 45 * 60e3; nightFails = 0; console.log("Home PC: its brain broke off twice — the night shift rests 45 minutes"); } throw e; }
+    finally { if (night) nightBusy--; }
   }
   async function callWith(model, { system, messages, maxTokens = 1500 }, night) {
     const msgs = [{ role: "system", content: String(system || "") }].concat((messages || []).map(m => ({ role: m.role, content: typeof m.content === "string" ? m.content
       : (m.content || []).filter(c => c.type === "text").map(c => c.text).join("\n") })));
     const r = await fetch(homeRelay.url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(night ? 290000 : 300000), body: JSON.stringify({
-      model, stream: false, keep_alive: "30m", messages: msgs, options: { num_ctx: night ? 6144 : 8192, num_predict: Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 } }) });
+      model, stream: false, keep_alive: "30m", messages: msgs, options: { num_ctx: night ? 4096 : 8192, num_predict: Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 } }) });
     const j = await r.json().catch(() => ({}));
     const text = String((j.message || {}).content || "").trim();
     if (!r.ok || !text) { stats.failed++; throw Object.assign(new Error("home big brain: " + (j.error || r.status || "empty")), { status: 503 }); }
