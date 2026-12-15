@@ -246,7 +246,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
         } catch (e) { note("the Reel couldn't be made/posted (" + (e.message || e) + ") — pictures instead"); }
       }
       const files = await render(slidesFor(it), folder);
-      if (st.lastErr && /pictures|picture maker/.test(st.lastErr)) { st.lastErr = ""; save(); }   // (the pictures work now)
+      if (st.lastErr && /^couldn.t post: pictures:|picture maker/.test(st.lastErr)) { st.lastErr = ""; save(); }   // (the pictures work now)
       const urls = files.map(f => (baseUrl || "https://bigdai.tech") + "/ig/" + folder + "/" + f);
       const text = cap.caption;
       if (!post) return { ok: true, preview: true, model: it.title, urls, caption: text };

@@ -140,7 +140,7 @@ def reel(job):
         left = secs * 1000 - (pg.evaluate("Date.now()") - start)
         if left > 0:
             pg.wait_for_timeout(int(left))
-        vid = pg.video.path()
+        vid = str(pg.video.path())
         ctx.close()
         b.close()
     print(json.dumps({"ok": True, "webm": vid, "taps": taps}))
