@@ -149,6 +149,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
       if (!(await ensureRenderer())) { note("couldn't install the picture maker (playwright) — tried again next round"); return { ok: false, error: st.lastErr }; }
       const folder = it.id + "-" + Date.now().toString(36);
       const files = await render(slidesFor(it), folder);
+      if (st.lastErr && /pictures|picture maker/.test(st.lastErr)) { st.lastErr = ""; save(); }   // (the pictures work now)
       const urls = files.map(f => (baseUrl || "https://bigdai.tech") + "/ig/" + folder + "/" + f);
       const text = await caption(it);
       if (!post) return { ok: true, preview: true, model: it.title, urls, caption: text };
