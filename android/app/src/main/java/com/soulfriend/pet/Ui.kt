@@ -151,6 +151,7 @@ class Ui(private val ctx: Context) {
             else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         if (multi) { setSingleLine(false); maxLines = 6; minLines = 2 } else setSingleLine()
+        if (!number) Dictate.attach(this, MUTED)   // 🎤 every text box in the app: speak instead of typing
     }
 
     fun check(label: String, on: Boolean, change: (Boolean) -> Unit) = CheckBox(ctx).apply {

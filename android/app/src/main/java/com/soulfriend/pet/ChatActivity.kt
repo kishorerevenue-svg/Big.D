@@ -207,6 +207,7 @@ class ChatActivity : Activity() {
         ChatTheme.refresh(this); if (ChatTheme.dark != builtDark) recreate()
     }
     override fun onPause() {
+        Dictate.stop(); AnswerBar.stop()
         super.onPause()
         ChatSync.listeners.remove(refresh)
         ChatSync.typingListeners.remove(typingRefresh)
@@ -404,6 +405,7 @@ class ChatActivity : Activity() {
             setOnClickListener { if (panelOpen) closePanel(showKeyboard = true) }
             setOnFocusChangeListener { _, f -> if (f && panelOpen) closePanel(showKeyboard = false) }
         }
+        Dictate.attach(input, ChatTheme.SUB)   // 🎤 speak and the words appear in the box (every chat)
         boxRow.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         boxRow.addView(iconBtn(R.drawable.ic_attach, t("Attach", "జత చేయి"), ChatTheme.SUB, 21, 40) { attach() })
         tasksBtn = iconBtn(R.drawable.ic_tasks, t("New task or reminder", "కొత్త పని / రిమైండర్"), ChatTheme.SUB, 21, 40) { newTask() }
@@ -411,7 +413,7 @@ class ChatActivity : Activity() {
         camBtn = iconBtn(R.drawable.ic_camera, t("Camera", "కెమెరా"), ChatTheme.SUB, 21, 40) { camera() }
         boxRow.addView(camBtn)
         inputRow.addView(boxRow, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        action = roundButton(R.drawable.ic_mic, t("Record a voice note", "వాయిస్ మెసేజ్ రికార్డ్")) { if (input.text.isNullOrBlank()) { if (conv()?.isAi == true) toast(t("Type your question for Habit AI.", "Habit AI కి మీ ప్రశ్న టైప్ చేయండి.")) else startRecording() } else sendText() }
+        action = roundButton(R.drawable.ic_mic, t("Record a voice note", "వాయిస్ మెసేజ్ రికార్డ్")) { if (input.text.isNullOrBlank()) { if (conv()?.isAi == true) Dictate.toggle(input) else startRecording() } else sendText() }
         inputRow.addView(action)
         updateBarIcons()
         input.addTextChangedListener(object : TextWatcher {
@@ -431,9 +433,9 @@ class ChatActivity : Activity() {
     }
     private fun updateBarIcons() {
         val empty = input.text.isNullOrBlank()
-        val send = !empty || conv()?.isAi == true
+        val send = !empty
         Ico.tint(action, if (send) R.drawable.ic_send else R.drawable.ic_mic, ChatTheme.ON_PRIMARY_ICON)
-        action.contentDescription = if (send) t("Send", "పంపు") else t("Record a voice note", "వాయిస్ మెసేజ్ రికార్డ్")
+        action.contentDescription = if (send) t("Send", "పంపు") else if (conv()?.isAi == true) t("Speak your question", "మీ ప్రశ్న మాట్లాడండి") else t("Record a voice note", "వాయిస్ మెసేజ్ రికార్డ్")
         camBtn.visibility = if (empty) View.VISIBLE else View.GONE
         tasksBtn.visibility = if (empty) View.VISIBLE else View.GONE
     }
