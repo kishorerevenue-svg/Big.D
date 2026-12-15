@@ -109,7 +109,8 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
     if (learn.open.on()) for (const m of learn.open.models())
       brains.push(["🟣 " + m.split("/").pop(), q => learn.open.call({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300, only: m }).then(o => o.text), EXAM]);
     if (learn.geminiOn()) brains.push(["🔷 Gemini", q => learn.gemini({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300 }).then(o => o.text), EXAM]);
-    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 90000, sysFor(q)), EXAM]);
+    // (15 Dec) the home PC answers on its processor only (no fast graphics card): 4 minutes a question, 6 questions
+    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 240000, sysFor(q)), EXAM.slice(0, 6)]);
     if (await ownBrain.ready()) brains.push(["🖥 Server brain " + ownBrain.model(), q => ownBrain.askPlain(q, "here", 120000, sysFor(q)), EXAM.slice(0, 4)]);   // (slow: 4 questions)
     const results = [];
     for (const [name, ask, list] of brains) results.push(await examOne(name, ask, list));   // one brain at a time (gentle on limits)
