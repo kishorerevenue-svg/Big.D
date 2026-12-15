@@ -90,6 +90,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
       const job = { id, method: req.method, path: subPath, body: bodyBuf, resolve, reject, at: Date.now() };
       timer = setTimeout(() => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); taken.delete(id); reject(new Error("the PC took too long")); }, 300e3);
       // a person waiting for the pet's answer goes before background writing
+      if (req.headers["x-habit-priority"] === "pet") lastPet = Date.now();
       if (waiter) waiter.give(job); else if (req.headers["x-habit-priority"] === "pet") queue.unshift(job); else queue.push(job);
     }).then(r => {
       clearTimeout(timer);
@@ -113,6 +114,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
     });
   }
   const canRead = () => alive() && helperVersion >= 3;
+  let lastPet = 0;   // when a person last talked to the pet through the PC (the PC's own work waits while people talk)
   function status() { return { helperVersion, canRead: canRead(), gpu: pcGpu, ram: pcRam, paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
-  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead };
+  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead, lastPet: () => lastPet };
 };

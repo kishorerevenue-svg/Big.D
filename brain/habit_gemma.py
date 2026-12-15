@@ -674,10 +674,33 @@ def aya(cfg):
         return []
 
 
+def pc_work(cfg):
+    """(16 Dec, the owner: "more work on the PC — our brain learns from it") Our own brain's real work on the home PC, marked
+    by an OPEN teacher brain (gpt-oss / Qwen): good answers as they are, weak ones with the teacher's better answer.
+    The server keeps them in <you>/habit-lessons/pc-pairs.jsonl. Max 600 a run, newest first."""
+    try:
+        from huggingface_hub import hf_hub_download
+        p = hf_hub_download(lessons_repo(cfg), "pc-pairs.jsonl", repo_type="dataset", token=cfg.hf, cache_dir=BIG + "/hf", force_download=True)
+        rows = [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
+    except Exception as e:
+        say("Our PC brain's marked work: none yet (" + str(e)[:80] + ")")
+        return []
+    out = []
+    for r in reversed(rows):
+        q, a = str(r.get("prompt", "")).strip(), str(r.get("chosen", "")).strip()
+        if len(q) > 3 and len(a) > 3 and len(q) + len(a) < 6000:
+            out.append({"q": q, "a": a, "lang": "te" if re.search(r"[\u0C00-\u0C7F]", q) else "en", "topic": "pc-work", "from": "pc-work"})
+        if len(out) >= 600:
+            break
+    good = sum(1 for r in rows if not r.get("rejected"))
+    say(f"Our PC brain's marked work: {len(out)} lessons ({good} of its own good answers, {len(rows) - good} corrected by the teacher)")
+    return out
+
+
 def mix(cfg, teacher, own, asked, lib, people):
     """All lessons in one file for training: the owner's own lessons count three times."""
     rows, seen = [], set()
-    for l in own * 3 + asked + lib + teacher + people:
+    for l in own * 3 + asked + lib + teacher + people + getattr(cfg, "pc_rows", []):
         key = (re.sub(r"\W+", " ", l["q"].lower()).strip(), l["a"][:80])
         if key in seen and l["from"] != "owner":
             continue
@@ -688,7 +711,7 @@ def mix(cfg, teacher, own, asked, lib, people):
     with open(os.path.join(BIG, "train.jsonl"), "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    counts = {k: sum(1 for r in rows if r["from"] == k) for k in ["teacher", "owner", "owner-asked", "library", "aya"]}
+    counts = {k: sum(1 for r in rows if r["from"] == k) for k in ["teacher", "owner", "owner-asked", "library", "aya", "pc-work"]}
     counts["owner"] = len(own)   # the owner's lessons (each one is in the file three times)
     counts["total"] = len(rows)
     say("Lessons for training: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
@@ -1086,6 +1109,7 @@ def main():
     own, asked = owner_lessons(cfg, data)
     lib = library_lessons(cfg, data)
     people = aya(cfg)
+    cfg.pc_rows = pc_work(cfg)
     counts = mix(cfg, teacher, own, asked, lib, people)
     ollama("rm " + cfg.teacher, check=False)   # room on the disk
     free_space()

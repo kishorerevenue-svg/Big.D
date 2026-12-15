@@ -4,7 +4,7 @@
 // lists, the Lab, practice talks…) — free, private, no daily limits — and stands in for the cloud brains when they all
 // rest. With today's GT 740 nothing changes.
 "use strict";
-module.exports = function makePcBig({ homeRelay }) {
+module.exports = function makePcBig({ homeRelay, onWork = null }) {
   // which model fits the card's memory (an owner's choice wins: PC_BIG_MODEL)
   const LADDER = [[15, "gpt-oss:20b"], [11, "qwen3:14b"], [7.5, "qwen3:8b"]];
   let tags = { at: 0, names: [] };
@@ -37,7 +37,9 @@ module.exports = function makePcBig({ homeRelay }) {
   function nightOk() {
     if (process.env.PC_NIGHT === "0" || !homeRelay.alive() || nightBusy > 0) return false;
     const ist = new Date(Date.now() + 5.5 * 3600e3), h = ist.getUTCHours() + ist.getUTCMinutes() / 60;
-    if (h >= 6.5) return false;
+    // (16 Dec, the owner: "give the PC more work") by day too — but only when nobody has talked to the pet for 20 minutes
+    const quiet = !homeRelay.lastPet || Date.now() - homeRelay.lastPet() > 20 * 60e3;
+    if (h >= 6.5 && !quiet) return false;
     const st = homeRelay.status() || {}; if ((st.working || 0) + (st.waiting || 0) > 1) return false;
     look().catch(() => {}); return has("habit-gemma");
   }
@@ -55,6 +57,7 @@ module.exports = function makePcBig({ homeRelay }) {
     const text = String((j.message || {}).content || "").trim();
     if (!r.ok || !text) { stats.failed++; throw Object.assign(new Error("home big brain: " + (j.error || r.status || "empty")), { status: 503 }); }
     stats.answered++; if (night) stats.night = (stats.night || 0) + 1;
+    if (night && onWork) { try { onWork({ system, messages, text }); } catch (e) { } }   // 🎓 every answer becomes a lesson (pclearn.js)
     return { text, model, sources: [], via: night ? "home-night" : "home-big" };
   }
   function status() { return { wanted: wanted() || "none (this card can't run a bigger brain)", vram: vram(), ready: ok(), downloaded: tags.names, ...stats }; }

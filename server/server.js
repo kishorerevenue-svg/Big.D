@@ -780,7 +780,8 @@ try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD
 // 📚 Habit's shelf + research-first: finds, reads and keeps public sources (Acts, rules, G.O.s, schemes) by itself
 // 🖥 the home big brain: sleeps until the PC has a graphics card for one (the PC helper reports it), then takes the
 // background work so the cloud brains' shares stay for people
-const pcBig = require("./pcbig.js")({ homeRelay });
+const pcLearn = require("./pclearn.js")({ DATA_DIR, learn });   // 🎓 the PC brain's work, marked by an open teacher → lessons
+const pcBig = require("./pcbig.js")({ homeRelay, onWork: w => pcLearn.record(w) });
 // (14 Dec evening) when a graphics card goes into the home PC (or changes), the PC takes by itself the habit-gemma copy
 // that fits the card and downloads the bigger brain pcBig picked for it — no one has to remember
 setInterval(async () => {
@@ -815,7 +816,7 @@ const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, ho
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, pcLearn });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
