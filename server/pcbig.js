@@ -50,11 +50,13 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
     catch (e) { if (night && ++nightFails >= 2) { nightRestUntil = Date.now() + 45 * 60e3; nightFails = 0; console.log("Home PC: its brain broke off twice — the night shift rests 45 minutes"); } throw e; }
     finally { if (night) nightBusy--; }
   }
+  // (16 Dec) the window holds the question AND the whole answer, so the PC's Ollama never has to shift it (that broke long answers)
+  const fitCtx = (msgs, predict) => Math.min(12288, Math.max(4096, Math.ceil((msgs.reduce((n, m) => n + String(m.content || "").length, 0) / 2 + predict + 400) / 1024) * 1024));
   async function callWith(model, { system, messages, maxTokens = 1500 }, night) {
     const msgs = [{ role: "system", content: String(system || "") }].concat((messages || []).map(m => ({ role: m.role, content: typeof m.content === "string" ? m.content
       : (m.content || []).filter(c => c.type === "text").map(c => c.text).join("\n") })));
     const r = await fetch(homeRelay.url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(night ? 290000 : 300000), body: JSON.stringify({
-      model, stream: false, keep_alive: "30m", messages: msgs, options: { num_ctx: night ? 4096 : 8192, num_predict: Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 } }) });
+      model, stream: false, keep_alive: "30m", messages: msgs, options: { num_ctx: night ? fitCtx(msgs, 700) : 8192, num_predict: Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 } }) });
     const j = await r.json().catch(() => ({}));
     const text = String((j.message || {}).content || "").trim();
     if (!r.ok || !text) { stats.failed++; throw Object.assign(new Error("home big brain: " + (j.error || r.status || "empty")), { status: 503 }); }

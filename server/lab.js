@@ -49,7 +49,9 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
     try { o.examWrong = health.examWrong().slice(0, 8).map(w => s(w.q, 140) + " → " + s(w.got || w.answer || "", 100)); } catch (e) { }
     // only errors the junior has NOT already handled (the first round chased an old, handled one)
     try { const seen = new Set((junior.list().items || []).map(i => i.sig)); o.errors = junior.errors().filter(e => !seen.has(e.sig)).slice(0, 8).map(e => s((e.times || 1) + "× " + (e.msg || e.error || e.sig) + " @ " + (e.file || "") + ":" + (e.line || ""), 220)); } catch (e) { }
-    try { o.ownerReports = ownerReports.list().items.filter(i => i.status === "new").slice(0, 8).map(i => s(i.text, 200) + (i.seen ? " [screen: " + s(i.seen, 200) + "]" : "")); } catch (e) { }
+    // (16 Dec, the owner: "is the Lab wasting time on the same issues?") an owner report the Lab has already taken into 3
+    // rounds is not fed again: it is with the junior/Claude, and the same old report kept pulling the Lab back to it
+    try { const rr = st.reportRounds || {}; o.ownerReports = ownerReports.list().items.filter(i => i.status === "new" && (rr[i.id] || 0) < 3).slice(0, 8).map(i => s(i.text, 200) + (i.seen ? " [screen: " + s(i.seen, 200) + "]" : "")); o._reportIds = ownerReports.list().items.filter(i => i.status === "new" && (rr[i.id] || 0) < 3).slice(0, 8).map(i => i.id); } catch (e) { }
     try {
       const j = junior.list(), week = Date.now() - 7 * 86400e3;
       o.juniorFailed = (j.items || []).filter(i => i.status === "failed" && Date.parse(i.at) > week).slice(0, 8).map(i => s(i.request || i.error, 160) + " → failed: " + s(i.test || i.cause, 140));
@@ -64,10 +66,16 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
     // the owner's own marks on past goals: the strongest signal of what is right and what is wrong
     o.ownerMarks = st.journal.slice(-15).flatMap(e => (e.goals || []).filter(g => g.owner).map(g => g.owner + " · " + g.title + (g.type ? " (" + g.type + ")" : "")));
     o.missions = (st.missions || []).filter(m => m.status === "active").map(m => m.title + ": " + (m.parts || []).filter(p => p.status !== "planned").length + "/" + (m.parts || []).length + " parts started");
+    // themes of the last ~40 goals (all of them, done or not): the Lab must go to NEW ground, not circle the same theme
+    o.recentThemes = recentTitles().slice(0, 40);
     o.past = st.journal.slice(-10).flatMap(e => (e.goals || []).map(g => e.at.slice(0, 10) + " · " + g.title + " → " + (g.status || "?") + (g.result ? " (" + s(g.result, 120) + ")" : "") + (g.outcome ? " · " + g.outcome : "")));
     return o;
   }
 
+  const recentTitles = () => st.journal.slice(-14).flatMap(e => (e.goals || []).map(g => g.title).concat((e.dropped || []).map(d => String(d).replace(/\s*\(.*$/, "")))).reverse();
+  const words = t => new Set((String(t).toLowerCase().match(/[a-z\u0C00-\u0C7F]{4,}/g) || []).filter(w => !/^(habit|telugu|english|with|from|into|page|screen|tool|mode|make|create|improve|better|smart)$/.test(w)));
+  /** How many of the recent goals share most words with this title (a repeat of the same theme). */
+  const repeats = (title, list) => { const mine = words(title); if (!mine.size) return 0; return list.filter(x => { const o = words(x); let n = 0; for (const k of mine) if (o.has(k)) n++; return n >= Math.max(2, Math.ceil(mine.size / 2)); }).length; };
   // ---------- 2. think ----------
   const SYSTEM = n => `You are Habit AI itself: a Telugu + English AI friend app (Android app in Kotlin + a Node.js server) for people in Andhra Pradesh, made by its owner (who works in a Tahsildar revenue office). This is your LAB: the owner's experiment in an AI that improves ITSELF, by its own ideas, without waiting for orders.
 Look honestly at yourself (the facts below), then think big and think step by step:
@@ -77,6 +85,7 @@ Look honestly at yourself (the facts below), then think big and think step by st
 - EVERY open owner report (ownerReports) MUST be one of your ideas, with "owner": true: the owner's own wishes come first.
 - Keep each task SMALL: one screen or one server part, finishable in one go. A big idea (a whole new module) becomes its FIRST small step only.
 - NEVER propose anything in alreadyDoneOrWaiting or recentWorkInTheCode: it is done or waiting for the owner. Use only FRESH evidence.
+- recentThemes are the themes of your last rounds' goals. Don't circle the same theme again (e.g. a third revenue-glossary idea): go to NEW ground — new errors, new owner words, what people asked today, new trends, a different part of the app or a subject you haven't touched. At most ONE idea may continue a recent theme, and only as a clearly different next step.
 - "missions" are your long projects (each has its own deep plan and moves a step every round): never repeat their parts as ideas.
 - When you see a BIG theme that needs many parts and deep thinking (not one small task), you may also propose it as a mission: "mission": {"title":"…","theme":"what to master, in 2-4 sentences"} (at most one).
 - For anything you tried before that failed, try ANOTHER path (a different approach, a smaller first step, a different place in the code), never the same thing again.
@@ -126,6 +135,9 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
     } catch (e) { }
     // the owner's wishes first (+5); too big for one go (effort 7+) is scored down
     for (const g of ideas) g.score = Math.round(((g.judge != null ? g.judge * 1.5 : g.value) + g.value - g.effort * 0.4 - g.risk * 0.6 + (g.fromOwner ? 5 : 0) - (g.effort >= 7 ? 2 : 0)) * 10) / 10;
+    // 🔁 a repeat of a recent theme is scored down in code too (the judge alone let six revenue-office ideas through in 3 days)
+    const recent = recentTitles();
+    for (const g of ideas) { const n = repeats(g.title, recent); if (n && !g.fromOwner) { g.repeat = n; g.score = Math.round((g.score - Math.min(8, 3 * n)) * 10) / 10; g.reason = (g.reason ? g.reason + " · " : "") + "🔁 repeats a recent theme (" + n + "×)"; } }
     ideas.sort((a, b) => b.score - a.score);
     // the best few; at least one new idea of its own when a good one exists
     let pick = ideas.filter(g => g.fromOwner || g.judge == null || g.judge >= 4).slice(0, GOALS());
@@ -375,7 +387,11 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     try {
       const o = observe();
       entry.observed = { troubleCount: (o.troubleTotal || 0), trouble: (o.trouble || []).length, errors: (o.errors || []).length, reports: (o.ownerReports || []).length, failed: (o.juniorFailed || []).length, lowRatings: (o.lowRatings || []).length, examWrong: (o.examWrong || []).length };
+      const ids = o._reportIds || []; delete o._reportIds;
       const t = await think(o);
+      st.reportRounds = st.reportRounds || {}; for (const id of ids) st.reportRounds[id] = (st.reportRounds[id] || 0) + 1;
+      // 🆕 how fresh this round was: goals on new ground vs. goals continuing a recent theme (shown in the journal)
+      entry.fresh = { fresh: t.goals.filter(g => !g.repeat).length, repeat: t.goals.filter(g => g.repeat).length, droppedRepeats: (t.dropped || []).filter(d => /🔁/.test(d)).length };
       measure(entry.observed);
       Object.assign(entry, { noticed: t.noticed, by: t.by, goals: t.goals, dropped: t.dropped || [] });
       try { entry.missions = await advanceMissions(entry); } catch (e) { entry.missions = ["missions: " + s(e.message || e, 120)]; }

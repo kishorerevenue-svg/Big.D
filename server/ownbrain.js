@@ -39,7 +39,7 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
     return bigModel();
   };
   const bigStruggled = why => { if (has(smallModel())) { lightUntil = Date.now() + 30 * 60e3; lightWhy = why; console.log("Home PC: the big brain " + why + "; the small one answers for 30 minutes"); } };
-  let home = { at: 0, ok: false };
+  let home = { at: 0, ok: false, writeFails: 0, writeRest: 0 };
   async function homeReady() {
     if (!homeUrl() || off()) return false;
     if (Date.now() - home.at < (home.ok ? 30000 : 10000)) return home.ok;   // (off: looked at again sooner)
@@ -52,7 +52,7 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
       ok = has(homeModel());
       home.why = ok ? (homeModel() === smallModel() && has(bigModel()) ? "small brain for now (" + lightWhy + ")" : "") : "the PC answered, but it has no " + bigModel() + " or " + smallModel() + " (it has: " + (names.join(", ") || "nothing") + ")";
     } catch (e) { ok = false; home.why = "the PC didn't answer (" + String(e.message || e).slice(0, 60) + ")"; }
-    home = { at: Date.now(), ok, why: home.why };
+    home = { at: Date.now(), ok, why: home.why, writeFails: home.writeFails || 0, writeRest: home.writeRest || 0 };
     return ok;
   }
 
@@ -336,13 +336,17 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     const r = await fetch(homeUrl() + "/api/chat", { method: "POST", signal: AbortSignal.timeout(90000), body: JSON.stringify({
       model: homeModel(), stream: false, keep_alive: "30m", format: SCHEMA,
       messages: [{ role: "system", content: sys }, { role: "user", content: "Question: " + question.slice(0, 1200) + (facts ? "\n\nFacts:\n" + facts : "") + "\n\nFirst answer (JSON):\n" + draft.slice(0, 2500) }],
-      options: { num_ctx: 4096, num_predict: 320, temperature: 0.3 } }) });
+      options: { num_ctx: fitCtx(sys + question.slice(0, 1200) + facts + draft.slice(0, 2500), 320), num_predict: 320, temperature: 0.3 } }) });
     const j = await r.json();
     if (!r.ok) return "";
     const t = String((j.message || {}).content || "").trim();
     try { const o = JSON.parse(t); return o && String(o.reply || "").trim().length > 5 ? t : ""; } catch (e) { return ""; }
   }
 
+  /** (16 Dec) The memory window must hold the question AND the whole answer: when the answer runs past the window, the
+   *  PC's Ollama "shifts" it and, with Gemma 4, breaks off ("connection forcibly closed") — short answers worked, long ones
+   *  broke. So the window grows with the work (Telugu ≈ 1 token per 2 letters), 4k to 12k. */
+  const fitCtx = (text, predict) => Math.min(12288, Math.max(4096, Math.ceil((String(text || "").length / 2 + (Number(predict) || 700) + 400) / 1024) * 1024));
   // ---------- writing in the background (Media posts): no one is waiting, so it may take its time ----------
   /** True when the installed model is big enough to write good Telugu posts (the 1B model answers chats, but writes poorly). */
   const localWrites = () => !/(?:^|[:\-_])(?:270m|0\.5b|1b|1\.5b)\b/i.test(model()) || /^(1|true|yes)$/i.test(process.env.OWN_BRAIN_WRITES || "");
@@ -352,18 +356,20 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
    *  ("not_ready", "too_small"), or if Claude is down ("busy": then people need the own brain for chat). */
   async function writeJson({ system, prompt, schema, maxTokens = 700, timeoutMs = 240000 }) {
     // the home PC first: it has the bigger model, and people chatting here don't wait for it
-    if (await homeReady()) {
+    // (16 Dec: the PC's brain broke off 15 posts in a row and Feeds kept asking: after 2 breaks it rests 45 minutes)
+    if (Date.now() >= (home.writeRest || 0) && await homeReady()) {
       try {
         const r = await fetch(homeUrl() + "/api/chat", { method: "POST", signal: AbortSignal.timeout(Math.max(timeoutMs, 300000)), body: JSON.stringify({
           model: homeModel(), stream: false, keep_alive: "30m", format: schema,
           messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
-          options: { num_ctx: 4096, num_predict: maxTokens, temperature: 0.5 } }) });
+          options: { num_ctx: fitCtx(system + prompt, maxTokens), num_predict: maxTokens, temperature: 0.5 } }) });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || "home brain error " + r.status);
         const out = JSON.parse(String((j.message || {}).content || ""));
-        stats.wrote = (stats.wrote || 0) + 1; stats.homeWrote = (stats.homeWrote || 0) + 1;
+        stats.wrote = (stats.wrote || 0) + 1; stats.homeWrote = (stats.homeWrote || 0) + 1; home.writeFails = 0;
         return out;
       } catch (e) {
+        if (++home.writeFails >= 2) { home.writeFails = 0; home.writeRest = Date.now() + 45 * 60e3; console.log("Own brain: the home PC broke off twice — it rests 45 minutes from writing"); }
         home.at = 0; stats.lastProblem = new Date().toISOString() + " home: " + String(e.message || e).slice(0, 120);
         if (!localWrites()) throw Object.assign(new Error("home brain couldn't write: " + (e.message || e)), { status: 502 });
       }
