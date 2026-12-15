@@ -1,3 +1,4 @@
+let pcTest = null;   // the last long-answer test of the home PC's brain (habit_pc_brain test)
 // 🔌 The Claude connector for Habit (https://bigdai.tech/mcp): Claude, in any chat, can look at how Habit is doing and do
 // the same few safe actions as the job box. Only the owner can connect: sign-in with the admin password (OAuth, as Claude's
 // connectors expect). Nothing here can see keys, office files, users' private chats or who asked what.
@@ -121,21 +122,25 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async () => health.report() },
     { name: "habit_logs", description: "The last lines of the Habit server log (secrets and phone numbers hidden).", inputSchema: { type: "object", properties: { lines: { type: "integer", minimum: 10, maximum: 400, description: "how many lines (default 120)" } } },
       fn: async a => scrub(await run("pm2", ["logs", "soul-friend", "--lines", String(Math.max(10, Math.min(400, Number(a.lines) || 120))), "--nostream", "--raw"])) },
-    { name: "habit_pc_brain", description: "The home PC helper: paired, connected, which brains the PC has, its Ollama version, working now. test: 'long' (a ~400-word plain answer) or 'json' (the same as JSON, like Feeds) to see whether the PC's brain can finish a long answer (takes up to 5 minutes).", inputSchema: { type: "object", properties: { test: { type: "string", enum: ["long", "json"] } } },
+    { name: "habit_pc_brain", description: "The home PC helper: paired, connected, which brains the PC has, its Ollama version, working now, and the last long-answer test. test: 'long' (a ~400-word plain answer) or 'json' (the same as JSON, like Feeds) STARTS a test in the background (up to 5 minutes; ask again later for its result); model: which PC brain to test (default habit-gemma).", inputSchema: { type: "object", properties: { test: { type: "string", enum: ["long", "json"] }, model: { type: "string" } } },
       fn: async a => {
         const out = { helper: homeRelay.status(), ready: await ownBrain.homeReady(), model: ownBrain.homeModel(), why: ownBrain.homeWhy() };
         try { const r = await fetch(homeRelay.url + "/api/version", { signal: AbortSignal.timeout(15000) }); out.ollama = (await r.json()).version; } catch (e) { out.ollama = "couldn't ask: " + String(e.message || e).slice(0, 80); }
         if (a && a.test) {
-          const t0 = Date.now(), json = a.test === "json";
-          try {
-            const r = await fetch(homeRelay.url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(295000), body: JSON.stringify({ model: "habit-gemma", stream: false, keep_alive: "30m",
-              ...(json ? { format: { type: "object", properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title", "body"] } } : {}),
-              messages: [{ role: "user", content: "తెలుగులో రైతుల కోసం వర్షాకాలంలో పంట జాగ్రత్తల గురించి సుమారు 400 పదాల వ్యాసం రాయండి." + (json ? " JSON: title, body." : "") }],
-              options: { num_ctx: 4096, num_predict: 900, temperature: 0.5 } }) });
-            const j = await r.json().catch(() => ({}));
-            out.test = { ok: r.ok && !j.error, seconds: Math.round((Date.now() - t0) / 1000), error: j.error || "", tokens: j.eval_count || 0, chars: String((j.message || {}).content || "").length, start: String((j.message || {}).content || "").slice(0, 160) };
-          } catch (e) { out.test = { ok: false, seconds: Math.round((Date.now() - t0) / 1000), error: String(e.message || e).slice(0, 200) }; }
+          const t0 = Date.now(), json = a.test === "json", model = String(a.model || "habit-gemma");
+          pcTest = { running: true, kind: a.test, model, at: new Date().toISOString() };
+          (async () => {
+            try {
+              const r = await fetch(homeRelay.url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(295000), body: JSON.stringify({ model, stream: false, keep_alive: "30m",
+                ...(json ? { format: { type: "object", properties: { title: { type: "string" }, body: { type: "string" } }, required: ["title", "body"] } } : {}),
+                messages: [{ role: "user", content: "తెలుగులో రైతుల కోసం వర్షాకాలంలో పంట జాగ్రత్తల గురించి సుమారు 400 పదాల వ్యాసం రాయండి." + (json ? " JSON: title, body." : "") }],
+                options: { num_ctx: 4096, num_predict: 900, temperature: 0.5 } }) });
+              const j = await r.json().catch(() => ({}));
+              pcTest = { kind: a.test, model, at: pcTest.at, ok: r.ok && !j.error, seconds: Math.round((Date.now() - t0) / 1000), error: j.error || "", tokens: j.eval_count || 0, chars: String((j.message || {}).content || "").length, start: String((j.message || {}).content || "").slice(0, 160) };
+            } catch (e) { pcTest = { kind: a.test, model, at: pcTest.at, ok: false, seconds: Math.round((Date.now() - t0) / 1000), error: String(e.message || e).slice(0, 200) }; }
+          })();
         }
+        out.test = pcTest;
         return out; } },
     { name: "habit_questions", description: "Questions people asked Habit (no names), most-missed first: which ones Habit couldn't answer yet, so the owner can teach lessons.", inputSchema: { type: "object", properties: { onlyMissed: { type: "boolean" } } },
       fn: async a => { const l = answers.list(); let q = l.questions.map(x => ({ q: scrub(x.q), lang: x.lang, people: x.people, times: x.times, missed: x.missed, found: x.found }));
