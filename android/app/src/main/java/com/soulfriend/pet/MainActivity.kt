@@ -1181,7 +1181,7 @@ class MainActivity : Activity() {
             }, 6)
             GlowView.STYLES.firstOrNull { it.id == store.glowStyle }?.let { put(ui.text(if (store.lang == "en") it.en else it.te, 12f, Ui.MUTED), 4) }
             // 📲 the power button (Android: the "digital assistant app")
-            val isAssist = try { android.os.Build.VERSION.SDK_INT >= 29 && getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) } catch (e: Exception) { false }
+            val isAssist = AssistCheck.isAssistant(this@MainActivity)
             if (isAssist) store.wasAssistant = true
             put(ui.text(if (isAssist) t("📲 Habit is your phone's assistant ✓ — hold (or double-press) the power button, or swipe up from a bottom corner.", "📲 Habit మీ ఫోన్ అసిస్టెంట్ ✓ — పవర్ బటన్ పట్టుకోండి (లేదా రెండుసార్లు నొక్కండి), లేదా కింది మూల నుండి పైకి స్వైప్ చేయండి.")
                 else if (store.wasAssistant) t("📲 An update took Habit off the power button — tap below to set it again.", "📲 అప్‌డేట్ వల్ల పవర్ బటన్ నుండి Habit తొలగిపోయింది — కింద నొక్కి మళ్ళీ పెట్టండి.")

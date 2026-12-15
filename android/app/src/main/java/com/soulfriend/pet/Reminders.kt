@@ -139,6 +139,7 @@ class BootReceiver : BroadcastReceiver() {
             Reminders.rescheduleAll(ctx)
             Briefing.schedule(ctx)
             if (ChatSync.isSetUp(ctx)) ChatAlarm.schedule(ctx)
+            if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) AssistCheck.afterUpdate(ctx)   // 📲 still on the power button?
         }
     }
 }
