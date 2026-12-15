@@ -143,7 +143,12 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
     { name: "habit_selfbuild", description: "The self-build loop: each junior fix's build state (queued-build, building, test-ok with the test app link, test-failed with the reason, queued-release, released). With id: start the test build of that fix (app: a signed test app for the owner; server: code check + start test). Releasing is only the owner's button.", inputSchema: { type: "object", properties: { id: { type: "string" } } },
       fn: async a => a && a.id ? selfBuild.act(a.id, "build") : selfBuild.list() },
     { name: "habit_lab", description: "Habit Lab (the owner's experiment: Habit improves itself by its own ideas): its journal, newest first: what it noticed about itself, the goals it set itself (fix / improve / new idea / knowledge) and how each went.", inputSchema: { type: "object", properties: {} },
-      fn: async () => lab ? lab.report(7) : "The lab is not on this server." },
+      fn: async () => {
+        if (!lab) return "The lab is not on this server.";
+        // the journal comes first and the missions short: in full they filled the whole answer (60,000 letters) and the journal was cut off
+        const { missions = [], ...r } = lab.report(7);
+        return { ...r, missions: missions.map(m => { const c = {}; for (const p of m.parts || []) c[p.status] = (c[p.status] || 0) + 1; return { id: m.id, title: m.title, status: m.status, parts: c }; }) };
+      } },
     { name: "habit_lab_run", description: "Start a Habit Lab round now (it looks at itself, plans its own goals with deep thinking and gives code goals to its junior). Takes 1-3 minutes to plan; the junior's work follows.", inputSchema: { type: "object", properties: {} },
       fn: async () => lab ? lab.run("asked by Claude") : "The lab is not on this server." },
     { name: "habit_lab_mission", description: "Give Habit Lab a MISSION: a big theme it thinks through in many ways (8-12 angles), splits into small parts and builds part by part across rounds (it re-plans after every 4 parts). Without a title: lists the missions and their progress.", inputSchema: { type: "object", properties: { title: { type: "string" }, theme: { type: "string", description: "what to master, in a few sentences" }, id: { type: "string", description: "a mission's id, with act" }, act: { type: "string", enum: ["pause", "resume", "drop", "replan"] } } },

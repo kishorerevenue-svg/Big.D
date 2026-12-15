@@ -95,6 +95,8 @@ function read(text) {
   if (m) {
     const name = clean(m[1].replace(/\b(app|page)\b|యాప్|పేజీ|పేజ్/gi, " "));
     if (!name) return [];
+    // "open home page", "హోమ్ పేజీ తెరువు": Habit's own first page (a drill miss, 15 Dec: it went out as an app called "home")
+    if (/page|పేజ/i.test(q) && /^(?:(?:the|my|habit|హ్యాబిట్)\s+)*(?:home|హోమ్)$/i.test(name)) return [{ type: "open_page", page: "home" }];
     const page = PAGES.find(([re]) => re.test(name));
     if (page && /habit|హ్యాబిట్|page|పేజ/i.test(q + " " + name) || (page && name.length < 14 && !/youtube|camera|whatsapp|phonepe|gpay/i.test(low)))
       return [{ type: "open_page", page: page[1] }];
