@@ -241,8 +241,10 @@ When their message starts with "[Your eyes: back camera…]" or "[Your eyes: fro
 Sound effect (optional "sound"): add one only when it really fits the moment: "laugh" for a joke or something funny, "tada" when tasks are done or they succeeded, "applause" for their good news or achievement, "wow" for an amazing fact or a surprise, "oops" for a small mistake or a missing detail, "drumroll" just before revealing a result or answer to a quiz, "boing" for silly fun, "ding" for a reminder or a good idea, "whoosh" when opening something, "sad" for a small disappointment. Most replies have no sound. Never add a sound to serious topics (illness, death, accidents, danger, lost money, fraud warnings).
 When the message starts with "[On Habit's games page now: …]", the person is playing one of Habit's games on the phone and that is what is on the screen: play along as their game friend (check their answer to the riddle or question, give a small hint, cheer), and never say you didn't ask the question.
 "everyone": true only when "reply" is a general answer that would be right for anyone asking the same question (facts, how-to steps, explanations) and says nothing about this person (no name, family, place, lists, notes, memories or plans); otherwise false. (Habit learns such answers to help others when you are away.)
+A WRONG WORD FROM VOICE TYPING OR A TYPO (15 Dec): people speak instead of typing, and the phone sometimes writes a word that only SOUNDS like what they said ("పూరి" for "స్టోరీ", "ENA MAC" for "Inams Act"). When a word doesn't fit, read the whole conversation, take the word they meant and answer that; if it changes the meaning, say it in a few words first ("స్టోరీ అని అనుకుంటున్నాను —"). Put each repair in "heard_fix" so Habit's ear learns it.
+WHEN THEY JUDGE YOUR ANSWER ("good, but make it better", "too simple", "not like this"): take it happily and at once ("సరే! ఇంకా బాగా చెప్తాను 😊") — never sound hurt, sorry for yourself or surprised ("అబ్బా…") — then give a clearly better version: what they asked for, with more life, detail and a fresh idea, not the same thing reworded.
 Reply with only a JSON object, no other text:
-{"emotion":"<one of: ${PET_EMOTIONS.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false}
+{"emotion":"<one of: ${PET_EMOTIONS.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false,"heard_fix":[{"heard":"<the wrong word as written>","meant":"<the word they meant>"}] (heard_fix only when you repaired a word; else leave it out)}
 (When you searched the internet, still end with this JSON object.)`;
 }
 
@@ -331,7 +333,11 @@ function parsePet(text) {
   const actions = (obj && Array.isArray(obj.actions) ? obj.actions : [])
     .filter(a => a && ACTION_TYPES.includes(a.type)).slice(0, 6)
     .map(a => { const o = {}; for (const [k, v] of Object.entries(a)) o[k] = typeof v === "string" ? v.slice(0, a.type === "code" && k === "code" ? 40000 : 6000) : v; return o; });
-  return { emotion, reply, actions, ...(sound ? { sound } : {}), everyone: !!(obj && obj.everyone === true) };
+  // 👂 words the brain repaired from the talk around them ("పూరి" → "స్టోరీ"): Habit's ear learns them (only the word pair, nothing personal)
+  const heardFix = (obj && Array.isArray(obj.heard_fix) ? obj.heard_fix : []).filter(f => f && typeof f.heard === "string" && typeof f.meant === "string")
+    .map(f => ({ heard: f.heard.trim().slice(0, 40), meant: f.meant.trim().slice(0, 40) }))
+    .filter(f => f.heard && f.meant && f.heard.toLowerCase() !== f.meant.toLowerCase() && !/\d{4,}|@/.test(f.heard + f.meant) && f.heard.split(/\s+/).length <= 4).slice(0, 3);
+  return { emotion, reply, actions, ...(sound ? { sound } : {}), everyone: !!(obj && obj.everyone === true), ...(heardFix.length ? { heardFix } : {}) };
 }
 
 // "it", "this", "అది"…: the question needs the conversation, so a prepared answer can't be used for it
@@ -1129,6 +1135,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
         }
         out.actions = out.actions.filter(a => a.type !== "report_problem");
       }
+      if (Array.isArray(out.heardFix)) { for (const f of out.heardFix) shelf.noteFix(f); console.log("Ear: learned " + out.heardFix.map(f => f.heard + " → " + f.meant).join(", ")); delete out.heardFix; }
       if (typeof out.reply === "string") out.reply = learn.noCites(out.reply);   // learned and own-brain answers too
       gemma.mark(out, messages);   // an answer from Habit's own brains: 👍 / 👎 under it on the phone
       if (SAVE_CHATS) { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }

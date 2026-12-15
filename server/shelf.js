@@ -619,5 +619,5 @@ PRIVACY: "query" and "name" hold ONLY the general topic (the Act, rule, scheme o
     }
     return null;
   }
-  return { misheard: _misheard, fixText, hearWords, randomSection, lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
+  return { noteFix: m => { try { noteFix(m); } catch (e) { } }, misheard: _misheard, fixText, hearWords, randomSection, lawFor, markLaw, citedList, mapSize: () => lawmap.length, citedHeads, rawLike, docLike, findIn, petBlock, lessonTopics, startStudy, probe, probeAll, add, find, research, cited, unsupported, stats, report, readUrl, freeSearch, plan };
 };
