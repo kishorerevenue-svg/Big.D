@@ -20,15 +20,28 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
   const note = (t) => { st.lastErr = String(t || "").slice(0, 300); st.tries = [{ at: new Date().toISOString(), t: st.lastErr }].concat(st.tries || []).slice(0, 12); save(); console.log("Instagram: " + st.lastErr); };
 
   // ---- the picture maker installs itself the first time (python playwright + chromium + Telugu fonts) ----
+  // (15 Dec: the first install stopped at the system packages, so the browser itself never came: each part now on its
+  // own, the browser is checked by really starting it, and what went wrong is kept in ig/install.log)
   let installing = null;
+  const LOG = path.join(DIR, "install.log");
+  const CHECK = PY + ` -c "from playwright.sync_api import sync_playwright as s; p=s().start(); b=p.chromium.launch(args=['--no-sandbox']); b.close(); p.stop()"`;
+  const sh = (cmd, ms) => new Promise(res => exec(cmd, { timeout: ms, maxBuffer: 16e6 }, (e, o, er) => {
+    try { fs.appendFileSync(LOG, "\n$ " + cmd.slice(0, 160) + "\n" + String(o || "").slice(-1500) + String(er || "").slice(-2500) + (e ? "\n(failed: " + (e.code || e.message) + ")" : "\n(ok)") + "\n"); } catch (x) { }
+    res(!e);
+  }));
   function ensureRenderer() {
     if (installing) return installing;
-    installing = new Promise(res => exec(PY + ' -c "import playwright"', { timeout: 60e3 }, e => {
-      const fonts = "(command -v apt-get >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -q fonts-noto-core fonts-noto-color-emoji >/dev/null 2>&1 || true)";
-      const cmd = (e ? PY + " -m pip install -q --break-system-packages --ignore-installed certifi playwright && " : "") +
-        PY + " -m playwright install --with-deps chromium >/dev/null 2>&1; " + fonts;
-      exec(cmd, { timeout: 40 * 60e3, maxBuffer: 8e6 }, () => exec(PY + ' -c "import playwright"', { timeout: 60e3 }, e2 => { installing = e2 ? null : Promise.resolve(true); res(!e2); }));
-    }));
+    installing = (async () => {
+      if (await sh(CHECK, 120e3)) return true;
+      try { fs.writeFileSync(LOG, new Date().toISOString() + " installing the picture maker\n"); } catch (e) { }
+      if (!(await sh(PY + ' -c "import playwright"', 60e3))) await sh(PY + " -m pip install -q --break-system-packages --ignore-installed certifi playwright", 15 * 60e3);
+      await sh(PY + " -m playwright install chromium", 20 * 60e3);
+      await sh("DEBIAN_FRONTEND=noninteractive " + PY + " -m playwright install-deps chromium", 25 * 60e3);
+      await sh("DEBIAN_FRONTEND=noninteractive apt-get install -y -q fonts-noto-core fonts-noto-color-emoji", 15 * 60e3);
+      const ok = await sh(CHECK, 120e3);
+      if (!ok) { installing = null; let tail = ""; try { tail = fs.readFileSync(LOG, "utf8").split("\n").filter(l => /error|fail|missing|E:|denied|not found|No such/i.test(l)).slice(-3).join(" · "); } catch (e) { } note("the picture maker couldn't start: " + (tail || "see ig/install.log").slice(0, 250)); }
+      return ok;
+    })();
     return installing;
   }
   function render(slides, folder) {
@@ -36,7 +49,9 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
     const job = path.join(out, "job.json"); fs.writeFileSync(job, JSON.stringify({ out, slides }));
     return new Promise((res, rej) => execFile(PY, [path.join(SERVER_DIR, "ig_render.py"), job], { timeout: 5 * 60e3, maxBuffer: 4e6 }, (e, o, err) => {
       try { fs.unlinkSync(job); } catch (x) { }
-      if (e) return rej(new Error("pictures: " + String(err || e.message).split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 200)));
+      if (e) { const L = String(err || e.message).split("\n").map(x => x.replace(/[║╔╗╚╝═]/g, "").trim()).filter(x => x && !/Playwright Team/.test(x));
+        const key = L.filter(x => /Error|doesn't exist|missing|Looks like|install|Timeout/i.test(x)).slice(0, 3); installing = null;
+        return rej(new Error("pictures: " + (key.length ? key : L.slice(-2)).join(" · ").slice(0, 260))); }
       try { res(JSON.parse(String(o).trim().split("\n").pop()).files.map(f => path.basename(f))); } catch (x) { rej(new Error("pictures: no answer")); }
     }));
   }
@@ -172,5 +187,6 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
     for (const p of (st.posts || []).slice(0, 8)) out.push("• " + p.at.slice(0, 16).replace("T", " ") + " — " + p.title + " (" + p.slides + " pictures) " + (p.link || ""));
     return out.join("\n");
   }
-  return { run, status, serve, pause: v => { st.paused = !!v; save(); return status(); }, me };
+  function installLog() { try { return fs.readFileSync(LOG, "utf8").slice(-3500); } catch (e) { return "(no install log yet)"; } }
+  return { installLog, run, status, serve, pause: v => { st.paused = !!v; save(); return status(); }, me };
 };
