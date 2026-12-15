@@ -35,7 +35,7 @@ module.exports = function makeLab({ dataDir, learn, junior, health, ownerReports
   let st = { journal: [] };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
   const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(st, null, 1)); } catch (e) { } };
-  const GOALS = () => Math.max(1, Math.min(6, Number(process.env.LAB_GOALS || 3)));
+  const GOALS = () => Math.max(1, Math.min(8, Number(process.env.LAB_GOALS || 4)));
   const s = (x, n) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, n);
   let running = false;
 
@@ -96,7 +96,10 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
   async function think(o) {
     const book = skillsFor ? skillsFor("lab", JSON.stringify(o).slice(0, 4000), 6) : "";
     const facts = codeMap() + "\n\nFACTS ABOUT YOURSELF (last days):\n" + JSON.stringify(o, null, 1).slice(0, 14000) + (book ? "\n\n" + book : "");
-    const r = await learn.callClaude({ private: true, system: SYSTEM(Math.max(6, GOALS() * 2 + 2)), maxTokens: 6000, search: false, bulk: true,
+    // (16 Dec, the owner: "the Lab isn't working": 4 of its last 6 rounds failed — Claude has no credit and the background
+    // share of the free brains was used up by study and lists) the Lab's few big thinking calls now use the people's
+    // share: Gemini first, the open brains when it rests. They are only a handful a round.
+    const r = await learn.callClaude({ private: true, system: SYSTEM(Math.max(6, GOALS() * 2 + 2)), maxTokens: 5000, search: false, bulk: false,
       model: process.env.SMART_MODEL || "claude-sonnet-5-5", messages: [{ role: "user", content: facts }] });
     let j = null; try { j = JSON.parse((String(r.text || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { }
     if (!j || !Array.isArray(j.goals)) throw new Error("the brain gave no plan");
@@ -108,7 +111,7 @@ Reply with JSON only: {"scores":[{"i":0,"title":"the idea's title, copied","scor
     // 🧑‍⚖️ the judge scores every idea; the final choice = the judge's score + Habit's own value − effort and risk
     let judgedBy = "";
     try {
-      const jr = await learn.callClaude({ private: true, system: JUDGE(GOALS()), maxTokens: 3000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
+      const jr = await learn.callClaude({ private: true, system: JUDGE(GOALS()), maxTokens: 3000, search: false, bulk: false, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
         messages: [{ role: "user", content: "PAST RESULTS (what Habit tried and how it went):\n" + (o.past || []).join("\n").slice(0, 3000) + "\n\nDONE OR WAITING (score 0 if an idea repeats one):\n" + (o.alreadyDoneOrWaiting || []).concat(o.recentWorkInTheCode || []).join("\n").slice(0, 4000) + "\n\nIDEAS:\n" + ideas.map((g, i) => i + ". [" + g.type + "]" + (g.fromOwner ? " [OWNER]" : "") + " " + g.title + " — " + g.why + " (value " + g.value + ", effort " + g.effort + ", risk " + g.risk + ")" + (g.task ? "\n   task: " + g.task.slice(0, 500) : "")).join("\n") }] });
       const jj = JSON.parse((String(jr.text || "").match(/\{[\s\S]*\}/) || [""])[0]);
       // match each score to its idea by TITLE first (round 2's judge counted from 1, so every reason landed on the wrong idea)
@@ -227,11 +230,11 @@ Order all parts so the foundations come first.
 Reply with JSON only: {"summary":"2-3 sentences: what mastering this means","angles":[{"name":"Listening","thinking":"…","parts":[{"title":"short","type":"new|improve|knowledge","task":"complete request for the junior in plain words: the screen or server part, what to build, how a person uses it (or for knowledge: what to learn and from where)","check":"how we will know it works"}]}]}`;
   const RETHINK = `You are Habit AI, re-planning one of your MISSIONS after some parts were done. Look at what was done, what failed and what is left. Think: what did we learn? what is now more important? what is missing? Keep good remaining parts, drop parts that are no longer useful, and add new parts (small, one go each) where the results show a need. A part that failed: try ANOTHER path.
 Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught you","keep":["ids of remaining parts to keep"],"add":[{"angle":"which angle","title":"short","type":"new|improve|knowledge","task":"…","check":"…"}]}`;
-  const STEPS = () => Math.max(0, Math.min(4, Number(process.env.LAB_MISSION_STEPS || 2)));   // mission parts started per round
+  const STEPS = () => Math.max(0, Math.min(6, Number(process.env.LAB_MISSION_STEPS || 3)));   // mission parts started per round
   const pj = r => { try { return JSON.parse((String(r.text || "").match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { return null; } };
   const mkPart = (p, angle) => ({ id: crypto.randomBytes(4).toString("hex"), angle: s(angle, 60), title: s(p.title, 120), type: ["new", "improve", "knowledge", "fix"].includes(p.type) ? p.type : "improve", task: s(p.task, 1800), check: s(p.check, 300), status: "planned" });
   async function planMission(m) {
-    const r = await learn.callClaude({ private: true, system: MISSION, maxTokens: 7000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
+    const r = await learn.callClaude({ private: true, system: MISSION, maxTokens: 7000, search: false, bulk: false, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
       messages: [{ role: "user", content: codeMap() + "\n\nMISSION: " + m.title + "\nTHEME: " + m.theme + "\n\nWHAT YOU ALREADY HAVE OR DID (don't plan these again):\n" + ((observe().alreadyDoneOrWaiting || []).concat(observe().recentWorkInTheCode || []).join("\n").slice(0, 5000)) }] });
     const j = pj(r);
     if (!j || !Array.isArray(j.angles) || !j.angles.length) throw new Error("the brain gave no mission plan");
@@ -242,7 +245,7 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
   }
   async function rethinkMission(m) {
     const done = m.parts.filter(p => p.status !== "planned"), left = m.parts.filter(p => p.status === "planned");
-    const r = await learn.callClaude({ private: true, system: RETHINK, maxTokens: 4000, search: false, bulk: true, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
+    const r = await learn.callClaude({ private: true, system: RETHINK, maxTokens: 4000, search: false, bulk: false, model: process.env.SMART_MODEL || "claude-sonnet-5-5",
       messages: [{ role: "user", content: codeMap() + "\n\nMISSION: " + m.title + "\n" + m.theme + "\nANGLES: " + m.angles.map(a => a.name + ": " + a.thinking).join("\n").slice(0, 3000) +
         "\n\nDONE OR TRIED:\n" + done.map(p => "- [" + p.status + "] " + p.title + (p.result ? " → " + p.result : "") + (p.owner ? " · owner: " + p.owner : "")).join("\n").slice(0, 3000) +
         "\n\nLEFT:\n" + left.map(p => p.id + ": [" + p.angle + "] " + p.title).join("\n") }] });
@@ -393,10 +396,10 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
     if (process.env.LAB === "0" || running || st.paused) return;
     const ist = new Date(Date.now() + 5.5 * 3600e3), day = ist.toISOString().slice(0, 10);
     if (st.day !== day) { st.day = day; st.rounds = 0; }
-    if ((st.rounds || 0) >= Number(process.env.LAB_ROUNDS || 4)) return;
+    if ((st.rounds || 0) >= Number(process.env.LAB_ROUNDS || 8)) return;
     const since = Date.now() - Date.parse(st.lastRun || 0);
     let openReports = 0; try { openReports = ownerReports.list().open; } catch (e) { }
-    const why = since > 8 * 3600e3 ? "every 8 hours" : (openReports > (st.seenReports || 0) && since > 30 * 60e3) ? "a new report from the owner" : "";
+    const why = since > 3 * 3600e3 ? "every 3 hours" : (openReports > (st.seenReports || 0) && since > 30 * 60e3) ? "a new report from the owner" : "";
     st.seenReports = openReports;
     if (!why) return;
     st.rounds = (st.rounds || 0) + 1; save(); run(why).catch(() => { });
@@ -407,6 +410,6 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
 
   /** The journal for the owner and the principal: newest first. */
   function missions() { syncMissions(); return (st.missions || []).filter(m => m.status !== "dropped"); }
-  function report(n = 7) { sync(); syncMissions(); return { missions: missions(), running, paused: !!st.paused || process.env.LAB === "0", lastRun: st.lastRun || "", roundsToday: st.rounds || 0, maxRounds: Number(process.env.LAB_ROUNDS || 4), goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
+  function report(n = 7) { sync(); syncMissions(); return { missions: missions(), running, paused: !!st.paused || process.env.LAB === "0", lastRun: st.lastRun || "", roundsToday: st.rounds || 0, maxRounds: Number(process.env.LAB_ROUNDS || 8), goalsPerDay: GOALS(), journal: st.journal.slice(-n).reverse() }; }
   return { run, report, observe, pause, resume, mark, addMission, missionAct, missions, setCareer: c => { career = c; try { seedCompare(); } catch (e) { } }, setSkills: f => { skillsFor = f; } };
 };

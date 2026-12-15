@@ -425,6 +425,7 @@ async function fixActions(system, messages, said, p, askedAt) {
   return p;
 }
 
+const DO_WORDS = /\b(open|call|dial|set|start|stop|play|send|share|remind|alarm|timer|turn on|turn off|switch|search|navigate|book|add|save|note|message|whatsapp|text|record|take a|scan|show me|go to|launch)\b|తెరువు|ఓపెన్|కాల్|ఫోన్ చేయి|పెట్టు|ఆపు|ఆడించు|ప్లే|పంపు|పంపించు|గుర్తు చేయి|అలారం|టైమర్|ఆన్ చేయి|ఆఫ్ చేయి|వెతుకు|సేవ్|నోట్|మెసేజ్|రికార్డ్|స్కాన్|చూపించు|తీయి|బుక్/i;
 const OWN_SKIPS = /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|tablet|medicine|dose|ott|release|news|price|score|weather|today|latest)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|వార్త|ధర|స్కోర్|వాతావరణం|ఈరోజు|ఇవాళ|రిలీజ్|ఓటీటీ|సినిమా ఎప్పుడు/i;
 const ownFirst = { n: 0, missed: 0 };
 async function askPet(messages, lang, ctx, ownOnly = false) {
@@ -441,7 +442,11 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   // our Habit"). Everyday talk goes to habit-gemma on the home PC first; the big brains answer only what ours can't do yet
   // — photos, today's news/prices (it can't search the web), law and medicine (they need the official text read first) —
   // or when ours is off or too slow (35 s). PET_OWN_FIRST=0 turns it off.
-  if (!hasImage && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && await ownBrain.homeReady().catch(() => false)) {
+  // (16 Dec, the owner: "does it do the work, or just talk?") our own brain only talks — it can't press buttons yet. The
+  // drill caught it answering "open my downloads page" / "call the hospital" with words and no action. A COMMAND (do
+  // something on the phone) now goes to a brain that acts; everyday talk stays with ours.
+  const command = ownHands.read(q).length > 0 || DO_WORDS.test(q);
+  if (!hasImage && !command && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && await ownBrain.homeReady().catch(() => false)) {
     try {
       const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
       const p = parsePet(own.text);

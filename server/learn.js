@@ -547,6 +547,10 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       if ((o.low || o.bulk) && pcBig && pcBig.ok() && !late()) {
         try { const out = await pcBig.call(o); stats.pcBig = (stats.pcBig || 0) + 1; return out; } catch (e) { console.error("AI: the home big brain failed:", String(e.message).slice(0, 100)); }
       }
+      // 🌙 the night shift: small background work (o.low) goes to the home PC's own brain at night (see pcbig.js)
+      if (o.low && pcBig && pcBig.nightOk && pcBig.nightOk() && !late() && !(o.messages || []).some(m => Array.isArray(m.content) && m.content.some(b => b && b.type && b.type !== "text"))) {
+        try { const out = await pcBig.call(o, true); stats.pcNight = (stats.pcNight || 0) + 1; return out; } catch (e) { console.error("AI: the home PC's night shift failed:", String(e.message).slice(0, 100)); }
+      }
       if (o.low && geminiKey() && !late()) {
         try { const out = await callGemini(o, true); stats.gemini++; return out; } catch (e) { console.error("AI: Gemini (background) failed:", e.status || "", String(e.message).slice(0, 100)); }
       }
