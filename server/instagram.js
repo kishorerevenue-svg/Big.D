@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { exec, execFile } = require("child_process");
 
-module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, baseUrl, freeVoice, FFMPEG = "ffmpeg" }) {
+module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, baseUrl, freeVoice, FFMPEG = "ffmpeg", yt = null }) {
   const PY = process.env.PYTHON || "python3";
   const DIR = path.join(DATA_DIR, "ig"); try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
   const SF = path.join(DATA_DIR, "igstate.json");
@@ -237,12 +237,23 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
         try {
           const f = await makeReel(it, cap, folder);
           if (!post) return { ok: true, preview: true, model: it.title, reel: base + f, caption: cap.caption, hook: cap.hook, voice: cap.voice, formula: cap.formula, score: cap.score };
-          if (!token()) return { ok: false, error: "IG_TOKEN is not set yet (the owner's steps are on the Team Board)", reel: base + f };
-          const r = await publishReel(base + f, cap.caption);
-          st.posts.unshift({ model: it.id, title: it.title, at: new Date().toISOString(), media: r.media, link: r.link, kind: "reel", formula: cap.formula, hook: cap.hook });
-          st.posts = st.posts.slice(0, 500); st.lastErr = ""; save();
-          console.log("Instagram: posted a Reel “" + it.title + "” " + r.link);
-          return { ok: true, posted: it.title, kind: "reel", link: r.link };
+          const ytOn = !!(yt && yt.ready());
+          if (!token() && !ytOn) return { ok: false, error: "No Instagram key (IG_TOKEN) and YouTube isn't connected yet (the owner's steps are on the Team Board)", reel: base + f };
+          let r = { media: "", link: "" }, y = null, igErr = "", ytErr = "";
+          if (token()) { try { r = await publishReel(base + f, cap.caption); } catch (e) { igErr = String(e.message || e); } }
+          // ▶️ the same Reel as a YouTube Short (public), title from the hook
+          if (ytOn) {
+            try {
+              const tags = (cap.caption.match(/#[\p{L}\p{N}_]+/gu) || []).map(x => x.slice(1)).slice(0, 15);
+              const title = (cap.hook || it.title).replace(/[\[\]]/g, "").trim() + " | " + it.title + " #Shorts";
+              y = await yt.upload(path.join(DIR, folder, f), { title, description: cap.caption + "\n\nHabit AI — తెలుగు AI సహాయకుడు · bigdai.tech", tags: tags.concat(["HabitAI", "Shorts", "Telugu"]) });
+            } catch (e) { ytErr = String(e.message || e); yt.note(ytErr); }
+          }
+          if (!r.media && !y) throw new Error([igErr && "Instagram: " + igErr, ytErr && "YouTube: " + ytErr].filter(Boolean).join(" · ") || "nothing posted");
+          st.posts.unshift({ model: it.id, title: it.title, at: new Date().toISOString(), media: r.media, link: r.link, kind: "reel", formula: cap.formula, hook: cap.hook, yt: y ? y.link : "" });
+          st.posts = st.posts.slice(0, 500); st.lastErr = igErr ? "Instagram: " + igErr : ""; save();
+          console.log("Social: posted a Reel “" + it.title + "” " + [r.link, y && y.link].filter(Boolean).join(" "));
+          return { ok: true, posted: it.title, kind: "reel", instagram: r.link || igErr, youtube: y ? y.link : ytErr };
         } catch (e) { note("the Reel couldn't be made/posted (" + (e.message || e) + ") — pictures instead"); }
       }
       const files = await render(slidesFor(it), folder);
@@ -262,7 +273,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
 
   // every evening (India time 6–9 pm) one post, at most one a day
   function tick() {
-    if (!token() || st.paused) return;
+    if ((!token() && !(yt && yt.ready())) || st.paused) return;
     refresh().catch(() => {});
     insights().catch(() => {});
     const h = (new Date().getUTCHours() + 5.5 + 24) % 24;
@@ -290,6 +301,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
     out.push("🪝 hook formulas: " + (st.hooks || []).length + (hs.length ? " · best so far: " + hs.slice(0, 3).map(h => h.h.slice(0, 50) + " (≈" + Math.round(h.reach / h.n) + " reach)").join(" | ") : " · numbers come after the first posts"));
     const done = new Set((st.posts || []).map(p => p.model));
     const week = models.list(true).filter(i => !done.has(i.id) && i.status !== "no" && i.status !== "gone" && (i.status === "ok" || /^(checked|fixed)/.test(i.checked || ""))).slice(0, 7);
+    if (yt) out.push(yt.status());
     out.push("📅 the next 7 evenings: " + (week.length ? week.map(i => i.title).join(" · ") : "the Model box will make more"));
     return out.join("\n");
   }

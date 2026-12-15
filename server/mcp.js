@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -174,6 +174,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("model-plan:") && models) { try { const r = await models.plan(id.slice(11), true); return r.md ? r.md : JSON.stringify(r); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "own-ear" && ownEar) { const ok = await Promise.race([ownEar.start(true), new Promise(r => setTimeout(() => r("still starting"), 50000))]); return JSON.stringify({ started: ok, ...ownEar.status() }); }
         if (id === "ig" && instagram) return instagram.status();
+        if (id === "yt-connect-link" && ytUpload) return ytUpload.connectLink();
         if (id === "ig-install-log" && instagram) return instagram.installLog();
         if (id.startsWith("ig-preview") && instagram) { const r = await instagram.run(false, id.split(":")[1]); return JSON.stringify(r, null, 1).slice(0, 3000); }
         if (id.startsWith("ig-post-now") && instagram) { const r = await instagram.run(true, id.split(":")[1]); return JSON.stringify(r, null, 1).slice(0, 2000); }

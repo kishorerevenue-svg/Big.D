@@ -673,7 +673,8 @@ const aiVideo = require("./aivideo.js")({ DATA_DIR, media, ai: learn.anthropic, 
 // our own free Telugu voice for the cartoons (downloads itself once, about 90 MB)
 const freeVoice = require("./freevoice.js")({ DATA_DIR, FFMPEG: process.env.FFMPEG || "ffmpeg" });
 setTimeout(() => freeVoice.ready(), 30000).unref();
-const instagram = require("./instagram.js")({ DATA_DIR, SERVER_DIR: __dirname, models, learn, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech", freeVoice, FFMPEG: process.env.FFMPEG || "ffmpeg" });   // 📸 Habit's own Instagram page
+const ytUpload = require("./ytupload.js")({ DATA_DIR, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech" });   // ▶️ Habit's own YouTube Shorts
+const instagram = require("./instagram.js")({ DATA_DIR, SERVER_DIR: __dirname, models, learn, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech", freeVoice, FFMPEG: process.env.FFMPEG || "ffmpeg", yt: ytUpload });   // 📸 Habit's own Instagram page
 // what's happening today: Google Trends themes (kind ones only) and the festival calendar, for cartoons and the self brain
 const trends = require("./trends.js")();
 // Habit's self brain: answers at once without any AI model (news, panchangam, festivals, stories, jokes, learned answers…)
@@ -809,7 +810,7 @@ const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, ho
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -1459,6 +1460,11 @@ Reply with JSON only: {"text":"the fixed message"}`;
     return send(res, 200, drill.report(), origin);
   }
   if (req.method === "GET" && url.pathname.startsWith("/ig/") && instagram.serve(url.pathname, res)) return;
+  if (req.method === "GET" && url.pathname === "/api/yt/callback") {   // ▶️ Google sends the owner back here after "Allow"
+    let r; try { r = await ytUpload.callback(url.searchParams); } catch (e) { r = { ok: false, msg: "Something went wrong: " + e.message }; }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px system-ui;background:#0b1430;color:#fff;display:grid;place-items:center;height:90vh;text-align:center;padding:20px"><div><div style="font-size:52px">' + (r.ok ? "✅" : "⚠️") + '</div><p>' + String(r.msg).replace(/[<>&]/g, "") + '</p><p style="color:#c9d3f5">' + (r.ok ? "మీరు ఈ పేజ్ మూసేయొచ్చు." : "Claude కి చెప్పండి.") + '</p></div></body>');
+  }
   if (url.pathname.startsWith("/api/models")) {
     const owner = ownerOrTeach(req);
     if (req.method === "GET" && url.pathname === "/api/models") return send(res, 200, { items: models.list(owner), owner }, origin);

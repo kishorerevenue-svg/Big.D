@@ -1,7 +1,37 @@
 {
- "updated": "2026-12-15T21:45+05:30",
+ "updated": "2026-12-15T22:30+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-youtube-key",
+   "who": "owner",
+   "prio": "now",
+   "title": "▶️ Habit's own YouTube Shorts: make the channel and the Google key (about 15 minutes)",
+   "steps": [
+    "PART A — Habit's YouTube channel (phone, YouTube app):",
+    "1. YouTube app › your profile picture (top right) › 'Switch account' › 'Add account' if you want a separate Google account, or stay in yours › profile picture › 'Your channel'.",
+    "2. For a separate channel on your account: profile picture › Settings › 'Account' (or youtube.com/channel_switcher in Chrome) › 'Create a channel' › Name: Habit AI › Create.",
+    "PART B — the Google key (Chrome on the PC is easier):",
+    "3. Open console.cloud.google.com › sign in › top bar 'Select a project' › 'New project' › Name: Habit AI › Create › select it.",
+    "4. Top search box: type 'YouTube Data API v3' › open it › 'Enable'.",
+    "5. Left menu ☰ › 'APIs & Services' › 'OAuth consent screen' (or 'Google Auth Platform') › 'Get started' › App name: Habit AI · Support email: bigdai.new@gmail.com › Audience: External › Contact email: bigdai.new@gmail.com › Agree › Create.",
+    "6. Same place › 'Audience' › 'Publish app' › Confirm (so the sign-in doesn't expire every 7 days; Google may show 'unverified app' — that is fine for your own channel).",
+    "7. 'Clients' (or 'Credentials' › 'Create credentials' › 'OAuth client ID') › Application type: Web application › Name: Habit server › under 'Authorised redirect URIs' tap 'Add URI' and type exactly:  https://bigdai.tech/api/yt/callback  › Create.",
+    "8. A box shows 'Client ID' and 'Client secret'. Don't screenshot them.",
+    "9. Server terminal: bash /root/Big.D/server/set-key.sh YT_CLIENT_ID › Enter › paste the Client ID › Enter. Then: bash /root/Big.D/server/set-key.sh YT_CLIENT_SECRET › Enter › paste the Client secret › Enter.",
+    "PART C — connect the channel:",
+    "10. Tell Claude 'YT keys set'. Claude sends you a sign-in link › open it › pick the Habit AI channel › if Google says 'Google hasn't verified this app' tap 'Advanced' › 'Go to Habit AI (unsafe)' (it is our own app) › Allow › you see ✅.",
+    "11. From that evening every Reel also goes up as a public YouTube Short. Delete any you don't like from YouTube Studio."
+   ],
+   "why": "Everything else is ready: the evening Reel goes to Instagram and YouTube (public) together."
+  },
+  {
+   "id": "c-characters",
+   "who": "claude",
+   "prio": "next",
+   "title": "🎭 Moving characters for the Reels and Shorts (cartoon & 3D, not still pictures)",
+   "why": "The owner (15 Dec): use the newest moving cartoon / 3D characters, not only Claude's built-in drawings. Plan: 1) a 3D presenter that talks and moves with Habit's voice, rendered on our server in the browser (TalkingHead / Talking Avatar, both free MIT three.js), split screen with the working model; 2) Habit's own cast (original characters, our own designs: no copied ones) as 3D models; 3) heavier talking-cartoon videos on Kaggle's free GPU (SadTalker / EchoMimic, Apache-2.0) from our own character art; 4) the Lab studies new character tools every week by itself (mission 'Moving characters') and adds what's better."
+  },
   {
    "id": "o-power-button",
    "who": "owner",
