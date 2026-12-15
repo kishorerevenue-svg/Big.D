@@ -68,8 +68,88 @@ def slide_html(sl):
             .replace("%FOOT%", esc(sl.get("foot") or "Made by Habit AI · హ్యాబిట్ తయారుచేసింది")).replace("%BODY%", body))
 
 
+REEL = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;font-family:"Noto Sans Telugu","Noto Sans",system-ui,sans-serif;background:#070b1d}
+#w{width:540px;height:960px;transform:scale(2);transform-origin:0 0;position:relative;overflow:hidden;background:radial-gradient(120% 70% at 80% 0%,#1e3a8a 0%,#0b1430 55%,#070b1d 100%);color:#fff}
+.glow{position:absolute;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,#f5c84a40,transparent 65%);left:-180px;bottom:-200px}
+.top{position:absolute;left:26px;right:26px;top:26px;display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#f5c84a,#d99a1e);color:#0b1430;display:grid;place-items:center;font-weight:900;font-size:22px}
+.brand{font-weight:800;font-size:18px}.tag{margin-left:auto;font-size:12px;font-weight:700;padding:6px 10px;border-radius:99px;background:#ffffff1f;border:1px solid #ffffff33}
+.hook{position:absolute;left:26px;right:26px;top:84px;font-size:30px;line-height:1.15;font-weight:900;letter-spacing:-.3px;animation:in .6s ease-out both}
+.hook b{color:#f5c84a}
+.phone{position:absolute;left:50%;top:196px;transform:translateX(-50%);width:300px;height:620px;border-radius:42px;background:#0d0f16;padding:32px 10px 10px;box-shadow:0 30px 60px #0009,0 0 0 2px #2a3355;animation:up .8s ease-out both}
+.phone iframe{width:400px;height:860px;border:0;border-radius:32px;background:#fff;transform:scale(.7);transform-origin:0 0}
+.notch{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:90px;height:18px;border-radius:12px;background:#0d0f16}
+.cap{position:absolute;left:26px;right:26px;bottom:44px;text-align:center;font-size:17px;font-weight:700;color:#dbe3ff}
+.cap span{color:#f5c84a}.dot{position:fixed;width:70px;height:70px;border-radius:50%;background:#f5c84a88;border:3px solid #fff;pointer-events:none;transform:translate(-50%,-50%) scale(0);transition:transform .15s;z-index:9}
+@keyframes in{from{opacity:0;transform:translateY(-12px)}to{opacity:1}}@keyframes up{from{opacity:0;transform:translate(-50%,40px)}to{opacity:1;transform:translate(-50%,0)}}
+</style></head><body><div id="w"><div class="glow"></div>
+<div class="top"><div class="logo">H</div><div class="brand">Habit AI</div><div class="tag">%TAG%</div></div>
+<div class="hook">%HOOK%</div>
+<div class="phone"><div class="notch"></div><iframe id="f" srcdoc="%SRC%"></iframe></div>
+<div class="cap">%CAP%</div></div><div class="dot" id="dot"></div></body></html>"""
+
+
+def reel(job):
+    """🎬 a Reel: the working model shown being USED (tapped like a person would), recorded as video (1080×1920)."""
+    from playwright.sync_api import sync_playwright
+    out = job["out"]
+    os.makedirs(out, exist_ok=True)
+    src = str(job.get("html", ""))
+    tag = "<script>" + FIX + "</script>"
+    i = src.lower().rfind("</body>")
+    src = src[:i] + tag + src[i:] if i >= 0 else src + tag
+    page = (REEL.replace("%TAG%", esc(job.get("tag") or "పని చేసే మోడల్ · Working model"))
+            .replace("%HOOK%", esc(job.get("hook") or job.get("title"))[:90].replace("[", "<b>").replace("]", "</b>"))
+            .replace("%CAP%", esc(job.get("cap") or "Made by Habit AI · <span>హ్యాబిట్ తయారుచేసింది</span>").replace("&lt;span&gt;", "<span>").replace("&lt;/span&gt;", "</span>"))
+            .replace("%SRC%", esc(src)))
+    secs = float(job.get("seconds") or 14)
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
+        ctx = b.new_context(viewport={"width": 1080, "height": 1920}, record_video_dir=out, record_video_size={"width": 1080, "height": 1920})
+        pg = ctx.new_page()
+        pg.set_content(page, wait_until="load")
+        start = pg.evaluate("Date.now()")
+        pg.wait_for_timeout(2200)
+        fr = pg.frames[1] if len(pg.frames) > 1 else None
+        taps = 0
+        if fr is not None:
+            for k in range(6):
+                if pg.evaluate("Date.now()") - start > (secs - 3) * 1000 or taps >= 4:
+                    break
+                try:
+                    btns = fr.locator("button:visible, .btn:visible, .chip:visible, [onclick]:visible")
+                    n = btns.count()
+                    if n == 0:
+                        break
+                    el = btns.nth(min(k, n - 1))
+                    bb = el.bounding_box()
+                    if bb:   # a tap mark where the finger goes
+                        pg.evaluate("([x,y])=>{const d=document.getElementById('dot');d.style.left=x+'px';d.style.top=y+'px';d.style.transform='translate(-50%,-50%) scale(1)';setTimeout(()=>d.style.transform='translate(-50%,-50%) scale(0)',450)}",
+                                    [bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2])
+                    el.evaluate("e=>e.click()")
+                    taps += 1
+                    pg.wait_for_timeout(2300)
+                    try:
+                        fr.evaluate("window.scrollBy({top:180,behavior:'smooth'})")
+                    except Exception:
+                        pass
+                except Exception:
+                    pg.wait_for_timeout(600)
+        left = secs * 1000 - (pg.evaluate("Date.now()") - start)
+        if left > 0:
+            pg.wait_for_timeout(int(left))
+        vid = pg.video.path()
+        ctx.close()
+        b.close()
+    print(json.dumps({"ok": True, "webm": vid, "taps": taps}))
+
+
 def main():
     job = json.load(open(sys.argv[1], encoding="utf-8"))
+    if job.get("reel"):
+        return reel(job)
     out = job["out"]
     os.makedirs(out, exist_ok=True)
     from playwright.sync_api import sync_playwright

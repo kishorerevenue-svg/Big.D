@@ -8,12 +8,17 @@ const fs = require("fs");
 const path = require("path");
 const { exec, execFile } = require("child_process");
 
-module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, baseUrl }) {
+module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, baseUrl, freeVoice, FFMPEG = "ffmpeg" }) {
   const PY = process.env.PYTHON || "python3";
   const DIR = path.join(DATA_DIR, "ig"); try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
   const SF = path.join(DATA_DIR, "igstate.json");
   const G = "https://graph.instagram.com/v23.0";
-  let st = { posts: [], token: null, user: null, paused: false, lastErr: "", tries: [] };
+  // 🪝 HOOK FORMULAS (15 Dec, from the owner's "Claude runs my YouTube" reel): the first line decides whether people stop.
+  // An open list — the brain adds new ones it finds, and every post's numbers show which formulas really work here.
+  const SEED_HOOKS = ["A number + a result (\"1 మాటతో బిల్లు కట్టేయండి\")", "A question they ask every day (\"రోజూ … కోసం క్యూలో నిలబడుతున్నారా?\")",
+    "Before → after (\"ముందు 3 గంటలు, ఇప్పుడు 3 సెకన్లు\")", "A surprise / 'nobody tells you' line", "Speak to one person (\"రైతులూ, ఇది మీ కోసం\")",
+    "A challenge (\"ఇది 10 సెకన్లలో చేయగలరా?\")", "A local pain + its fix (power cut, water tanker, ration, certificate)", "\"I asked AI to make … and it did\""];
+  let st = { posts: [], token: null, user: null, paused: false, lastErr: "", tries: [], hooks: SEED_HOOKS.map(h => ({ h, n: 0, reach: 0 })) };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(SF, "utf8"))); } catch (e) { }
   const save = () => { try { fs.writeFileSync(SF, JSON.stringify(st, null, 1)); } catch (e) { } };
   const token = () => (st.token && st.token.value) || process.env.IG_TOKEN || "";
@@ -79,16 +84,62 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
     if ((it.parts || []).length >= 3) s.push({ kind: "parts", title: "లోపల ఏమున్నాయి · What's inside", sub: it.title + " — every part works", items: it.parts });
     return s.slice(0, 10);
   }
+  /** What worked best so far on our page (from each post's numbers), for the next caption. */
+  function learned() {
+    const hs = (st.hooks || []).filter(h => h.n > 0).sort((a, b) => b.reach / b.n - a.reach / a.n);
+    const best = (st.posts || []).filter(p => p.stats).sort((a, b) => (b.stats.reach || 0) - (a.stats.reach || 0)).slice(0, 3);
+    return (hs.length ? "Hook formulas that worked best on our page (average reach): " + hs.slice(0, 4).map(h => h.h + " ≈ " + Math.round(h.reach / h.n)).join("; ") + ". " : "") +
+      (best.length ? "Our best posts: " + best.map(p => "“" + p.title + "” (" + (p.stats.reach || 0) + " reached, " + (p.stats.likes || 0) + " likes)").join("; ") + "." : "");
+  }
+  /** Caption + the spoken line for a Reel + which hook formula, scored by the brain itself (rewritten once when weak). */
   async function caption(it) {
-    const plain = "✨ " + it.title + "\n" + (it.idea || "") + "\n\nహ్యాబిట్ AI తనే తయారుచేసిన పని చేసే మోడల్ · A working model made by Habit AI.\n💬 మీకు ఏ యాప్ కావాలో కామెంట్ చేయండి — Habit తయారుచేస్తుంది!\n\n#HabitAI #హ్యాబిట్ #TeluguApps #AppDesign #MadeInIndia #AndhraPradesh #Telangana #UIUX #AIApps";
-    try {
-      const out = await learn.callClaude({ low: true, bulk: true, search: false, maxTokens: 700,
-        system: "You write Instagram captions for Habit AI's own page (a Telugu + English AI pet app from Andhra Pradesh). Each post shows a WORKING MODEL app screen that Habit AI made by itself. Write: a catchy first line in Telugu, then 2-3 short lines (Telugu and English) on what the model does for ordinary people, a line inviting people to comment which app they want Habit to make next, then 8-12 hashtags (#HabitAI first, Telugu/AP/India/app-design tags). Never a real company's or person's name, no promises of a released product, no prices. Plain text only, under 1200 characters.",
-        messages: [{ role: "user", content: "Model: " + it.title + "\nWhat it does: " + (it.idea || "") + "\nParts: " + (it.parts || []).join(", ") }] });
-      const t = String(out.text || "").replace(/\*\*|__/g, "").replace(/^#+\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();   // (Instagram shows ** as it is)
-      if (t.length > 60 && t.length < 2100 && /#HabitAI/i.test(t)) return t;
-    } catch (e) { }
-    return plain;
+    const plain = { caption: "✨ " + it.title + "\n" + (it.idea || "") + "\n\nహ్యాబిట్ AI తనే తయారుచేసిన పని చేసే మోడల్ · A working model made by Habit AI.\n💬 మీకు ఏ యాప్ కావాలో కామెంట్ చేయండి — Habit తయారుచేస్తుంది!\n\n#HabitAI #హ్యాబిట్ #TeluguApps #AppDesign #MadeInIndia #AndhraPradesh #Telangana #UIUX #AIApps",
+      hook: it.title, voice: it.title + ". హ్యాబిట్ AI తనే తయారుచేసింది.", formula: "" };
+    const clean = t => String(t || "").replace(/\*\*|__/g, "").replace(/^#+\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
+    let best = null;
+    for (let round = 0; round < 2; round++) {
+      try {
+        const out = await learn.callClaude({ low: true, bulk: true, search: false, maxTokens: 900,
+          system: "You write posts for Habit AI's own Instagram page (a Telugu + English AI pet app from Andhra Pradesh). Each post shows a WORKING MODEL app that Habit AI made by itself, recorded while being used.\n" +
+            "HOOK FORMULAS (pick the one that fits best, or a better new one): " + (st.hooks || []).map(h => h.h).join(" | ") + "\n" + learned() + "\n" +
+            "Write JSON only: {\"formula\":\"the hook formula you used (exact text, or your new one)\",\"hook\":\"the on-screen first line: Telugu, at most 7 words, put the 1–3 strongest words in [square brackets]\",\"voice\":\"what Habit says over the video: 2 short Telugu sentences, about 10 seconds, simple spoken Telugu, no English words except app words\",\"caption\":\"a catchy first line in Telugu, then 2–3 short lines (Telugu and English) on what it does for ordinary people, a line asking which app Habit should make next, then 8–12 hashtags (#HabitAI first). Plain text, no ** or markdown, under 1200 characters\",\"score\":<1–10: would a busy person scrolling stop for this hook? be strict>}\n" +
+            "Never a real company's or person's name, no promises of a released product, no prices." + (round ? "\nYour last try scored low — write a much stronger hook." : ""),
+          messages: [{ role: "user", content: "Model: " + it.title + "\nWhat it does: " + (it.idea || "") + "\nParts: " + (it.parts || []).join(", ") }] });
+        const tx = String(out.text || ""); const a = tx.indexOf("{"), b = tx.lastIndexOf("}");
+        const j = JSON.parse(tx.slice(a, b + 1));
+        const c = { caption: clean(j.caption), hook: clean(j.hook).slice(0, 90), voice: clean(j.voice).slice(0, 300), formula: clean(j.formula).slice(0, 160), score: Number(j.score) || 0 };
+        if (c.caption.length < 60 || c.caption.length > 2100 || !/#HabitAI/i.test(c.caption)) continue;
+        if (!best || c.score > best.score) best = c;
+        if (c.score >= 7) break;
+      } catch (e) { }
+    }
+    if (!best) return plain;
+    if (best.formula && !(st.hooks || []).some(h => h.h === best.formula)) { st.hooks.push({ h: best.formula, n: 0, reach: 0, newAt: new Date().toISOString() }); save(); }   // (the list grows by itself)
+    return best;
+  }
+
+  // ---- 🎬 a Reel: the model recorded while being used + Habit's own Telugu voice ----
+  const run2 = (bin, args, ms) => new Promise((res, rej) => execFile(bin, args, { timeout: ms, maxBuffer: 8e6 }, (e, o, er) => e ? rej(new Error(String(er || e.message).split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 200))) : res(String(o))));
+  async function makeReel(it, cap, folder) {
+    const html = pageOf(it.id); if (!html) throw new Error("no page");
+    const out = path.join(DIR, folder); fs.mkdirSync(out, { recursive: true });
+    const job = path.join(out, "reel.json");
+    fs.writeFileSync(job, JSON.stringify({ reel: true, out, html, hook: cap.hook || it.title, title: it.title, seconds: 14,
+      tag: "పని చేసే మోడల్ · Working model", cap: "Made by Habit AI · <span>హ్యాబిట్ తయారుచేసింది</span>" }));
+    const r = JSON.parse((await run2(PY, [path.join(SERVER_DIR, "ig_render.py"), job], 4 * 60e3)).trim().split("\n").pop());
+    try { fs.unlinkSync(job); } catch (e) { }
+    const mp4 = path.join(out, "reel.mp4");
+    let wav = "";
+    try { if (freeVoice && cap.voice && (freeVoice.ok() || await freeVoice.ready())) { wav = path.join(out, "voice.wav"); await freeVoice.speak(cap.voice, "teacher", wav); } } catch (e) { wav = ""; }
+    // H.264 + AAC, 1080×1920, 30 fps — what Instagram Reels takes; Habit's voice starts after 0.8 s; silence if there is no voice
+    // (-t, not -shortest: with an endless silent / padded sound -shortest never stopped)
+    const args = ["-y", "-i", r.webm].concat(wav ? ["-i", wav] : ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"])
+      .concat(["-filter_complex", "[0:v]fps=30,scale=1080:1920,format=yuv420p[v];" + (wav ? "[1:a]adelay=800|800,apad,aresample=44100[a]" : "[1:a]aresample=44100[a]"),
+        "-map", "[v]", "-map", "[a]", "-t", "14", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-profile:v", "high", "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", mp4]);
+    await run2(FFMPEG, args, 5 * 60e3);
+    try { fs.unlinkSync(r.webm); } catch (e) { }
+    if (wav) try { fs.unlinkSync(wav); } catch (e) { }
+    return "reel.mp4";
   }
 
   // ---- Instagram (Content Publishing API, Instagram Login) ----
@@ -128,6 +179,37 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
     let link = ""; try { link = (await api("GET", "/" + m.id, { fields: "permalink" })).permalink || ""; } catch (e) { }
     return { media: m.id, link };
   }
+  async function publishReel(url, text) {
+    const u = st.user || await me();
+    const c = await api("POST", "/" + u.id + "/media", { media_type: "REELS", video_url: url, caption: text, share_to_feed: "true" });
+    for (let i = 0; i < 90; i++) {    // a video takes Instagram a few minutes
+      const j = await api("GET", "/" + c.id, { fields: "status_code,status" });
+      if (j.status_code === "FINISHED") break;
+      if (j.status_code === "ERROR" || j.status_code === "EXPIRED") throw new Error("Instagram couldn't take the video (" + (j.status || j.status_code) + ")");
+      await new Promise(r => setTimeout(r, 6000));
+    }
+    const m = await api("POST", "/" + u.id + "/media_publish", { creation_id: c.id });
+    let link = ""; try { link = (await api("GET", "/" + m.id, { fields: "permalink" })).permalink || ""; } catch (e) { }
+    return { media: m.id, link };
+  }
+  // 📈 each post's numbers, read back daily for 30 days: they show which models and hook formulas work (shown in the status)
+  async function insights() {
+    if (!token()) return;
+    for (const p of (st.posts || []).filter(p => p.media && Date.now() - Date.parse(p.at) < 30 * 864e5).slice(0, 25)) {
+      if (p.statsAt && Date.now() - p.statsAt < 20 * 3600e3) continue;
+      let j = null;
+      for (const metric of ["reach,likes,comments,saved,shares,views", "reach,likes,comments,saved,shares"]) {
+        try { j = await api("GET", "/" + p.media + "/insights", { metric }); break; } catch (e) { }
+      }
+      if (!j || !Array.isArray(j.data)) continue;
+      const o = {}; for (const d of j.data) o[d.name] = (d.values && d.values[0] && d.values[0].value) || d.total_value && d.total_value.value || 0;
+      const before = p.stats ? p.stats.reach || 0 : 0;
+      p.stats = o; p.statsAt = Date.now();
+      const h = (st.hooks || []).find(h => h.h === p.formula);
+      if (h) { if (!p.counted) { h.n++; p.counted = true; } h.reach += (o.reach || 0) - before; }
+    }
+    save();
+  }
   async function refresh() {
     const t = st.token || { value: process.env.IG_TOKEN || "", at: 0 };
     if (!t.value || Date.now() - (t.at || 0) < 20 * 864e5) return;
@@ -148,14 +230,29 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
       if (!it) return { ok: false, error: "no working model left to post (the Model box makes more)" };
       if (!(await ensureRenderer())) { note("couldn't install the picture maker (playwright) — tried again next round"); return { ok: false, error: st.lastErr }; }
       const folder = it.id + "-" + Date.now().toString(36);
+      const cap = await caption(it);
+      const base = (baseUrl || "https://bigdai.tech") + "/ig/" + folder + "/";
+      // 🎬 first choice: a Reel (people stop for a moving, working app with a voice); pictures if the Reel can't be made
+      if (!st.noReels) {
+        try {
+          const f = await makeReel(it, cap, folder);
+          if (!post) return { ok: true, preview: true, model: it.title, reel: base + f, caption: cap.caption, hook: cap.hook, voice: cap.voice, formula: cap.formula, score: cap.score };
+          if (!token()) return { ok: false, error: "IG_TOKEN is not set yet (the owner's steps are on the Team Board)", reel: base + f };
+          const r = await publishReel(base + f, cap.caption);
+          st.posts.unshift({ model: it.id, title: it.title, at: new Date().toISOString(), media: r.media, link: r.link, kind: "reel", formula: cap.formula, hook: cap.hook });
+          st.posts = st.posts.slice(0, 500); st.lastErr = ""; save();
+          console.log("Instagram: posted a Reel “" + it.title + "” " + r.link);
+          return { ok: true, posted: it.title, kind: "reel", link: r.link };
+        } catch (e) { note("the Reel couldn't be made/posted (" + (e.message || e) + ") — pictures instead"); }
+      }
       const files = await render(slidesFor(it), folder);
       if (st.lastErr && /pictures|picture maker/.test(st.lastErr)) { st.lastErr = ""; save(); }   // (the pictures work now)
       const urls = files.map(f => (baseUrl || "https://bigdai.tech") + "/ig/" + folder + "/" + f);
-      const text = await caption(it);
+      const text = cap.caption;
       if (!post) return { ok: true, preview: true, model: it.title, urls, caption: text };
       if (!token()) return { ok: false, error: "IG_TOKEN is not set yet (the owner's steps are on the Team Board)", urls, caption: text };
       const r = await publish(urls, text);
-      st.posts.unshift({ model: it.id, title: it.title, at: new Date().toISOString(), media: r.media, link: r.link, slides: urls.length });
+      st.posts.unshift({ model: it.id, title: it.title, at: new Date().toISOString(), media: r.media, link: r.link, slides: urls.length, kind: "pictures", formula: cap.formula, hook: cap.hook });
       st.posts = st.posts.slice(0, 500); st.lastErr = ""; save();
       console.log("Instagram: posted “" + it.title + "” " + r.link);
       return { ok: true, posted: it.title, link: r.link, slides: urls.length };
@@ -167,6 +264,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
   function tick() {
     if (!token() || st.paused) return;
     refresh().catch(() => {});
+    insights().catch(() => {});
     const h = (new Date().getUTCHours() + 5.5 + 24) % 24;
     const last = st.posts[0] ? Date.parse(st.posts[0].at) : 0;
     const lastTry = st.tries && st.tries[0] ? Date.parse(st.tries[0].at) : 0;
@@ -176,18 +274,25 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
 
   /** /ig/<folder>/<n>.jpg — the pictures Instagram fetches (public: they're what goes on the public page anyway). */
   function serve(urlPath, res) {
-    const m = String(urlPath).match(/^\/ig\/([a-z0-9-]{4,40})\/(\d{1,2})\.jpg$/); if (!m) return false;
-    const f = path.join(DIR, m[1], m[2] + ".jpg");
+    const m = String(urlPath).match(/^\/ig\/([a-z0-9-]{4,40})\/(\d{1,2}\.jpg|reel\.mp4)$/); if (!m) return false;
+    const f = path.join(DIR, m[1], m[2]);
     if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return true; }
-    res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400" }); fs.createReadStream(f).pipe(res); return true;
+    const size = fs.statSync(f).size, type = m[2].endsWith(".mp4") ? "video/mp4" : "image/jpeg";
+    res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "none", "Cache-Control": "public, max-age=86400" }); fs.createReadStream(f).pipe(res); return true;
   }
   function status() {
     const out = ["📸 Habit's Instagram — " + (token() ? "key ✓" : "no key yet (IG_TOKEN)") + (st.user ? " · @" + st.user.username + (st.user.type ? " (" + st.user.type + ")" : "") : "") + (st.paused ? " · ⏸ paused" : " · posts every evening 6–9 pm")];
     if (st.lastErr) out.push("⚠️ last problem: " + st.lastErr);
     const next = pick(); out.push("next model: " + (next ? next.title : "none waiting"));
-    for (const p of (st.posts || []).slice(0, 8)) out.push("• " + p.at.slice(0, 16).replace("T", " ") + " — " + p.title + " (" + p.slides + " pictures) " + (p.link || ""));
+    for (const p of (st.posts || []).slice(0, 8)) out.push("• " + p.at.slice(0, 16).replace("T", " ") + " — " + p.title + " (" + (p.kind === "reel" ? "Reel" : (p.slides || "") + " pictures") + ")" +
+      (p.stats ? " · 👁 " + (p.stats.reach || 0) + " · ❤️ " + (p.stats.likes || 0) + " · 💬 " + (p.stats.comments || 0) + " · 🔖 " + (p.stats.saved || 0) + (p.stats.views ? " · ▶ " + p.stats.views : "") : "") + " " + (p.link || ""));
+    const hs = (st.hooks || []).filter(h => h.n > 0).sort((a, b) => b.reach / b.n - a.reach / a.n);
+    out.push("🪝 hook formulas: " + (st.hooks || []).length + (hs.length ? " · best so far: " + hs.slice(0, 3).map(h => h.h.slice(0, 50) + " (≈" + Math.round(h.reach / h.n) + " reach)").join(" | ") : " · numbers come after the first posts"));
+    const done = new Set((st.posts || []).map(p => p.model));
+    const week = models.list(true).filter(i => !done.has(i.id) && i.status !== "no" && i.status !== "gone" && (i.status === "ok" || /^(checked|fixed)/.test(i.checked || ""))).slice(0, 7);
+    out.push("📅 the next 7 evenings: " + (week.length ? week.map(i => i.title).join(" · ") : "the Model box will make more"));
     return out.join("\n");
   }
   function installLog() { try { return fs.readFileSync(LOG, "utf8").slice(-3500); } catch (e) { return "(no install log yet)"; } }
-  return { installLog, run, status, serve, pause: v => { st.paused = !!v; save(); return status(); }, me };
+  return { insights, installLog, run, status, serve, pause: v => { st.paused = !!v; save(); return status(); }, me };
 };

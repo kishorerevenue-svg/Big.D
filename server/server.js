@@ -82,7 +82,6 @@ skillBook.setMaterials({
   junior: () => { const l = junior.list(); return JSON.stringify((l.items || []).slice(0, 10).map(i => ({ job: String(i.request || i.error).slice(0, 200), status: i.status, cause: i.cause, test: i.test, steps: (i.steps || []).length }))).slice(0, 5000) + "\n\nLESSONS:\n" + JSON.stringify(l.lessons || []).slice(0, 2000); },
 });
 const models = require("./models.js")({ dataDir: DATA_DIR, learn, study, lists });   // 🧩 the Model box: what Habit learned, as small working designs
-const instagram = require("./instagram.js")({ DATA_DIR, SERVER_DIR: __dirname, models, learn, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech" });   // 📸 Habit's own Instagram page
 const career = require("./career.js")({ dataDir: DATA_DIR, junior, selfBuild, lab });   // 🎓 junior → senior → … → pro; Lab learner → … → visionary
 junior.setCareer(career); lab.setCareer(career);
 // 📖 what Habit needs right now decides what it studies first: the owner's reports, jobs that failed, the Lab's missions
@@ -674,6 +673,7 @@ const aiVideo = require("./aivideo.js")({ DATA_DIR, media, ai: learn.anthropic, 
 // our own free Telugu voice for the cartoons (downloads itself once, about 90 MB)
 const freeVoice = require("./freevoice.js")({ DATA_DIR, FFMPEG: process.env.FFMPEG || "ffmpeg" });
 setTimeout(() => freeVoice.ready(), 30000).unref();
+const instagram = require("./instagram.js")({ DATA_DIR, SERVER_DIR: __dirname, models, learn, baseUrl: process.env.PUBLIC_BASE_URL || "https://bigdai.tech", freeVoice, FFMPEG: process.env.FFMPEG || "ffmpeg" });   // 📸 Habit's own Instagram page
 // what's happening today: Google Trends themes (kind ones only) and the festival calendar, for cartoons and the self brain
 const trends = require("./trends.js")();
 // Habit's self brain: answers at once without any AI model (news, panchangam, festivals, stories, jokes, learned answers…)
