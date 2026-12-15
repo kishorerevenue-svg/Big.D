@@ -85,7 +85,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
       const out = await learn.callClaude({ low: true, bulk: true, search: false, maxTokens: 700,
         system: "You write Instagram captions for Habit AI's own page (a Telugu + English AI pet app from Andhra Pradesh). Each post shows a WORKING MODEL app screen that Habit AI made by itself. Write: a catchy first line in Telugu, then 2-3 short lines (Telugu and English) on what the model does for ordinary people, a line inviting people to comment which app they want Habit to make next, then 8-12 hashtags (#HabitAI first, Telugu/AP/India/app-design tags). Never a real company's or person's name, no promises of a released product, no prices. Plain text only, under 1200 characters.",
         messages: [{ role: "user", content: "Model: " + it.title + "\nWhat it does: " + (it.idea || "") + "\nParts: " + (it.parts || []).join(", ") }] });
-      const t = String(out.text || "").trim();
+      const t = String(out.text || "").replace(/\*\*|__/g, "").replace(/^#+\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();   // (Instagram shows ** as it is)
       if (t.length > 60 && t.length < 2100 && /#HabitAI/i.test(t)) return t;
     } catch (e) { }
     return plain;
