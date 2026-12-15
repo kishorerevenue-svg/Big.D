@@ -1,7 +1,22 @@
 {
- "updated": "2026-12-15T15:20+05:30",
+ "updated": "2026-12-15T19:10+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-power-button",
+   "who": "owner",
+   "prio": "now",
+   "title": "📲 Put Habit on the power button (2 minutes)",
+   "steps": [
+    "1. Install app 1.0.466 › open Habit AI › Pet page.",
+    "2. Under '✨ Listening light' tap each design once (Aurora, Waves, Orb, Bars, Edge, Ripple, Dots) — each shows its light, vibrates and says hello. Keep the one you like (it stays selected).",
+    "3. Below it tap '📲 Open: Default apps › Digital assistant' › 'Digital assistant app' (or 'Assist app') › choose Habit AI › OK.",
+    "4. Your phone (Realme / Oppo / OnePlus): Settings › Additional settings › Power button › 'Press and hold the power button' › Voice assistant. (Samsung: Settings › Advanced features › Side button › Double press › Open app › Habit AI.)",
+    "5. Lock the phone › hold the power button: Habit comes with the light; if face / fingerprint unlock is on, the phone unlocks by itself and the pet listens.",
+    "6. If a Habit update ever takes it off the power button, the Pet page shows a notice — do step 3 again."
+   ],
+   "why": "Android lets an app sit on the power button only when the phone's owner chooses it in Settings (an app can't do it by itself)."
+  },
   {
    "id": "o-insta-key",
    "who": "owner",
@@ -663,6 +678,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-glow",
+   "who": "claude",
+   "title": "✨ Listening light like Gemini (15 Dec, app 1.0.466): 7 designs that move with the voice, each with its own vibration and hello; 📲 Habit as the phone's assistant (power button / corner swipe, also on the lock screen)",
+   "why": "The owner: the thin bottom line looked like a stain; he wants Habit to come like Gemini."
+  },
   {
    "id": "d-reels",
    "who": "claude",
