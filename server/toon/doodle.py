@@ -660,7 +660,10 @@ class Story(T.Story):
             d = b["do"]
             close = i > 0 and b["say"] and d not in wide_acts and (d in close_acts or n % 2 == 1) and self.by[b["who"]].rig["kind"] != "bird"
             n += 1
-            shots.append((b["t0"], b["t1"], "close" if close else "wide", b["who"]))
+            # 🎬 (16 Dec, the viral-animation formula the owner sent: the punchline gets a slow push-in) the last spoken
+            # beat, when it isn't a big body action, ends on a slow zoom into the speaker
+            last = i == len(self.beats) - 1 and b["say"] and d not in wide_acts and self.by[b["who"]].rig["kind"] != "bird"
+            shots.append((b["t0"], b["t1"], "push" if last else "close" if close else "wide", b["who"]))
             if d in ("slip", "fall"):
                 imp = b["t0"] + (T.SLIP_WALK + T.SLIP_SLIDE if d == "slip" else 0.45)
                 others = [o for o in self.actors if o.name != b["who"] and b["before"][o.name]["on"] and o.rig["kind"] != "bird"]
@@ -675,6 +678,17 @@ class Story(T.Story):
                 shot = s
         if not shot or shot[2] == "wide" or t >= self.fin0:
             return (0.0, 0.0, 1.0)
+        if shot[2] == "push":
+            # from the wide view to a close-up over the beat, eased, centred on the speaker's head
+            a = self.by[shot[3]]
+            hx, ht = self.skel(a, shot[0] + 0.3)["ht"]
+            k = clampf((t - shot[0]) / max(0.5, shot[1] - shot[0]), 0, 1)
+            k = k * k * (3 - 2 * k)
+            z = 1.0 + 0.45 * k
+            if z < 1.01:
+                return (0.0, 0.0, 1.0)
+            vw, vh = W / z, H / z
+            return (clampf(hx - vw / 2, 0, W - vw), clampf(ht - 600 / z, 0, H - vh), z)
         if shot in self._cams:
             return self._cams[shot]
         a = self.by[shot[3]]
