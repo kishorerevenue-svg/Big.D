@@ -155,6 +155,13 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       fn: async () => junior.run() },
     { name: "habit_junior_lesson", description: "The principal's notebook for the junior programmer: after Claude fixes something the junior couldn't (or fixed wrongly), write down the problem, the REAL cause and the REAL fix (and the files), so the junior reads it next time. With id, it also marks that junior item as reviewed (fixed by Claude).", inputSchema: { type: "object", properties: { id: { type: "string" }, problem: { type: "string" }, cause: { type: "string" }, fix: { type: "string" }, files: { type: "string" } }, required: ["cause", "fix"] },
       fn: async a => junior.addLesson(a || {}) },
+    { name: "habit_fix_verify", description: "🔍 Claude's verification of a junior fix that waits for the owner (shown on its card in the Programmer room's 'Waiting for you' box, in Telugu): found = what Claude checked and found, in simple Telugu; advice = release | drop | fix (fix: Claude asks the junior to redo it); lesson = the one rule the junior should learn from it (English). Without id: the fixes waiting for a verification.", inputSchema: { type: "object", properties: { id: { type: "string" }, found: { type: "string" }, advice: { type: "string", enum: ["release", "drop", "fix"] }, lesson: { type: "string" } } },
+      fn: async a => {
+        if (!a || !a.id) return selfBuild.list().filter(x => ["test-ok", "test-failed"].includes(x.status) && !x.claude).map(x => ({ id: x.id, status: x.status, kind: x.kind, apk: x.apk, te: x.te }));
+        if (!a.found || !a.advice) return { status: 400, error: "found and advice are needed" };
+        const ok = selfBuild.note(String(a.id), { claude: { found: String(a.found).slice(0, 1200), advice: a.advice, lesson: String(a.lesson || "").slice(0, 600), at: new Date().toISOString() } });
+        return ok ? { ok: true } : { status: 404, error: "no such fix in the self-build list" };
+      } },
     { name: "habit_junior_review", description: "Mark a junior fix as reviewed by the principal (Claude), with a short note.", inputSchema: { type: "object", properties: { id: { type: "string" }, note: { type: "string" } }, required: ["id"] },
       fn: async a => junior.review(a.id, a.note) },
     { name: "habit_junior_task", description: "Give Habit's junior programmer a task (a fix or a small change, in plain words, naming the page or feature). It finds the code, writes the change and checks it (1-3 minutes); see it with habit_junior.", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },

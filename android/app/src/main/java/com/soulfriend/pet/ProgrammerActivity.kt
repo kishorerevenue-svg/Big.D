@@ -130,7 +130,7 @@ pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8p
 .wc{border-top:1px solid var(--line);padding:10px 0 4px}.wc:first-of-type{border-top:0}
 .wc .t{font-size:14.5px;font-weight:700;line-height:1.4}.wc .s{font-size:13px;color:var(--gold);font-weight:700;margin-top:4px}
 .wc p{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:#dbe4f2}.wc .adv{margin-top:6px;padding:6px 10px;border-radius:8px;font-size:13.5px;font-weight:700}
-.adv.ok{background:#12351f;color:#86efac}.adv.no{background:#3b1414;color:#fca5a5}
+.adv.ok{background:#12351f;color:#86efac}.cv{margin-top:8px;padding:8px 10px;border:1px solid #3b5b8f;border-radius:10px;background:#0f1d36}.cv b{color:#93c5fd;font-size:13.5px}.cv .none{color:var(--sub)}.adv.no{background:#3b1414;color:#fca5a5}
 </style></head><body>
 <header><h1>👨‍💻 Programmer room</h1><button onclick="location.href='habit-action:school'">🏫</button><button onclick="location.href='habit-action:refresh'">⟳</button><button onclick="location.href='habit-action:close'">✕</button></header>
 <div id="wait"></div><div class="top" id="top">⏳</div><div id="list"></div>
@@ -155,7 +155,11 @@ function waitBox(){
   for(const w of W){
     h+="<div class='wc'><div class='t'>"+esc(w.title)+"</div><div class='s'>"+esc(w.state)+"</div>"+
       (w.what?"<p>📝 "+esc(w.what)+"</p>":"")+(w.see?"<p>👀 "+esc(w.see)+"</p>":"")+
-      (w.advice?"<div class='adv "+(w.advice==="release"?"ok":"no")+"'>"+(w.advice==="release"?"✅ "+T("Advice: release","సలహా: రిలీజ్ చేయొచ్చు"):"⛔ "+T("Advice: drop","సలహా: వద్దు (Drop)"))+(w.why?" — "+esc(w.why):"")+"</div>":"")+
+      (w.advice?"<div class='adv "+(w.advice==="release"?"ok":"no")+"'>🤖 "+(w.advice==="release"?T("Habit's check: release","Habit చెక్: రిలీజ్ చేయొచ్చు"):T("Habit's check: drop","Habit చెక్: వద్దు"))+(w.why?" — "+esc(w.why):"")+"</div>":"")+
+      // 🔍 Claude's own verification, on its own (the owner and Claude decide together, 16 Dec)
+      "<div class='cv'><b>🔍 "+T("Claude's verification","Claude వెరిఫికేషన్")+"</b>"+(w.claude&&w.claude.found?
+        "<p>"+esc(w.claude.found)+"</p><div class='adv "+(w.claude.advice==="release"?"ok":"no")+"'>"+(w.claude.advice==="release"?"✅ "+T("Claude: go ahead, release","Claude సలహా: ముందుకు వెళ్ళొచ్చు, రిలీజ్ చేయండి"):w.claude.advice==="fix"?"🔁 "+T("Claude: the junior is redoing it","Claude సలహా: జూనియర్ మళ్ళీ సరిగ్గా చేస్తోంది, ఇది వద్దు"):"⛔ "+T("Claude: drop","Claude సలహా: వద్దు (Drop)"))+"</div>"
+        :"<p class='none'>⏳ "+T("Not checked yet. Tell Claude: review","ఇంకా చూడలేదు. Claude కి “రివ్యూ” అని చెప్పండి")+"</p>")+"</div>"+
       (w.acts&&w.acts.length?"<div class='acts'>"+w.acts.map((a,i)=>"<a class='"+(i===0&&!/^🗑/.test(a.label)?"go":"")+"' href='habit-action:"+esc(a.act)+"'>"+esc(te?a.label:(a.en||a.label))+"</a>").join("")+"</div>":"")+"</div>";
   }
   document.getElementById("wait").innerHTML=h+"</div>";

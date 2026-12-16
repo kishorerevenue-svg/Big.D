@@ -1604,7 +1604,13 @@ Reply with JSON only: {"text":"the fixed message"}`;
       if (la === "labok" || la === "labwrong") { const r = lab.mark(String(b.id || ""), la === "labok"); return send(res, r.status || 200, r, origin); }
       return send(res, 400, { error: "Unknown Lab action." }, origin);
     }
-    const r = selfBuild.act(b && b.id, b && b.act); return send(res, r.status || 200, r, origin);
+    const r = selfBuild.act(b && b.id, b && b.act);
+    // 🎓 (16 Dec, the owner: "if we review these regularly, its skill grows too") the owner's release / drop of a fix that
+    // Claude verified becomes a lesson in the junior's notebook: what it made, what Claude found, what the owner decided
+    try { if (r && r.ok && (b.act === "drop" || b.act === "release")) { const it = selfBuild.get(String(b.id)), c = it && it.claude;
+      if (c && c.found) junior.addLesson({ id: String(b.id), cause: (b.act === "drop" ? "DROPPED by the owner after Claude's check: " : "RELEASED by the owner after Claude's check: ") + String(c.found).slice(0, 380),
+        fix: String(c.lesson || c.found).slice(0, 480), files: String((it.te && it.te.unused || []).join(", ")) }); } } catch (e) { }
+    return send(res, r.status || 200, r, origin);
   }
   if (req.method === "GET" && url.pathname === "/api/dev/feed") {
     if (!ownerOrTeach(req)) return send(res, 403, { error: "Owner only." }, origin);

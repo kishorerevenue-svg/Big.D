@@ -192,7 +192,8 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         waiting.push({ id: i.id, at: s.built || s.asked || i.at, app, status: s.status,
           state: s.status === "test-ok" ? (app ? "🧪 టెస్ట్ యాప్ రెడీ" : "🧪 సర్వర్ టెస్ట్ పాస్") : s.status === "test-failed" ? "❌ బిల్డ్ ఫెయిల్ అయింది" : "⏳ టెస్ట్ యాప్ తయారవుతోంది (సుమారు 15 నిమిషాలు)",
           title: String(i.request || i.error || "").replace(/^🧪 Lab goal \(Habit's own idea\): |^🎯 /, "").split("\n")[0].slice(0, 140),
-          what: t.what || "", see: t.see || "", advice: t.advice || "", why: t.why || "", acts });
+          what: t.what || "", see: t.see || "", advice: t.advice || "", why: t.why || "",
+          claude: s.claude ? { found: s.claude.found, advice: s.claude.advice, at: s.claude.at } : null, acts });
       }
       waiting.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     } catch (e) { }
