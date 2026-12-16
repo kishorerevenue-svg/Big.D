@@ -118,11 +118,11 @@ module.exports = function makeFormats({ DATA_DIR, learn, MODEL }) {
 
   let cache = null;
   function list() {
-    if (cache) return cache;
+    if (cache) return cache || [];
     const out = [];
     try { for (const f of fs.readdirSync(DIR)) if (f.endsWith(".json")) try { out.push(JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8"))); } catch (e) { } } catch (e) { }
     cache = out.sort((a, b) => b.at - a.at);
-    return cache;
+    return cache || [];
   }
   const hashOf = t => crypto.createHash("sha1").update(String(t).replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
   /** The text of an uploaded file: Word and text files are read here (free); PDF and photos by the AI. */
@@ -170,7 +170,10 @@ module.exports = function makeFormats({ DATA_DIR, learn, MODEL }) {
     return "Letter";
   }
   // (a file whose text couldn't be read has no text: show it as empty instead of failing the whole list)
-  const view = x => ({ id: x.id, title: x.title, kind: x.kind, chars: (x.text || "").length, at: x.at, start: (x.text || "").slice(0, 160) });
+  const view = x => {
+    if (!x) return {};
+    return { id: x.id, title: x.title, kind: x.kind, chars: (x.text || "").length, at: x.at, start: (x.text || "").slice(0, 160) };
+  };
 
   /** Adds an example: a file ({ name, mediaType, data } in base64) or pasted { text }. */
   async function add(body) {
@@ -227,7 +230,7 @@ module.exports = function makeFormats({ DATA_DIR, learn, MODEL }) {
     return `\n\nEXAMPLE FORMAT (${x.from && !owner ? "an office letter" : '"' + x.title + '"'}${x.kind ? ", a " + x.kind : ""}). Follow its format closely: its layout, the order of its parts, its headings, the way it addresses and signs off, its reference/date lines, numbering and tone. Do NOT copy its facts, names, numbers, dates or places: those come only from the matter and the papers.\n<<<\n${text.slice(0, 8000)}\n>>>`;
   }
 
-  return { list: () => list().map(view), add, remove, pick, block, blank, textOf, kindOf, hashOf, bulkText, aiLeft: () => Math.max(0, AI_DAILY - aiUsed) };
+  return { list: () => (list() || []).map(view), add, remove, pick, block, blank, textOf, kindOf, hashOf, bulkText, aiLeft: () => Math.max(0, AI_DAILY - aiUsed) };
 };
 module.exports.docxText = docxText;
 module.exports.xlsxText = xlsxText;
