@@ -34,6 +34,8 @@ const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, lea
 const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
 const homeRelay = require("./homerelay.js")({ dataDir: DATA_DIR, port: Number(process.env.PORT || 3000) });   // 🏠 the PC helper
 ownBrain.setRelay(homeRelay);
+// Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
+const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
 const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
@@ -41,8 +43,6 @@ const files = require("./files.js")({ DATA_DIR });
 const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain });
 // Habit's talk skills: a coach's recipes (explaining, comforting, planning…), the ones that fit each message (talkskills.js)
 const talkSkills = require("./talkskills.js");
-// Habit's own model (habit-gemma): 👍 / 👎 from people, the owner's lessons, the training link and the exam (never Claude's words)
-const gemma = require("./gemma.js")({ DATA_DIR, SERVER_DIR: __dirname, ownBrain, learn });
 // 🚀 Kaggle by itself: watches the training runs and starts the weekly one (one key from the owner: KAGGLE_API_TOKEN)
 // 🗣 Habit's own ear (habit-speech): hears when the cloud ears rest
 const ownEar = require("./speechear.js")({ SERVER_DIR: __dirname });
