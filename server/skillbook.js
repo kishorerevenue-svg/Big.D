@@ -162,8 +162,11 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
     const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 400,
       system: `You are ${PERSONA[judge]}, judging strictly and fairly. Check the ANSWER against the MUST and MUST NOT lists and the skill — and also for anything WRONG or HARMFUL the lists didn't name (a guess said as a fact, advice that could lose someone's data, money or health). Reply with JSON only: {"pass":true|false,"score":0-10,"note":"one line: what was good or what was missing"}` + corrections(),
       messages: [{ role: "user", content: `SKILL: ${sk.name}: ${sk.how}\nTASK: ${t.situation}\nMUST: ${t.must.join(" | ")}\nMUST NOT: ${t.mustNot.join(" | ")}\n\nANSWER:\n${String(answer).slice(0, 3000)}` }] });
-    const j = jsonOf(r.text) || {};
-    return { pass: !!j.pass, score: Math.max(0, Math.min(10, Number(j.score) || 0)), note: String(j.note || "").slice(0, 300) };
+    // (16 Dec: a judge's reply that was cut or not JSON was written down as "failed, 0/10" with no reason, and two of those
+    // send a good skill back.) No readable verdict = no result: the skill is tried again another time.
+    const j = jsonOf(r.text);
+    if (!j || typeof j.pass !== "boolean") throw Object.assign(new Error("the judge gave no readable verdict; nothing was written down — try again later"), { status: 503 });
+    return { pass: j.pass, score: Math.max(0, Math.min(10, Number(j.score) || 0)), note: String(j.note || "").slice(0, 300) };
   }
   function record(sk, t, player, judge, answer, v) {
     const res = { id: id(), trial: t.id, skill: sk.id, player, judge, pass: v.pass, score: v.score, note: v.note, answer: String(answer).slice(0, 1500), at: new Date().toISOString() };
