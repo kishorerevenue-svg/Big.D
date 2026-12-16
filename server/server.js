@@ -476,7 +476,25 @@ async function fixActions(system, messages, said, p, askedAt) {
 const DO_WORDS = /\b(open|call|dial|set|start|stop|play|send|share|remind|alarm|timer|turn on|turn off|switch|search|navigate|book|add|save|note|message|whatsapp|text|record|take a|scan|show me|go to|launch)\b|తెరువు|ఓపెన్|కాల్|ఫోన్ చేయి|పెట్టు|ఆపు|ఆడించు|ప్లే|పంపు|పంపించు|గుర్తు చేయి|అలారం|టైమర్|ఆన్ చేయి|ఆఫ్ చేయి|వెతుకు|సేవ్|నోట్|మెసేజ్|రికార్డ్|స్కాన్|చూపించు|తీయి|బుక్/i;
 const OWN_SKIPS = /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|tablet|medicine|dose|ott|release|news|price|score|weather|today|latest)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|వార్త|ధర|స్కోర్|వాతావరణం|ఈరోజు|ఇవాళ|రిలీజ్|ఓటీటీ|సినిమా ఎప్పుడు/i;
 const ownFirst = { n: 0, missed: 0 };
-async function askPet(messages, lang, ctx, ownOnly = false) {
+// 🙅 never pretend (the owner, 13 Dec: trials caught Habit writing "(todo_add action invoked successfully!)" and
+// "(routing trigger avtundi)" with no real action). After every brain and every safety net: words that only DESCRIBE an
+// action are taken out, and a reply that still says the work is done while no action goes to the phone says so honestly.
+const FAKE_ACT = /\*{0,2}\(\s*[^()\n]{0,80}?\b(?:invoked|triggered|routing trigger|trigger avtundi|action (?:done|called|executed|sent))[^()\n]{0,80}\)\*{0,2}/gi;
+const SAID_DONE = /సెట్ చేశా|సెట్ చేస్తున్నా|అలారం పెట్టాను|రిమైండర్ పెట్టాను|ప్లే చేస్తున్నా|ఓపెన్ చేస్తున్నా|తెరుస్తున్నా|కాల్ చేస్తున్నా|కలుపుతున్నా|సేవ్ చేశా|నోట్ చేశా|జోడించా|చేర్చా|లిస్ట్‌లో పెట్టా|\b(i'?ve set|reminder (is )?set|alarm (is )?set|timer (is )?set|(?:has been|is) added|added .{1,60} to your (?:list|to-?do|tasks)|calling \S+ now|opening (?:the |your )?\S+ (?:page|app|now)|(?:open|set|add|call|save|play|navigate)\s*(?:chestunnanu|chestunna|chesanu|chesa|chesesanu)|pettanu)\b/i;
+function honest(p, lang) {
+  if (!p || p.usePhone || typeof p.reply !== "string") return p;
+  const before = p.reply;
+  p.reply = p.reply.replace(FAKE_ACT, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() || before;
+  if (p.reply !== before) console.log("Honest: took out words that only pretended an action");
+  if (!(Array.isArray(p.actions) && p.actions.length) && SAID_DONE.test(p.reply)) {
+    p.reply += lang === "te" ? "\n\n(గమనిక: ఇది ఫోన్‌లో ఇంకా జరగలేదు. దయచేసి ఇంకొకసారి స్పష్టంగా చెప్పండి.)" : "\n\n(Note: this has not really happened on the phone yet. Please ask once more.)";
+    p.pretended = true; console.log("Honest: a reply said the work was done but no action went to the phone; told the person");
+  }
+  return p;
+}
+async function askPet(messages, lang, ctx, ownOnly = false) { return honest(await askPetRaw(messages, lang, ctx, ownOnly), lang); }
+
+async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
   const hasImage = Array.isArray(last.content);
