@@ -1,0 +1,133 @@
+{
+  "about": "Tip + comedy cartoons (owner, 13 Dec 2026): one small TRUE trick per short video. Ramu (or another character) has the problem, Chitti shows the trick (screen picture + the key in big letters), both joke about a third character, Habit branding at the end. Written and checked by Claude (the principal). 'check' = how to show it is true in the video. Items with needs_check: true are about government portals or rules that can change: before making the video, confirm the portal or rule is still the same (shelf / official site); if not sure, skip it. Never add fees, G.O. numbers, medicine doses or other apps' logos.",
+  "format": {
+    "roles": ["problem: Ramu / Ammamma / Ramayya (the one in trouble)", "trick: Chitti / the teacher (shows the trick)", "third: Chinnu / the cat / the parrot (the one both joke about)"],
+    "beats": ["0-5 s: the problem, funny and real", "5-35 s: the trick on a screen picture, the key in big letters", "35-50 s: result + the 'wrong way vs trick' compare", "50-60 s: both joke about the third character (a joke world from joke-worlds)", "end: Habit logo + 'ఇంకో ట్రిక్ రేపు'"],
+    "max_seconds": 60
+  },
+  "subjects": [
+    {"id": "excel", "te": "Excel", "tricks": [
+      {"id": "excel-date-array", "title": "ఒకే ఫార్ములాతో 4 తేదీలు", "problem": "తేదీలు ఒక్కొక్కటిగా టైప్ చేయడం", "key": "=DATE(2026,4,{5,10,15,20})", "trick": "కామా ఉంటే పక్క పక్కన, సెమీకోలన్ {5;10;15;20} ఉంటే కింద కిందకి", "check": "Excel 365 లో చేసి చూపించాలి"},
+      {"id": "excel-today", "title": "ఈరోజు తేదీ ఒక్క బటన్‌తో", "problem": "క్యాలెండర్ చూసి తేదీ టైప్ చేయడం", "key": "Ctrl + ;", "trick": "Ctrl + ; ఈరోజు తేదీ, Ctrl + Shift + ; ఇప్పటి సమయం", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-flash-fill", "title": "పేర్లు విడదీయడం సెకనులో", "problem": "పూర్తి పేరు నుంచి ఇంటి పేరు వేరు చేయడం", "key": "Ctrl + E", "trick": "మొదటి వరుసలో ఒకసారి టైప్ చేసి, కింద Ctrl + E (Flash Fill)", "check": "Excel 2013 నుంచి"},
+      {"id": "excel-autosum", "title": "మొత్తం కూడిక ఒక్క బటన్", "problem": "=A1+A2+A3... అని పొడుగ్గా రాయడం", "key": "Alt + =", "trick": "సంఖ్యల కింద సెల్‌లో Alt + = నొక్కితే SUM వస్తుంది", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-fill-double-click", "title": "ఫార్ములా 1000 వరుసలకు", "problem": "ఫార్ములాను కిందికి లాగుతూ చేయి నొప్పి", "key": "ఫిల్ హ్యాండిల్ డబుల్ క్లిక్", "trick": "సెల్ మూలలోని చిన్న చుక్కను డబుల్ క్లిక్ చేస్తే పక్క డేటా ఉన్నంత వరకు నిండుతుంది", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-sequence", "title": "1 నుంచి 100 వరకు నంబర్లు", "problem": "క్రమ సంఖ్యలు ఒక్కొక్కటిగా రాయడం", "key": "=SEQUENCE(100)", "trick": "ఒక్క ఫార్ములాతో 1-100", "check": "Excel 365 / 2021"},
+      {"id": "excel-unique", "title": "రిపీట్ పేర్లు తీసేయడం", "problem": "లిస్ట్‌లో ఒకే పేరు మళ్ళీ మళ్ళీ", "key": "=UNIQUE(A2:A100)", "trick": "ఒక్కో పేరు ఒక్కసారే వస్తుంది (పాత Excel లో Data > Remove Duplicates)", "check": "UNIQUE: Excel 365 / 2021"},
+      {"id": "excel-weekday", "title": "తేదీకి ఏ వారం?", "problem": "ఆ రోజు సోమవారమా శుక్రవారమా అని క్యాలెండర్ వెతకడం", "key": "=TEXT(A2,\"dddd\")", "trick": "తేదీ పక్కన వారం పేరు వస్తుంది", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-age", "title": "పుట్టిన తేదీ నుంచి వయసు", "problem": "వయసు వేళ్ళ మీద లెక్కపెట్టడం", "key": "=DATEDIF(A2,TODAY(),\"Y\")", "trick": "పూర్తి సంవత్సరాల వయసు వస్తుంది", "check": "ఏ Excel లో అయినా (మెనూలో కనిపించదు, కానీ పని చేస్తుంది)"},
+      {"id": "excel-proper", "title": "పేర్లు అందంగా", "problem": "RAMU, ramu, rAMU అని కలగాపులగం", "key": "=PROPER(A2)", "trick": "ప్రతి పదం మొదటి అక్షరం పెద్దదిగా: Ramu", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-alt-enter", "title": "ఒకే సెల్‌లో రెండు లైన్లు", "problem": "Enter నొక్కితే కింది సెల్‌కి వెళ్ళిపోతుంది", "key": "Alt + Enter", "trick": "సెల్ లోపలే కొత్త లైన్", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-freeze", "title": "పైన హెడింగ్ కదలకుండా", "problem": "కిందికి స్క్రోల్ చేస్తే కాలమ్ పేర్లు కనిపించవు", "key": "View > Freeze Top Row", "trick": "హెడింగ్ వరుస ఎప్పుడూ పైనే ఉంటుంది", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-filter", "title": "ఒక్క గ్రామం డేటా మాత్రమే", "problem": "వేల వరుసల్లో ఒక గ్రామం వెతకడం", "key": "Ctrl + Shift + L", "trick": "ఫిల్టర్ బటన్లు వస్తాయి, కావలసింది మాత్రమే చూపిస్తుంది", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-dollar", "title": "ఫార్ములాలో $ ఒక్క బటన్", "problem": "కాపీ చేస్తే ఫార్ములా సెల్ జారిపోతుంది", "key": "F4", "trick": "ఫార్ములాలో సెల్ మీద F4 నొక్కితే $A$1 అవుతుంది", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-sumif", "title": "ఒక్క గ్రామం మొత్తం", "problem": "ఒక గ్రామం ఎకరాలు మాత్రమే కూడాలి", "key": "=SUMIF(A:A,\"Gollapudi\",C:C)", "trick": "షరతుతో కూడిక", "check": "ఏ Excel లో అయినా"},
+      {"id": "excel-xlookup", "title": "సర్వే నంబర్ ఇస్తే యజమాని పేరు", "problem": "పెద్ద లిస్ట్‌లో వెతకడం", "key": "=XLOOKUP(E2,A:A,B:B)", "trick": "నంబర్ ఇస్తే పక్క కాలమ్‌లోని పేరు తెస్తుంది (పాత Excel లో VLOOKUP)", "check": "XLOOKUP: Excel 365 / 2021"}
+    ]},
+    {"id": "word", "te": "Word / టైపింగ్", "tricks": [
+      {"id": "word-case", "title": "CAPITALS తప్పుగా టైప్ చేశారా?", "problem": "Caps Lock ఆన్‌లో ఉండి పేరా మొత్తం CAPITALS", "key": "Shift + F3", "trick": "సెలెక్ట్ చేసి Shift + F3: చిన్న, పెద్ద, మొదటి అక్షరం పెద్ద మారుతుంది", "check": "MS Word"},
+      {"id": "word-page-break", "title": "కొత్త పేజీ సరిగ్గా", "problem": "Enter Enter Enter నొక్కి కొత్త పేజీకి వెళ్ళడం", "key": "Ctrl + Enter", "trick": "పేజీ బ్రేక్: మార్పులు చేసినా జరగదు", "check": "MS Word"},
+      {"id": "word-replace", "title": "ఒక పేరు 50 చోట్ల మార్చడం", "problem": "లేఖలో పేరు తప్పు, ప్రతి చోటా మార్చాలి", "key": "Ctrl + H", "trick": "Find and Replace: ఒక్కసారే అన్నీ", "check": "Word, Excel, Notepad"},
+      {"id": "word-select", "title": "వేగంగా సెలెక్ట్", "problem": "మౌస్‌తో లాగి సెలెక్ట్ చేయడం", "key": "2 క్లిక్ = పదం, 3 క్లిక్ = పేరా", "trick": "డబుల్ క్లిక్ పదం, ట్రిపుల్ క్లిక్ పేరా మొత్తం", "check": "MS Word"},
+      {"id": "word-align", "title": "మధ్యలో, కుడి, ఎడమ", "problem": "స్పేస్‌బార్ నొక్కి హెడింగ్ మధ్యలోకి తేవడం", "key": "Ctrl + E / L / R / J", "trick": "E మధ్య, L ఎడమ, R కుడి, J రెండు వైపులా సమానం", "check": "MS Word"},
+      {"id": "word-rand", "title": "ప్రాక్టీస్ కోసం టెక్స్ట్", "problem": "డిజైన్ చూడడానికి నమూనా టెక్స్ట్ కావాలి", "key": "=rand() Enter", "trick": "Word లో =rand() టైప్ చేసి Enter నొక్కితే నమూనా పేరాలు వస్తాయి", "check": "MS Word"},
+      {"id": "word-format-painter", "title": "ఒకే స్టైల్ అన్నిటికీ", "problem": "ప్రతి హెడింగ్‌కి బోల్డ్, సైజ్ మళ్ళీ మళ్ళీ", "key": "Format Painter (బ్రష్)", "trick": "బ్రష్‌ని డబుల్ క్లిక్ చేస్తే చాలా చోట్ల వేయవచ్చు", "check": "MS Word / Excel"}
+    ]},
+    {"id": "keyboard", "te": "కంప్యూటర్ షార్ట్‌కట్స్", "tricks": [
+      {"id": "kb-lock", "title": "సీటు వదిలితే లాక్", "problem": "ఆఫీసులో కంప్యూటర్ తెరిచి వదిలేయడం", "key": "Win + L", "trick": "ఒక్క సెకనులో లాక్", "check": "Windows"},
+      {"id": "kb-desktop", "title": "డెస్క్‌టాప్ ఒక్కసారిగా", "problem": "అన్ని విండోలు ఒక్కొక్కటిగా మూయడం", "key": "Win + D", "trick": "మళ్ళీ నొక్కితే అన్నీ తిరిగి వస్తాయి", "check": "Windows"},
+      {"id": "kb-snip", "title": "స్క్రీన్ ముక్క ఫోటో", "problem": "ఫోన్‌తో మానిటర్ ఫోటో తీయడం", "key": "Win + Shift + S", "trick": "కావలసిన భాగం మాత్రమే స్క్రీన్‌షాట్", "check": "Windows 10/11"},
+      {"id": "kb-clipboard", "title": "ముందు కాపీ చేసినవి కూడా", "problem": "రెండో కాపీతో మొదటిది పోయింది", "key": "Win + V", "trick": "క్లిప్‌బోర్డ్ చరిత్ర (మొదటిసారి ఆన్ చేయాలి)", "check": "Windows 10/11"},
+      {"id": "kb-reopen-tab", "title": "మూసిన ట్యాబ్ తిరిగి", "problem": "పొరపాటున వెబ్‌సైట్ ట్యాబ్ మూసేశారు", "key": "Ctrl + Shift + T", "trick": "చివరగా మూసినది మళ్ళీ తెరుచుకుంటుంది", "check": "Chrome, Edge, Firefox"},
+      {"id": "kb-explorer", "title": "ఫైల్స్ వెంటనే", "problem": "My Computer వెతకడం", "key": "Win + E", "trick": "File Explorer తెరుచుకుంటుంది", "check": "Windows"},
+      {"id": "kb-taskmgr", "title": "కంప్యూటర్ హ్యాంగ్ అయితే", "problem": "ఒక ప్రోగ్రామ్ ఆగిపోయింది", "key": "Ctrl + Shift + Esc", "trick": "Task Manager లో ఆ ప్రోగ్రామ్ End task", "check": "Windows"},
+      {"id": "kb-snap", "title": "రెండు విండోలు పక్క పక్కన", "problem": "రెండు ఫైల్స్ మార్చి మార్చి చూడడం", "key": "Win + ← / →", "trick": "స్క్రీన్ సగం సగం", "check": "Windows"},
+      {"id": "kb-rename", "title": "ఫైల్ పేరు వేగంగా", "problem": "రైట్ క్లిక్ > Rename వెతకడం", "key": "F2", "trick": "ఫైల్ సెలెక్ట్ చేసి F2", "check": "Windows"}
+    ]},
+    {"id": "phone", "te": "ఫోన్ ట్రిక్స్", "tricks": [
+      {"id": "phone-lens-copy", "title": "కాగితం మీది అక్షరాలు కాపీ", "problem": "ఫోటోలోని నంబర్ మళ్ళీ టైప్ చేయడం", "key": "Google Lens > Text", "trick": "ఫోటోలో అక్షరాలు సెలెక్ట్ చేసి కాపీ", "check": "Android, Google Lens"},
+      {"id": "phone-lens-translate", "title": "ఇంగ్లీష్ బోర్డు తెలుగులో", "problem": "ఇంగ్లీష్ నోటీసు అర్థం కావడం లేదు", "key": "Google Lens > Translate", "trick": "కెమెరా చూపిస్తే తెలుగులో కనిపిస్తుంది", "check": "Google Lens"},
+      {"id": "phone-wifi-qr", "title": "Wi-Fi పాస్‌వర్డ్ చెప్పకుండా", "problem": "అతిథికి పెద్ద పాస్‌వర్డ్ చెప్పడం", "key": "Wi-Fi > Share > QR", "trick": "QR చూపిస్తే వాళ్ళ ఫోన్ కనెక్ట్ అవుతుంది", "check": "Android 10 పైన"},
+      {"id": "phone-find", "title": "ఫోన్ పోయిందా?", "problem": "ఫోన్ ఎక్కడో పెట్టి మర్చిపోవడం", "key": "Google Find My Device", "trick": "ఇంకో ఫోన్/కంప్యూటర్ నుంచి మోగించవచ్చు, ఎక్కడుందో చూడవచ్చు", "check": "ముందే Google అకౌంట్, లొకేషన్ ఆన్ ఉండాలి"},
+      {"id": "phone-screenshot", "title": "స్క్రీన్ ఫోటో", "problem": "స్క్రీన్‌ని ఇంకో ఫోన్‌తో ఫోటో తీయడం", "key": "Power + Volume Down", "trick": "రెండూ ఒకేసారి నొక్కాలి", "check": "చాలా Android ఫోన్లలో"},
+      {"id": "phone-app-shortcut", "title": "యాప్ లోపలి పని నేరుగా", "problem": "యాప్ తెరిచి మెనూలు వెతకడం", "key": "యాప్ ఐకాన్ మీద లాంగ్ ప్రెస్", "trick": "లాంగ్ ప్రెస్ చేస్తే నేరుగా పనుల షార్ట్‌కట్స్", "check": "Android 7.1 పైన"},
+      {"id": "phone-storage", "title": "ఫోన్ నిండిపోయిందా?", "problem": "స్టోరేజ్ ఫుల్, ఫోటోలు తీయలేం", "key": "Files by Google > Clean", "trick": "రిపీట్ ఫోటోలు, పాత WhatsApp వీడియోలు ఒకేసారి తీసేయడం", "check": "Files by Google"}
+    ]},
+    {"id": "whatsapp", "te": "WhatsApp", "tricks": [
+      {"id": "wa-bold", "title": "మెసేజ్‌లో బోల్డ్", "problem": "ముఖ్యమైన మాట ఎవరూ చూడడం లేదు", "key": "*బోల్డ్* _ఇటాలిక్_ ~కొట్టివేత~", "trick": "నక్షత్రాల మధ్య రాస్తే బోల్డ్", "check": "WhatsApp"},
+      {"id": "wa-self", "title": "నాకు నేనే మెసేజ్", "problem": "నోట్స్ పెట్టుకోవడానికి ఒకరిని గ్రూప్‌లో చేర్చి తీసేయడం", "key": "Message yourself", "trick": "కొత్త చాట్‌లో మీ పేరు (You) కనిపిస్తుంది", "check": "WhatsApp"},
+      {"id": "wa-2step", "title": "అకౌంట్ దొంగతనం ఆపండి", "problem": "OTP అడిగి అకౌంట్ లాక్కుంటారు", "key": "Settings > Account > Two-step verification", "trick": "6 అంకెల PIN పెడితే OTP వచ్చినా సరిపోదు", "check": "WhatsApp"},
+      {"id": "wa-star", "title": "ముఖ్యమైన మెసేజ్ దాచుకోండి", "problem": "పాత మెసేజ్ వెతకడానికి గంట", "key": "మెసేజ్ లాంగ్ ప్రెస్ > ⭐", "trick": "Starred messages లో ఎప్పుడూ దొరుకుతుంది", "check": "WhatsApp"},
+      {"id": "wa-pin", "title": "ముఖ్యమైన చాట్ పైనే", "problem": "ఆఫీస్ గ్రూప్ కిందికి జారిపోతుంది", "key": "చాట్ లాంగ్ ప్రెస్ > Pin", "trick": "3 చాట్లు ఎప్పుడూ పైనే", "check": "WhatsApp"}
+    ]},
+    {"id": "google", "te": "Google వెతుకులాట", "tricks": [
+      {"id": "g-quotes", "title": "సరిగ్గా అదే మాట", "problem": "వెతికితే సంబంధం లేనివి వస్తున్నాయి", "key": "\"అదే మాట\"", "trick": "కోట్స్ మధ్య పెడితే ఆ మాట ఉన్న పేజీలే", "check": "Google"},
+      {"id": "g-site-gov", "title": "ప్రభుత్వ సైట్లలో మాత్రమే", "problem": "నకిలీ సైట్లు, యూట్యూబ్ పుకార్లు", "key": "site:gov.in", "trick": "పథకం పేరు + site:gov.in", "check": "Google"},
+      {"id": "g-pdf", "title": "అసలు PDF నేరుగా", "problem": "G.O. / గైడ్‌లైన్స్ PDF దొరకడం లేదు", "key": "filetype:pdf", "trick": "పేరు + filetype:pdf", "check": "Google"},
+      {"id": "g-maps-offline", "title": "నెట్ లేకున్నా మ్యాప్", "problem": "గ్రామాల్లో సిగ్నల్ లేదు", "key": "Maps > Offline maps", "trick": "ముందే ఆ ప్రాంతం డౌన్‌లోడ్", "check": "Google Maps"},
+      {"id": "g-maps-live", "title": "ఇంటికి ఎక్కడున్నానో చెప్పండి", "problem": "ఎక్కడున్నావు అని పదే పదే కాల్స్", "key": "Maps > Share location", "trick": "కుటుంబానికి లైవ్ లొకేషన్ కొంత సమయం", "check": "Google Maps"}
+    ]},
+    {"id": "money-safety", "te": "డబ్బు భద్రత (మోసాలు)", "tricks": [
+      {"id": "ms-receive-pin", "title": "డబ్బు తీసుకోవడానికి PIN అక్కర్లేదు", "problem": "'డబ్బు పంపుతాను, PIN కొట్టండి' అనే మోసం", "key": "తీసుకోవడానికి PIN ఎప్పుడూ వద్దు", "trick": "UPI PIN కొడితే డబ్బు వెళ్తుంది, రాదు", "check": "NPCI / బ్యాంకుల హెచ్చరిక"},
+      {"id": "ms-qr", "title": "QR స్కాన్ = మీరు కడుతున్నారు", "problem": "'QR స్కాన్ చేస్తే డబ్బు వస్తుంది' అనే మోసం", "key": "QR స్కాన్ చేస్తే డబ్బు పోతుంది", "trick": "డబ్బు తీసుకోవడానికి స్కాన్ చేయనక్కర్లేదు", "check": "బ్యాంకుల హెచ్చరిక"},
+      {"id": "ms-otp", "title": "బ్యాంక్ OTP అడగదు", "problem": "'బ్యాంక్ నుంచి మాట్లాడుతున్నాం, OTP చెప్పండి'", "key": "OTP ఎవరికీ చెప్పవద్దు", "trick": "ఫోన్ పెట్టేసి బ్యాంక్ కార్డు వెనుక నంబర్‌కి మీరే కాల్ చేయండి", "check": "RBI / బ్యాంకుల హెచ్చరిక"},
+      {"id": "ms-1930", "title": "మోసపోతే వెంటనే 1930", "problem": "డబ్బు పోయింది, ఏం చేయాలో తెలియదు", "key": "1930 / cybercrime.gov.in", "trick": "త్వరగా ఫిర్యాదు చేస్తే డబ్బు ఆపే అవకాశం ఎక్కువ", "check": "జాతీయ సైబర్ క్రైమ్ హెల్ప్‌లైన్"},
+      {"id": "ms-screen-share", "title": "కాల్ చేసినవాళ్ళు యాప్ వేయమంటే", "problem": "'AnyDesk వేయండి, మేమే సరిచేస్తాం'", "key": "స్క్రీన్ షేర్ యాప్ వద్దు", "trick": "వాళ్ళు మీ ఫోన్ మొత్తం చూడగలరు, OTP కూడా", "check": "బ్యాంకుల హెచ్చరిక (యాప్ పేరు చూపకుండా 'స్క్రీన్ షేర్ యాప్' అనాలి)"},
+      {"id": "ms-kyc-sms", "title": "'KYC అయిపోయింది' SMS", "problem": "లింక్ నొక్కితే అకౌంట్ ఖాళీ", "key": "SMS లింక్ నొక్కవద్దు", "trick": "బ్యాంక్ యాప్ / బ్రాంచ్‌లోనే KYC", "check": "RBI హెచ్చరిక"},
+      {"id": "ms-fake-care", "title": "Google లో కస్టమర్ కేర్ నంబర్", "problem": "నకిలీ హెల్ప్‌లైన్ నంబర్లు", "key": "అధికారిక యాప్/సైట్ నుంచే నంబర్", "trick": "సెర్చ్ రిజల్ట్‌లోని నంబర్ నకిలీ కావచ్చు", "check": "పోలీసు సైబర్ హెచ్చరికలు"}
+    ]},
+    {"id": "maths", "te": "లెక్కల ట్రిక్స్", "tricks": [
+      {"id": "m-11", "title": "11 తో గుణకారం సెకనులో", "problem": "43 × 11 పేపర్ మీద", "key": "4_(4+3)_3 = 473", "trick": "రెండు అంకెలు కలిపి మధ్యలో పెట్టాలి (10 దాటితే 1 ముందుకు)", "check": "43×11=473"},
+      {"id": "m-5-square", "title": "5 తో ముగిసే వర్గం", "problem": "35 × 35", "key": "3×4=12, తర్వాత 25 → 1225", "trick": "మొదటి అంకె × తర్వాతి అంకె, చివర 25", "check": "35²=1225"},
+      {"id": "m-x5", "title": "5 తో గుణకారం", "problem": "68 × 5", "key": "68 × 10 ÷ 2 = 340", "trick": "10 తో గుణించి సగం", "check": "68×5=340"},
+      {"id": "m-x25", "title": "25 తో గుణకారం", "problem": "36 × 25", "key": "36 × 100 ÷ 4 = 900", "trick": "100 తో గుణించి 4 తో భాగించాలి", "check": "36×25=900"},
+      {"id": "m-percent-swap", "title": "శాతం తిరగేయండి", "problem": "8% of 50 కష్టం", "key": "8% of 50 = 50% of 8 = 4", "trick": "రెండు నంబర్లు మార్చుకోవచ్చు", "check": "0.08×50=4"},
+      {"id": "m-div3", "title": "3 తో భాగం పోతుందా?", "problem": "పెద్ద నంబర్ భాగం చేసి చూడడం", "key": "అంకెల మొత్తం", "trick": "అంకెల మొత్తం 3 తో భాగమైతే నంబర్ కూడా", "check": "4521: 4+5+2+1=12 → 4521=3×1507"},
+      {"id": "m-9-fingers", "title": "9 ఎక్కం వేళ్ళ మీద", "problem": "పిల్లలు 9 ఎక్కం మర్చిపోతారు", "key": "వంచిన వేలు ఎడమ = పదులు, కుడి = ఒకట్లు", "trick": "9×4: 4వ వేలు వంచితే ఎడమ 3, కుడి 6 = 36", "check": "9×1 నుంచి 9×10 వరకు"},
+      {"id": "m-15-percent", "title": "15% సెకనులో", "problem": "800 లో 15%", "key": "10% + దాని సగం = 80 + 40 = 120", "trick": "10% కనుక్కుని, దానికి సగం కలపాలి", "check": "0.15×800=120"}
+    ]},
+    {"id": "units", "te": "భూమి, పంట కొలతలు", "tricks": [
+      {"id": "u-acre-cents", "title": "ఎకరం = 100 సెంట్లు", "problem": "సెంట్లు ఎకరాల్లోకి మార్చడం", "key": "1 ఎకరం = 100 సెంట్లు = 4840 చ.గ.", "trick": "1 సెంటు = 48.4 చదరపు గజాలు", "check": "4840 ÷ 100 = 48.4"},
+      {"id": "u-gunta", "title": "గుంట అంటే ఎంత?", "problem": "తెలంగాణ గుంటలు, ఆంధ్ర సెంట్లు", "key": "1 ఎకరం = 40 గుంటలు", "trick": "1 గుంట = 121 చ.గ. = 2.5 సెంట్లు", "check": "4840 ÷ 40 = 121"},
+      {"id": "u-hectare", "title": "హెక్టారు = దాదాపు రెండున్నర ఎకరాలు", "problem": "ప్రభుత్వ కాగితాల్లో హెక్టార్లు", "key": "1 హెక్టారు ≈ 2.47 ఎకరాలు", "trick": "ఎకరాలు ÷ 2.47 = హెక్టార్లు", "check": "1 ha = 10,000 m², 1 acre ≈ 4046.9 m²"},
+      {"id": "u-yard-feet", "title": "గజం = 9 చదరపు అడుగులు", "problem": "ఇంటి స్థలం అడుగుల్లో చెప్తారు", "key": "1 చ.గ. = 9 చ.అ.", "trick": "చ.అడుగులు ÷ 9 = గజాలు", "check": "3 ft × 3 ft"},
+      {"id": "u-quintal", "title": "క్వింటాల్ = 100 కిలోలు", "problem": "బస్తాలు, క్వింటాళ్ళు, ధర లెక్క", "key": "బస్తాలు × బరువు ÷ 100 = క్వింటాళ్ళు", "trick": "77 బస్తాలు × 75 కిలోలు = 57.75 క్వింటాళ్ళు", "check": "నా పరీక్ష (12 డిసెం) లెక్క"}
+    ]},
+    {"id": "office-letters", "te": "ఆఫీసు లేఖలు", "tricks": [
+      {"id": "ol-format", "title": "అధికారిక లేఖ ఆకారం", "problem": "లేఖ ఎక్కడ మొదలుపెట్టాలో తెలియదు", "key": "From → To → Rc.No → తేదీ → విషయం → సూచిక → విషయం వివరాలు → సంతకం", "trick": "ఈ వరుస గుర్తుంటే చాలు", "check": "సాధారణ ప్రభుత్వ లేఖ ఆకారం"},
+      {"id": "ol-subject", "title": "విషయం ఒక్క లైన్‌లో", "problem": "'విషయం' మూడు లైన్లు రాయడం", "key": "విషయం: ఎవరు - ఏమిటి - ఎక్కడ", "trick": "ఉదా: 'సర్వే నెం. 145 - ప్రభుత్వ భూమి ఆక్రమణ - విచారణ నివేదిక'", "check": "శైలి సలహా"},
+      {"id": "ol-ref", "title": "సూచికలు వరుసగా", "problem": "పాత లేఖలు కలగాపులగం", "key": "1. 2. 3. తేదీ వరుసలో", "trick": "పాత లేఖ ముందు, కొత్తది తర్వాత; ప్రతిదానికి నంబర్, తేదీ", "check": "శైలి సలహా"},
+      {"id": "ol-blanks", "title": "తెలియని నంబర్ ఊహించవద్దు", "problem": "G.O. నంబర్ గుర్తు లేదు, ఏదో రాసేయడం", "key": "____ ఖాళీ వదలండి", "trick": "ఫైల్‌లో చూసి నింపాలి, ఊహించవద్దు", "check": "నిజాయితీ నియమం"}
+    ]},
+    {"id": "land-services", "te": "భూమి కాగితాలు, ప్రభుత్వ సేవలు", "needs_check": true, "tricks": [
+      {"id": "ls-meebhoomi", "title": "అడంగల్, 1-B ఆన్‌లైన్‌లో చూడండి (AP)", "problem": "చిన్న విషయానికి ఆఫీసు చుట్టూ తిరగడం", "key": "meebhoomi.ap.gov.in", "trick": "సర్వే నంబర్ / ఖాతా నంబర్‌తో చూడవచ్చు", "check": "సైట్ పేరు, మెనూ ఇప్పటికీ అదేనా చూడాలి", "needs_check": true},
+      {"id": "ls-ts-portal", "title": "తెలంగాణ భూమి వివరాలు", "problem": "ఏ పోర్టల్‌లో చూడాలి?", "key": "అధికారిక పోర్టల్ (ఇప్పుడు Bhu Bharati)", "trick": "అధికారిక సైట్ నుంచే, ఏజెంట్ల లింకులు వద్దు", "check": "పోర్టల్ పేరు మారుతూ ఉంటుంది: వీడియో ముందు చెక్ చేయాలి", "needs_check": true},
+      {"id": "ls-ec", "title": "భూమి కొనే ముందు EC", "problem": "అమ్మిన భూమినే మళ్ళీ అమ్మే మోసం", "key": "Encumbrance Certificate", "trick": "రిజిస్ట్రేషన్ శాఖ సైట్‌లో గత లావాదేవీలు చూడండి", "check": "AP / TS రిజిస్ట్రేషన్ సైట్లు: ముందు చెక్ చేయాలి", "needs_check": true},
+      {"id": "ls-status", "title": "అప్లికేషన్ ఎక్కడ ఆగింది?", "problem": "'రేపు రండి' అని తిప్పడం", "key": "అప్లికేషన్ నంబర్ దాచుకోండి", "trick": "రసీదు నంబర్‌తో ఆన్‌లైన్/సచివాలయంలో స్టేటస్", "check": "సాధారణ సలహా", "needs_check": true},
+      {"id": "ls-no-bribe", "title": "లంచం అడిగితే", "problem": "'OTP చెప్పండి, 2000 ఇవ్వండి' అనే మాటలు", "key": "రసీదు లేని డబ్బు వద్దు", "trick": "తహసీల్దార్‌కి / ఏసీబీకి రాతపూర్వక ఫిర్యాదు", "check": "సాధారణ నియమం (ఫీజు మొత్తాలు చెప్పవద్దు)"}
+    ]},
+    {"id": "english", "te": "ఇంగ్లీష్ తప్పులు", "tricks": [
+      {"id": "en-revert", "title": "revert back అనవద్దు", "problem": "'Kindly revert back'", "key": "Please reply", "trick": "revert అంటే పాత స్థితికి వెళ్ళడం; జవాబుకు reply", "check": "ఇంగ్లీష్ వాడుక"},
+      {"id": "en-doubt", "title": "I have a doubt?", "problem": "'I am having a doubt'", "key": "I have a question", "trick": "doubt అంటే అనుమానం; ప్రశ్నకు question", "check": "ఇంగ్లీష్ వాడుక"},
+      {"id": "en-discuss", "title": "discuss about కాదు", "problem": "'We will discuss about it'", "key": "We will discuss it", "trick": "discuss తర్వాత about అక్కర్లేదు", "check": "ఇంగ్లీష్ వ్యాకరణం"},
+      {"id": "en-its", "title": "its vs it's", "problem": "రెండూ కలిపేయడం", "key": "it's = it is", "trick": "'it is' పెట్టి చూడండి: సరిపోతే it's", "check": "ఇంగ్లీష్ వ్యాకరణం"},
+      {"id": "en-cousin", "title": "cousin brother అనవద్దు", "problem": "'my cousin brother'", "key": "my cousin", "trick": "cousin ఒక్కటే చాలు", "check": "ఇంగ్లీష్ వాడుక"}
+    ]},
+    {"id": "email", "te": "Gmail", "tricks": [
+      {"id": "em-undo", "title": "పంపిన మెయిల్ వెనక్కి", "problem": "తప్పు అటాచ్‌మెంట్‌తో పంపేశారు", "key": "Undo (Settings > Undo Send 30 sec)", "trick": "కింద Undo నొక్కండి, సమయం 30 సెకన్ల వరకు పెంచవచ్చు", "check": "Gmail"},
+      {"id": "em-search", "title": "అటాచ్‌మెంట్ ఉన్న మెయిల్ మాత్రమే", "problem": "పాత PDF వెతకడం", "key": "from:name has:attachment", "trick": "సెర్చ్‌లో ఇలా టైప్ చేయండి", "check": "Gmail"},
+      {"id": "em-schedule", "title": "రేపు ఉదయం వెళ్ళేలా", "problem": "రాత్రి మెయిల్ పంపడం బాగుండదు", "key": "Send ▾ > Schedule send", "trick": "సమయం ఎంచుకోండి", "check": "Gmail"}
+    ]},
+    {"id": "study", "te": "చదువు ట్రిక్స్ (పిల్లలకు)", "tricks": [
+      {"id": "st-25min", "title": "25 నిమిషాలు చదువు, 5 విరామం", "problem": "గంటల తరబడి కూర్చున్నా గుర్తుండదు", "key": "25 + 5", "trick": "టైమర్ పెట్టి 25 నిమిషాలు ఒకే పని", "check": "Pomodoro పద్ధతి"},
+      {"id": "st-teach", "title": "చదివింది ఎవరికైనా చెప్పండి", "problem": "చదివాను కానీ రాయలేను", "key": "చెప్పి చూడు", "trick": "తమ్ముడికి/అమ్మకి వివరిస్తే బాగా గుర్తుంటుంది", "check": "teach-back పద్ధతి"},
+      {"id": "st-1-3-7", "title": "1-3-7 రోజుల రివిజన్", "problem": "వారం తర్వాత మర్చిపోవడం", "key": "1వ, 3వ, 7వ రోజు", "trick": "ఆ రోజుల్లో 10 నిమిషాలు మళ్ళీ చూడాలి", "check": "spaced revision"},
+      {"id": "st-vibgyor", "title": "ఇంద్రధనుస్సు రంగులు", "problem": "రంగుల వరుస గుర్తుండదు", "key": "VIBGYOR", "trick": "Violet Indigo Blue Green Yellow Orange Red", "check": "సైన్స్"}
+    ]},
+    {"id": "safety", "te": "అత్యవసర నంబర్లు", "tricks": [
+      {"id": "sf-112", "title": "ఏ అత్యవసరానికైనా 112", "problem": "పోలీస్, ఫైర్, అంబులెన్స్ నంబర్లు గుర్తులేవు", "key": "112", "trick": "ఒకే నంబర్", "check": "ERSS జాతీయ నంబర్"},
+      {"id": "sf-108", "title": "అంబులెన్స్ 108", "problem": "ప్రమాదం దగ్గర అయోమయం", "key": "108", "trick": "ఎక్కడున్నారో స్పష్టంగా చెప్పండి (దగ్గర గుర్తు)", "check": "AP / TS అంబులెన్స్"},
+      {"id": "sf-14416", "title": "మనసు బాగోలేకపోతే మాట్లాడండి", "problem": "ఒత్తిడి, ఒంటరితనం", "key": "Tele-MANAS 14416", "trick": "ఉచితం, తెలుగులో కూడా", "check": "కేంద్ర ప్రభుత్వ హెల్ప్‌లైన్ (సరదా జోకులు వద్దు: ఈ వీడియో సీరియస్ టోన్‌లో)"}
+    ]}
+  ]
+}
