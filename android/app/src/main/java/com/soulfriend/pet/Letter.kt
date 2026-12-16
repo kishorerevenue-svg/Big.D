@@ -955,6 +955,28 @@ class LetterHelper(private val m: MainActivity) {
                 .forEachIndexed { i, b -> addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = m.dp(6) }) }
         }, 8)
         papers.forEachIndexed { i, p -> sec.put(paperRow(p, i), 8) }
+        val textPapers = papers.filter { it.mime == "text/plain" }
+        if (textPapers.isNotEmpty()) {
+            val totalTokens = textPapers.sumOf { OfficeText.estimateTokens(String(it.data, Charsets.UTF_8)) }
+            val X = (totalTokens * 100) / 30000
+            val over70 = X >= 70
+            val col = if (over70) Ui.DANGER else Ui.GOOD
+            sec.put(ui.text("📊 ఫైల్ పరిమాణం: $X% (బ్రెయిన్ ఒకేసారి చదవగలిగేదానిలో)", 12.5f, col, bold = true), 6)
+            sec.put(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = ui.round(Ui.LINE, 3)
+                val fillW = X.coerceIn(0, 100)
+                if (fillW > 0) {
+                    addView(View(m).apply { background = ui.round(col, 3) }, LinearLayout.LayoutParams(0, m.dp(4), fillW.toFloat()))
+                }
+                if (100 - fillW > 0) {
+                    addView(View(m), LinearLayout.LayoutParams(0, m.dp(4), (100 - fillW).toFloat()))
+                }
+            }, 4)
+            if (over70) {
+                sec.put(ui.text("⚠️ ఫైల్ చాలా పెద్దది: భాగాలుగా పంపండి", 12.5f, Ui.DANGER, bold = true), 4)
+            }
+        }
         if (addingPaper) sec.put(ui.text("⏳ Getting the paper ready…", 13f, Ui.MUTED), 6)
         if (papers.isNotEmpty()) sec.put(ui.text("${papers.size} of $MAX_PAPERS papers · ${kb(papers.sumOf { it.data.size })} · read by Claude AI only for this letter, " +
             "and deleted from the Habit server after it is made (at most 6 hours)", 12f, Ui.MUTED), 4)

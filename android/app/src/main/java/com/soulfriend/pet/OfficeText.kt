@@ -194,4 +194,11 @@ object OfficeText {
         w("trailer\n<</Size ${at.size + 1}/Root 1 0 R>>\nstartxref\n$xref\n%%EOF\n")
         return out.toByteArray()
     }
+
+    /** Estimate token count for text: chars > 127 count 2, others 1; divide by 3; at least 1 for non-empty text. */
+    fun estimateTokens(text: String): Int {
+        if (text.isEmpty()) return 0
+        val units = text.sumOf { if (it.code > 127) 2 else 1 }
+        return maxOf(1, units / 3)
+    }
 }
