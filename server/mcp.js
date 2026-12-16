@@ -150,7 +150,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
     { name: "habit_workshop_run", description: "Run the workshop now (1-3 minutes): Habit looks at its mistakes and prepares new lessons for the owner's ✅.", inputSchema: { type: "object", properties: {} },
       fn: async () => workshop.run() },
     { name: "habit_junior", description: "Habit's junior programmer: code-fix proposals it wrote for real errors in the server log (cause, fix, test result, the patch), waiting for Claude's review and the owner's ✅. Nothing is applied by itself.", inputSchema: { type: "object", properties: {} },
-      fn: async () => junior.list() },
+      // (16 Dec: the list ran past the connector's size and the waiting jobs at its end were cut off) jobs first, newest 15 fixes
+      fn: async () => { const l = junior.list(); return { lastRun: l.lastRun, requests: (l.requests || []).slice(0, 10).map(r => ({ ...r, steps: (r.steps || []).slice(-8) })),
+        items: (l.items || []).slice(0, 15).map(i => ({ ...i, diff: String(i.diff || "").slice(0, 1500), steps: (i.steps || []).slice(-6) })), lessons: (l.lessons || []).length }; } },
     { name: "habit_junior_run", description: "Ask the junior programmer to look at the error log now and propose fixes (1-3 minutes).", inputSchema: { type: "object", properties: {} },
       fn: async () => junior.run() },
     { name: "habit_junior_lesson", description: "The principal's notebook for the junior programmer: after Claude fixes something the junior couldn't (or fixed wrongly), write down the problem, the REAL cause and the REAL fix (and the files), so the junior reads it next time. With id, it also marks that junior item as reviewed (fixed by Claude).", inputSchema: { type: "object", properties: { id: { type: "string" }, problem: { type: "string" }, cause: { type: "string" }, fix: { type: "string" }, files: { type: "string" } }, required: ["cause", "fix"] },
