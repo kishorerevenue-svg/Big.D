@@ -163,7 +163,12 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         return ok ? { ok: true } : { status: 404, error: "no such fix in the self-build list" };
       } },
     { name: "habit_junior_review", description: "Mark a junior fix as reviewed by the principal (Claude), with a short note.", inputSchema: { type: "object", properties: { id: { type: "string" }, note: { type: "string" } }, required: ["id"] },
-      fn: async a => junior.review(a.id, a.note) },
+      fn: async a => {
+        // (the connector's tool list is cached in Claude's apps, so habit_fix_verify can be reached here too:
+        // note = {"verify":true,"found":"…","advice":"release|drop|fix","lesson":"…"})
+        let v = null; try { v = JSON.parse(String(a.note || "")); } catch (e) { }
+        if (v && v.verify) return TOOLS.find(t => t.name === "habit_fix_verify").fn({ id: a.id, found: v.found, advice: v.advice, lesson: v.lesson });
+        return junior.review(a.id, a.note); } },
     { name: "habit_junior_task", description: "Give Habit's junior programmer a task (a fix or a small change, in plain words, naming the page or feature). It finds the code, writes the change and checks it (1-3 minutes); see it with habit_junior.", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
       fn: async a => { const r = junior.addRequest(a.text, { change: true }); if (!r.ok) return r; junior.run(0).catch(() => {}); return { started: true, note: "Junior v3 works step by step: on the free plan about a step a minute. Look with habit_junior (requests[0].steps shows its steps)." }; } },
     { name: "habit_selfbuild", description: "The self-build loop: each junior fix's build state (queued-build, building, test-ok with the test app link, test-failed with the reason, queued-release, released). With id: start the test build of that fix (app: a signed test app for the owner; server: code check + start test). Releasing is only the owner's button.", inputSchema: { type: "object", properties: { id: { type: "string" } } },
