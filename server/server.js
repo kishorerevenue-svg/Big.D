@@ -627,7 +627,10 @@ function loadEnv(file) {
 function send(res, status, obj, origin) {
   const headers = { "Content-Type": "application/json; charset=utf-8" };
   if (origin) Object.assign(headers, cors(origin));
-  res.writeHead(status, headers); res.end(JSON.stringify(obj));
+  // (16 Dec: the Lab's mission buttons sent back the mission itself, whose status is words like "to plan" — the server
+  // crashed on that and the owner's taps got no answer.) Only a real HTTP number is used as the status.
+  const code = Number.isInteger(status) && status >= 100 && status < 600 ? status : 200;
+  res.writeHead(code, headers); res.end(JSON.stringify(obj));
 }
 function cors(origin) {
   return ALLOWED_ORIGINS.includes(origin) || ALLOWED_ORIGINS.includes("*")
