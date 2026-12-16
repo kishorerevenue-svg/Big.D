@@ -18,7 +18,13 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
   let skillsFor = null;     // 📘 the skill book: how to program well here (the principal's, its own, the Lab's)
   let st = { items: [], lastRun: "" };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
-  for (const r of st.requests || []) if (r.status === "working") { r.status = "stopped"; (r.steps = r.steps || []).push("✖ stopped: the server restarted (send it again)"); }
+  // (16 Dec: every server update killed the junior's running job, and nobody sent it again) a job cut by a restart starts
+  // again by itself, at most twice (a job that itself breaks the server would otherwise loop)
+  for (const r of st.requests || []) if (r.status === "working") {
+    r.restarts = (r.restarts || 0) + 1;
+    if (r.restarts <= 2) { r.status = "new"; (r.steps = r.steps || []).push("↻ the server restarted: starting again (" + r.restarts + "/2)"); }
+    else { r.status = "stopped"; (r.steps = r.steps || []).push("✖ stopped: the server restarted 3 times during this job"); }
+  }
   const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(st)); } catch (e) { } };
   // the principal's lessons that come with the code (server/junior-lessons.json), joined to the ones written at run time
   try {

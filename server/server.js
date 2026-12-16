@@ -99,7 +99,7 @@ async function describeFix(p) {
   return { te: { what: String(o.what || "").slice(0, 400), see: String(o.see || "").slice(0, 400), advice: o.advice === "release" ? "release" : o.advice === "drop" ? "drop" : "", why: String(o.why || "").slice(0, 400), unused, at: new Date().toISOString() } };
 }
 setInterval(async () => { try {
-  for (const it of selfBuild.list().filter(x => !x.te && !["dropped", "released"].includes(x.status) && Date.now() - Date.parse(x.asked || 0) < 7 * 86400e3).slice(0, 2)) {
+  for (const it of selfBuild.list().filter(x => !(x.te && x.te.what) && (x.te ? Date.now() - Date.parse(x.te.at || 0) > 30 * 60e3 : true) && !["dropped", "released"].includes(x.status) && Date.now() - Date.parse(x.asked || 0) < 7 * 86400e3).slice(0, 2)) {
     const p = (junior.list().items || []).find(i => i.id === it.id); if (!p) continue;
     selfBuild.note(it.id, await describeFix(p));
   }
