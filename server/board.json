@@ -3,6 +3,23 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-test-app",
+   "who": "owner",
+   "prio": "now",
+   "title": "📲 Try the Lab's test app and release it (on the PHONE, not the desktop)",
+   "steps": [
+    "Everything is in the Habit app on your phone. Nothing to press on the PC.",
+    "1. Open the Habit app › bottom bar 'పని' (Work).",
+    "2. Scroll down › tap '👨‍💻 ప్రోగ్రామర్ గది' (Programmer room) › tap 'పూర్తి గది తెరువు' (Open the full room).",
+    "3. Find a card that shows '📲 Install test app' (a test app is ready). Tap it › Chrome opens GitHub › the file 'Habit-AI-Lite-test-….apk' downloads.",
+    "4. Tap the download (top notification) › 'Install' (if Android asks 'allow from this source', allow Chrome once).",
+    "5. Open the test app and try only the thing the card names (e.g. the token bar in the office text page).",
+    "6. Good? Go back to the same card › '🚀 Release to everyone' › 'అవును'. Everyone gets it with the next one-tap update.",
+    "7. Not good? Same card › '🗑 Drop'. Nothing changes for anyone.",
+    "Up to 3 test apps a day are built by themselves; you only do steps 1-7 when a card shows '📲 Install test app'."
+   ]
+  },
+  {
    "id": "o-youtube-key",
    "who": "owner",
    "prio": "now",
