@@ -68,6 +68,21 @@ const codeBook = require("./codebook.js")({ dataDir: DATA_DIR, repoDir: path.joi
 const junior = require("./junior.js")({ dataDir: DATA_DIR, serverDir: __dirname, learn, health, codeBook });   // 👨‍💻 the junior programmer (proposals only)
 const workshop = require("./workshop.js")({ dataDir: DATA_DIR, learn, ownBrain, answers, gemma, health, localFacts });   // 🛠 nightly self-tuning
 const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __dirname, junior });   // 🏗 Habit builds its own fixes (test app → owner → release)
+// 🏗 (16 Dec, the owner: "the Lab can't even do small repairs; you still do all the work") a junior fix that passed its
+// own check no longer waits for Claude to press "build": up to 3 a day go to the test build by themselves (newest first),
+// so the owner sees only fixes that really built, with the test app. Releasing stays the owner's 🚀.
+const AUTO_BUILDS = () => Math.max(0, Number(process.env.AUTO_BUILDS || 3));
+setInterval(() => { try {
+  const day = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const done = selfBuild.list().filter(x => String(x.asked || "").length && new Date(Date.parse(x.asked) + 5.5 * 3600e3).toISOString().slice(0, 10) === day).length;
+  if (done >= AUTO_BUILDS() || !selfBuild.canKick()) return;
+  const busy = selfBuild.list().some(x => ["queued-build", "building"].includes(x.status));
+  if (busy) return;
+  const fresh = (junior.list().items || []).filter(p => p.status === "new" && p.tested && p.diff && Date.now() - Date.parse(p.at) < 4 * 86400e3 && !selfBuild.get(p.id)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  if (!fresh.length) return;
+  const r = selfBuild.act(fresh[0].id, "build");
+  if (r && r.ok) { const it = selfBuild.get(fresh[0].id); if (it) it.auto = true; console.log("Self-build: the junior's fix " + fresh[0].id + " goes to its test build by itself (" + (done + 1) + "/" + AUTO_BUILDS() + " today)"); }
+} catch (e) { } }, 20 * 60e3).unref();
 const drill = require("./switchdrill.js")({ dataDir: DATA_DIR, lists, health });   // 🔁 the brain-switch drill: Habit finds its own gaps
 drill.setAsk((...a) => askPet(...a));
 const study = require("./study.js")({ dataDir: DATA_DIR, learn, lists });   // 📖 Habit studies topics from public sources and keeps tech notes
