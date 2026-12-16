@@ -346,7 +346,9 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     // (12 Dec: Google's real free limit ran out long before our count — the background had used it, and the owner's
     // voice to the pet couldn't be written down for 45 s.) Background keeps off at least 40% of the day, and once Google
     // says "quota exceeded", background stops using Gemini until the next day: what is left is for people.
-    const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * (PAID() ? 0.15 : 0.4), people * 2 + 20);
+    // (16 Dec: the junior — the Lab's hands — got NO brain time all morning: background stopped at 60% of the day but the
+    // junior at 50%, so feeds and lists ate its share first.) Order now: background up to 45%, the junior up to 75%, the rest people's.
+    const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * (PAID() ? 0.15 : 0.55), people * 2 + 20);
     if (bulk && (gem.used + keep >= GEM_DAILY() || now < gem.bgOffUntil)) return false;
     gem.minute.push(now); gem.used++; if (bulk) gem.bulk++;
     return true;
@@ -414,7 +416,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     const d = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
     if (jg.day !== d) Object.assign(jg, { day: d, used: 0 });
     if (gem.day !== d) Object.assign(gem, { day: d, used: 0, bulk: 0, strikes: 0 });
-    return Date.now() > jg.offUntil && Date.now() > gem.pausedUntil && jg.used < JR_DAILY() && gem.used < GEM_DAILY() * 0.5 && Date.now() > gem.bgOffUntil;
+    return Date.now() > jg.offUntil && Date.now() > gem.pausedUntil && jg.used < JR_DAILY() && gem.used < GEM_DAILY() * 0.75;   // (Google's own 'quota' answer to the junior rests it through jg.offUntil)
   }
   async function gemTools({ system, messages, tools, maxTokens = 4000, effort = "medium" }) {
     if (!juniorGemOk()) throw Object.assign(new Error("Gemini's share for the junior is used for now"), { status: 429, gemBudget: true });
