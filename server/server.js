@@ -71,6 +71,39 @@ const selfBuild = require("./selfbuild.js")({ dataDir: DATA_DIR, serverDir: __di
 // 🏗 (16 Dec, the owner: "the Lab can't even do small repairs; you still do all the work") a junior fix that passed its
 // own check no longer waits for Claude to press "build": up to 3 a day go to the test build by themselves (newest first),
 // so the owner sees only fixes that really built, with the test app. Releasing stays the owner's 🚀.
+/** (16 Dec: the first auto-built test app only ADDED a token bar's code and never put it on any screen, so nothing would
+ *  change for anyone) the new functions a change adds that nothing calls — in the change itself or anywhere in the code. */
+function unusedCode(diff) {
+  const added = String(diff || "").split("\n").filter(l => l.startsWith("+") && !l.startsWith("+++")).map(l => l.slice(1));
+  const names = [...new Set(added.flatMap(l => { const m = l.match(/\bfun\s+(?:[A-Za-z_][\w.]*\.)?([A-Za-z_]\w*)\s*\(/) || l.match(/\bfunction\s+([A-Za-z_]\w*)\s*\(/) || l.match(/^\s*(?:const|let)\s+([A-Za-z_]\w*)\s*=\s*(?:async\s*)?\(/); return m ? [m[1]] : []; }))];
+  return names.filter(n => {
+    if (/^(onCreate|onResume|onPause|onDestroy|onBind|onStartCommand|onReceive|main|run)$/.test(n)) return false;
+    const re = new RegExp("\\b" + n + "\\s*[(:]|::" + n + "\\b|\\." + n + "\\b");
+    if (added.some(l => re.test(l) && !new RegExp("(fun|function)\\s+(?:[\\w.]*\\.)?" + n + "\\s*\\(|(const|let)\\s+" + n + "\\s*=").test(l))) return false;
+    try { const out = require("child_process").execFileSync("git", ["grep", "-n", "-E", "(\\.|\\b)" + n + "\\s*\\(", "--", "android/app/src/main", "server"], { cwd: path.resolve(__dirname, ".."), timeout: 10000 }).toString();
+      return !out.split("\n").some(l => l && !new RegExp("(fun|function)\\s+(?:[\\w.]*\\.)?" + n + "\\s*\\(").test(l)); } catch (e) { return true; }
+  });
+}
+// 🇮🇳 (16 Dec, the owner: "give its description in Telugu, and tell me whether to continue") every fix waiting for the
+// owner gets, once: what it changes, where he will see it, and advice (release / drop) — in Telugu, from a brain + the check above
+async function describeFix(p) {
+  const unused = unusedCode(p.diff);
+  let o = {};
+  try {
+    const r = await learn.callClaude({ private: true, bulk: false, search: false, maxTokens: 700,
+      system: "You explain a small code change of the Habit AI app to its owner, who is not a programmer, in simple spoken Telugu (Telugu script). Reply with JSON only: {\"what\":\"1-2 sentences: what this change does\",\"see\":\"where in the app he will see it and how to try it (or that nothing will show on screen)\",\"advice\":\"release|drop\",\"why\":\"one sentence why\"}. Advise drop when the change adds code that no screen uses, is half done, or could break something.",
+      messages: [{ role: "user", content: "Request: " + String(p.request || p.error || "").slice(0, 800) + "\n\nChange (diff):\n" + String(p.diff || "").slice(0, 6000) + (unused.length ? "\n\nCODE CHECK: these new functions are not used anywhere: " + unused.join(", ") + " (so nothing changes on screen)." : "") }] });
+    o = JSON.parse((String(r.text || "").match(/\{[\s\S]*\}/) || ["{}"])[0]);
+  } catch (e) { }
+  if (unused.length) { o.advice = "drop"; o.why = (o.why ? o.why + " " : "") + "కొత్త కోడ్ (" + unused.join(", ") + ") ఏ స్క్రీన్‌లోనూ వాడలేదు, కాబట్టి యాప్‌లో ఏమీ మారదు."; }
+  return { te: { what: String(o.what || "").slice(0, 400), see: String(o.see || "").slice(0, 400), advice: o.advice === "release" ? "release" : o.advice === "drop" ? "drop" : "", why: String(o.why || "").slice(0, 400), unused, at: new Date().toISOString() } };
+}
+setInterval(async () => { try {
+  for (const it of selfBuild.list().filter(x => !x.te && !["dropped", "released"].includes(x.status) && Date.now() - Date.parse(x.asked || 0) < 7 * 86400e3).slice(0, 2)) {
+    const p = (junior.list().items || []).find(i => i.id === it.id); if (!p) continue;
+    selfBuild.note(it.id, await describeFix(p));
+  }
+} catch (e) { } }, 5 * 60e3).unref();
 const AUTO_BUILDS = () => Math.max(0, Number(process.env.AUTO_BUILDS || 3));
 setInterval(() => { try {
   const day = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -78,7 +111,7 @@ setInterval(() => { try {
   if (done >= AUTO_BUILDS() || !selfBuild.canKick()) return;
   const busy = selfBuild.list().some(x => ["queued-build", "building"].includes(x.status));
   if (busy) return;
-  const fresh = (junior.list().items || []).filter(p => p.status === "new" && p.tested && p.diff && Date.now() - Date.parse(p.at) < 4 * 86400e3 && !selfBuild.get(p.id)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const fresh = (junior.list().items || []).filter(p => p.status === "new" && p.tested && p.diff && Date.now() - Date.parse(p.at) < 4 * 86400e3 && !selfBuild.get(p.id) && !unusedCode(p.diff).length).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (!fresh.length) return;
   const r = selfBuild.act(fresh[0].id, "build");
   if (r && r.ok) { const it = selfBuild.get(fresh[0].id); if (it) it.auto = true; console.log("Self-build: the junior's fix " + fresh[0].id + " goes to its test build by itself (" + (done + 1) + "/" + AUTO_BUILDS() + " today)"); }

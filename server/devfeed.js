@@ -176,7 +176,27 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     } } catch (e) { }
     try { if (training) ev.unshift(training.feedItem()); } catch (e) { }   // 🎓 today's training, always first
     const v = await git(["log", "-1", "--format=%h %cI"]);
-    return { version: v.trim(), items: ev.slice(0, limit) };
+    // 🧪 WAITING FOR YOU (16 Dec, the owner: "these get lost in the whole list; show them separately at the top"): only
+    // the fixes where the owner's tap is the next step, each with its Telugu description and the check's advice
+    const waiting = [];
+    try {
+      for (const i of junior.list().items || []) {
+        const s = selfBuild ? selfBuild.get(i.id) : null; if (!s || !["test-ok", "test-failed", "queued-build", "building"].includes(s.status)) continue;
+        const app = s.kind === "app", t = s.te || {};
+        const acts = [];
+        if (s.status === "test-ok") {
+          if (app && s.apk) acts.push({ label: "📲 టెస్ట్ యాప్ ఇన్‌స్టాల్", en: "📲 Install test app", act: "open:" + s.apk });
+          acts.push({ label: app ? "🚀 అందరికీ రిలీజ్" : "🚀 సర్వర్‌లో పెట్టు", en: app ? "🚀 Release to everyone" : "🚀 Put on the server", act: "sb:release:" + i.id });
+        }
+        if (s.status !== "building") acts.push({ label: "🗑 వద్దు (Drop)", en: "🗑 Drop", act: "sb:drop:" + i.id });
+        waiting.push({ id: i.id, at: s.built || s.asked || i.at, app, status: s.status,
+          state: s.status === "test-ok" ? (app ? "🧪 టెస్ట్ యాప్ రెడీ" : "🧪 సర్వర్ టెస్ట్ పాస్") : s.status === "test-failed" ? "❌ బిల్డ్ ఫెయిల్ అయింది" : "⏳ టెస్ట్ యాప్ తయారవుతోంది (సుమారు 15 నిమిషాలు)",
+          title: String(i.request || i.error || "").replace(/^🧪 Lab goal \(Habit's own idea\): |^🎯 /, "").split("\n")[0].slice(0, 140),
+          what: t.what || "", see: t.see || "", advice: t.advice || "", why: t.why || "", acts });
+      }
+      waiting.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    } catch (e) { }
+    return { version: v.trim(), waiting, items: ev.slice(0, limit) };
   }
   return { feed };
 };

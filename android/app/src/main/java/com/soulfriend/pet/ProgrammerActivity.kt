@@ -125,9 +125,15 @@ pre{background:#060b14;border:1px solid var(--line);border-radius:8px;padding:8p
 .st{margin-top:6px;font-size:13px;color:var(--gold);font-weight:700}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.acts a{padding:7px 12px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:13px;font-weight:700}
 .acts a.go{background:var(--gold);color:#111;border-color:var(--gold)}
+.wait{margin:12px 12px 4px;background:#14233f;border:2px solid var(--gold);border-radius:14px;padding:12px 14px}
+.wait h2{margin:0 0 4px;font-size:16px;color:var(--gold)}.wait .none{color:var(--sub);font-size:13px}
+.wc{border-top:1px solid var(--line);padding:10px 0 4px}.wc:first-of-type{border-top:0}
+.wc .t{font-size:14.5px;font-weight:700;line-height:1.4}.wc .s{font-size:13px;color:var(--gold);font-weight:700;margin-top:4px}
+.wc p{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:#dbe4f2}.wc .adv{margin-top:6px;padding:6px 10px;border-radius:8px;font-size:13.5px;font-weight:700}
+.adv.ok{background:#12351f;color:#86efac}.adv.no{background:#3b1414;color:#fca5a5}
 </style></head><body>
 <header><h1>👨‍💻 Programmer room</h1><button onclick="location.href='habit-action:school'">🏫</button><button onclick="location.href='habit-action:refresh'">⟳</button><button onclick="location.href='habit-action:close'">✕</button></header>
-<div class="top" id="top">⏳</div><div id="list"></div>
+<div id="wait"></div><div class="top" id="top">⏳</div><div id="list"></div>
 <script>
 let F=null, te=false, filt="all";
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -141,8 +147,22 @@ function show(json, isTe){
 }
 function pick(k){ filt=k; draw(); }
 function diff(d){ return d.split("\n").map(l=>"<span class='"+(l[0]==="+"&&l[1]!=="+"?"add":l[0]==="-"&&l[1]!=="-"?"del":"")+"'>"+esc(l)+"</span>").join("\n"); }
+function waitBox(){
+  // 🧪 only what waits for the owner's tap, on top and apart from the long list (16 Dec)
+  const W=F.waiting||[];
+  let h="<div class='wait'><h2>🧪 "+T("Waiting for you","మీ కోసం వేచి ఉన్నవి")+" ("+W.length+")</h2>";
+  if(!W.length) h+="<div class='none'>"+T("Nothing to try now. When a test app is ready it shows here.","ఇప్పుడు ప్రయత్నించాల్సింది ఏమీ లేదు. టెస్ట్ యాప్ రెడీ అయితే ఇక్కడ కనిపిస్తుంది.")+"</div>";
+  for(const w of W){
+    h+="<div class='wc'><div class='t'>"+esc(w.title)+"</div><div class='s'>"+esc(w.state)+"</div>"+
+      (w.what?"<p>📝 "+esc(w.what)+"</p>":"")+(w.see?"<p>👀 "+esc(w.see)+"</p>":"")+
+      (w.advice?"<div class='adv "+(w.advice==="release"?"ok":"no")+"'>"+(w.advice==="release"?"✅ "+T("Advice: release","సలహా: రిలీజ్ చేయొచ్చు"):"⛔ "+T("Advice: drop","సలహా: వద్దు (Drop)"))+(w.why?" — "+esc(w.why):"")+"</div>":"")+
+      (w.acts&&w.acts.length?"<div class='acts'>"+w.acts.map((a,i)=>"<a class='"+(i===0&&!/^🗑/.test(a.label)?"go":"")+"' href='habit-action:"+esc(a.act)+"'>"+esc(te?a.label:(a.en||a.label))+"</a>").join("")+"</div>":"")+"</div>";
+  }
+  document.getElementById("wait").innerHTML=h+"</div>";
+}
 function draw(){
   const now=new Date();
+  waitBox();
   document.getElementById("top").innerHTML=KINDS.map(k=>"<span class='chip"+(filt===k[0]?" on":"")+"' onclick=\"pick('"+k[0]+"')\">"+esc(k[1])+"</span>").join("")+
     "<span style='flex:1'></span><span>"+T("Live code","ప్రస్తుత కోడ్")+": "+esc((F.version||"").split(" ")[0])+" · "+T("updated","తాజా")+" "+now.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})+"</span>";
   let h="", day="";

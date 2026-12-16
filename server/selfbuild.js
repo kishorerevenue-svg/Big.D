@@ -185,5 +185,7 @@ module.exports = function makeSelfBuild({ dataDir, serverDir, junior }) {
 
   const get = id => st.items[id] || null;
   const list = () => Object.values(st.items).sort((a, b) => Date.parse(b.asked || 0) - Date.parse(a.asked || 0)).slice(0, 30);
-  return { fromWorkflow, act, next, result, get, list, kindOf, canKick };
+  /** Extra notes on a fix (its Telugu description and the check's advice for the owner), kept with it. */
+  const note = (id, o) => { const it = st.items[id]; if (!it) return false; Object.assign(it, o); save(); return true; };
+  return { fromWorkflow, act, next, result, get, list, kindOf, canKick, note };
 };

@@ -633,6 +633,9 @@ class ProgramPage(private val m: MainActivity) {
                 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             }
         }
+        // 🧪 what waits for the owner's tap, said first (16 Dec: it was lost in the long list)
+        val waitN = f?.optJSONArray("waiting")?.length() ?: 0
+        if (waitN > 0) body.addView(ui.text("🧪 " + t("$waitN waiting for you: open the room, they are on top", "మీ కోసం $waitN వేచి ఉన్నాయి: గది తెరవండి, పైనే ఉంటాయి"), 14f, Ui.TEAL_DARK), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
         body.addView(ui.button(t("Open the full room", "పూర్తి గది తెరువు")) { ProgrammerActivity.open(m) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(12) })
     }
 }
