@@ -10,3 +10,6 @@ brand/src/*.html
 # Python caches
 __pycache__/
 *.pyc
+
+# free animation kits cloned by server/kits.sh
+kits/

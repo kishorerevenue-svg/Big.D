@@ -190,6 +190,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         // id too: "models" lists, "model:<id>" gives one page, "model-make:<words>" makes one, "model-mark:<id>:ok|no:<note>",
         // "study" lists notes, "study:<topic>" studies now, "career" the levels)
         const id = String(a.id || "");
+        // the free animation kits (server/kits.sh): what is installed and the install log
+        if (id === "kits") { const K = path.join(__dirname, "..", "kits"); let log = ""; try { log = fs.readFileSync(path.join(__dirname, "data", "kits.log"), "utf8").slice(-1500); } catch (e) { }
+          let have = []; try { have = fs.readdirSync(K); } catch (e) { } return { kits: have, log }; }
         if (skillBook && (id === "skills" || id === "skills-new")) return { stats: skillBook.stats(), skills: skillBook.list(id === "skills-new" ? "new" : undefined).slice(0, 60) };
         if (skillBook && id.startsWith("skill-mark:")) { const [, sid, verdict, ...rest] = id.split(":"); const [note, how] = rest.join(":").split("|"); return skillBook.mark(sid, verdict, note, how); }
         if (skillBook && id === "trials") return { stats: skillBook.trialStats(), review: skillBook.trialsReview(12) };

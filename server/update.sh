@@ -53,6 +53,10 @@ new="$(git rev-parse HEAD)"
 if [ "$old" != "$new" ] && ! git diff --quiet "$old" "$new" -- server/package.json server/package-lock.json; then
   (cd "$SERVER_DIR" && npm install --omit=dev --no-audit --no-fund) && echo "libraries updated"
 fi
+# the free animation kits (server/kits.sh): only when one is missing or its pinned version changed — in the background
+if [ ! -d "$REPO_DIR/kits/anim-skills" ] || ! git diff --quiet "$old" "$new" -- server/kits.sh; then
+  (nohup bash "$SERVER_DIR/kits.sh" > "$SERVER_DIR/data/kits.log" 2>&1 &)
+fi
 # The Habit server must always run, also after the server itself restarted: PM2 brings back its saved list, or starts it.
 revived=""
 if ! pm2 describe soul-friend >/dev/null 2>&1; then
