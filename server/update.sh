@@ -47,15 +47,16 @@ if ! command -v catdoc >/dev/null 2>&1 || ! command -v antiword >/dev/null 2>&1;
 fi
 
 cd "$REPO_DIR" || exit 1
+# the free animation kits (server/kits.sh), in the background: when they are missing or kits.sh (their pinned versions) changed
+# (before the pull: quick-update.sh has already pulled, and a failed pull here must not skip it)
+if [ "$(cat "$REPO_DIR/kits/.stamp" 2>/dev/null)" != "$(sha1sum "$SERVER_DIR/kits.sh" | cut -c1-40)" ]; then
+  (nohup bash "$SERVER_DIR/kits.sh" > "$SERVER_DIR/data/kits.log" 2>&1 &)
+fi
 old="$(git rev-parse HEAD)"
 git pull -q || { echo "git pull failed"; exit 1; }
 new="$(git rev-parse HEAD)"
 if [ "$old" != "$new" ] && ! git diff --quiet "$old" "$new" -- server/package.json server/package-lock.json; then
   (cd "$SERVER_DIR" && npm install --omit=dev --no-audit --no-fund) && echo "libraries updated"
-fi
-# the free animation kits (server/kits.sh): only when one is missing or its pinned version changed — in the background
-if [ ! -d "$REPO_DIR/kits/anim-skills" ] || ! git diff --quiet "$old" "$new" -- server/kits.sh; then
-  (nohup bash "$SERVER_DIR/kits.sh" > "$SERVER_DIR/data/kits.log" 2>&1 &)
 fi
 # The Habit server must always run, also after the server itself restarted: PM2 brings back its saved list, or starts it.
 revived=""

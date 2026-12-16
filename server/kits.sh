@@ -21,6 +21,7 @@ rm -rf "$K/anim-styles/media" 2>/dev/null
 if [ ! -d "$K/anim-skills/kit/node_modules/three" ]; then
   (cd "$K/anim-skills/kit" && npm install --no-audit --no-fund --silent) && echo "3D engine libraries: installed" || echo "3D engine libraries: FAILED"
 fi
-(cd "$K/anim-skills/kit" && npx playwright install chromium >/dev/null 2>&1) && echo "3D engine browser: ok" || echo "3D engine browser: FAILED
+(cd "$K/anim-skills/kit" && npx playwright install chromium >/dev/null 2>&1) && echo "3D engine browser: ok" || echo "3D engine browser: FAILED"
 ln -sfn ../../../kit/node_modules "$K/anim-skills/skills/zach-d-films/engine/node_modules" 2>/dev/null
+sha1sum "$REPO_DIR/server/kits.sh" | cut -c1-40 > "$K/.stamp"
 echo "kits done"
