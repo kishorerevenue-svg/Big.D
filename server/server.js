@@ -111,7 +111,7 @@ setInterval(() => { try {
   if (done >= AUTO_BUILDS() || !selfBuild.canKick()) return;
   const busy = selfBuild.list().some(x => ["queued-build", "building"].includes(x.status));
   if (busy) return;
-  const fresh = (junior.list().items || []).filter(p => p.status === "new" && p.tested && p.diff && Date.now() - Date.parse(p.at) < 4 * 86400e3 && !selfBuild.get(p.id) && !unusedCode(p.diff).length).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const fresh = (junior.list().items || []).filter(p => p.status === "new" && !p.reviewed && p.tested && p.diff && Date.now() - Date.parse(p.at) < 4 * 86400e3 && !selfBuild.get(p.id) && !unusedCode(p.diff).length).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (!fresh.length) return;
   const r = selfBuild.act(fresh[0].id, "build");
   if (r && r.ok) { const it = selfBuild.get(fresh[0].id); if (it) it.auto = true; console.log("Self-build: the junior's fix " + fresh[0].id + " goes to its test build by itself (" + (done + 1) + "/" + AUTO_BUILDS() + " today)"); }

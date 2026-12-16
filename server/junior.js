@@ -234,7 +234,9 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
 
   async function run(max = Number(process.env.JUNIOR_PER_NIGHT || 3)) {
     if (busy) return { busy: true };
-    if (!learn.open.on()) return { made: 0, why: "the open brains (Groq) are off or resting" };
+    // (16 Dec: the junior hadn't worked for 3 hours with 9 jobs waiting: the open brains were resting, and this line
+    // stopped it even when its own Gemini share had room — the 15-minute pick-up allowed Gemini, this didn't)
+    if (!learn.open.on() && !(learn.juniorGemOk && learn.juniorGemOk())) return { made: 0, why: "the open brains (Groq) are resting and the junior's Gemini share is used" };
     busy = true;
     let made = 0;
     try {
