@@ -24,7 +24,8 @@ function num(s) {
 function clock(t) {
   const m = String(t).match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/i);
   if (!m) return null;
-  let h = +m[1]; const mi = +(m[2] || 0); const ap = (m[3] || "").toLowerCase();
+  const teMin = String(t).match(/గంటల?\s*(\d{1,2})\s*నిమిష/);   // "5 గంటల 30 నిమిషాలకు": the minutes were dropped before
+  let h = +m[1]; const mi = +(m[2] || (teMin && teMin[1]) || 0); const ap = (m[3] || "").toLowerCase();
   if (h > 23 || mi > 59) return null;
   const pm = ap.startsWith("p") || /సాయంత్రం|రాత్రి|మధ్యాహ్నం|evening|night|afternoon/i.test(t);
   const am = ap.startsWith("a") || /ఉదయం|పొద్దున|తెల్లవారు|morning/i.test(t);
@@ -42,6 +43,19 @@ function istAt(c, tomorrow) {
   return d.toISOString().slice(0, 16) + ":00+05:30";
 }
 
+// "in 30 minutes", "for 1 hour 20 minutes from now", "5 నిమిషాల తర్వాత", "2 గంటల్లో" → minutes from now (under a day), or 0
+function minutesFromNow(t) {
+  const U = "(?:hours?|hrs?|minutes?|mins?)";
+  const en = new RegExp("\\b(?:in|after|for)\\s+(?:about\\s+)?\\d+\\s*" + U + "\\b(?!\\s+before)|\\b\\d+\\s*" + U + "\\s+(?:from now|later)\\b", "i").test(t);
+  const te = /(?:నిమిషాల|నిమిషం|గంటల|గంట)\S*\s*(?:తర్వాత|తరువాత)|నిమిషాల్లో|నిమిషాలలో|గంటల్లో|గంటలలో/.test(t);
+  if (!en && !te) return 0;
+  const W = Object.keys(NUM_TE).sort((a, b) => b.length - a.length).join("|");
+  const val = x => x ? (/\d/.test(x) ? +x : NUM_TE[x] || 0) : 0;
+  const h = String(t).match(new RegExp("(\\d+|" + W + ")\\s*(?:hours?|hrs?|గంట)", "i")), m = String(t).match(new RegExp("(\\d+|" + W + ")\\s*(?:minutes?|mins?|నిమిష)", "i"));
+  const n = val(h && h[1]) * 60 + val(m && m[1]);
+  return n > 0 && n < 1440 ? n : 0;
+}
+
 const clean = s => String(s || "").replace(/\s+/g, " ").trim();
 
 function read(text) {
@@ -57,6 +71,12 @@ function read(text) {
   }
   // ⏰ alarm: "6 గంటలకు అలారం పెట్టు", "set alarm for 5:30 am"
   if (/alarm|అలారం|అలారమ్/i.test(q)) {
+    // "cancel the 6 am alarm", "అలారం ఆపు" must never set a new one
+    if (/\b(cancel|delete|remove|stop|turn off|switch off|turn it off)\b|రద్దు|ఆపు|ఆపెయ్|తీసెయ్|తీసేయ్|క్యాన్సిల్|కాన్సిల్/i.test(q)) return [];
+    // "alarm for 30 minutes from now", "10 నిమిషాల తర్వాత అలారం పెట్టు": counted from now (drill miss, 17 Dec; "10 minutes" had become 10 o'clock)
+    const wait = minutesFromNow(q);
+    if (wait) { const d = new Date(Date.now() + wait * 60e3 + 5.5 * 3600e3); return [{ type: "alarm", hour: d.getUTCHours(), minute: d.getUTCMinutes(), label: "Habit" }]; }
+    if (/\d+\s*(minutes?|mins?|hours?|hrs?)\s+before|(నిమిషాల|గంటల?)\S*\s*ముందు/i.test(q)) return [];   // "10 minutes before 6": not clear enough for code
     const c = clock(q); if (!c) return [];
     return [{ type: "alarm", hour: c.h, minute: c.m, label: "Habit" }];
   }
@@ -83,6 +103,9 @@ function read(text) {
   const qc = q.replace(/^(?:(?:ఇప్పుడే|ఇప్పుడు|రేపు|ఈరోజు|ఉదయం|పొద్దున్నే|పొద్దున|సాయంత్రం|రాత్రి|మధ్యాహ్నం)\s*)*(?:\d{1,2}(?:[:.]\d{2})?\s*(?:గంటలకు|గంటలకి)\s*)?/, "");
   m = qc.match(/^(\S{2,20}?)(?:కి|కు|గారికి|ను|ని)\s*(?:కాల్|ఫోన్)\s*(?:చెయ్యి|చేయి|చెయ్|చేయండి|చెయ్యండి|కలుపు|కలపండి|కలుపండి|కొట్టు)/);
   if (m && !/habit|హ్యాబిట్/i.test(q)) return [{ type: "call", contact: m[1], alt: m[1] }];
+  // "అన్నయ్యకు ఫోన్ కనెక్ట్ చెయ్యి" (drill miss, 17 Dec): only for family words, as "వైఫైకి ఫోన్ కనెక్ట్ చెయ్యి" is not a call
+  m = qc.match(/^((?:మా\s+)?(?:అమ్మ|నాన్న|అన్న|అన్నయ్య|అక్క|అక్కయ్య|తమ్ముడి|చెల్లి|చెల్లెలి|తాతయ్య|తాత|అమ్మమ్మ|నానమ్మ|మామయ్య|అత్తయ్య|బాబాయి|పిన్ని|వదిన|బావ))(?:కి|కు|గారికి)\s*(?:కాల్|ఫోన్)\s*కనెక్ట్\s*(?:చెయ్యి|చేయి|చెయ్|చేయండి|చెయ్యండి)/);
+  if (m) { const who = m[1].replace(/^మా\s+/, ""); return [{ type: "call", contact: who, alt: who }]; }
   // 🎮 game
   if (/^(let'?s play( a game)?|play a game|ఆట ఆడదాం|ఆడుకుందాం|గేమ్ ఆడదాం|quiz ఆడదాం|క్విజ్ ఆడదాం)(?=$|[\s!.,])/i.test(q)) return [{ type: "game", name: /quiz|క్విజ్/i.test(q) ? "quiz" : "any" }];
   // 📝 to-do and notes
