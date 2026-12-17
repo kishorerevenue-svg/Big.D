@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T18:10+05:30",
+ "updated": "2026-12-17T18:30+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -279,6 +279,23 @@
     "Every night: the principal checks the skills Habit / Lab / junior wrote (in the nightly report)",
     "Next: land-unit calculator and Telugu proofreading as features — owner says which first",
     "Each own-brain run: the approved skills go in as lessons; exam marks per subject show here"
+   ]
+  },
+  {
+   "id": "c-skills-need-features",
+   "who": "claude",
+   "prio": "next",
+   "title": "🧰 Claude's abilities Habit still does NOT have: each needs a feature, not only a lesson (17 Dec)",
+   "why": "Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
+   "steps": [
+    "1. Exact calculator on the server (sums, interest, percent, acres/cents/sq.yards): worked out by code, not guessed by a brain (the small server brain scored 0 of 4)",
+    "2. Change the person's OWN Word file and keep its format (today Habit reads its words and makes a new file)",
+    "3. Make PowerPoint and PDF files (today: Word and Excel only; PowerPoint is only read)",
+    "4. Charts from a table or an Excel file",
+    "5. Posters and banners as pictures",
+    "6. Read and write e-mail with the person's own login and permission",
+    "7. Do steps on a website for the person, with their yes before anything is sent",
+    "After each one: a trial, then tick it here"
    ]
   },
   {
