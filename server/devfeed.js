@@ -157,6 +157,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         ev.unshift({ at: now, kind: "learn", icon: "📘", title: "Skill book: " + S.total + " skills · " + S.toReview + " waiting for the principal's check",
           detail: "Habit, the Lab and the junior write what they learn; each reads the skills that fit its work (its own and the others'); Claude checks every new one (✅ ok · ✏️ corrected · ❌ no). No limit.\n" +
             Object.entries(S.by).map(([k, v]) => (W[k] || k) + ": " + (v.ok || 0) + " ✅ · " + (v.new || 0) + " new" + (v.no ? " · " + v.no + " ❌" : "")).join("\n") +
+            "\n" + [["🧠 ఆలోచనా రకాలు (ways of thinking)", "thinking"], ["🎭 మాట్లాడే తీరులు (manners)", "manners"], ["🌟 టాలెంట్లు (talents)", "talents"], ["📘 పని స్కిల్స్ (work skills)", "skills"]].map(([t, k]) => { const x = S.kinds[k]; return t + ": " + x.n + " · used " + x.used + " · tried " + x.tried + " (passed " + x.passed + ")" + (x.top.length ? " · most used: " + x.top.join(", ") : ""); }).join("\n") +
             (fresh.length ? "\nNewest:\n" + fresh.map(x => "• " + (W[x.who] || x.who) + " — " + x.name + (x.status === "new" ? " (to check)" : x.status === "no" ? " ❌" : " ✅")).join("\n") : ""), state: "" }); }
       if (drill) { const D = drill.report(), L = D.last;
         ev.unshift({ at: now, kind: "test", icon: "🔁", title: "Brain-switch drill (Habit checks itself): " + (L ? "big brains " + L.paths.big.ok + "/" + L.paths.big.of + " · own brain " + L.paths.own.ok + "/" + L.paths.own.of : "first run at 7:10 tomorrow morning"),

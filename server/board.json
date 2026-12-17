@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T19:50+05:30",
+ "updated": "2026-12-18T00:15+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -296,6 +296,18 @@
     "6. Read and write e-mail with the person's own login and permission",
     "7. Do steps on a website for the person, with their yes before anything is sent",
     "After each one: a trial, then tick it here"
+   ]
+  },
+  {
+   "id": "c-new-faces",
+   "who": "claude",
+   "prio": "next",
+   "title": "😌 New faces and voice colours for the pet (needs a new app version)",
+   "why": "The pet has 18 faces. The new manners need a few more: calm, respectful (namaste), sorry, curious, determined, relieved, storyteller. The voice changes only its speed with the mood today, not its tone.",
+   "steps": [
+    "1. Draw the new faces in PuppyView.kt and add their names on the server",
+    "2. Voice: pitch and pauses for each manner (soft, steady, lullaby)",
+    "3. Goes out with the next app version"
    ]
   },
   {
@@ -742,6 +754,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-minds-71",
+   "who": "claude",
+   "title": "🧠🎭🌟 32 ways of thinking, 25 manners of speaking and 14 talents taught to Habit (17 Dec night)",
+   "why": "Owner: 'skills, talents, types of thinking, expression modes: how many are there, when will you teach them?' The pet now gets at most one way of thinking and one manner for a message, chosen by the words (Telugu, Tenglish, English); small talk gets none; in sorrow no jokes and no analysis. They are in the skill book (server/minds.js), so they are tried, marked and counted there. No limit: Habit, the Lab and the junior now write new ones too. Watch: Programmer room › Live › 📘 Skill book."
+  },
   {
    "id": "d-word-inplace",
    "who": "claude",
@@ -1195,6 +1213,18 @@
     "what": "Keep your own words, firm group messages, answering objections, court papers para by para, follow a sample format, same number everywhere, true translation, trusted Excel tables, reading numbers, searching, long PDFs, checking work, safe sending, page design, slides, videos, step-by-step help, finding faults…"
    },
    {
+    "skill": "🧠 32 ways of thinking",
+    "what": "First principles, cause and effect, weighing choices, what happens next, ready for the worst, proof first, the other person's side, backwards from the last date, estimate, rule and exception, now or later, small safe trial, what is missing, fair share, quiet signs…"
+   },
+   {
+    "skill": "🎭 25 manners of speaking",
+    "what": "Soft in sorrow, steady in panic, cool with anger, festival joy, playful, respectful to elders, sweet to children, official, a polite no, sorry, thanks, hard news gently, courage, storyteller, lullaby, teacher's patience, news reader, dialects, bargaining…"
+   },
+   {
+    "skill": "🌟 14 talents",
+    "what": "New songs and rhymes, riddles, playing a character, skits, slogans and shop names, stage speeches, debate, mock interview, memory tricks, budget, event and journey plans, good questions, reading an agreement"
+   },
+   {
     "skill": "✍️ Writing",
     "what": "Letters and applications (Word files), office reports, essays and speeches, e-mails, posts and invitations, improving your own writing"
    },
@@ -1241,11 +1271,6 @@
    {
     "skill": "🧠 Memory that reminds first",
     "what": "Routines, likes, important dates; 'tomorrow is your anniversary' before you ask",
-    "status": "Planned"
-   },
-   {
-    "skill": "🧮 Exact maths",
-    "what": "A calculator tool for land units, interest/EMI, budgets (no mistakes)",
     "status": "Planned"
    },
    {
