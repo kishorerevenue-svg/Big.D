@@ -30,7 +30,7 @@ Reply with ONLY a JSON object: {"ops":[…],"confirm":["…"],"note":"one short 
 Each op is one of:
 {"n":5,"text":"the whole new text of paragraph 5"} · {"after":5,"text":"a new paragraph after 5, in its look"} · {"remove":5} · {"rowAfter":13,"cells":["…","…"]} a new table row after the row that has cell 13, with one text for every cell · {"removeRow":13}
 Rules:
-- Give an op ONLY for what must change. In "text" write the full paragraph with every other word, number and mark exactly as before.
+- Give an op ONLY for what they asked to change; anything else that looks wrong or different to you (a name, an office, a date) stays as it is and may be told in "note". In "text" write the full paragraph with every other word, number and mark exactly as before.
 - Use the [numbers], not the L numbers. When the person says "line 4" they mean L4. "Point 2" is the document's own second point.
 - When a fact changes (a Sy.No., extent, name, village, date, letter number), change it everywhere: subject, references, body, tables, totals, endorsement, page header and footer.
 - A paragraph marked "(numbered by Word itself)" gets its number from Word: never type the number in it.
@@ -39,7 +39,7 @@ Rules:
 - "Same format for our office / another case": keep the shape and replace every fact of the old case with the new one from their words and papers. A fact of the old case for which they gave nothing new: a blank like "________", and say so in "confirm". A reason or time limit you left from the old case goes in "confirm" too.
 - Translation: an op for every paragraph that has words; names, numbers, Sy.Nos. and dates exactly the same.
 - Never invent a fact, number, date, name, section or G.O. If what they ask for isn't in the file or isn't clear, make no op for it and say it in "note".
-- "confirm" (short lines, at most 5) and "note" are for the person, in ${lang === "en" ? "simple English" : "simple Telugu"}.`;
+- "confirm": ONLY a doubt the person must settle (a blank you left, an old reason or time limit you kept, two facts that disagree). Never list the changes you made: they see them already. Nothing to settle: []. "confirm" (short lines, at most 5) and "note" are for the person, in ${lang === "en" ? "simple English" : "simple Telugu"}.`;
 const nums = t => String(t || "").replace(/(\d),(?=\d)/g, "$1").match(/\d+(?:[\/.-]\d+)*/g) || [];
 
 /** deps: the letter page's own helpers */
@@ -112,7 +112,8 @@ module.exports = function makeInplace({ learn, MODEL, SMART_MODEL, str, langOf, 
     const every = IN.translate.test(q) || IN.format.test(q) || /తప్పులు|తప్పుల|స్పెల్లింగ్|tappulu|spelling|grammar|proof ?read|mistakes/i.test(q);
     const room = every ? 12000 : 40000, chunks = [[]]; let size = 0;
     for (const x of v.list) { if (size + x.show.length > room && chunks[chunks.length - 1].length) { chunks.push([]); size = 0; } chunks[chunks.length - 1].push(x); size += x.show.length; }
-    const od = body.mode === "office" ? officeLine(body.office) : "", ops = [], confirm = [], notes = []; let unread = false;
+    // (the office is told only for "same format, for our office": otherwise a brain put the person's office name over the one in the file)
+    const od = body.mode === "office" && IN.format.test(q) ? officeLine(body.office) : "", ops = [], confirm = [], notes = []; let unread = false;
     for (let i = 0; i < chunks.length; i++) {
       if (i && Date.now() - t0 > 200000) { unread = true; break; }            // (the phone waits 320 s)
       const user = [od ? "Their office: " + od : "", !draft && body.request ? "What they said earlier about this file (already done; only for understanding):\n" + str(body.request, 2500) : "",
@@ -120,7 +121,7 @@ module.exports = function makeInplace({ learn, MODEL, SMART_MODEL, str, langOf, 
         "WHAT TO CHANGE (their own words):\n<<<\n" + d.ask + "\n>>>", calc.block(d.ask.slice(0, 400)),
         chunks.length > 1 ? `The file is long. This is PART ${i + 1} of ${chunks.length}; give ops only for this part (none, if nothing here changes).` + (i ? "\nHow the file begins:\n" + chunks[0].slice(0, 8).map(x => x.show).join("\n").slice(0, 900) : "") : "",
         "THE FILE:\n" + chunks[i].map(x => x.show).join("\n")].filter(Boolean).join("\n\n");
-      const ask = async model => parseJson((await whole({ private: true, system: PROMPT(lang, today) + craft(d.ask), messages: [{ role: "user", content: withPapers(d.others, user) }], maxTokens: 14000, search: false, model })).text);
+      const ask = async model => parseJson((await whole({ private: true, system: PROMPT(lang, today) + craft(d.ask), messages: [{ role: "user", content: withPapers(d.others, user) }], maxTokens: Math.min(9000, 6100 + Math.floor(size * 0.6)), search: false, model })).text);   // (a brain that hangs is given up after ~2½ minutes and asked again)
       let o = null, err = null;
       for (const model of [...new Set([SMART_MODEL || MODEL, MODEL])]) { try { o = await ask(model); } catch (e) { if (e.user) throw e; err = e; } if (o && Array.isArray(o.ops)) break; }
       if (!o || !Array.isArray(o.ops)) { if (!i) throw err || new Error("no readable changes"); unread = true; break; }
@@ -172,7 +173,7 @@ module.exports = function makeInplace({ learn, MODEL, SMART_MODEL, str, langOf, 
         const all = (await docxedit.read(loadDoc(r.content.inplace))).all.map(q => q.text).join("\n"), miss = must.filter(x => !x.test(all)).map(String), left = mustNot.filter(x => x.test(all)).map(String);
         steps.push({ name, ok: !miss.length && !left.length, missing: miss, stillThere: left, say: r.say, text: miss.length || left.length ? all.slice(0, 1500) : undefined, seconds: Math.round((Date.now() - t0) / 1000) }); };
       await run("correct + add a row + total", "ఈ ఫైల్‌లో స్పెల్లింగ్ తప్పులు సరిచేయి. పట్టికలో 3వ వరుసగా Kotha Peta 150 pages చేర్చి, టోటల్ సరిచేయి.", [/completed within 10 days/, /3\nKotha Peta\n150\nTotal\n\n950/, /1,200 pages/], [/compleeted/]);
-      await run("remove a point, change the days", "2వ పాయింట్ తీసేయి. 10 రోజులు కాదు, 20 రోజులు అని రాయి.", [/within 20 days/, /old registers/], [/Two operators/, /10 days/]);
+      await run("remove a point, change the days", "2వ పాయింట్ తీసేయి. 10 రోజులు కాదు, 20 రోజులు అని రాయి.", [/within 20 days/, /old registers/, /TESTPURAM MANDAL/, /Testpuram$/], [/Two operators/, /10 days/, /Demopeta/i]);
       await run("same format, our office", "సేమ్ ఇదే ఫార్మాట్‌లో మన Demopeta మండలానికి రెడీ చెయ్యి. మొత్తం 5,000 pages, 3,000 scanned.", [/DEMOPETA MANDAL/i, /5,?000/, /3,?000/, /2,?000 pages are pending|2,?000/], [/Testpuram/i, /1,200/]);
     } catch (e) { steps.push({ name: "drill", ok: false, why: String(e.message || e).slice(0, 200) }); }
     last = { at, right: steps.filter(s => s.ok).length, of: steps.length, steps }; running = false;
