@@ -566,11 +566,13 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       if (((hard && !long) || o.bulk) && openRoomy()) { const out = await tryOpen(); if (out) return out; }
       if (o.low && !openRoomy()) throw Object.assign(new Error("background work waits: the free brains' room is kept for the junior, the Lab and people"), { status: 429 });
       for (let t = 0; t < (o.patient ? 3 : long ? 2 : 1) && geminiKey() && !late(); t++) {
-        try { const out = await callGemini(o, !!o.bulk); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
+        // (o.patient, a story: 18 Dec Gemini kept one request hanging for the whole 34 s; a hanging try is dropped after 14 s and asked again)
+        const og = o.patient && o.deadline && t < 2 ? Object.assign({}, o, { deadline: Math.min(o.deadline, Date.now() + 14000) }) : o;
+        try { const out = await callGemini(og, !!o.bulk); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
         catch (e) {
           console.error("AI: Gemini backup failed:", e.status || "", e.message);
           if (!(e.status === 503 || /high demand|overloaded|timeout/i.test(String(e.message)))) break;
-          await new Promise(r => setTimeout(r, 4000));
+          await new Promise(r => setTimeout(r, /timeout/i.test(String(e.message)) && o.patient ? 300 : 4000));
         }
       }
       if (!triedOpen && openRoomy()) { const out = await tryOpen(); if (out) return out; }

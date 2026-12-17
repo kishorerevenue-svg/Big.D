@@ -411,6 +411,8 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
     return strong ? null : fallback(te, ctx, info);
   }
   function fallback(te, ctx, info) {
+    // (a story has no "answer to learn": only the brain that imagines is busy)
+    if (ctx && ["free", "mixed", "true"].includes(ctx.world)) return R("fallback", say(te, "అయ్యో, కథలు ఊహించే నా పెద్ద బ్రెయిన్ ఇప్పుడు బిజీగా ఉంది. ఒక నిమిషం ఆగి మళ్ళీ అడుగు, మంచి కథ చెప్తాను! 🐾", "Oh no, the part of my brain that imagines stories is busy right now. Ask me again in a minute and I'll tell you a good one! 🐾"), "shy", { weak: true });
     const why = whyLine(info, te, ctx && ctx.admin);
     return R("fallback", say(te, "క్షమించండి, దీనికి నా దగ్గర ఇంకా జవాబు లేదు, త్వరలో నేర్చుకుంటాను. ", "Sorry, I don't have an answer for this yet; I'll learn it soon. ") + (why ? why + " " : "") +
       say(te, "ఈలోగా " + CAN(true) + " 🐾", "Meanwhile " + CAN(false) + " 🐾"), "shy", { weak: true });
