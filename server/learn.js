@@ -565,7 +565,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       }
       if (((hard && !long) || o.bulk) && openRoomy()) { const out = await tryOpen(); if (out) return out; }
       if (o.low && !openRoomy()) throw Object.assign(new Error("background work waits: the free brains' room is kept for the junior, the Lab and people"), { status: 429 });
-      for (let t = 0; t < (long ? 2 : 1) && geminiKey() && !late(); t++) {
+      for (let t = 0; t < (o.patient ? 3 : long ? 2 : 1) && geminiKey() && !late(); t++) {
         try { const out = await callGemini(o, !!o.bulk); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
         catch (e) {
           console.error("AI: Gemini backup failed:", e.status || "", e.message);

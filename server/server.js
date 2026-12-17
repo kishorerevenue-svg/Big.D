@@ -554,7 +554,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       const own = hasImage ? "" : localFacts.block(q);       // 📍 the owner's lessons and local facts, for every brain
       const system = petPrompt(lang, ctx) + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "");
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
-      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + (ctx.world ? 34000 : 45000) });       // (a story leaves room for its second look)
+      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + (ctx.world ? 34000 : 45000), patient: !!ctx.world });       // (a story leaves room for its second look)
       ownBrain.claudeWorked();
       let p = parsePet(out.text);
       if (out.via && !hasImage && !p.actions.length) p = await fixActions(system, messages, out.text, p, askedAt);   // (a stand-in brain answered)

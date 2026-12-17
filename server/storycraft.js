@@ -101,7 +101,7 @@ Reply with only JSON: {"weak":["only from: ${Object.keys(WEAK).join(", ")}"],"re
     try {
       const te = telugu(p.reply) > 40, f = flavour(messages);
       const told = messages.slice(-3, -1).map(m => (m.role === "assistant" ? "Habit told before: " : "They said before: ") + String(typeof m.content === "string" ? m.content : "").slice(0, 1500)).join("\n");
-      const r = await call({ system: DOCTOR(f, world, te), messages: [{ role: "user", content: (told ? told + "\n\n" : "") + "THEY ASKED: " + last.slice(0, 600) + (asked.length ? "\n(They want: " + cures(asked) + ")" : "") + "\n\nFIRST VERSION:\n" + p.reply.slice(0, 3500) }], maxTokens: 5000, search: false, deadline: until });
+      const r = await call({ system: DOCTOR(f, world, te), messages: [{ role: "user", content: (told ? told + "\n\n" : "") + "THEY ASKED: " + last.slice(0, 600) + (asked.length ? "\n(They want: " + cures(asked) + ")" : "") + "\n\nFIRST VERSION:\n" + p.reply.slice(0, 3500) }], maxTokens: 5000, search: false, patient: true, deadline: until });
       const text = String(r.text || ""), q = parse(text);
       let weak = []; try { weak = (JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)).weak || []).map(String); } catch (e) { }
       if (test && test.busy) { test.first = p.reply; test.weak = weak; }
