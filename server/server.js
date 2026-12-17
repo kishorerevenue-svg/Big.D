@@ -124,6 +124,7 @@ const study = require("./study.js")({ dataDir: DATA_DIR, learn, lists });   // �
 const lab = require("./lab.js")({ dataDir: DATA_DIR, learn, junior, health, ownerReports, codeBook, study, lists });
 // 📘 the skill book: Habit, the Lab and the junior write what they learn; the principal (Claude) checks; each reads what fits
 const skillBook = require("./skillbook.js")({ dataDir: DATA_DIR, learn, lists });
+const stories = require("./storycraft.js")({ dataDir: DATA_DIR });   // 🎬 builds a story like a film, reads it again, tells the better version
 junior.setSkills(skillBook.forRole); lab.setSkills(skillBook.forRole);
 skillBook.setMaterials({
   habit: () => { const d = drill.report().last; const notes = (study.list ? study.list() : []).slice(0, 4);
@@ -144,7 +145,7 @@ study.setSignals(() => {
 });   // 🧪 Habit Lab: Habit studies and improves itself, by its own ideas
 let hear = null;   // 🎙 smart listening (hear.js), made at first use
 const training = require("./training.js")({ dataDir: DATA_DIR, lab, serverDir: __dirname, homeRelay });   // 🎓 the owner's daily training card (pet, own brain, Lab, new ideas)
-const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, shelf: () => { try { return shelf; } catch (e) { return null; } }, practice: () => { try { return practice; } catch (e) { return null; } } });   // 👨‍💻 the Programmer room (owner only)
+const devFeed = require("./devfeed.js")({ serverDir: __dirname, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, stories, shelf: () => { try { return shelf; } catch (e) { return null; } }, practice: () => { try { return practice; } catch (e) { return null; } } });   // 👨‍💻 the Programmer room (owner only)
 const voice = require("./voice.js")({ DATA_DIR });
 const baseUrl = req => (req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")) + "://" + (req.headers.host || "localhost");
 // created after the helpers below exist (see "extras" near the web server)
@@ -377,7 +378,10 @@ function parsePet(text) {
     .replace(/["”“]?\s*,?\s*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?\s*(?:[A-Z][a-z]+\/[A-Za-z_]+)?\.?/g, "")
     .replace(/\s*["”]\s*,?\s*"?(emotion|sound|actions|everyone)"?\s*:[\s\S]*$/i, "")
     .replace(/["”]\s*,?\s*$/, "").replace(/^\s*["“]/, "").trim();
-  const reply = tidy(learn.noCites(String((obj && obj.reply) || (obj ? "" : text) || ""))).slice(0, 4000) || "Woof!";
+  // (a story may begin or end with someone speaking: “ఆగు!” … its quote marks come in pairs and stay)
+  const raw = learn.noCites(String((obj && obj.reply) || (obj ? "" : text) || "")), n = c => raw.split(c).length - 1;
+  const talk = obj && n('"') % 2 === 0 && n("“") === n("”") && n('"') + n("“") > 1 && !/\d{4}-\d{2}-\d{2}T|"(emotion|sound|actions)"/.test(raw);
+  const reply = (talk ? raw.trim() : tidy(raw)).slice(0, 4000) || "Woof!";
   const emotion = PET_EMOTIONS.includes(obj && obj.emotion) ? obj.emotion : "happy";
   const sound = PET_SOUNDS.includes(obj && obj.sound) ? obj.sound : "";
   const actions = (obj && Array.isArray(obj.actions) ? obj.actions : [])
@@ -545,11 +549,13 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       const own = hasImage ? "" : localFacts.block(q);       // 📍 the owner's lessons and local facts, for every brain
       const system = petPrompt(lang, ctx) + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "");
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
-      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + 45000 });
+      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + (ctx.world ? 34000 : 45000) });       // (a story leaves room for its second look)
       ownBrain.claudeWorked();
       let p = parsePet(out.text);
       if (out.via && !hasImage && !p.actions.length) p = await fixActions(system, messages, out.text, p, askedAt);   // (a stand-in brain answered)
       p = keepPlayPromise(q, p, messages);
+      // 🎬 a story is read once more and told in its better version (the phone gives up at 60 s: the second look ends by 52)
+      if (!hasImage && ctx.world) p = await stories.improve({ p, messages, world: ctx.world, lang, parse: parsePet, until: askedAt + 52000, call: o => learn.callClaude(Object.assign({ model }, o)) });
       // the safety net (the drill found a big brain skipping "సంగీతం ఆడించు"): a clear everyday command with no action gets
       // its action from the words themselves; a call is left to the brain (it may be asking "which Ravi?")
       if (!hasImage && !p.actions.length) { const a = ownHands.read(q).filter(x => x.type !== "call"); if (a.length) { p.actions = a; console.log("Own hands: the big brain forgot " + a.map(x => x.type).join(", ") + "; added from the words"); } }
@@ -830,7 +836,7 @@ const hfCartoons = require("./hfcartoons.js")({ DATA_DIR, media });
 // Habit Studio: our own explainer videos (topic → script → free Telugu voice → animation), each waits for the owner's ✓
 const studio = require("./studio.js")({ DATA_DIR, learn, MODEL, ownBrain, freeVoice, voice, media, trends, youtube: () => youtube });   // (youtube is made further down)
 const phoneBrain = require("./phonebrain.js")({ DATA_DIR });
-const cartoon = require("./cartoon.js")({ DATA_DIR, media, ai: learn.anthropic, MODEL, API_KEY, ownBrain, voice, h: { send, readBody, allowed, clientIp },
+const cartoon = require("./cartoon.js")({ storyTip: () => stories.short(), DATA_DIR, media, ai: learn.anthropic, MODEL, API_KEY, ownBrain, voice, h: { send, readBody, allowed, clientIp },
   engagement: id => social.engagement("m" + id), aiPeople: aiVideo.forPeople, freeVoice, trends, claudeOut: learn.claudeOut,
   isAdmin: isOwner });   // the owner: no daily cartoon limits
 // YouTube in every Media section: trusted channels' new videos, live TV and live darshan, Shorts, trending
@@ -901,6 +907,7 @@ shelf.startStudy(lists);
 const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, homeRelay, lists });
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
+  storyDrill: () => stories.drill(q => askPetRaw([{ role: "user", content: q }], "te", { pet: "puppy", learn: false })),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
   letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, pcLearn });
@@ -1184,7 +1191,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       memories: (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(n => String(n).slice(0, 300)),
       // who is talking now (they said their name in this conversation): a name only, nothing else
       speaker: ((String(body.speaker || "").match(/^[\p{L}\p{M} .'-]+/u) || [""])[0]).trim().slice(0, 40),
-      skill: [imagine.rule(world), talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
+      skill: [imagine.rule(world), world && world !== "sample" ? stories.rule(messages, world) : "", talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
         skillBook.forRole("habit", typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "", 2)].filter(Boolean).join("\n\n"),
       heardAlt: (Array.isArray(body.heardAlt) ? body.heardAlt : []).slice(0, 3).map(a => String(a).slice(0, 200)).filter(Boolean),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),

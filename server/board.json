@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T00:30+05:30",
+ "updated": "2026-12-18T01:30+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -307,7 +307,8 @@
    "steps": [
     "1. Draw the new faces in PuppyView.kt and add their names on the server",
     "2. Voice: pitch and pauses for each manner (soft, steady, lullaby)",
-    "3. Goes out with the next app version"
+    "3. In a story, the face and voice change line by line (fear, laugh, relief), not only once",
+    "4. Goes out with the next app version"
    ]
   },
   {
@@ -754,6 +755,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-story-workshop",
+   "who": "claude",
+   "title": "🎬 Story workshop (18 Dec): stories with fun, excitement and feelings; Habit reads its own story again and tells a better version",
+   "why": "Owner, on the cat-postman story: 'imagined wonderfully, but no fun, no excitement, no feelings; add characters, make it cinematic; find where it is boring and what is needed when.' Now: each kind of story (fun, thrill, tender, bedtime, spooky, village, love, courage) has its own way; people who want something and speak; the trouble grows twice; a quiet moment; a prepared end. Then a second look like a film editor finds the dull place and the missing feeling and rewrites it (when there is time inside the phone's one minute; else the first version is told). Say 'ఇంకా ఫన్‌గా చెప్పు' or 'ఫీలింగ్స్ యాడ్ చెయ్యి' after a story: a new version comes. The weak spots are counted (never the story) and mended in the next one. Also in letters-page stories and cartoons. Live check: lab id story-drill:<request>. Own test: node server/storycraft.test.js."
+  },
   {
    "id": "d-imagine",
    "who": "claude",

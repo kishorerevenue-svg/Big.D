@@ -6,6 +6,7 @@
 //   mixed   "a story about my village / from my life"                → what they told stays; the gaps are imagined
 //   sample  "a sample letter", "for example"                         → made-up details, plainly marked as a sample
 //   ""      everything else                                          → facts only, as before
+const { wishes } = require("./storycraft.js");   // "ఇంకా ఫన్‌గా చెప్పు" after a story asks for a new version of it
 const bare = t => String(t || "").replace(/[\u200b-\u200d]/g, "").replace(/^\[Your eyes:[^\]]*\]\s*/, "");
 const MAKE = "(?:చెప్ప|రాయ|రాసి|అల్ల|కల్పించ|కావాలి|వినిపించ|తయారు|cheppu|cheppava|cheppandi|rayi|raayi|kavali|vinipinchu|tell|write|make|create|want|narrate|give)";
 const STORY = "(?:కథ|కధ|కథలు|స్టోరీ|కవిత|పద్యం|పాట|నాటిక|నాటకం|స్కిట్|పొడుపు|జోల|సీన్|డైలాగ్|నవల|\\bkatha|\\bkadha|\\bstory|\\bstories|\\bpoem|\\bskit|\\bdrama|\\bscreenplay|\\bscene|\\bsong|\\blyrics|\\briddle|\\bnovel|\\bfairy ?tale|\\bkavitha|\\bpadyam)";
@@ -34,12 +35,14 @@ function one(text) {
 function mode(messages) {
   const said = (Array.isArray(messages) ? messages : [{ role: "user", content: messages }]).filter(m => m && m.role !== "assistant").map(m => typeof m.content === "string" ? m.content : "");
   const last = said[said.length - 1] || "", m = one(last); if (m) return m;
-  if (MORE.test(bare(last).trim()) && bare(last).length < 60 && !WORK.test(last)) for (const s of said.slice(-4, -1).reverse()) { const k = one(s); if (k) return k === "sample" ? "" : k; if (!MORE.test(bare(s).trim())) break; }
+  // what they say about the story just told: "more", or "add fun, it was boring" (any length; a talk about the story is still the story)
+  const wish = wishes(last).length > 0 && !WORK.test(last);
+  if (wish || (MORE.test(bare(last).trim()) && bare(last).length < 60 && !WORK.test(last))) for (const s of said.slice(-4, -1).reverse()) { const k = one(s); if (k) return k === "sample" ? "" : k; if (!MORE.test(bare(s).trim()) && !wishes(s).length) break; }
   return "";
 }
 const ALWAYS = " Even inside it, never give a medicine dose, a law, a price, a phone number or a date as if it were real, and never remember anything from it as a fact about the person.";
 const RULES = {
-  free: "IMAGINATION IS ON (this message only; it goes before the rule about never making things up): they asked for something imagined, so invent freely — people, names, places, talk, weather, what happens, even animals that speak. That is not lying: you both know it is a story. Be exact and alive (a name, a smell, one small odd detail), give someone a want and a trouble, and an end they didn't see coming. Tell the whole of it (a story: 10 to 16 short sentences, unless they asked for a short one; a poem or riddle as long as it needs). Use your own new story, not a known film, book or song. Make up the names; no real living person, party, office or company does anything in it. If they ask 'is it true?', say plainly that you imagined it." + ALWAYS,
+  free: "IMAGINATION IS ON (this message only; it goes before the rule about never making things up): they asked for something imagined, so invent freely — people, names, places, talk, weather, what happens, even animals that speak. That is not lying: you both know it is a story. Be exact and alive (a name, a smell, one small odd detail), give someone a want and a trouble, and an end they didn't see coming. Tell the whole of it, unless they asked for a short one (a poem or riddle: as long as it needs). Use your own new story, not a known film, book or song. Make up the names; no real living person, party, office or company does anything in it. If they ask 'is it true?', say plainly that you imagined it." + ALWAYS,
   true: "A TRUE STORY WAS ASKED (a real person, history, or a sacred or old tradition): who, when, where and what happened must be what is really known. You may paint the scene (the heat, the crowd, what one may have felt), but say 'బహుశా' / 'we can imagine' for that part. An old epic is told as the well-known telling goes; say that versions differ when they do. If you don't know enough, say so, and offer an imagined story instead. Never fill a gap with an invented date, number or quotation.",
   mixed: "A STORY FROM THEIR OWN LIFE: what they told you (people, places, what happened) stays exactly so; imagine only what they didn't say, kindly and never to anyone's shame. At the end say in one short line what you imagined, so they can change it. If one thing from them would make it much better, ask it." + ALWAYS,
   sample: "A SAMPLE WAS ASKED: use made-up details that can't be mistaken for real ones (రామారావు, సర్వే నం. 00/0, 0000-000000) and mark it clearly '(నమూనా / SAMPLE)'. Say which places they must change.",

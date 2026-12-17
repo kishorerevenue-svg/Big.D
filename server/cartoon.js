@@ -18,7 +18,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
 
-module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, ownBrain, voice, h, engagement, aiPeople, isAdmin, freeVoice, trends, claudeOut }) {
+module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, ownBrain, voice, h, engagement, aiPeople, isAdmin, freeVoice, trends, claudeOut, storyTip }) {
   const FFMPEG = process.env.FFMPEG || "ffmpeg";
   const ART = path.join(__dirname, "assets", "cartoon");
   const FONTS = path.join(__dirname, "fonts");
@@ -119,7 +119,7 @@ The characters (use 1 to 3; write their key). They are cute cartoon characters:
 Each beat is one character doing one thing and (usually) saying one short line. "do" is one of: talk, enter (walks in), exit (walks out), run, jump, slip (slips on a banana peel and falls; what they hold flies up and lands on their head), fall, laugh, surprised, think, dance, sleep, cry, wave, give (gives their prop to another character), eat (eats their prop), balance (balances the prop on their head), point (points at someone), clap, shrug, facepalm (hand on the face), crossarms (arms crossed), cheer (both arms up), kneel, angry (stamps the feet), shy.
 "prop" (or "none") is one of: ${PROPS.join(", ")} (tray = a tray of tea glasses).
 Like the cartoons trending on Reels: the first line is a hook that grabs attention at once, then a quick story, then a funny or sweet twist at the end (the punchline or the moral).
-The story grammar of short viral animations (server/storykit/STORY.md): one small hero from the first beat to the last; every beat is one true step that follows from the one before, so nothing needs explaining; there is a turn, a moment where it could go wrong; the turn builds, then changes all at once; the last beat comes back to the first image or line, changed by the story (a callback). 3 to 5 beats, 8 to 20 seconds. Every line in simple, everyday Telugu (Telugu script), at most 10 words.
+The story grammar of short viral animations (server/storykit/STORY.md): one small hero from the first beat to the last; every beat is one true step that follows from the one before, so nothing needs explaining; there is a turn, a moment where it could go wrong; the turn builds, then changes all at once; the last beat comes back to the first image or line, changed by the story (a callback). ${storyTip ? storyTip() + " " : ""}3 to 5 beats, 8 to 20 seconds. Every line in simple, everyday Telugu (Telugu script), at most 10 words.
 Be kind: never make fun of women or men, any caste, religion, region, colour, body or disability, or any real person; no politics, no violence, nothing scary or adult. Slapstick stays gentle: nobody gets hurt.
 If the idea you are given is unkind, unsafe, about real or famous people, or not something to show children, set "skip" to true.
 Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "cast": ["..."], "beats": [{"who": "...", "do": "...", "say": "...", "prop": "..."}], "mood": one of funny, happy, inspiring, calm, useful, "skip": false}`;

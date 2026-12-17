@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, shelf, practice }) {
+module.exports = function makeDevFeed({ serverDir, health, junior, workshop, ownerReports, selfBuild, lab, training, career, codeBook, study, lists, drill, skillBook, stories, shelf, practice }) {
   const REPO = path.resolve(serverDir, "..");
   const git = args => new Promise(r => execFile("git", args, { cwd: REPO, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }, (e, out) => r(e ? "" : String(out))));
   const kindOf = msg => /^App[: ]|Code School|app /i.test(msg) ? "app" : /fix|Fix/.test(msg) ? "fix" : /Board|board/.test(msg) ? "board" : "server";
@@ -159,6 +159,10 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
             Object.entries(S.by).map(([k, v]) => (W[k] || k) + ": " + (v.ok || 0) + " ✅ · " + (v.new || 0) + " new" + (v.no ? " · " + v.no + " ❌" : "")).join("\n") +
             "\n" + [["🧠 ఆలోచనా రకాలు (ways of thinking)", "thinking"], ["🎭 మాట్లాడే తీరులు (manners)", "manners"], ["🌟 టాలెంట్లు (talents)", "talents"], ["📘 పని స్కిల్స్ (work skills)", "skills"]].map(([t, k]) => { const x = S.kinds[k]; return t + ": " + x.n + " · used " + x.used + " · tried " + x.tried + " (passed " + x.passed + ")" + (x.top.length ? " · most used: " + x.top.join(", ") : ""); }).join("\n") +
             (fresh.length ? "\nNewest:\n" + fresh.map(x => "• " + (W[x.who] || x.who) + " — " + x.name + (x.status === "new" ? " (to check)" : x.status === "no" ? " ❌" : " ✅")).join("\n") : ""), state: "" }); }
+      if (stories) { const S = stories.report(), TE = { fun: "నవ్వు", thrill: "ఎక్సైట్‌మెంట్", feeling: "ఫీలింగ్స్", people: "క్యారెక్టర్లు", talk: "డైలాగ్స్", picture: "సినిమాటిక్", start: "మొదలు", dull: "బోర్", end: "ముగింపు", sense: "లాజిక్" };
+        ev.unshift({ at: now, kind: "learn", icon: "🎬", title: "Story workshop: " + S.told + " stories told · " + S.better + " told in a better second version",
+          detail: "Habit reads its own story again like a film editor, finds the dull place, the peak and the missing feeling, and rewrites it. What was weak most often goes into the next story (only the kind of weakness is kept, never the story)." +
+            (S.usual.length ? "\nబలహీనతలు (weak spots now): " + S.usual.map(x => x.replace(/^\w+/, k => TE[k] || k)).join(" · ") : ""), state: "" }); }
       if (drill) { const D = drill.report(), L = D.last;
         ev.unshift({ at: now, kind: "test", icon: "🔁", title: "Brain-switch drill (Habit checks itself): " + (L ? "big brains " + L.paths.big.ok + "/" + L.paths.big.of + " · own brain " + L.paths.own.ok + "/" + L.paths.own.of : "first run at 7:10 tomorrow morning"),
           detail: "Every morning the same everyday requests go through every brain (" + D.cases + " requests in the list, growing by itself): did the phone really do it, did it promise without doing, did it answer in the right language?" +

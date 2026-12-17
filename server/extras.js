@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const imagine = require("./imagine.js");
+let story = null; const storyRule = (t, world) => { try { story = story || require("./storycraft.js")({ dataDir: process.env.DATA_DIR || require("path").join(__dirname, "data") }); return story.rule(t, world); } catch (e) { return ""; } };
 const calc = require("./calc.js");   // 🧮 exact numbers; totals checked against their rows
 
 module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, adminPassword, h, skills, formats, isOwner, ownBrain, offices, shelf, skillBook }) {
@@ -243,7 +244,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   function craft(...texts) {
     let t = ""; try { t = skillBook ? skillBook.forRole("letters", texts.map(x => str(x, 1500)).join(" "), 3) : ""; } catch (e) { }
     // 🌈 a story, poem or skit asked on this page may be imagined (imagine.js); a letter or report never
-    const world = imagine.one(texts.map(x => str(x, 600)).join(" ")); if (world) t = (t ? t + "\n" : "") + imagine.rule(world);
+    const world = imagine.one(texts.map(x => str(x, 600)).join(" ")); if (world) t = (t ? t + "\n" : "") + imagine.rule(world) + (world === "free" || world === "mixed" ? "\n" + storyRule(texts.map(x => str(x, 600)).join(" "), world) : "");
     return t ? "\n\n" + t + "\nThese are only ways of working: never write about them in the document, and keep the JSON reply format given above exactly." : "";
   }
 
