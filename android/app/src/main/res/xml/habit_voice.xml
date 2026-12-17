@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 📲 Habit as the phone's digital assistant (HabitVoice.kt) -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.soulfriend.pet.HabitVoiceSessionService"
+    android:recognitionService="com.soulfriend.pet.HabitRecognitionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true"
+    android:supportsLocalInteraction="false" />

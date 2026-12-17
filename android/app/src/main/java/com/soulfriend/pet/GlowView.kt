@@ -33,6 +33,9 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
 
     companion object {
         val STYLES = listOf(
+            // (18 Dec, the owner: "a line at the bottom, like Gemini's") the first one, and the one Habit starts with
+            Style("line", "Line — a bright flowing line along the bottom with a soft glow (like Gemini)", "గీత — కింద అంచున మెరిసే రంగుల గీత, మెత్తని వెలుగుతో (Gemini లాగా)",
+                longArrayOf(0, 14, 50, 22), listOf("చెప్పండి 😊", "హా, వింటున్నాను", "ఏం కావాలి?")),
             Style("aurora", "Aurora — a soft coloured glow rising from the bottom (like Gemini)", "అరోరా — కింద నుండి లేచే రంగుల వెలుగు (Gemini లాగా)",
                 longArrayOf(0, 18, 60, 28), listOf("చెప్పండి 😊", "హా, వింటున్నాను", "ఏం కావాలి?")),
             Style("waves", "Waves — flowing voice waves (like Siri)", "అలలు — గొంతుతో కదిలే అలలు (Siri లాగా)",
@@ -88,6 +91,7 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
             "edge" -> edge(c, w, h, t)
             "ripple" -> ripple(c, w, h, t)
             "dots" -> dots(c, w, h, t)
+            "line" -> line(c, w, h, t)
             else -> aurora(c, w, h, t)
         }
         postInvalidateOnAnimation()
@@ -107,6 +111,23 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
         val th = 2.6f * d + 3f * d * lv
         p.alpha = 255; c.drawRoundRect(RectF(x0, h / 2 - th, x0 + lw, h / 2 + th), th, th, p)
         p.shader = null
+    }
+
+    /** Gemini's way: one bright line hugging the bottom edge, colours flowing along it, a low glow that rises with the voice. */
+    private fun line(c: Canvas, w: Float, h: Float, t: Float) {
+        p.style = Paint.Style.FILL
+        val off = (t * 160f) % (w * 2)
+        val flow = LinearGradient(-off, 0f, w * 1.2f - off, 0f, intArrayOf(C[0], C[1], C[2], C[3], C[4], C[0]), null, Shader.TileMode.MIRROR)
+        // the soft glow above the line (taller and brighter while speaking)
+        val gh = h * (0.35f + 0.65f * lv) + 6 * d * sin(t * 2.4f)
+        p.shader = LinearGradient(0f, h - gh, 0f, h, intArrayOf(Color.TRANSPARENT, col(1, (60 + 120 * lv).toInt()), col(0, (120 + 110 * lv).toInt())), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, h - gh, w, h, p)
+        // the line itself
+        p.shader = flow
+        val th = 3f * d + 3f * d * lv
+        p.alpha = 255; c.drawRoundRect(RectF(0f, h - th, w, h), th, th, p)
+        p.alpha = 120; c.drawRoundRect(RectF(0f, h - th * 2.6f, w, h), th * 2.6f, th * 2.6f, p)
+        p.alpha = 255; p.shader = null
     }
 
     private fun aurora(c: Canvas, w: Float, h: Float, t: Float) {

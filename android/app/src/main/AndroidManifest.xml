@@ -285,6 +285,26 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Habit.Black" />
+        <!-- 📲 (18 Dec) the voice-interaction service that puts Habit in the phone's "Digital assistant app" list (HabitVoice.kt) -->
+        <service
+            android:name=".HabitVoiceService"
+            android:exported="true"
+            android:label="Habit AI"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/habit_voice" />
+            <intent-filter><action android:name="android.service.voice.VoiceInteractionService" /></intent-filter>
+        </service>
+        <service
+            android:name=".HabitVoiceSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".HabitRecognitionService"
+            android:exported="true"
+            android:label="Habit AI">
+            <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
+            <meta-data android:name="android.speech" android:resource="@xml/habit_recognizer" />
+        </service>
         <!-- 📲 Habit as the phone's digital assistant (Settings › Apps › Default apps › Digital assistant app): holding /
              double-pressing the power button (as the phone allows) or swiping up from a corner brings Habit, also on the lock screen -->
         <activity

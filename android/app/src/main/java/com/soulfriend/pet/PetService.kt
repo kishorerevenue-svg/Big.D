@@ -1564,7 +1564,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         if (st == "off" || glow != null) return
         val edge = st == "edge"
         val v = GlowView(this, st)
-        val h = if (edge) WindowManager.LayoutParams.MATCH_PARENT else dp(if (st == "orb" || st == "ripple") 260 else 230)
+        val h = if (edge) WindowManager.LayoutParams.MATCH_PARENT else dp(if (st == "line") 120 else if (st == "orb" || st == "ripple") 260 else 230)
         val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply { gravity = if (edge) Gravity.TOP or Gravity.START else Gravity.BOTTOM or Gravity.START }

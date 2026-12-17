@@ -444,7 +444,7 @@ class Store(context: Context) {
     /** Double-tap on the floating pet: "edge" = a little tab at the side, "bar" = a thin line at the bottom (like Gemini), "off" = nothing. */
     /** ✨ The listening light's design (GlowView.STYLES), or "off". */
     var glowStyle: String
-        get() = p.getString("glowStyle", "aurora") ?: "aurora"
+        get() = p.getString("glowStyle", "line") ?: "line"   // (18 Dec: Gemini's bottom line is the first light)
         set(v) { p.edit().putString("glowStyle", v).apply() }
     /** Habit was once set as the phone's assistant (to notice when an update unsets it). */
     var wasAssistant: Boolean
