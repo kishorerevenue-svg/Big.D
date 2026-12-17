@@ -134,6 +134,7 @@ Reply with JSON only: {"html":"<!DOCTYPE html>…the whole changed page…","don
     if (!nh) return { status: 502, error: "Habit couldn't make that change just now. Say it another way, or try again in a minute." };
     if (BRANDS.test(nh.replace(/<[^>]+>/g, " "))) nh = nh.replace(BRANDS, "Habit");
     nh = withKit(nh, it.look);
+    try { const bc = await browserCheck(nh, false); nh = bc.html; } catch (e) { }
     const done = String(j.done || "").slice(0, 300) || "changed";
     let t = it;
     if (owner || it.by === "copy:" + who) {
@@ -153,6 +154,7 @@ Reply with JSON only: {"html":"<!DOCTYPE html>…the whole changed page…","don
   const CHECK = `You check a small model app page made for Habit AI, like a strict teacher, against the request. Problems to look for:
 0) text that can't be read: light or white text on a light card or background (the design kit's .hero has white text on a colour — a page that gives .hero or a card a light background must also give it a dark text colour), or dark text on a dark one;
 1) a part the REQUEST asks for is missing or doesn't work; 2) anything wider than a 360px screen (a button or input pushed off the side, no flex-wrap, inputs without width:100%/min-width:0); 3) browser speech recognition, microphone, camera or anything the Android WebView page runner doesn't have (it must be simulated instead); 4) a real company or product name; 5) a JavaScript mistake that would stop a button working; 6) labels not in Telugu and English; 7) it looks plain, crowded, like default HTML or like an alarm/warning notice instead of a polished modern app screen (missing hero area, cards, spacing, rounded corners, soft shadows, one calm brand colour, clear type sizes, tab bar or main button) — then restyle it properly, keeping every feature working.
+Also: a section that doesn't belong to this app (a "demo", "test" or "simulation" panel about something else), fixed past dates written in as "today", and numbers that contradict each other on the page.
 If there are problems, return the WHOLE fixed page. Reply with JSON only: {"problems":["…"],"html":"<!DOCTYPE html>… (only when you fixed something)"}`;
   if (lists) {
     lists.seed("model-features", FEATURES.concat(MORE_FEATURES), "features people love in popular apps (AI assistants, messengers, payments, maps, government, farming, health, education, shopping, entertainment, safety) that a small Telugu + English phone app could show as a working demo, described as the feature (never the company's name)");
@@ -188,6 +190,34 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     return html;
   }
 
+  // 🧪 (17 Dec, the owner's video: the partner screen showed "Uncaught ReferenceError: calc is not defined" all the time)
+  // every page is opened in a real headless browser before anyone sees it: inputs filled, choices picked, every button
+  // tapped (server/pagecheck.py). A script error is fixed by a brain once, and checked again.
+  const PY = process.env.PYTHON || "python3";
+  function pageErrors(html) {
+    return new Promise(res => {
+      const f = path.join(require("os").tmpdir(), "pagecheck-" + crypto.randomBytes(4).toString("hex") + ".html");
+      try { fs.writeFileSync(f, html); } catch (e) { return res(null); }
+      require("child_process").execFile(PY, [path.join(__dirname, "pagecheck.py"), f], { timeout: 90000, maxBuffer: 2e6 }, (e, o) => {
+        try { fs.unlinkSync(f); } catch (x) { }
+        if (e) return res(null);   // (the checker itself couldn't run: no verdict)
+        try { res((JSON.parse(String(o).trim().split("\n").pop()).errors || []).map(String)); } catch (x) { res(null); }
+      });
+    });
+  }
+  const FIXJS = `A small phone app page has JavaScript errors when it is used (found by opening it in a browser and tapping every button). Fix the cause of each error (a function or variable that is used but never defined, a wrong element id, a missing handler…) so every button works, and change nothing else. Reply with JSON only: {"done":"what you fixed, one line","html":"<!DOCTYPE html>… the whole fixed page"}`;
+  /** Opens the page in a browser; script errors are fixed once (kept only when the fix has fewer errors). */
+  async function browserCheck(html, bg) {
+    const errs = await pageErrors(html);
+    if (!errs || !errs.length) return { html, errors: errs ? [] : null };
+    try {
+      const out = await learn.callClaude({ system: FIXJS, maxTokens: 9000, bulk: bg, low: bg, search: false,
+        messages: [{ role: "user", content: "THE ERRORS:\n- " + errs.join("\n- ") + "\n\nTHE PAGE:\n" + html.replace(KIT_RE, "") }] });
+      const j = pj(out.text); let fixed = j && safe(j.html);
+      if (fixed) { fixed = withKit(fixed, ""); const again = await pageErrors(fixed); if (again && again.length < errs.length) { console.log("Model box: fixed " + (errs.length - again.length) + " script error(s): " + String(j.done || "").slice(0, 100)); return { html: fixed, errors: again, fixedJs: errs }; } }
+    } catch (e) { }
+    return { html, errors: errs };
+  }
   /** Makes one model: from the newest tech note that has none yet, else a design people want. */
   async function make(what, opts) {
     opts = opts || {};
@@ -222,9 +252,10 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     } catch (e) { }
     if (BRANDS.test(html.replace(/<[^>]+>/g, " "))) html = html.replace(BRANDS, "Habit");   // (never a real company's name)
     html = withKit(html, look);
+    const bc = await browserCheck(html, bg); html = bc.html;
     const id = crypto.randomBytes(4).toString("hex");
     fs.writeFileSync(path.join(DIR, id + ".html"), html);
-    const it = { id, parent: opts.parent || undefined, at: new Date().toISOString(), checked, title: String(j.title || want).replace(BRANDS, "Habit").slice(0, 80), idea: String(j.idea || "").slice(0, 300), look, think, from, by: out.model || out.via || "", status: "new", bytes: html.length };
+    const it = { id, parent: opts.parent || undefined, at: new Date().toISOString(), checked, title: String(j.title || want).replace(BRANDS, "Habit").slice(0, 80), idea: String(j.idea || "").slice(0, 300), look, think, from, by: out.model || out.via || "", status: "new", bytes: html.length, jsChecked: bc.errors ? new Date().toISOString() : undefined, jsErrors: (bc.errors || []).length ? bc.errors : undefined };
     st.items.unshift(it); st.items = st.items.slice(0, 300); save();
     console.log("Model box: made “" + it.title + "” (" + look.split(",")[0] + ")");
     return it;
@@ -313,22 +344,29 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
     ...Object.entries(DOCS).map(([k, v]) => [k, v[0]])];
   const docFile = (id, k) => path.join(DIR, String(id) + "." + k + ".json");
   const kitWorking = new Map();   // "id:key" -> error text or ""
+  const kitStarted = new Map();   // "id:key" -> when it started
   function kitState(it) {
     it.kit = it.kit || {};
     return STEPS.map(([key, title]) => {
       let done = key === "design" || (key === "plan" ? fs.existsSync(planFile(it.id)) : (key === "partner" || key === "admin") ? !!(it.kit[key] && st.items.some(x => x.id === it.kit[key])) : fs.existsSync(docFile(it.id, key)));
-      const w = kitWorking.get(it.id + ":" + key);
+      let w = kitWorking.get(it.id + ":" + key);
+      // (17 Dec, the owner's video: "Admin panel — Habit is making it now (1-3 minutes)" for days) a step that hasn't
+      // finished in 15 minutes is shown as failed, so the next tap starts it again
+      if (w === "" && Date.now() - (kitStarted.get(it.id + ":" + key) || 0) > 15 * 60e3) { w = "it took too long; tap to try again"; kitWorking.set(it.id + ":" + key, w); }
       return { key, title, status: done ? "done" : w === "" ? "working" : w ? "failed" : "waiting", error: w || undefined };
     });
   }
   async function kitStep(it, key) {
-    const k = it.id + ":" + key; if (kitWorking.get(k) === "") return; kitWorking.set(k, "");
+    const k = it.id + ":" + key; if (kitWorking.get(k) === "") return; kitWorking.set(k, ""); kitStarted.set(k, Date.now());
     try {
       if (key === "plan") { const r = await plan(it.id, true); if (!r.ok && !r.cached) throw new Error(r.error || "busy"); }
       else if (key === "partner" || key === "admin") {
         const what = key === "partner" ? `the PARTNER side of the app "${it.title}" (${it.idea}): the screen for the shops / restaurants / drivers / helpers who serve its users — new orders or jobs, accept/reject, today's earnings, payouts, ratings`
           : `the ADMIN PANEL of the app "${it.title}" (${it.idea}): the owner's screen — today's orders and money, partners to approve, complaints, users, offers and settings`;
-        const child = await make(what, { parent: it.id }); it.kit = it.kit || {}; it.kit[key] = child.id; save();
+        // (17 Dec, the owner's video: the farmer screen said cotton ₹2,000/bag at 8%, the partner screen ₹2,500/bag at 9.5%,
+        // "Disbursed today (13 Dec)", receipts from 2023 and a "Haptic Demo" panel) the same facts as the main screen
+        let facts = ""; try { facts = fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8").replace(/<style[\s\S]*?<\/style>|<div id="hp-plan"[\s\S]*$/gi, " ").replace(/<script[\s\S]*?<\/script>/gi, m => " " + (m.match(/['"`][^'"`]{3,80}['"`]|data-[a-z]+=["'][^"']+["']|\b\d+(\.\d+)?\b/g) || []).join(" ") + " ").replace(/<option[^>]*?(data-[^>]*)>/gi, " $1 ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 1600); } catch (e) { }
+        const child = await make(what + ". IT IS PART OF THE SAME APP: use exactly the same names, items, prices, rates and units as the main screen (its text and numbers: " + facts + "). Dates are worked out from today's date in the page's script, never written in as fixed dates; no demo, test or simulation sections.", { parent: it.id }); it.kit = it.kit || {}; it.kit[key] = child.id; save();
       } else if (DOCS[key]) {
         const out = await learn.callClaude({ system: "You help an ordinary person or a small business in Andhra Pradesh turn an app idea into a real business. " + DOCS[key][1] + " Use '## ' headings and '- ' points. Reply with the text only.",
           maxTokens: 4000, search: false, messages: [{ role: "user", content: "The app: " + it.title + " — " + it.idea }] });
@@ -382,6 +420,27 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
     try { await make(); fails = 0; } catch (e) { if (++fails >= 3) { restUntil = Date.now() + 4 * 3600e3; fails = 0; } console.error("Model box: couldn't make one now (" + String(e.message || e).slice(0, 80) + ")"); }
     busy = false;
   }
+  // 🧪 the pages made before the browser check: one opened every 20 minutes (kit screens and liked ones first); a page
+  // with script errors is fixed when a free brain has room (the owner's own version history keeps the old one)
+  let repairing = false;
+  async function repairOne() {
+    if (repairing) return; repairing = true;
+    try {
+      const todo = st.items.filter(i => !i.jsChecked && i.status !== "no" && i.status !== "gone")
+        .sort((a, b) => (b.parent ? 2 : 0) + (b.status === "ok" ? 1 : 0) - ((a.parent ? 2 : 0) + (a.status === "ok" ? 1 : 0)));
+      const it = todo[0]; if (!it) return;
+      const f = path.join(DIR, it.id + ".html"); let html; try { html = fs.readFileSync(f, "utf8"); } catch (e) { it.jsChecked = "missing"; save(); return; }
+      const errs = await pageErrors(html); if (errs === null) return;
+      if (!errs.length) { it.jsChecked = new Date().toISOString(); delete it.jsErrors; save(); return; }
+      if (!room()) { it.jsErrors = errs; save(); return; }   // (fixed on a later turn, when a brain has room)
+      const bc = await browserCheck(html, true);
+      if (bc.html !== html) { const v = (it.changes || []).length + 1; try { fs.copyFileSync(f, path.join(DIR, it.id + ".v" + v + ".html")); } catch (e) { }
+        fs.writeFileSync(f, bc.html); it.changes = (it.changes || []).concat([{ at: new Date().toISOString(), ask: "(Habit's browser check) " + errs.join("; ").slice(0, 300), done: "fixed the script errors", by: "check" }]).slice(-40); it.bytes = bc.html.length; }
+      it.jsChecked = new Date().toISOString(); if ((bc.errors || []).length) it.jsErrors = bc.errors; else delete it.jsErrors; save();
+    } catch (e) { } finally { repairing = false; }
+  }
+  setInterval(() => repairOne().catch(() => { }), 20 * 60000).unref();
+  setTimeout(() => repairOne().catch(() => { }), 3 * 60000);
   setTimeout(() => tick().catch(() => { }), 10 * 60000);
   setInterval(() => tick().catch(() => { }), 2 * 3600e3).unref();
   return { make, mark, list, get, tick, plan, kit, kitFile, change, tidyKit };

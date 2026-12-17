@@ -502,7 +502,14 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   }
 
   /** Ask Claude. Busy: try again, then the second Claude model, then Gemini (if set up). Throws only when nothing could answer. */
+  // 🔤 every brain's answer: Kannada / Tamil / Hindi letters that slipped into Telugu words become Telugu (server/script.js)
+  const { mendScript } = require("./script.js");
   async function callClaude(opts) {
+    const out = await callBrains(opts);
+    try { if (out && typeof out.text === "string") out.text = mendScript(out.text); } catch (e) { }
+    return out;
+  }
+  async function callBrains(opts) {
     const o = { maxTokens: 1500, search: WEB_SEARCH, model: MODEL, domains: null, maxUses: 3, maxSources: 3, tries: 2 };
     for (const k of Object.keys(opts || {})) if (opts[k] !== undefined) o[k] = opts[k];
     stats.calls++;
