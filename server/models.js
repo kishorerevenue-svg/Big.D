@@ -124,7 +124,24 @@ readable text (dark on light, light on dark); never a real company's name. If th
 Reply with JSON only: {"html":"<!DOCTYPE html>…the whole changed page…","done":"one short line: what you changed, in the person's language"}`;
   /** 💬 (14 Dec, the owner: "a chat box under the model to keep changing it") one change asked in words → a new version.
    *  The owner changes the design itself (the old version is kept); anyone else gets their own copy to change. */
+  /** 💬 A kit document (the plan, the agreement, the launch posts, the pitch) changed by chat, like the screens. */
+  async function changeDoc(id, key, ask, owner) {
+    const it = st.items.find(i => i.id === String(id)); if (!it || !owner) return { status: 404, error: "Not found." };
+    ask = String(ask || "").trim().slice(0, 1500); if (!ask) return { status: 400, error: "Say what to change." };
+    const f = key === "plan" ? planFile(it.id) : DOCS[key] ? docFile(it.id, key) : null; if (!f) return { status: 404, error: "Not found." };
+    let j; try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return { status: 404, error: "Not found." }; }
+    const out = await learn.callClaude({ system: "You edit a document for an app idea (a plan, a partner agreement draft, launch posts or a pitch) exactly as the owner asks, keeping everything else. Same '## ' headings and '- ' points. Money and legal points stay marked as drafts to check with officials / a CA / a lawyer. Reply with the whole changed document only.",
+      maxTokens: 6000, search: false, messages: [{ role: "user", content: "THE CHANGE ASKED: " + ask + "\n\nTHE DOCUMENT:\n" + j.md }] });
+    const md = String(out.text || "").trim(); if (md.length < 200) return { status: 502, error: "Habit couldn't make that change just now. Say it another way, or try again in a minute." };
+    const v = (j.changes || []).length + 1; try { fs.copyFileSync(f, f.replace(/\.json$/, ".v" + v + ".json")); } catch (e) { }
+    j.md = md.slice(0, 30000); j.changes = (j.changes || []).concat([{ at: new Date().toISOString(), ask, by: out.model || out.via || "" }]).slice(-40);
+    fs.writeFileSync(f, JSON.stringify(j));
+    const t = (STEPS.find(k => k[0] === key) || [])[1] || key;
+    console.log("Model box: changed the " + key + " of “" + it.title + "”");
+    return { ok: true, id: it.id + ":" + key, html: docPage(it.title + " — " + t, j.md), done: "changed", changes: j.changes };
+  }
   async function change(id, ask, owner, who) {
+    if (/^[0-9a-f]{8}:[a-z]+$/.test(String(id))) { const [d, k] = String(id).split(":"); return changeDoc(d, k, ask, owner); }
     const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok" && it.by !== "copy:" + who)) return { status: 404, error: "Not found." };
     ask = String(ask || "").trim().slice(0, 1500); if (!ask) return { status: 400, error: "Say what to change." };
     let html; try { html = fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8"); } catch (e) { return { status: 404, error: "Not found." }; }
@@ -397,9 +414,11 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
     const t = (STEPS.find(k => k[0] === key) || [])[1] || key;
     try {
       if (key === "design") return { title: it.title, html: tidyKit(fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8")) };
-      if (key === "partner" || key === "admin") { const c = st.items.find(x => x.id === (it.kit || {})[key]); return c ? { title: it.title + " — " + c.title, html: tidyKit(fs.readFileSync(path.join(DIR, c.id + ".html"), "utf8")) } : null; }
+      // (17 Dec, the owner: "the partner screen has no chat box") every kit file carries the id its 💬 chat box changes:
+      // a screen its own design id, a document "<design id>:<step>"
+      if (key === "partner" || key === "admin") { const c = st.items.find(x => x.id === (it.kit || {})[key]); return c ? { id: c.id, title: it.title + " — " + c.title, html: tidyKit(fs.readFileSync(path.join(DIR, c.id + ".html"), "utf8")) } : null; }
       const j = JSON.parse(fs.readFileSync(key === "plan" ? planFile(it.id) : docFile(it.id, key), "utf8"));
-      return { title: it.title + " — " + t, html: docPage(it.title + " — " + t, j.md) };
+      return { id: it.id + ":" + key, title: it.title + " — " + t, html: docPage(it.title + " — " + t, j.md) };
     } catch (e) { return null; }
   }
   function get(id, owner) {

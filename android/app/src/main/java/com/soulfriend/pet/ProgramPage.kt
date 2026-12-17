@@ -510,7 +510,7 @@ class ProgramPage(private val m: MainActivity) {
             if (status == "done") addView(ui.chip("📂 " + t("Open", "తెరువు"), false) {
                 m.io.execute {
                     val r = Net.get(store, "/api/models/kit/file?id=" + id + "&key=" + sx.optString("key"), if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap())
-                    m.runOnUiThread { if (r.ok) CodeActivity.open(m, JSONObject().put("lang", "html").put("title", r.json.optString("title")).put("code", r.json.optString("html")).put("explain", o.optString("idea")).put("noSave", true).put("modelId", if (sx.optString("key") == "design") id else "")) else m.toast(r.error(t("Not ready yet.", "ఇంకా సిద్ధం కాలేదు."))) }
+                    m.runOnUiThread { if (r.ok) CodeActivity.open(m, JSONObject().put("lang", "html").put("title", r.json.optString("title")).put("code", r.json.optString("html")).put("explain", o.optString("idea")).put("noSave", true).put("modelId", if (sx.optString("key") == "design") id else r.json.optString("id"))) else m.toast(r.error(t("Not ready yet.", "ఇంకా సిద్ధం కాలేదు."))) }
                 }
             }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(8) })
             if (status == "failed") addView(ui.chip("🔁 " + t("Try again", "మళ్ళీ ప్రయత్నించు"), false) { step(true) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = m.dp(8) })
