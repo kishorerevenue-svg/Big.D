@@ -173,7 +173,7 @@ module.exports = function makeInplace({ learn, MODEL, SMART_MODEL, str, langOf, 
         const all = (await docxedit.read(loadDoc(r.content.inplace))).all.map(q => q.text).join("\n"), miss = must.filter(x => !x.test(all)).map(String), left = mustNot.filter(x => x.test(all)).map(String);
         steps.push({ name, ok: !miss.length && !left.length, missing: miss, stillThere: left, say: r.say, text: miss.length || left.length ? all.slice(0, 1500) : undefined, seconds: Math.round((Date.now() - t0) / 1000) }); };
       await run("correct + add a row + total", "ఈ ఫైల్‌లో స్పెల్లింగ్ తప్పులు సరిచేయి. పట్టికలో 3వ వరుసగా Kotha Peta 150 pages చేర్చి, టోటల్ సరిచేయి.", [/completed within 10 days/, /3\nKotha Peta\n150\nTotal\n\n950/, /1,200 pages/], [/compleeted/]);
-      await run("remove a point, change the days", "2వ పాయింట్ తీసేయి. 10 రోజులు కాదు, 20 రోజులు అని రాయి.", [/within 20 days/, /old registers/, /TESTPURAM MANDAL/, /Testpuram$/], [/Two operators/, /10 days/, /Demopeta/i]);
+      await run("remove a point, change the days", "2వ పాయింట్ తీసేయి. 10 రోజులు కాదు, 20 రోజులు అని రాయి.", [/within 20 days/, /old registers/, /TESTPURAM MANDAL/, /Tahsildar, Testpuram\n/], [/Two operators/, /10 days/, /Demopeta/i]);
       await run("same format, our office", "సేమ్ ఇదే ఫార్మాట్‌లో మన Demopeta మండలానికి రెడీ చెయ్యి. మొత్తం 5,000 pages, 3,000 scanned.", [/DEMOPETA MANDAL/i, /5,?000/, /3,?000/, /2,?000 pages are pending|2,?000/], [/Testpuram/i, /1,200/]);
     } catch (e) { steps.push({ name: "drill", ok: false, why: String(e.message || e).slice(0, 200) }); }
     last = { at, right: steps.filter(s => s.ok).length, of: steps.length, steps }; running = false;
