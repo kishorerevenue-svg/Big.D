@@ -322,7 +322,9 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
     return esc(md).split("\n").map(l => /^#{2,}\s+/.test(l) ? "<h3>" + l.replace(/^#{2,}\s+/, "") + "</h3>" : /^#\s+/.test(l) ? "<h2>" + l.replace(/^#\s+/, "") + "</h2>"
       : /^\s*[-*]\s+/.test(l) ? "<li>" + l.replace(/^\s*[-*]\s+/, "") + "</li>" : l.trim() ? "<p>" + l + "</p>" : "").join("\n").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   }
+  const { mendScript } = require("./script.js");   // (plans written before 17 Dec still had Kannada/Tamil letters)
   function planHtml(md) {
+    md = mendScript(String(md || ""));
     const body = esc(md).split("\n").map(l => /^##\s+/.test(l) ? "<h3>" + l.replace(/^##\s+/, "") + "</h3>" : /^#\s+/.test(l) ? "<h2>" + l.replace(/^#\s+/, "") + "</h2>"
       : /^\s*[-*]\s+/.test(l) ? "<li>" + l.replace(/^\s*[-*]\s+/, "") + "</li>" : l.trim() ? "<p>" + l + "</p>" : "").join("\n").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
     return `<style>#hp-plan-btn{position:fixed;right:14px;top:14px;z-index:99999;padding:9px 14px;border:0;border-radius:999px;background:#1d2033;color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.25)}
@@ -384,6 +386,7 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
     return { id: it.id, title: it.title, steps };
   }
   function docPage(title, md) {
+    md = mendScript(String(md || ""));
     return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>" + KIT_CSS() +
       "body{padding:18px 18px 40px}h1{font-size:22px;margin-bottom:6px}h3{margin:18px 0 8px;font-size:16px}li{margin:4px 0 4px 18px}p{margin:6px 0}</style></head><body><h1>" + esc(title) + "</h1>" +
       "<p class=\"sub\">Habit రాసిన డ్రాఫ్ట్ · a draft by Habit — check money and legal points with officials / a CA / a lawyer.</p>" + mdHtml(md) + "</body></html>";
