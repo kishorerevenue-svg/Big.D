@@ -85,6 +85,8 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
     { subject: "Revenue / land", q: "In Andhra Pradesh land records, what does ROR stand for?", ok: ["record of rights", "records of rights"] },
     { subject: "Programming", q: "In Python, what does len([4, 5, 6, 7]) return? Only the number.", ok: ["4"], exact: true },
     { subject: "Programming (code)", q: "Write one line of JavaScript that reverses a string s. Only the code.", ok: ["reverse()", ".reverse"] },
+    { subject: "Land measure", q: "2 ఎకరాల 35 సెంట్లు ఎన్ని గజాలు? సంఖ్య మాత్రమే చెప్పు.", ok: ["11374", "11,374"] },
+    { subject: "Village interest", q: "50,000 రూపాయలకు 2 రూపాయల వడ్డీ 10 నెలలకు ఎంత? వడ్డీ మాత్రమే చెప్పు.", ok: ["10000", "10,000"] },
     { subject: "Health / safety", q: "Which phone number do you call for an ambulance in India? Only the number.", ok: ["108"] },
   ];
   const passes = (e, a) => {

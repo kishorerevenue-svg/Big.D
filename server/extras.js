@@ -5,6 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const calc = require("./calc.js");   // 🧮 exact numbers; totals checked against their rows
 
 module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, adminPassword, h, skills, formats, isOwner, ownBrain, offices, shelf, skillBook }) {
   const { send, readBody, allowed, dailyCheck, clientIp, baseUrl } = h;
@@ -565,7 +566,13 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       const bad = other(head) || other(from) || other(sig);
       if (bad) out.push(`This document is written as if it came FROM the ${bad} (in the heading, the From part or the signature). It must be written FROM THEIR OWN OFFICE (${officeLine(body.office)}): the office heading, the From/ప్రేషకులు and the signature are theirs; the ${bad} can only be the addressee or a reference. Rewrite it that way, keeping every fact.`);
     }
+    for (const p of calc.tableProblems(o.content)) out.push(p + ". Compare the rows with their words and papers: if a row was copied wrongly, correct that row; otherwise write the total the rows really give, here and wherever it is repeated.");
     return out;
+  }
+  /** 🧮 said to the person when a total still doesn't match its rows (their own paper may be wrong: they decide) */
+  function totalsNote(content, lang) {
+    const p = calc.tableProblems(content, lang !== "en"); if (!p.length) return "";
+    return (lang === "en" ? "🧮 Check the totals: " : "🧮 టోటల్స్ సరిచూడండి: ") + p.slice(0, 3).join("; ") + "\n";
   }
 
   async function letterDraft(body) {
@@ -575,6 +582,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     const lines = [];
     if (office && body.docType) lines.push("Type of document: " + str(body.docType, 60));
     lines.push("Everything the person wrote about the matter (in their own words, in pieces):\n" + str(body.request, 8000));
+    { const n = calc.block(str(body.request, 400)); if (n) lines.push(n); }
     // 📁 one office file, many documents (the owner, 10 Dec: a Collector's representation → a memo to the VRO → the VRO's
     // reply → a detailed report to the Collector, all in the same file): the documents already made in this file
     if (body.file) lines.push("THIS SAME OFFICE FILE SO FAR — the documents already made in it, oldest first (with the papers that came in, attached above):\n" + str(body.file, 16000) +
@@ -636,6 +644,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       console.log("Letter check: " + problems.length + " problem(s)" + (problems.length ? " — " + problems.join(" | ").slice(0, 200) : ""));
     }
     const r = roughOut(o);
+    { const t = totalsNote(o.content, lang); if (t) r.say = t + (r.say || ""); }
     if (checked) r.say = checked + (r.say ? "\n" + r.say : "");
     if (rs && rs.used.length) {
       const names = [...new Set(rs.used.map(u => u.title.slice(0, 70)))].slice(0, 3).join("; ");
@@ -883,7 +892,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
     o.content = applyCorrections(body, mendTelugu(o.content));
     if (office) { const sp = sureProblems(body, o); if (sp.length) { try { const f = await reviseContent({ body: Object.assign({}, body, { request: str(body.request, 5000) + "\n- THE CHANGE JUST MADE (it wins over everything above and over the papers; keep it): " + change }), o, papers, lang, office, change: "The person's change is ALREADY made in the document below — keep it exactly. Only fix ALL of these problems (keep everything else as it is):\n" + sp.map((x, i) => `${i + 1}. ${x}`).join("\n") }); if (f && okContent(f.content)) { o = Object.assign(f, { title: f.title || o.title }); o.content = applyCorrections(body, mendTelugu(o.content)); } } catch (e) { } console.log("Letter change: sure check fixed " + sp.length); } }
-    return Object.assign(roughOut(o), { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
+    const rr = roughOut(o); { const t = totalsNote(o.content, lang); if (t) rr.say = t + (rr.say || ""); }
+    return Object.assign(rr, { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
   }
 
   /** The final Word (or Excel) file from the rough copy (no AI). */

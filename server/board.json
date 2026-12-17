@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T18:30+05:30",
+ "updated": "2026-12-17T19:00+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -288,7 +288,7 @@
    "title": "🧰 Claude's abilities Habit still does NOT have: each needs a feature, not only a lesson (17 Dec)",
    "why": "Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
    "steps": [
-    "1. Exact calculator on the server (sums, interest, percent, acres/cents/sq.yards): worked out by code, not guessed by a brain (the small server brain scored 0 of 4)",
+    "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
     "2. Change the person's OWN Word file and keep its format (today Habit reads its words and makes a new file)",
     "3. Make PowerPoint and PDF files (today: Word and Excel only; PowerPoint is only read)",
     "4. Charts from a table or an Excel file",
@@ -742,6 +742,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-exact-calculator",
+   "who": "claude",
+   "title": "🧮 Exact calculator (17 Dec): sums, percent, interest (bank % and '2 రూపాయల వడ్డీ'), EMI, acres/cents/guntas/gajalu, adding extents, land price, plot size, days between dates",
+   "why": "Owner said yes, start with exact calculations. Worked out by code in Telugu, Tenglish or English, so no brain guesses a number; every brain also gets the exact result as a fact. In office letters the totals of a table are checked against their rows. Survey numbers, phone numbers and dates are never taken as sums. Own test: node server/calc.test.js (83 hand-checked questions)."
+  },
   {
    "id": "d-claude-skills-35",
    "who": "claude",

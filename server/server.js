@@ -29,6 +29,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_MODEL, WEB_SEARCH });
 // learning answers to common questions, and our own brain (an open model on this server) for when Claude can't answer
 const answers = require("./answers.js")({ DATA_DIR, learn });
+const calc = require("./calc.js");           // 🧮 exact sums, interest, land measures and dates
 const ownHands = require("./ownhands.js");   // 🤲 phone actions for our own brains' replies
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
 const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
@@ -499,6 +500,12 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const last = messages[messages.length - 1];
   const hasImage = Array.isArray(last.content);
   const q = hasImage ? String((last.content[1] && last.content[1].text) || "") : String(last.content || "");
+  // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
+  // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
+  if (!hasImage && !ownHands.read(q).length) {
+    const sum = calc.direct(q, lang);
+    if (sum) return { emotion: "happy", reply: sum.reply, actions: [], sources: [], brain: "calc", own: false };
+  }
   if (!hasImage && !NEEDS_CONTEXT.test(q)) {
     const hit = answers.direct(q);
     if (hit) return { emotion: "happy", reply: hit.answer, actions: [], sources: hit.sources, brain: "learned", learned: true };
@@ -767,6 +774,7 @@ function brainName(out) {
   if (b === "open") return { id: "open", name: "Open brain · " + (lastOpenModel || "Groq") };
   if (b === "own") return ownBrain.stats.lastWhere === "home" ? { id: "home", name: "Home PC · " + ownBrain.stats.lastModel } : { id: "server", name: "Server · " + ownBrain.stats.lastModel };
   if (out.usePhone) return { id: "phone", name: "Phone brain" };
+  if (b === "calc") return { id: "calc", name: "Exact calculator" };
   if (b === "learned" || out.learned) return { id: "learned", name: "Learned answer" };
   return { id: "self", name: "Habit's quick answers" };
 }

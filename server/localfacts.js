@@ -10,6 +10,8 @@ const FACTS = [
   { when: /meebhoomi|మీభూమి|మీ భూమి|land record|భూమి రికార్డ|survey number|సర్వే నంబర్/i, fact: "AP land records (Adangal, ROR-1B, village maps) are seen free on the official Meebhoomi website (meebhoomi.ap.gov.in)." },
 ];
 
+const calc = require("./calc.js");   // 🧮 numbers are worked out, not guessed
+
 module.exports = function makeLocalFacts({ ownerLesson } = {}) {
   /** Habit's own knowledge for this question ("" when none): matching local facts and the owner's lesson. */
   function block(q) {
@@ -18,7 +20,8 @@ module.exports = function makeLocalFacts({ ownerLesson } = {}) {
     let lesson = null;
     try { lesson = ownerLesson ? ownerLesson(s) : null; } catch (e) { }
     if (lesson) out.push("- The app owner's own answer to this question: " + String(lesson.a).slice(0, 700));
-    return out.length ? "Habit's own knowledge (checked; trust this over your memory, and use it naturally):\n" + out.join("\n") : "";
+    const facts = out.length ? "Habit's own knowledge (checked; trust this over your memory, and use it naturally):\n" + out.join("\n") : "";
+    return [facts, calc.block(s)].filter(Boolean).join("\n\n");
   }
   return { block, FACTS };
 };
