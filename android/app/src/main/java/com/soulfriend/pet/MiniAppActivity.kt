@@ -15,8 +15,12 @@ import android.graphics.RectF
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -71,6 +75,10 @@ class MiniAppActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = intent.getStringExtra("id").orEmpty().filter { it.isLetterOrDigit() }.take(12)
+        if (id.isBlank()) {
+            showMenu()
+            return
+        }
         val app = try { JSONObject(getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(id, null) ?: "") } catch (e: Exception) { null }
         if (app == null) { Toast.makeText(this, "This mini-app isn't on the phone any more.", Toast.LENGTH_LONG).show(); finish(); return }
         val title = app.optString("title")
@@ -95,6 +103,109 @@ class MiniAppActivity : Activity() {
         web = w
         setContentView(w)
         title.let { t -> if (app.optString("lang") != "html") w.post { w.evaluateJavascript("document.title=" + JSONObject.quote(t) + ";document.querySelector('h1')&&(document.querySelector('h1').textContent=" + JSONObject.quote(t) + ")", null) } }
+    }
+
+    private fun showMenu() {
+        val store = Store(this)
+        val te = store.lang == "te"
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0B1220.toInt())
+            setPadding(0, 0, 0, 32)
+        }
+        val titleBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0F2A4D.toInt())
+            setPadding(32, 40, 32, 28)
+        }
+        titleBar.addView(TextView(this).apply {
+            text = if (te) "📲 హేబిట్ మినీ యాప్‌లు" else "📲 Habit Mini Apps"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        titleBar.addView(TextView(this).apply {
+            text = if (te) "ప్రత్యేక మినీ యాప్‌లు మరియు మీ ప్రోగ్రామ్‌లు" else "Built-in mini-apps & your programs"
+            setTextColor(0xFF94A3B8.toInt())
+            textSize = 14f
+            setPadding(0, 6, 0, 0)
+        })
+        root.addView(titleBar, LinearLayout.LayoutParams(-1, -2))
+
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+        }
+
+        content.addView(TextView(this).apply {
+            text = if (te) "ఫీచర్ చేసినవి" else "Featured Mini-Apps"
+            setTextColor(0xFF38BDF8.toInt())
+            textSize = 14f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, 12)
+        })
+
+        val cropCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0F2A4D.toInt())
+            setPadding(24, 20, 24, 20)
+            isClickable = true
+            setOnClickListener { CropCalendarActivity.open(this@MiniAppActivity) }
+        }
+        cropCard.addView(TextView(this).apply {
+            text = "🌾 " + if (te) "పంటల క్యాలెండర్ (రైతుల కోసం)" else "Crop Calendar for Farmers"
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        cropCard.addView(TextView(this).apply {
+            text = if (te) "ప్రతి నెలా వేయాల్సిన పంటలు, సాగు పనులు" else "Month-wise crop guide and farming calendar"
+            setTextColor(0xFF94A3B8.toInt())
+            textSize = 13f
+            setPadding(0, 4, 0, 0)
+        })
+        content.addView(cropCard, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 24) })
+
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val all = prefs.all
+        if (all.isNotEmpty()) {
+            content.addView(TextView(this).apply {
+                text = if (te) "మీ సేవ్ చేసిన యాప్‌లు" else "Your Saved Apps"
+                setTextColor(0xFF38BDF8.toInt())
+                textSize = 14f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(0, 0, 0, 12)
+            })
+            for ((savedId, value) in all) {
+                if (value !is String) continue
+                val appObj = try { JSONObject(value) } catch (e: Exception) { continue }
+                val appTitle = appObj.optString("title").ifBlank { "Mini App" }
+                val appLang = appObj.optString("lang").uppercase()
+
+                val appCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundColor(0xFF0F2A4D.toInt())
+                    setPadding(24, 16, 24, 16)
+                    isClickable = true
+                    setOnClickListener {
+                        val intent = Intent(this@MiniAppActivity, MiniAppActivity::class.java).putExtra("id", savedId)
+                        startActivity(intent)
+                    }
+                }
+                appCard.addView(TextView(this).apply {
+                    text = "📱 $appTitle ($appLang)"
+                    setTextColor(Color.WHITE)
+                    textSize = 15f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                })
+                content.addView(appCard, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 12) })
+            }
+        }
+
+        scroll.addView(content, LinearLayout.LayoutParams(-1, -2))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
     }
 
     override fun onBackPressed() { val w = web; if (w != null && w.canGoBack()) w.goBack() else @Suppress("DEPRECATION") super.onBackPressed() }
