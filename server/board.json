@@ -55,12 +55,12 @@
    "prio": "now",
    "title": "📲 Put Habit on the power button (2 minutes)",
    "steps": [
-    "1. Install app 1.0.466 › open Habit AI › Pet page.",
-    "2. Under '✨ Listening light' tap each design once (Aurora, Waves, Orb, Bars, Edge, Ripple, Dots) — each shows its light, vibrates and says hello. Keep the one you like (it stays selected).",
-    "3. Below it tap '📲 Open: Default apps › Digital assistant' › 'Digital assistant app' (or 'Assist app') › choose Habit AI › OK.",
-    "4. Your phone (Realme / Oppo / OnePlus): Settings › Additional settings › Power button › 'Press and hold the power button' › Voice assistant. (Samsung: Settings › Advanced features › Side button › Double press › Open app › Habit AI.)",
-    "5. Lock the phone › hold the power button: Habit comes with the light; if face / fingerprint unlock is on, the phone unlocks by itself and the pet listens.",
-    "6. If a Habit update ever takes it off the power button, the Pet page shows a notice — do step 3 again."
+    "Needs the app update of 18 Dec (Habit now registers as a real digital assistant). Install the update card first.",
+    "1. Open Habit › bottom bar 'హోమ్' › the Pet page (🐶) › scroll to '📲 Habit on the power button'.",
+    "2. Tap '📲 తెరువు: Default apps › Digital assistant' › 'Digital assistant app' (or 'Assist app') › choose 'Habit AI' › OK.",
+    "3. Phone settings › Additional settings › Power button › 'Press and hold the power button' › 'Voice assistant' (Samsung: Side button › Press and hold › Digital assistant).",
+    "4. Hold the power button: Habit comes with its line of light at the bottom. On the lock screen it unlocks with face / fingerprint.",
+    "Note: on most phones only HOLDING the power button opens the assistant; a double press is for the camera or wallet and can't be given to an assistant."
    ],
    "why": "Android lets an app sit on the power button only when the phone's owner chooses it in Settings (an app can't do it by itself)."
   },
