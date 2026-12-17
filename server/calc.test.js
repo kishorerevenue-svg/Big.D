@@ -16,6 +16,7 @@ const T = [
   ["average of 10, 20, 40", "23.33"],
   ["ఎకరం అంటే ఎన్ని సెంట్లు", "100 సెంట్లు"], ["how many cents in an acre", "100 cents"], ["సెంటుకి ఎన్ని గజాలు", "48.4"], ["5 ఎకరాలు నలుగురికి సమానంగా పంచితే ఎంత", "1 ఎకరం 25 సెంట్లు"], ["1 acre 20 cents enni gajalu", "5,808"],
   ["నెలకి 2% వడ్డీ 50000 కి 10 నెలలు ఎంత", "₹10,000"], ["10 lakhs home loan emi 8.5% 20 years", "₹8,678"], ["5 ఎకరాలలో 2 ఎకరాల 30 సెంట్లు అమ్మితే ఎంత మిగులుతుంది", "2 ఎకరాల 70"], ["100 రోజుల క్రితం ఏ తేదీ", "08-09-2026, మంగళవారం"],
+  ["If today is Monday, what day of the week is it after 10 days? One word.", "Thursday"],
   // never by itself
   ["what is 24x7", null], ["బీపీ 140/90 ఎంత ఉండాలి", null], ["39895-14975", null], ["score 250/5 (48 overs)", null], ["CRPC section 145/2", null],
   ["Sy.No. 24/2 వివరాలు చెప్పు", null], ["24/2", null], ["సర్వే నంబర్ 269/2 లో ఎంత భూమి ఉంది", null], ["9848022338", null], ["call 98480 22338", null], ["set alarm for 5 am", null], ["remind me after 3 hours", null], ["10-12 మంది వస్తారు", null],

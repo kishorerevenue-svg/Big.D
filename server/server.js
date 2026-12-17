@@ -493,7 +493,13 @@ function honest(p, lang) {
   }
   return p;
 }
-async function askPet(messages, lang, ctx, ownOnly = false) { return honest(await askPetRaw(messages, lang, ctx, ownOnly), lang); }
+async function askPet(messages, lang, ctx, ownOnly = false) {
+  const p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
+  // 🧮 our own small brains sometimes say another number than the one worked out for them: the exact one is added
+  const last = messages[messages.length - 1].content;
+  if (p && p.own && typeof last === "string" && typeof p.reply === "string") { const m = calc.missing(last, p.reply, lang); if (m) { p.reply += m; console.log("Calculator: a brain's reply didn't have the exact figure; added it"); } }
+  return p;
+}
 
 async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)

@@ -746,7 +746,7 @@
    "id": "d-exact-calculator",
    "who": "claude",
    "title": "🧮 Exact calculator (17 Dec): sums, percent, interest (bank % and '2 రూపాయల వడ్డీ'), EMI, acres/cents/guntas/gajalu, adding extents, land price, plot size, days between dates",
-   "why": "Owner said yes, start with exact calculations. Worked out by code in Telugu, Tenglish or English, so no brain guesses a number; every brain also gets the exact result as a fact. In office letters the totals of a table are checked against their rows. Survey numbers, phone numbers and dates are never taken as sums. Own test: node server/calc.test.js (83 hand-checked questions)."
+   "why": "Owner said yes, start with exact calculations. Worked out by code in Telugu, Tenglish or English, so no brain guesses a number; every brain also gets the exact result as a fact. In office letters the totals of a table are checked against their rows. Survey numbers, phone numbers and dates are never taken as sums. Own test: node server/calc.test.js (84 hand-checked questions)."
   },
   {
    "id": "d-claude-skills-35",

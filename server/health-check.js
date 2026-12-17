@@ -115,6 +115,8 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
     if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 240000, sysFor(q)), EXAM.slice(0, 6)]);
     if (await ownBrain.ready()) brains.push(["🖥 Server brain " + ownBrain.model(), q => ownBrain.askPlain(q, "here", 120000, sysFor(q)), EXAM.slice(0, 4)]);   // (slow: 4 questions)
     const results = [];
+    // 🧮 the questions the calculator answers for people before any brain sees them
+    const calc = require("./calc.js"); results.push(await examOne("🧮 Exact calculator", async q => { const r = calc.direct(q, "auto"); return r ? r.reply : "(no answer)"; }, EXAM.filter(e => /Maths|Money|Reasoning|Land measure|Village interest/.test(e.subject))));
     for (const [name, ask, list] of brains) results.push(await examOne(name, ask, list));   // one brain at a time (gentle on limits)
     console.log("Exam: " + results.map(r => r.brain + " " + r.right + "/" + r.of).join(" · "));
     return { at: new Date().toISOString(), results };

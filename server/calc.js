@@ -77,6 +77,7 @@ const ASK = /ఎంత|ఎన్ని|లెక్క|మార్చు|how (m
 function lex(text) {
   let t = " " + String(text || "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/[౦-౯]/g, d => d.charCodeAt(0) - 0x0c66).toLowerCase().replace(/[–—−]/g, "-") + " ";
   let ref = false;
+  t = t.replace(/day of the week/g, "day").replace(/\b(?:in )?one word\b|ఒక (?:పదం|మాట)(?:లో)?/g, " ");
   // numbers that are names, not amounts: survey, file, case, door and G.O. numbers; phone numbers
   const cut = re => { t = t.replace(re, m => { ref = true; return " § "; }); };
   cut(/(?:(?<![a-z])(?:r\.?\s?s\.?\s?no|s\.?\s?y?\.?\s?no|survey\s*(?:number|no)?|lr\.?\s?no|rc\.?\s?no|d\.?\s?no|w\.?p\.?\s?(?:no)?|g\.?o\.?\s?(?:ms|rt)?\.?\s?(?:no)?|o\.?s\.?\s?no|case\s*no|file\s*no|plot\s*no|flat\s*no|khata\s*(?:no)?)|సర్వే\s*(?:నంబర్|నెంబర్|నెం|నం)?|ఖాతా\s*(?:నంబర్|నెం|నం)?|జీవో|డోర్\s*(?:నం|నెం|నంబర్))\S{0,3}[\s.:]*\d[\d\/\-a-z]*(?:\s*(?:,|&|and|మరియు)\s*\d[\d\/\-a-z]*)*/g);
@@ -351,6 +352,15 @@ function direct(q, lang, now) {
   const r = safe(q, now); if (!r || !r.sure) return null;
   return { reply: "🧮 " + r[isTe(String(q), lang) ? "te" : "en"], kind: r.kind };
 }
+/** A small brain may be handed the exact result and still say another number (the exam, 17 Dec: 521 for 17 × 23).
+ *  The line to add under its reply when the worked-out figure isn't in it; "" when it is there or nothing was worked out. */
+function missing(q, reply, lang, now) {
+  const r = safe(q, now); if (!r) return "";
+  const figs = t => new Set((String(t).replace(/[౦-౯]/g, d => d.charCodeAt(0) - 0x0c66).replace(/(\d),(?=\d)/g, "$1").match(/\d+(?:\.\d+)?/g) || []).map(Number));
+  const asked = figs(q), said = figs(reply), fresh = [...figs(r.en.split("\n")[0])].filter(n => !asked.has(n));
+  if (!fresh.length || fresh.some(n => said.has(n))) return "";
+  const te = isTe(String(q), lang); return "\n\n🧮 " + (te ? "ఖచ్చితమైన లెక్క: " : "Exact figure: ") + r[te ? "te" : "en"];
+}
 /** The result as a fact for a brain ("" when nothing was worked out). */
 function block(q, now) {
   const r = safe(q, now); if (!r) return "";
@@ -390,4 +400,4 @@ function tableProblems(content, te) {
   return out.slice(0, 6);
 }
 
-module.exports = { direct, block, solve: safe, tableProblems };
+module.exports = { direct, block, missing, solve: safe, tableProblems };
