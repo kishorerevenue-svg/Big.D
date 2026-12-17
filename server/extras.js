@@ -147,20 +147,20 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     const name = str(x && x.name, 120), type = String((x && x.mediaType) || "");
     const data = String((x && x.data) || "").replace(/\s/g, "");
     if (!data || data.length > MAX_PAPER_BYTES * 1.4) return null;
-    let text = "";
+    let text = "", orig = "";
     try {
       const buf = Buffer.from(data, "base64");
       if (type === DOCX || /\.docx$/i.test(name)) {
         const old = FMT.oldFontOf(buf);
         if (old) throw userError(`This Word file is typed in an old Telugu font (${old}): its letters can't be read. Save it as PDF and attach the PDF.`);
-        text = FMT.docxText(buf);
+        text = FMT.docxText(buf); orig = data;      // (the file itself is kept too: it may be changed in its own format)
       } else if (type === XLSX || /\.xlsx$/i.test(name)) text = FMT.xlsxText(buf);
       else if (/^text\//.test(type) || /\.(txt|md|csv)$/i.test(name)) text = buf.toString("utf8");
       else return null;
     } catch (e) { if (e.user) throw e; throw userError("That Word/Excel file couldn't be read. Save it as PDF and attach the PDF."); }
     text = String(text || "").trim().slice(0, 40000);
     if (!text) throw userError("No text was found in that file.");
-    return { name: name || "file", mediaType: "text/plain", data: Buffer.from(text, "utf8").toString("base64") };
+    return { name: name || "file", mediaType: "text/plain", data: Buffer.from(text, "utf8").toString("base64"), orig };
   }
   const MAX_PAPERS = 5, MAX_PAPER_BYTES = 8 * 1024 * 1024, MAX_PAPERS_BYTES = 14 * 1024 * 1024, PAPER_MS = 6 * 3600e3;
   const PAPER_DIR = path.join(DATA_DIR, "letter-papers");
@@ -178,7 +178,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
       if (bytes > MAX_PAPER_BYTES) throw userError("A paper is too big. Use a PDF under 8 MB, or take photos of the pages.");
       total += bytes;
       if (total > MAX_PAPERS_BYTES) throw userError("The papers are too big together. Please attach fewer pages.");
-      out.push({ name: str(x.name, 80) || "paper", type, data });
+      out.push(Object.assign({ name: str(x.name, 80) || "paper", type, data }, x.orig ? { orig: x.orig } : {}));
     }
     return out;
   }
@@ -188,7 +188,14 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     : { type: "image", source: { type: "base64", media_type: d.type, data: d.data } });
   function keepPapers(papers) {
     const id = crypto.randomBytes(12).toString("hex");
-    try { fs.writeFileSync(path.join(PAPER_DIR, id + ".json"), JSON.stringify(papers)); return id; } catch (e) { return ""; }
+    const kept = papers.map(p => p.orig && !/^[a-f0-9]{24}$/.test(p.orig) ? Object.assign({}, p, { orig: keepDoc(Buffer.from(p.orig, "base64")) }) : p);
+    try { fs.writeFileSync(path.join(PAPER_DIR, id + ".json"), JSON.stringify(kept)); return id; } catch (e) { return ""; }
+  }
+  // a person's own Word file (and each changed copy of it) stays with the papers: at most 6 hours, then deleted
+  function keepDoc(buf) { const id = crypto.randomBytes(12).toString("hex"); fs.writeFileSync(path.join(PAPER_DIR, id + ".docx"), buf); return id; }
+  function loadDoc(id) {
+    if (!/^[a-f0-9]{24}$/.test(String(id || ""))) return null;
+    try { const f = path.join(PAPER_DIR, id + ".docx"); return Date.now() - fs.statSync(f).mtimeMs > PAPER_MS ? null : fs.readFileSync(f); } catch (e) { return null; }
   }
   function loadPapers(id) {
     if (!/^[a-f0-9]{24}$/.test(String(id || ""))) return [];
@@ -575,6 +582,9 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     return (lang === "en" ? "🧮 Check the totals: " : "🧮 టోటల్స్ సరిచూడండి: ") + p.slice(0, 3).join("; ") + "\n";
   }
 
+  // ✏️ changes in the person's own Word file (inplace.js)
+  const inplace = require("./inplace.js")({ learn, MODEL, SMART_MODEL, str, langOf, officeLine, loadPapers, readPapers, keepPapers, keepDoc, loadDoc, withPapers, whole, parseJson, roughLines, craft, totalsNote, userError });
+
   async function letterDraft(body) {
     if (isCourt(body)) return courtDraft(body);      // ⚖️ written instructions on a writ petition: its own careful way
     const lang = langOf(body);
@@ -899,7 +909,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
   /** The final Word (or Excel) file from the rough copy (no AI). */
   async function letterFinal(body, req) {
     if (!okContent(body.content)) throw userError("The rough copy was lost. Please start again.");
-    const f = await files.create({ type: "make_file", format: body.format === "xlsx" ? "xlsx" : "docx", title: str(body.title, 80) || "Letter", content: body.content });
+    const own = inplace.final(body.content);              // their own Word file, with its changes
+    const f = own ? files.save(own, str(body.title, 80) || "Letter") : await files.create({ type: "make_file", format: body.format === "xlsx" ? "xlsx" : "docx", title: str(body.title, 80) || "Letter", content: body.content });
     // learning by itself: the owner's finished letter becomes an example of its kind (private to the owner, as text)
     if (body._office && offices && Array.isArray(body.content.blocks)) offices.addText(body._office.office, str(body.title, 80), roughLines(body.content).join("\n"), str(body.docType, 60));
     else if (body._owner && formats && Array.isArray(body.content.blocks)) {
@@ -1095,12 +1106,21 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         if (!body._owner && !body._office) { send(res, 403, { error: "Only an office's people can teach Habit which law applies." }, origin); return true; }
         send(res, 200, shelf ? shelf.markLaw(body.law, body.ok === true) : { ok: false }, origin); return true;
       }
-      if (p === "/api/letter/final") { send(res, 200, await letterFinal(body, req), origin); return true; }
+      if (p === "/api/letter/final") { try { send(res, 200, await letterFinal(body, req), origin); } catch (e) { if (!e.user) throw e; send(res, 400, { error: e.message }, origin); } return true; }
       if (p === "/api/letter/draft" || p === "/api/letter/revise") {
         const draft = p.endsWith("draft");
         const hasPapers = Array.isArray(body.docs) && body.docs.length > 0;
         if (draft && str(body.request, 8000).length < 3 && !hasPapers) { send(res, 400, { error: "Write the matter first (or add the papers)." }, origin); return true; }
         const claudeOk = !!API_KEY && learn.canWrite();       // Claude, or (when its credit is out) Gemini or the open brains
+        // ✏️ a change in their own Word file: plain swaps by code (no AI, no limit); the rest after the day's limits below
+        let mine = false;
+        try {
+          if (!draft && !okContent(body.content)) throw userError("The rough copy was lost. Please start again.");
+          const done = await inplace.swap(body, draft); if (done) { send(res, 200, done, origin); return true; }
+          mine = inplace.is(body, draft);
+          if (mine && !draft && str(body.change, 3000).length < 2) throw userError("Write what to change first.");
+          if (mine && !claudeOk) throw inplace.busy();
+        } catch (e) { if (e.user) { send(res, 400, { error: e.message }, origin); return true; } console.error("Word file: " + String(e.message || e).slice(0, 100)); }
         const own = async () => send(res, 200, draft ? await ownDraft(body) : await ownRevise(body), origin);
         if (!claudeOk) {
           // Claude can't now (no credit, no key): Habit's own model writes it, free
@@ -1112,7 +1132,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         }
         if (hasPapers && !papersAllowed(req)) { send(res, 429, { error: "You've reached today's limit for reading papers. Please try again tomorrow." }, origin); return true; }
         if (!hasPapers && !body.docsId) { const lim = dailyCheck(req, "msg"); if (lim) { send(res, 429, { error: lim }, origin); return true; } }
-        try { send(res, 200, draft ? await letterDraft(body) : await letterRevise(body), origin); }
+        try { send(res, 200, mine ? await inplace.edit(body, draft) : draft ? await letterDraft(body) : await letterRevise(body), origin); }
         catch (e) {
           if (e.user) { send(res, 400, { error: e.message }, origin); return true; }
           console.error("Letter " + (draft ? "draft" : "change") + ": the AI couldn't (" + (e.status || "") + " " + String(e.message || "").slice(0, 80) + ")" + (e instanceof TypeError ? " at " + String(e.stack || "").split("\n").slice(1, 3).map(l => l.trim().replace(/^at /, "").replace(/\/root\/Big\.D\/server\//g, "")).join(" < ") : ""));
@@ -1304,6 +1324,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
     return (r.say ? r.say + "\n\n" : "") + (r.lines || []).join("\n") + (r.sources ? "\n\nSources: " + r.sources.map(x => x.title.slice(0, 60) + " — " + x.h.slice(0, 50)).join(" | ") : "");
   };
   handle.fileDrill = () => { fileDrill().catch(() => {}); return "File drill started: ask with id \"file-drill\" in about 8 minutes."; };
+  handle.wordDrill = { run: inplace.drill, report: inplace.drillReport };
   handle.fileDrillReport = fileDrillReport;
   handle.forgetDevice = forgetDevice;
   handle._courtDraftForTest = courtDraft;

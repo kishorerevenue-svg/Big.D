@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T19:00+05:30",
+ "updated": "2026-12-17T19:50+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -289,7 +289,7 @@
    "why": "Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
    "steps": [
     "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
-    "2. Change the person's OWN Word file and keep its format (today Habit reads its words and makes a new file)",
+    "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
     "3. Make PowerPoint and PDF files (today: Word and Excel only; PowerPoint is only read)",
     "4. Charts from a table or an Excel file",
     "5. Posters and banners as pictures",
@@ -742,6 +742,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-word-inplace",
+   "who": "claude",
+   "title": "✏️ Changes inside your own Word file, the format stays (17 Dec): letterhead, fonts, table, seal and spacing are not touched",
+   "why": "Owner said yes to the second one. On the letter page attach the Word file and say the change: 'A ని B గా మార్చు' is done by code even when no AI is free; corrections, a new point or table row, 'same format for our office', translation are named by a brain and made by code in the file. What changed is listed, with a warning for any number that changed unasked. No new app needed. Own test: node server/docxedit.test.js; live test: id word-drill-run."
+  },
   {
    "id": "d-exact-calculator",
    "who": "claude",

@@ -131,6 +131,14 @@ module.exports = function makeFiles({ DATA_DIR }) {
     return { path: `/files/${id}/${encodeURIComponent(name)}`, name, format };
   }
 
+  /** A ready file (the person's own Word file with its changes) kept for download like the others. */
+  function save(buf, title, format = "docx") {
+    const id = crypto.randomBytes(12).toString("hex"), name = safeName(title, format);
+    fs.mkdirSync(path.join(DIR, id), { recursive: true });
+    fs.writeFileSync(path.join(DIR, id, name), buf);
+    return { path: `/files/${id}/${encodeURIComponent(name)}`, name, format };
+  }
+
   /** Serves /files/<id>/<name>. Returns true if handled. */
   function serve(url, res) {
     const m = url.pathname.match(/^\/files\/([a-f0-9]{24})\/([^/]+)$/);
@@ -152,5 +160,5 @@ module.exports = function makeFiles({ DATA_DIR }) {
   }
   setInterval(cleanup, 3600 * 1000).unref();
 
-  return { create, serve };
+  return { create, save, serve };
 };
