@@ -78,14 +78,15 @@ module.exports = function makeStories({ dataDir }) {
 
   const DOCTOR = (f, world, te) => `You are the story editor of Habit, a pet that tells stories aloud${te ? " in Telugu" : ""}. You get what the person asked and Habit's first version. Read it like a film editor who is easily bored:
 1. Where would a listener look away? 2. Where is the peak, and is it over too fast? 3. Which feeling is missing, and exactly where does it belong? 4. Do the people speak, and can you tell them apart with eyes closed? 5. Is there a laugh that comes from who they are? 6. Does anything not hold together? 7. Was the end prepared, or could everyone guess it?
-Then write the BETTER version: same idea and same people, ${f[2]} leading. ${f[3]} Cut the dull part, stretch the peak, put the missing feeling where it belongs, let them talk. 14 to 20 short sentences, simple spoken ${te ? "Telugu in Telugu script" : "language, the same language as the first version"}, good to hear aloud. Never write 'it was exciting' or name the feeling.${world === "mixed" ? " What the person told about their own life stays exactly so." : ""} Clean for a family; nobody is laughed at for looks, caste, faith, illness or poverty; no real living person; not a known film, book or song.
+Then write the BETTER version: same idea and same people, ${f[2]} leading. ${f[3]} Cut the dull part, stretch the peak, put the missing feeling where it belongs, let them talk. Not shorter than the first version and never the same text again: at least the peak, the laugh and the end are new. 14 to 22 short sentences, simple spoken ${te ? "Telugu in Telugu script" : "language, the same language as the first version"}, good to hear aloud. Never write 'it was exciting' or name the feeling.${world === "mixed" ? " What the person told about their own life stays exactly so." : ""} Clean for a family; nobody is laughed at for looks, caste, faith, illness or poverty; no real living person; not a known film, book or song.
 Reply with only JSON: {"weak":["only from: ${Object.keys(WEAK).join(", ")}"],"reply":"the whole better story","emotion":"the face for its ending","sound":"one of tada, laugh, wow, oops, sad, applause, drumroll, boing, ding, whoosh, or empty"}`;
 
   const sentences = t => (String(t).match(/[^.!?…।]+[.!?…।]+/g) || []).length, telugu = t => (String(t).match(/[\u0C00-\u0C7F]/g) || []).length;
   /** Is the second version really a whole story in the same language (not cut off, not a comment about the story)? */
   function sound(first, second) {
     const a = String(first || "").trim(), b = String(second || "").trim();
-    if (b.length < 200 || sentences(b) < 6 || b.length < a.length * 0.6 || b.length > 4000) return false;
+    if (b.length < 200 || sentences(b) < 6 || b.length < Math.min(600, a.length * 0.6) || b.length > 4000) return false;
+    if (a.replace(/\s+/g, " ") === b.replace(/\s+/g, " ")) return false;                // (given back unchanged)
     if (telugu(a) > 40 && telugu(b) < b.length * 0.4) return false;
     if (!/[.!?…।"”'’)\]😀-🙏🌀-🗿🚀-🧿]\s*$/u.test(b)) return false;             // (cut in the middle)
     return !/^(ఇదిగో|సరే|here is|sure|better version|the better)/i.test(b) || sentences(b) > 9;
@@ -106,7 +107,7 @@ Reply with only JSON: {"weak":["only from: ${Object.keys(WEAK).join(", ")}"],"re
       let weak = []; try { weak = (JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)).weak || []).map(String); } catch (e) { }
       if (test && test.busy) { test.first = p.reply; test.weak = weak; }
       count(st.weak, weak.filter(k => WEAK[k]).slice(0, 4));
-      if (!q || !sound(p.reply, q.reply)) { st.kept++; save(); return p; }
+      if (!q || !sound(p.reply, q.reply)) { st.kept++; save(); if (test && test.busy) test.why = "second version refused: " + (q ? q.reply.length + " letters, " + sentences(q.reply) + " sentences: " + q.reply.slice(0, 1500) : "no story in it"); return p; }
       st.better++; save();
       console.log("Story workshop: a second version was told (weak: " + (weak.join(", ") || "nothing named") + ")");
       return Object.assign({}, p, { reply: q.reply, emotion: q.emotion || p.emotion }, q.sound ? { sound: q.sound } : {});
@@ -115,7 +116,7 @@ Reply with only JSON: {"weak":["only from: ${Object.keys(WEAK).join(", ")}"],"re
   const report = () => ({ told: st.told, better: st.better, kept: st.kept, usual: usual(5).map(k => `${k} (${Math.round((st.weak[k] || 0) + (st.asked[k] || 0))})`) });
   // the owner's live check: story-drill:<what to ask> starts one made-up story, story-drill shows both versions (kept in memory only)
   let test = null;
-  const drill = ask => q => {
+  const drill = ask => q => {   // (several messages: "story request||the story||ఇంకా ఫన్‌గా చెప్పు")
     if (!q) return !test ? "Not run yet: ask with id story-drill:<a story request>." : test.busy ? "Still writing (about a minute)." : test.text;
     test = { busy: true }; const t0 = Date.now(), me = test;
     ask(q).then(p => { me.text = `ASKED: ${q}\nBRAIN: ${p.brain} · ${Math.round((Date.now() - t0) / 1000)} s · face ${p.emotion} · sound ${p.sound || "-"}\n\n--- FIRST ---\n${me.first || "(only one version: no time, or the second look failed)"}\n\n--- TOLD ---\n${p.reply}\n\nweak: ${(me.weak || []).join(", ")} ${me.why || ""}`; }, e => { me.text = "Failed: " + String(e.message || e).slice(0, 200); }).finally(() => { me.busy = false; });
