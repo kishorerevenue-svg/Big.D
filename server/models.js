@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-module.exports = function makeModels({ dataDir, learn, study, lists }) {
+module.exports = function makeModels({ dataDir, learn, study, lists, skillsFor }) {
   const DIR = path.join(dataDir, "models"), INDEX = path.join(DIR, "index.json");
   try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
   let st = { items: [], k: 0, notes: [] };
@@ -56,6 +56,8 @@ module.exports = function makeModels({ dataDir, learn, study, lists }) {
     "a bus ticket with QR and a live 'where is my bus' line", "a smart reminder that understands '9 next Monday' typed in Telugu or English", "a notes app with tags, pin and search",
     "a habit tracker with streaks", "a shared shopping list for the family with ticks"];
 
+  /** 📘 the skill book's ways of making a good page (the reply format above stays as it is) */
+  const craft = t => { let b = ""; try { b = skillsFor ? skillsFor("maker", "mini app design: " + String(t || "").slice(0, 600), 2) : ""; } catch (e) { } return b ? "\n\n" + b + "\nKeep the reply format given above exactly." : ""; };
   const PROMPT = (look, think, lessons) => `You are Habit AI's designer. Make ONE small, WORKING model app as a single self-contained HTML page for a phone screen:
 - inline CSS and JavaScript only: no outside files, no fonts or images from the internet, no network calls, no external libraries; keep data in the page (localStorage only if useful);
 - it must really work when opened (buttons do things, lists add and remove, numbers calculate), with realistic sample data;
@@ -126,7 +128,7 @@ Reply with JSON only: {"html":"<!DOCTYPE html>…the whole changed page…","don
     const it = st.items.find(i => i.id === String(id)); if (!it || (!owner && it.status !== "ok" && it.by !== "copy:" + who)) return { status: 404, error: "Not found." };
     ask = String(ask || "").trim().slice(0, 1500); if (!ask) return { status: 400, error: "Say what to change." };
     let html; try { html = fs.readFileSync(path.join(DIR, it.id + ".html"), "utf8"); } catch (e) { return { status: 404, error: "Not found." }; }
-    const out = await learn.callClaude({ system: CHANGE, maxTokens: 9000, search: false,
+    const out = await learn.callClaude({ system: CHANGE + craft(ask), maxTokens: 9000, search: false,
       messages: [{ role: "user", content: "THE CHANGE ASKED: " + ask + "\n\nTHE PAGE:\n" + html.replace(KIT_RE, "") }] });
     const j = pj(out.text); let nh = j && safe(j.html);
     if (!nh) return { status: 502, error: "Habit couldn't make that change just now. Say it another way, or try again in a minute." };
@@ -201,7 +203,7 @@ If there are problems, return the WHOLE fixed page. Reply with JSON only: {"prob
     else { const left = WANTED.filter(w => !done.has("want:" + w)); want = left.length ? left[0] : WANTED[k % WANTED.length]; from = "want:" + want; }   // (in order: other apps' features first)
     const lessons = st.notes.slice(0, 8).map(n => "• " + n).join("\n");
     const bg = !what;   // (a design someone asked for is a person's request, not background work)
-    const out = await learn.callClaude({ system: PROMPT(look, think, lessons), maxTokens: 9000, bulk: bg, low: bg, search: false, messages: [{ role: "user", content: "Make a model app: " + want }] });
+    const out = await learn.callClaude({ system: PROMPT(look, think, lessons) + craft(want), maxTokens: 9000, bulk: bg, low: bg, search: false, messages: [{ role: "user", content: "Make a model app: " + want }] });
     const j = pj(out.text);
     let html = j && safe(j.html);
     if (!html) throw new Error("the model page didn't come out right");

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-15T22:30+05:30",
+ "updated": "2026-12-17T18:10+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -726,6 +726,12 @@
  ],
  "done": [
   {
+   "id": "d-claude-skills-35",
+   "who": "claude",
+   "title": "🎓 35 more of Claude's skills in Habit's skill book (17 Dec): 18 → 53",
+   "why": "Owner: 'you have all the skills, teach them to our Habit'. Each skill comes by itself when the words call for it (Telugu, Tenglish, English). The letter page and the Model box now read the skill book too (before, only the pet, the Lab and the junior did). Every skill is tried in the skill trials by itself; add more in server/principalskills.js, no limit."
+  },
+  {
    "id": "d-glow",
    "who": "claude",
    "title": "✨ Listening light like Gemini (15 Dec, app 1.0.466): 7 designs that move with the voice, each with its own vibration and hello; 📲 Habit as the phone's assistant (power button / corner swipe, also on the lock screen)",
@@ -1154,6 +1160,10 @@
    {
     "skill": "🧑‍🏫 46 talk skills",
     "what": "Explain, teach, comfort, listen, celebrate, motivate, decide, plan, summarise, fraud, health, emergency, police help, directions, shopping, phone how-to, child/elder mode, family, career, farming, cooking, schemes, festivals, faith, neutral news, privacy, translation…"
+   },
+   {
+    "skill": "🎓 Claude's 53 working ways",
+    "what": "Keep your own words, firm group messages, answering objections, court papers para by para, follow a sample format, same number everywhere, true translation, trusted Excel tables, reading numbers, searching, long PDFs, checking work, safe sending, page design, slides, videos, step-by-step help, finding faults…"
    },
    {
     "skill": "✍️ Writing",

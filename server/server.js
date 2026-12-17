@@ -129,7 +129,7 @@ skillBook.setMaterials({
   lab: () => JSON.stringify((lab.report(10).journal || []).map(j => ({ noticed: j.noticed, goals: (j.goals || []).map(g => ({ title: g.title, type: g.type, status: g.status, result: g.result || g.why })) }))).slice(0, 7000),
   junior: () => { const l = junior.list(); return JSON.stringify((l.items || []).slice(0, 10).map(i => ({ job: String(i.request || i.error).slice(0, 200), status: i.status, cause: i.cause, test: i.test, steps: (i.steps || []).length }))).slice(0, 5000) + "\n\nLESSONS:\n" + JSON.stringify(l.lessons || []).slice(0, 2000); },
 });
-const models = require("./models.js")({ dataDir: DATA_DIR, learn, study, lists });   // 🧩 the Model box: what Habit learned, as small working designs
+const models = require("./models.js")({ dataDir: DATA_DIR, learn, study, lists, skillsFor: skillBook.forRole });   // 🧩 the Model box: what Habit learned, as small working designs
 const career = require("./career.js")({ dataDir: DATA_DIR, junior, selfBuild, lab });   // 🎓 junior → senior → … → pro; Lab learner → … → visionary
 junior.setCareer(career); lab.setCareer(career);
 // 📖 what Habit needs right now decides what it studies first: the owner's reports, jobs that failed, the Lab's missions
@@ -975,7 +975,7 @@ const server = http.createServer(async (req, res) => {
 
   if (await offices.handle(req, res, url, origin)) return;
   if (await library.handle(req, res, url, origin)) return;
-  if (!extras) extras = require("./extras.js")({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, skills, formats, isOwner: req => isOwner(req) || officeAllowed(req), ownBrain, offices, shelf,
+  if (!extras) extras = require("./extras.js")({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, skills, formats, isOwner: req => isOwner(req) || officeAllowed(req), ownBrain, offices, shelf, skillBook,
     adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, dailyCheck, clientIp, baseUrl } });
   if (await extras(req, res, url, origin)) return;
   if (await gemma.handle(req, res, url, origin, { send, readBody, allowed, clientIp })) return;

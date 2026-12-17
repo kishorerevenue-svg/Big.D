@@ -38,10 +38,18 @@ const CLAUDE_WAY = [
   ["learn", "Learn from every result", "After each job write one line: what worked, what didn't, and what you will do differently next time. A mistake made twice becomes a rule. Ask for the principal's check when unsure, and use corrections at once."],
 ];
 
+// (17 Dec, the owner: "you have all the skills — teach them to our Habit") the rest of the principal's ways
+const CLAUDE_MORE = require("./principalskills.js");
+const WHEN = new Map(CLAUDE_MORE.filter(x => x[3]).map(x => [x[1], x[3]]));   // the words that call for a skill
+const plain = t => String(t || "").replace(/[\u200b-\u200d]/g, "");         // joiner letters hide inside Telugu words
+
 const ROLE_AREAS = {
-  habit: ["talk", "think", "letters", "write", "stories", "creative", "learn"],
-  lab: ["think", "run", "sources", "creative", "publish", "ads", "learn", "plan", "review"],
-  junior: ["code", "think", "sources", "run", "learn", "review"],
+  habit: ["talk", "think", "letters", "write", "stories", "creative", "learn", "data", "design", "sources", "review", "publish", "safety"],
+  lab: ["think", "run", "sources", "creative", "publish", "ads", "learn", "plan", "review", "design", "data", "safety"],
+  junior: ["code", "think", "sources", "run", "learn", "review", "design", "safety"],
+  // places that write or make things (not minds): the letter page and the Model box
+  letters: ["letters", "write", "data"],
+  maker: ["design", "data"],
 };
 // the work in hand, from its words (Telugu, Tenglish or English) → the area of skills that fits
 const AREA_HINTS = {
@@ -66,7 +74,7 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
   const alike = (a, b) => { const A = words(a), B = words(b); if (!A.size || !B.size) return false; let k = 0; A.forEach(w => { if (B.has(w)) k++; }); return k / Math.min(A.size, B.size) >= 0.7; };
   const id = () => Math.random().toString(16).slice(2, 10);
 
-  for (const [area, name, how] of CLAUDE_WAY) if (!st.skills.some(s => s.who === "claude" && s.name === name))
+  for (const [area, name, how] of CLAUDE_WAY.concat(CLAUDE_MORE)) if (!st.skills.some(s => s.who === "claude" && s.name === name))
     st.skills.push({ id: id(), who: "claude", area, name, how, status: "ok", at: new Date().toISOString(), uses: 0 });
   save();
 
@@ -83,12 +91,17 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
   /** The skills that fit this work for this mind (its areas first; everyone's skills; corrected/approved before new). */
   function forRole(role, text, n = 5) {
     const areas = ROLE_AREAS[role] || [];
+    const asked = plain(text), place = role === "letters" || role === "maker";
+    // what a person asks is short, so its words decide; the Lab's and the junior's texts are long and touch many subjects
+    const call = role === "lab" || role === "junior" ? 3 : 10;
     const W = words(text);
     const hinted = new Set(Object.entries(AREA_HINTS).filter(([, re]) => re.test(String(text))).map(([a]) => a));
-    const scored = st.skills.filter(s => s.status !== "no").map(s => {
+    const scored = st.skills.filter(s => s.status !== "no" && (!place || (s.status === "ok" && areas.includes(s.area)))).map(s => {
+      const when = s.who === "claude" ? WHEN.get(s.name) : null;
+      const called = when ? (when.test(asked) && areas.includes(s.area) ? call : place ? -50 : -4) : 0;
       let k = 0; words(s.name + " " + s.how).forEach(w => { if (W.has(w)) k++; });
       const rate = s.tried ? s.passed / s.tried : 0.5;
-      return { s, score: k * 2 + (hinted.has(s.area) && areas.includes(s.area) ? 5 : 0) + (areas.includes(s.area) ? 2 : 0) + (s.status === "ok" ? 1 : 0) + (s.who === "claude" ? 1 : 0) + Math.round((rate - 0.5) * 4) };
+      return { s, score: k * 2 + (hinted.has(s.area) && areas.includes(s.area) ? 5 : 0) + (areas.includes(s.area) ? 2 : 0) + (s.status === "ok" ? 1 : 0) + (s.who === "claude" ? 1 : 0) + Math.round((rate - 0.5) * 4) + called };
     }).filter(x => x.score >= 7).sort((a, b) => b.score - a.score).slice(0, n);
     if (!scored.length) return "";
     scored.forEach(x => { x.s.uses = (x.s.uses || 0) + 1; });

@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, adminPassword, h, skills, formats, isOwner, ownBrain, offices, shelf }) {
+module.exports = function makeExtras({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, adminPassword, h, skills, formats, isOwner, ownBrain, offices, shelf, skillBook }) {
   const { send, readBody, allowed, dailyCheck, clientIp, baseUrl } = h;
   const reads = new Map(); // reading the feed has its own, bigger limit (it costs nothing)
   setInterval(() => { const now = Date.now(); for (const [k, l] of reads) if (!l.some(t => now - t < 600000)) reads.delete(k); }, 600000).unref();
@@ -230,6 +230,12 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   }
   const withPapers = (papers, text) => papers.length ? paperBlocks(papers).concat([{ type: "text", text }]) : text;
 
+  /** 📘 the skill book's ways that fit this piece of writing (a format to follow, an objection, a court paper, a table…). */
+  function craft(...texts) {
+    let t = ""; try { t = skillBook ? skillBook.forRole("letters", texts.map(x => str(x, 1500)).join(" "), 3) : ""; } catch (e) { }
+    return t ? "\n\n" + t + "\nThese are only ways of working: never write about them in the document, and keep the JSON reply format given above exactly." : "";
+  }
+
   async function letterPlan(body) {
     const lang = langOf(body);
     const office = body.mode === "office";
@@ -275,7 +281,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
     if (papers.length) lines.push(`Their ${papers.length} paper(s) about the matter are attached above (an earlier letter, an order, a petition): take the references, numbers, dates and facts from them.`);
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const ask = model => whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const ask = model => whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change),
       messages: [{ role: "user", content: withPapers(papers, lines.join("\n")) }], maxTokens: 16000, search: false, model });
     let out;
     try { out = await ask(SMART_MODEL || MODEL); }
@@ -379,7 +385,7 @@ Reply with JSON only:
     if (!facts || typeof facts !== "object") throw new Error("empty_letter");
     // 2) the grounds: deep thinking (text only, so the big open brain can think it through when Claude rests)
     const law = courtLaw();
-    const gAsk = model => learn.callClaude({ private: true, system: COURT_GROUNDS(law), maxTokens: 7000, search: false, model,
+    const gAsk = model => learn.callClaude({ private: true, system: COURT_GROUNDS(law) + craft("writ affidavit para-wise"), maxTokens: 7000, search: false, model,
       messages: [{ role: "user", content: "FACTS (from the papers):\n" + JSON.stringify(facts).slice(0, 14000) + "\n\nTHE OFFICER'S WORDS:\n" + words.slice(0, 4000) }] });
     let g = null;
     try { g = parseJson((await gAsk(SMART_MODEL || MODEL)).text); } catch (e) { }
@@ -601,7 +607,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     if (old) lines.push(old.trim() + "\nUse this older information only where it really belongs to this matter (an earlier order, a rule, the history of the case); the facts of this letter come first from the person's words and papers.");
     lines.push("Write the complete document now: this is a rough copy the person will read line by line and then ask to change.");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const ask = model => whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const ask = model => whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change),
       messages: [{ role: "user", content: withPapers(papers.concat(ex.file), lines.join("\n")) }], maxTokens: 16000, search: false, model });
     let o = null;
     try { o = parseJson((await ask(SMART_MODEL || MODEL)).text); } catch (e) { if (e.user || !SMART_MODEL || SMART_MODEL === MODEL) throw e; }
@@ -659,7 +665,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       "The same document as numbered lines:\n" + now.map((l, i) => `${i + 1}. ${l}`).join("\n"),
       change + "\nThen return the WHOLE updated document in the same JSON format.", lang !== "en" ? TE_WORDS : ""].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const out = await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const out = await whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
     return parseJson(out.text);
   }
@@ -868,11 +874,11 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       lang !== "en" ? TE_WORDS : ""
     ].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
-    const out = await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date),
+    const out = await whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change),
       messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: SMART_MODEL || MODEL });
     let o = parseJson(out.text);
     if ((!o || !okContent(o.content)) && SMART_MODEL && SMART_MODEL !== MODEL) {      // a broken reply: once more, another way
-      try { o = parseJson((await whole({ private: !!office, system: office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date), messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: MODEL })).text); } catch (e) { }
+      try { o = parseJson((await whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change), messages: [{ role: "user", content: withPapers(papers, user) }], maxTokens: 16000, search: false, model: MODEL })).text); } catch (e) { }
     }
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
     o.content = applyCorrections(body, mendTelugu(o.content));
