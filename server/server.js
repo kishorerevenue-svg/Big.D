@@ -1103,6 +1103,17 @@ const server = http.createServer(async (req, res) => {
     try { if (!hear) hear = require("./hear.js")({ learn, shelf, lists, DATA_DIR, ownEar }); return send(res, 200, await hear.hear(b.audio, String(b.lang || "").slice(0, 10), String(b.hint || "").slice(0, 300), !!b.quick), origin); }
     catch (e) { return send(res, e.status || 500, { error: e.message || "Couldn't write it down." }, origin); }
   }
+  if (req.method === "POST" && url.pathname === "/api/voice/visemes") {
+    if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a moment." }, origin);
+    let b; try { b = await readBody(req, 10 * 1024 * 1024); } catch (e) { return send(res, 413, { error: "Audio too long for viseme extraction." }, origin); }
+    try {
+      if (!ownEar) return send(res, 503, { error: "Own ear is not available on this server." }, origin);
+      const track = await ownEar.visemes(b.audio, String(b.lang || "te").slice(0, 10), Number(b.fps || 30));
+      return send(res, 200, { track }, origin);
+    } catch (e) {
+      return send(res, e.status || 500, { error: e.message || "Couldn't extract visemes." }, origin);
+    }
+  }
   // ✨ smart listening: the phone's voice typing often mis-hears Telugu-English talk (repeats, a word turned into another,
   // sometimes even a rude word nobody said). A quick brain pass fixes only what is surely wrong, from the context.
   if (req.method === "POST" && url.pathname === "/api/voice/tidy") {
