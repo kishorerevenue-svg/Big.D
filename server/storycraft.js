@@ -90,7 +90,8 @@ Reply with only JSON: {"weak":["only from: ${Object.keys(WEAK).join(", ")}"],"re
     if (!/[.!?…।"”'’)\]😀-🙏🌀-🗿🚀-🧿]\s*$/u.test(b)) return false;             // (cut in the middle)
     return !/^(ఇదిగో|సరే|here is|sure|better version|the better)/i.test(b) || sentences(b) > 9;
   }
-  const isStory = t => sentences(t) >= 5 && String(t).length > 250;
+  // (a story told too short needs the second look most of all; a question back, "which story?", is left alone)
+  const isStory = t => sentences(t) >= 3 && String(t).length > 120 && !/\?\s*$/.test(String(t));
   /** The second look. [p]: the pet's answer. Gives the better one, or the same when there is no time or it isn't better. */
   async function improve({ p, messages, world, lang, call, parse, until }) {
     const last = messages[messages.length - 1].content;

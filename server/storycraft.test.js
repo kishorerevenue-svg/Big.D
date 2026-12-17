@@ -17,6 +17,8 @@ const run = (reply, o = {}) => st.improve(Object.assign({ p: { reply: one, emoti
   ok("cut-off version refused", (await run(two.slice(0, -3) + " మరియు")).reply === one); ok("English for Telugu refused", (await run("He ran fast. ".repeat(30))).reply === one); ok("a comment refused", (await run("సరే! ఇదిగో మెరుగైన కథ.")).reply === one);
   ok("no time: the first one", (await run(two, { until: Date.now() + 5000 })).reply === one); ok("a brain that fails: the first one", (await run(two, { call: async () => { throw new Error("busy"); } })).reply === one);
   ok("true story never rewritten", (await run(two, { world: "true" })).reply === one); ok("a short chat is left alone", (await run(two, { p: { reply: "సరే!", actions: [] } })).reply === "సరే!");
+  ok("a too short story gets the second look", (await run(two, { p: { reply: "ఒక పిల్లి పోస్ట్‌మ్యాన్‌గా పనిచేసేది. అది ఉత్తరాలు సరదాగా విసిరేసేది. ఒకరోజు కుక్కపిల్లకి ఉత్తరం ఇచ్చింది. అది చేపను బహుమతిగా ఇచ్చింది, అందరూ నవ్వారు.", actions: [] } })).reply === two);
+  ok("a question back is left alone", (await run(two, { p: { reply: "తప్పకుండా చెప్తాను! నాకు చాలా కథలు వచ్చు. సరదా కథలు, సాహస కథలు, అమ్మమ్మ కథలు కూడా ఉన్నాయి నా దగ్గర. నీకు వీటిలో ఏ కథ కావాలి?", actions: [] } })).reply.endsWith("?"));
   ok("a poem is left alone", (await run(two, { messages: [U("ఒక కవిత రాయి")] })).reply === one);
   ok("learns the weak spots", st.usual().includes("fun") && /USUAL WEAK SPOTS/.test(st.rule("ఒక కథ చెప్పు", "free")), st.report()); ok("keeps no story", !/బిల్లు|బ్రూనో/.test(fs.readFileSync(path.join(dir, "storycraft.json"), "utf8")));
   console.log(`${n - bad}/${n} right`); process.exitCode = bad ? 1 : 0;

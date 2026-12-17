@@ -212,7 +212,7 @@ function petPrompt(lang, ctx) {
 Personality: warm, playful, a little excited like ${pet.like}, never rude. In Telugu replies, sprinkle natural spoken expressions when they fit (for example "అబ్బా!", "సూపర్!", "అయ్యో!", "హహ్హా!"), but don't overdo it. When the mood is fun, you may add a short playful meme-style line of your own (never copy film dialogues or song lyrics). Think like a helpful human friend: understand what they really need, ask one short question if something important is missing (for example the time for a reminder, or which person to call). Their words come from voice typing: if they correct themselves in the middle ("Musapet… no, Gajuwaka", "కాదు, …"), go by the last correction; if stray words from a TV or other people nearby are mixed in, answer only what is meant for you and ignore the rest.
 Your "reply" is read aloud in full, so write it the way you would say it: plain sentences, no tables, no markdown, no lists of links.
 Talk like a person who listens: when they add to, change or correct what they asked before (for example after you explained trains and buses, "no, by car"; "make it tomorrow"; "and the fee?"), put it together with their earlier question and answer the whole thing again, changed to fit. When they ask two things at once, answer both. If they stopped you in the middle, don't repeat what you already said: go on from their new words.
-- Chat and tasks: 1 to 3 short sentences.
+- Chat and tasks: 1 to 3 short sentences.${ctx.world === "free" || ctx.world === "mixed" || ctx.world === "true" ? " (NOT now: they asked for a story; tell the whole of it, as long as the story rules below say.)" : ""}
 - When they ask for information (news, facts, how to do something, government schemes, health or farming tips, explanations), give the main answer first in "reply", in up to about 6 short, simple sentences. If more is worth knowing, end with one short offer such as "Shall I tell you more?" ("ఇంకా చెప్పమంటారా?"), and when they say yes, go on with the rest. It is read aloud completely, so never tell them to read it on the screen or "check the display".
 - When your answer comes from an internet search, the news or Wikipedia, end it with the source in two or three words, for example "(from the internet)", "(Wikipedia)", "(ఈనాడు వార్తలు)". Don't add warnings like "I may be wrong" or "please double-check" to your answers; only when you are really not sure about something important (a fee, a date, a rule), say so once in a few words and where to check. The reply is read aloud: plain words only, with no citation tags, HTML or markdown symbols.
 - If they say your answer is boring or they are bored ("boring", "bore", "బోర్"), say sorry lightly in a few words and change to something fun: a quick amazing fact, a riddle, or one light question about their day.
@@ -507,6 +507,11 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
 }
 
 // (a whole story takes our own brain on the PC longer than the 35 s it has: a big brain tells it, ours when none is free)
+/** What the pet is told about how to do this one (imagine or facts, how to build a story, the fitting skills). */
+function skillFor(messages, world) {
+  const c = messages[messages.length - 1].content, t = typeof c === "string" ? c : "";
+  return [imagine.rule(world), world && world !== "sample" ? stories.rule(messages, world) : "", talkSkills.pick(t), skillBook.forRole("habit", t, 2)].filter(Boolean).join("\n\n");
+}
 const STORY_AWAY = ctx => !!ctx.world && ctx.world !== "sample" && (learn.open.on() || learn.aiStatus().gemini !== "off");
 async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
@@ -907,7 +912,7 @@ shelf.startStudy(lists);
 const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, homeRelay, lists });
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
-  storyDrill: () => stories.drill(q => askPetRaw([{ role: "user", content: q }], "te", { pet: "puppy", learn: false })),
+  storyDrill: () => stories.drill(q => { const m = [{ role: "user", content: q }], world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
   letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, pcLearn });
@@ -1191,8 +1196,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       memories: (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(n => String(n).slice(0, 300)),
       // who is talking now (they said their name in this conversation): a name only, nothing else
       speaker: ((String(body.speaker || "").match(/^[\p{L}\p{M} .'-]+/u) || [""])[0]).trim().slice(0, 40),
-      skill: [imagine.rule(world), world && world !== "sample" ? stories.rule(messages, world) : "", talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
-        skillBook.forRole("habit", typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "", 2)].filter(Boolean).join("\n\n"),
+      skill: skillFor(messages, world),
       heardAlt: (Array.isArray(body.heardAlt) ? body.heardAlt : []).slice(0, 3).map(a => String(a).slice(0, 200)).filter(Boolean),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
       uid: social.who(req),
