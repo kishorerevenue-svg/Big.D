@@ -1,0 +1,10 @@
+// 🌈 node server/imagine.test.js — fact or imagination?
+const I = require("./imagine.js"); let bad = 0, n = 0;
+const T = [["ఒక కథ చెప్పు", "free"], ["పాపకి నిద్రపోయే ముందు కథ చెప్పవా", "free"], ["oka manchi story cheppu", "free"], ["tell me a story about a tiger and a postman", "free"], ["వర్షం మీద కవిత రాయి", "free"], ["చందమామ మీద ఊహించి చెప్పు", "free"], ["imagine animals run our office", "free"], ["కథ", "free"], ["నువ్వు రాజు లాగా మాట్లాడు", "free"], ["పొడుపు కథ చెప్పు", "free"],
+  ["అల్లూరి సీతారామరాజు జీవిత కథ చెప్పు", "true"], ["tell me a true story of a farmer", "true"], ["రామాయణం కథ చెప్పు", "true"], ["విశాఖపట్నం చరిత్ర చెప్పు", "true"],
+  ["మా ఊరి మీద ఒక కథ రాయి", "mixed"], ["write a story about my dog Tommy", "mixed"], ["నా జీవితం ఆధారంగా కథ రాయి", "mixed"], ["sample letter for leave", "sample"], ["నమూనా బయోడేటా చూపించు", "sample"],
+  ["RDO కి రిపోర్ట్ రాయి", ""], ["లెటర్ రాయి", ""], ["ఈరోజు వార్తలు చెప్పు", ""], ["పారాసెటమాల్ డోస్ ఎంత", ""], ["24/2 వివరాలు చెప్పు", ""], ["హాయ్", ""], ["play a song", ""], ["పాట పెట్టు", ""], ["open youtube story", ""], ["case history report రాయి", ""], ["what if my land is in 22A list", ""], ["అసలు కథ ఏమిటి ఈ కేసులో", ""], ["గోల్డ్ రేటు చెప్పు", ""]];
+for (const [q, w] of T) { n++; const g = I.mode(q); if (g !== w) { bad++; console.log("❌", q, "want", w || "(facts)", "got", g || "(facts)"); } }
+const U = c => ({ role: "user", content: c }), A = c => ({ role: "assistant", content: c });
+for (const [name, M, w] of [["ఇంకా చెప్పు after a story", [U("ఒక కథ చెప్పు"), A("అనగనగా…"), U("ఇంకా చెప్పు")], "free"], ["tarvata emaindi", [U("ఒక కథ చెప్పు"), A("…"), U("ఇంకా"), A("…"), U("తర్వాత ఏమైంది")], "free"], ["news then more", [U("వార్తలు చెప్పు"), A("…"), U("ఇంకా చెప్పు")], ""], ["story, then a real question", [U("ఒక కథ చెప్పు"), A("…"), U("ఎకరం ఎన్ని సెంట్లు")], ""], ["story, question, more", [U("ఒక కథ చెప్పు"), A("…"), U("గోల్డ్ రేటు ఎంత"), A("…"), U("ఇంకా చెప్పు")], ""]]) { n++; const g = I.mode(M); if (g !== w) { bad++; console.log("❌", name, g); } }
+console.log(`${n - bad}/${n} right`); process.exitCode = bad ? 1 : 0;

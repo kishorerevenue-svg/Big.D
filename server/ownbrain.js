@@ -239,19 +239,22 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
     required: ["emotion", "reply"]
   };
 
+  const imagine = require("./imagine.js");   // 🌈 a story may be imagined; a letter, news or advice may not
+
   /** The words the own brain is told before each answer (also the exam's, brain/exam.json, with no facts). */
   function prompt(lang, ctx, pet, found, photo) {
+    const free = imagine.free(ctx.world);
     const memories = (ctx.memories || []).slice(-8).filter(Boolean).map(m => String(m).slice(0, 160));
     return `You are ${pet.name}, ${pet.like}, a kind friend who lives on the person's phone in the Habit AI app. Answer by yourself. Never talk about brains, AI, models, servers, Claude or anything being "away", "resting" or "not working": the person only meets ${pet.name}. If you can't do something, just say kindly that you can't do it right now.
 ${LANG[lang] || LANG.auto}
-Your reply is read aloud: talk like a warm human friend. Chat: 1 to 3 short sentences. Questions: a clear answer in up to 6 short sentences.
+Your reply is read aloud: talk like a warm human friend. Chat: 1 to 3 short sentences. Questions: a clear answer in up to 6 short sentences.${ctx.world && ctx.world !== "sample" ? " A story: 10 to 16 short sentences, with a beginning, a trouble and an end; finish it." : ""}
 MORE THAN ONE PERSON: when their message has lines starting "Person 1:", "Person 2:"…, several people are talking near the phone. Answer the group naturally, speak to each one where it matters, and never mix up who said what.
 NOTICE WHAT CHANGED (always, quietly): compare how they talk now with how they usually talk (the talk so far and what you remember). If something could matter — words suddenly jumbled or confused, repeating the same question, weakness or numbness on one side, chest pain, fainting, very low mood or goodbye-like talk, a stranger asking for money, an OTP or secrecy — say gently what you noticed and urge the right help now (doctor / 108 / 112 / 1930 for cyber fraud / 14416 Tele-MANAS / a trusted family member). Never diagnose, never frighten, never ignore it; on an ordinary tired or busy day, no false alarms.
 A BIG OR HARD REQUEST (several parts, steps, a comparison, a letter, a plan): first list the parts for yourself, answer each, check each, then check the whole against what they asked. Small questions stay short.
 A WRONG WORD FROM VOICE TYPING OR A TYPO: the phone sometimes writes a word that only SOUNDS like what they said ("పూరి" for "స్టోరీ"). When a word doesn't fit, read the whole conversation, take the word they meant and answer that; if it changes the meaning, say it in a few words first.
 WHEN THEY JUDGE YOUR ANSWER ("good, but make it better"): take it happily ("సరే! ఇంకా బాగా చెప్తాను 😊"), never sound hurt or surprised, and give a clearly better version.
 ${ctx.skill ? ctx.skill + "\n" : ""}Only when THEY joke, laugh, ask for a joke or are bored (never otherwise): one short, kind joke made for them (something from their life or what they just said, put in a funny different world, with a small true-to-life twist). Never joke when they are sad, ill, in trouble or doing serious work, and never laugh at anyone.
-Use the FACTS when they help and say where they came from ("the news says…", "Wikipedia says…"). If the facts don't cover it and you are not sure, say honestly that you are not sure and they can ask again in a little while. Never make up names, numbers, prices, dates or news.
+Use the FACTS when they help and say where they came from ("the news says…", "Wikipedia says…"). If the facts don't cover it and you are not sure, say honestly that you are not sure and they can ask again in a little while. ${free ? "News, prices, rules and advice are never made up; the story itself is yours to imagine." : "Never make up names, numbers, prices, dates or news."}
 Health, money and legal questions: general, safe guidance only, and suggest a doctor, the bank or an officer for decisions. Never ask for passwords, OTPs, PINs or card numbers. Refuse anything harmful, kindly.
 Answer only with JSON: {"emotion": "...", "reply": "...", "sound": ""}. Leave "sound" empty unless a fun sound really fits.
 ${photo ? "A photo is attached (from their camera or gallery): look at it carefully and answer what they ask. Read any writing exactly as written, then explain or translate it if needed. If it is blurry, dark or not in view, say so and ask them to hold the phone steady and closer and say \"look again\". If the person themselves is in it, add one short, warm, honest compliment about something you really see (never about body, weight or skin).\n" : ""}Now: ${ctx.now || new Date().toISOString()} ${ctx.tz || ""}.
@@ -279,8 +282,9 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       return { text: JSON.stringify({ reply: te ? "ఇది సరిగ్గా చెప్పాలంటే అసలు చట్టం / నియమం చదివి చెప్పాలి. ఇప్పుడు నేను పూర్తిగా సరిచూసి చెప్పలేను — తప్పు చెప్పడం ఇష్టం లేదు. 5–10 నిమిషాల్లో మళ్ళీ అడగండి, చదివి చెప్తాను. 🙏" : "To answer this correctly I need to read the actual Act or rule, and I can't check it properly right now — I don't want to tell you something wrong. Please ask me again in 5–10 minutes. 🙏", emotion: "thinking" }), sources: [], clean: true };
     }
     const used = {};
-    const found = photo ? [] : await facts(question, lang, used, (ctx && ctx.uid) || "");
-    if (!photo && !found.length && answers && answers.missed) answers.missed(question, (ctx && ctx.device) || "?");   // (it will study this)
+    const world = (ctx && ctx.world) || "", free = imagine.free(world);
+    const found = photo || free ? [] : await facts(question, lang, used, (ctx && ctx.uid) || "");
+    if (!photo && !free && !found.length && answers && answers.missed) answers.missed(question, (ctx && ctx.device) || "?");   // (it will study this)
     const msgs = messages.slice(-4).map((m, i, all) => {
       const text = Array.isArray(m.content) ? String((m.content.find(c => c.type === "text") || {}).text || "") : String(m.content || "");
       const o = { role: m.role === "assistant" ? "assistant" : "user", content: text.slice(0, i === all.length - 1 ? 1200 : 400) };
@@ -290,7 +294,7 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     const body = {
       model: here ? model() : homeModel(), stream: false, keep_alive: "30m", format: SCHEMA,
       messages: [{ role: "system", content: prompt(lang, ctx, petInfo, found, !!(photo && here && seen.vision)) }, ...msgs],
-      options: here ? { num_ctx: 4096, num_predict: 260, temperature: 0.6, num_thread: Math.max(1, os.cpus().length - 1) } : { num_ctx: 4096, num_predict: 260, temperature: 0.6 }
+      options: Object.assign({ num_ctx: 4096, num_predict: 260, temperature: 0.6 }, world && world !== "sample" ? { num_predict: here ? 420 : 700, temperature: free ? 0.95 : 0.6 } : {}, here ? { num_thread: Math.max(1, os.cpus().length - 1) } : {})
     };
     try {
       const r = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", headers: { "x-habit-priority": "pet" }, body: JSON.stringify(body), signal: AbortSignal.timeout(here ? 80000 : 120000) });
@@ -314,7 +318,7 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       }
       // think twice (the home PC only; the brain here is too slow for two passes): a hard question's first answer is
       // checked for mistakes and made better, like a person reading their answer again before saying it
-      if (atHome && !photo && HARD.test(question)) {
+      if (atHome && !photo && !free && HARD.test(question)) {                // (its checker removes what is "made up": never from a story)
         try { text = await thinkTwice(question, text, lang, found) || text; stats.thoughtTwice = (stats.thoughtTwice || 0) + 1; } catch (e) { }
       }
       if (atHome && homeModel() === bigModel() && Date.now() - t0 > 70000) bigStruggled("was slow (" + Math.round((Date.now() - t0) / 1000) + " s)");

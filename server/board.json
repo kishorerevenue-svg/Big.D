@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T00:15+05:30",
+ "updated": "2026-12-18T00:30+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -286,7 +286,7 @@
    "who": "claude",
    "prio": "next",
    "title": "🧰 Claude's abilities Habit still does NOT have: each needs a feature, not only a lesson (17 Dec)",
-   "why": "Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
+   "why": "One is built every night at 11:17 pm by Claude's scheduled task (owner's yes, 17 Dec) until all are done; then the task stops itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail, website steps. Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
    "steps": [
     "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
     "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
@@ -754,6 +754,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-imagine",
+   "who": "claude",
+   "title": "🌈 Fact or imagination (18 Dec): letters, news and advice use only facts; a story, poem, skit or 'imagine…' is invented freely",
+   "why": "Owner: 'in letters it writes only what is there; but a story has to be imagined, what will it do then?' Found: our own brain was told 'never make up names' even for a story, stopped at 6 sentences, and its checker would remove what was invented. Now five worlds, chosen by the words: imagine freely · a true story (facts stay, only the scene is painted) · a story from your own life (what you told stays) · a sample (marked నమూనా) · facts only (everything else). Own test: node server/imagine.test.js."
+  },
   {
    "id": "d-minds-71",
    "who": "claude",

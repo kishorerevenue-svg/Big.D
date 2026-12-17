@@ -29,6 +29,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_MODEL, WEB_SEARCH });
 // learning answers to common questions, and our own brain (an open model on this server) for when Claude can't answer
 const answers = require("./answers.js")({ DATA_DIR, learn });
+const imagine = require("./imagine.js");     // 🌈 fact or imagination: which of the two this message asks for
 const calc = require("./calc.js");           // 🧮 exact sums, interest, land measures and dates
 const ownHands = require("./ownhands.js");   // 🤲 phone actions for our own brains' replies
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
@@ -501,6 +502,8 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   return p;
 }
 
+// (a whole story takes our own brain on the PC longer than the 35 s it has: a big brain tells it, ours when none is free)
+const STORY_AWAY = ctx => !!ctx.world && ctx.world !== "sample" && (learn.open.on() || learn.aiStatus().gemini !== "off");
 async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
@@ -525,7 +528,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   // drill caught it answering "open my downloads page" / "call the hospital" with words and no action. A COMMAND (do
   // something on the phone) now goes to a brain that acts; everyday talk stays with ours.
   const command = ownHands.read(q).length > 0 || DO_WORDS.test(q);
-  if (!hasImage && !command && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && await ownBrain.homeReady().catch(() => false)) {
+  if (!hasImage && !command && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && !STORY_AWAY(ctx) && await ownBrain.homeReady().catch(() => false)) {
     try {
       const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
       const p = parsePet(own.text);
@@ -551,7 +554,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       // its action from the words themselves; a call is left to the brain (it may be asking "which Ravi?")
       if (!hasImage && !p.actions.length) { const a = ownHands.read(q).filter(x => x.type !== "call"); if (a.length) { p.actions = a; console.log("Own hands: the big brain forgot " + a.map(x => x.type).join(", ") + "; added from the words"); } }
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
-      if (!hasImage && p.everyone && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
+      if (!hasImage && p.everyone && !ctx.world && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
       delete p.everyone;
       if (out.via === "groq") lastOpenModel = out.model || "";
       return { ...p, sources: out.sources, brain: out.via === "gemini" ? "gemini" : out.via === "groq" ? "open" : model === SMART_MODEL ? "smart" : "fast" };
@@ -1172,15 +1175,16 @@ Reply with JSON only: {"text":"the fixed message"}`;
     const messages = cleanMessages(body.messages);
     if (!messages) return send(res, 400, { error: "Message missing." }, origin);
     const lang = ["auto", "te", "en"].includes(body.lang) ? body.lang : "auto";
+    const world = imagine.mode(messages);
     const ctx = {
-      pet: PETS[body.pet] ? body.pet : "puppy",
+      world, pet: PETS[body.pet] ? body.pet : "puppy",
       now: String(body.now || "").slice(0, 40), tz: String(body.tz || "").slice(0, 40),
       todos: (Array.isArray(body.todos) ? body.todos : []).slice(0, 50).map(t => ({ text: String((t && t.text) || "").slice(0, 200), done: !!(t && t.done) })),
       notes: (Array.isArray(body.notes) ? body.notes : []).slice(-10).map(n => String(n).slice(0, 300)),
       memories: (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(n => String(n).slice(0, 300)),
       // who is talking now (they said their name in this conversation): a name only, nothing else
       speaker: ((String(body.speaker || "").match(/^[\p{L}\p{M} .'-]+/u) || [""])[0]).trim().slice(0, 40),
-      skill: [talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
+      skill: [imagine.rule(world), talkSkills.pick(typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""),
         skillBook.forRole("habit", typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "", 2)].filter(Boolean).join("\n\n"),
       heardAlt: (Array.isArray(body.heardAlt) ? body.heardAlt : []).slice(0, 3).map(a => String(a).slice(0, 200)).filter(Boolean),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
