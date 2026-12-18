@@ -103,6 +103,12 @@ object Eyes {
     ).joinToString("|"))
 
     private val AGAIN = re("^(please )?(look|see|check|try) (again|once more)|^once more\\b|^one more time\\b|^again[?.!\\s]*$|మళ్ళీ (చూడు|చూడండి|చూసి)|మరోసారి చూడు|ఇంకోసారి చూడు|\\bmalli (chudu|choodu)\\b")
+    // "రేట్లు చూసి చెప్పు", "check the dates and tell me" = look the information up, not through the camera (18 Dec: the owner
+    // asked for flight fares and the camera tried to open). The same words are in server/flights.js (lookItUp).
+    private val LOOK_UP = re("\\b(flights?|trains?|bus(es)?|tickets?|fares?|rates?|prices?|dates?|timings?|schedule|weather|news|score|results?|google|internet|online)\\b|" +
+        "ఫ్లైట్|ఫ్లయిట్|విమాన|ట్రైన్|రైలు|టికెట్లు|టిక్కెట్లు|టికెట్ (రేట|ధర)|రేట్లు|రేట్ల|ధరలు|డేట్లు|డేట్స్|తేదీలు|తేదీల|టైమింగ్స్|వాతావరణ|వార్తలు|న్యూస్|స్కోర్|ఫలితాలు|గూగుల్|ఇంటర్నెట్")
+    private val CHECK = re("చూసి|చూడు|చెక్|వెతికి|\\b(check|find|search|see|look)\\b|\\b(chusi|choosi|chudu|vethiki)\\b")
+    private val HERE = re("(^| )(ఈ(?! ?(నెల|వారం|రోజు|సారి|మధ్య|సంవత్సరం|ఏడాది))|ఇది|ఇవి|ఇందులో|ఇక్కడ)|\\b(this|these)\\b(?! (week|month|year|time|weekend))|\\b(here|ee|idi|ivi)\\b")
     private val BACK_WORDS = re("\\b(back|rear)\\b|వెనుక|వెనక")
 
     /** null when the words don't ask the pet to look. [last] = the last look, for "look again". */
@@ -112,6 +118,7 @@ object Eyes {
         if (AGAIN.containsMatchIn(t)) return if (last != null) Look(last.back, last.ask, again = true) else null
         if (DIRECT.containsMatchIn(t)) return Look(back = BACK_WORDS.containsMatchIn(t) || !FRONT_WORDS.containsMatchIn(t), ask = t)
         if (ON_PHONE.containsMatchIn(t)) return null
+        if (LOOK_UP.containsMatchIn(t) && CHECK.containsMatchIn(t) && !HERE.containsMatchIn(t)) return null
         if (ME.containsMatchIn(t)) return Look(back = false, ask = t)
         if (THING.containsMatchIn(t) && !TYPED.containsMatchIn(t)) return Look(back = true, ask = t)
         return null
