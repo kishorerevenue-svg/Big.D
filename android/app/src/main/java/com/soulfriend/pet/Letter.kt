@@ -955,6 +955,27 @@ class LetterHelper(private val m: MainActivity) {
                 .forEachIndexed { i, b -> addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = m.dp(6) }) }
         }, 8)
         papers.forEachIndexed { i, p -> sec.put(paperRow(p, i), 8) }
+        if (papers.isNotEmpty()) {
+            val textTokens = papers.filter { it.mime == "text/plain" }.map { OfficeText.estimateTokens(String(it.data, Charsets.UTF_8)) }.sum()
+            val X = (textTokens * 100) / 30000
+            val tooBig = X >= 70
+            val barColor = if (tooBig) Color.parseColor("#E53935") else Color.parseColor("#4CAF50")
+            sec.put(ui.text("📊 ఫైల్ పరిమాణం: $X% (బ్రెయిన్ ఒకేసారి చదవగలిగేదానిలో)", 12f, if (tooBig) Color.parseColor("#C62828") else Ui.MUTED), 4)
+            sec.put(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = ui.round(Ui.LINE, 3)
+                addView(View(m).apply {
+                    background = ui.round(barColor, 3)
+                    layoutParams = LinearLayout.LayoutParams(0, m.dp(4), minOf(100, maxOf(1, X)) / 100f)
+                })
+                addView(View(m).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, m.dp(4), (100 - minOf(100, maxOf(1, X))) / 100f)
+                })
+            }, 4)
+            if (tooBig) {
+                sec.put(ui.text("⚠️ ఫైల్ చాలా పెద్దది: భాగాలుగా పంపండి", 12f, Color.parseColor("#C62828")), 4)
+            }
+        }
         if (addingPaper) sec.put(ui.text("⏳ Getting the paper ready…", 13f, Ui.MUTED), 6)
         if (papers.isNotEmpty()) sec.put(ui.text("${papers.size} of $MAX_PAPERS papers · ${kb(papers.sumOf { it.data.size })} · read by Claude AI only for this letter, " +
             "and deleted from the Habit server after it is made (at most 6 hours)", 12f, Ui.MUTED), 4)
