@@ -299,12 +299,24 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       messages: [{ role: "system", content: prompt(lang, ctx, petInfo, found, !!(photo && here && seen.vision)) }, ...msgs],
       options: Object.assign({ num_ctx: 4096, num_predict: 260, temperature: 0.6 }, world && world !== "sample" ? { num_predict: here ? 420 : 700, temperature: free ? 0.95 : 0.6 } : {}, here ? { num_thread: Math.max(1, os.cpus().length - 1) } : {})
     };
-    try {
-      const r = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", headers: { "x-habit-priority": "pet" }, body: JSON.stringify(body), signal: AbortSignal.timeout(here ? 80000 : 120000) });
+    const chatOnce = async b => {
+      const r = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", headers: { "x-habit-priority": "pet" }, body: JSON.stringify(b), signal: AbortSignal.timeout(here ? 80000 : 120000) });
       const j = await r.json();
       if (!r.ok) throw Object.assign(new Error(j.error || "own brain error " + r.status), { status: 502 });
-      let text = String((j.message || {}).content || "").trim();
-      if (!text) throw Object.assign(new Error("own brain gave no answer"), { status: 502 });
+      const t = String((j.message || {}).content || "").trim();
+      if (!t) throw Object.assign(new Error("own brain gave no answer"), { status: 502 });
+      return t;
+    };
+    try {
+      let text;
+      // (18 Dec: the PC's new habit-gemma broke off with "an error was encountered while running the model" and the
+      // phone's tiny brain answered instead) the PC tries once more with its steady brain (habit-gemma-old) first
+      try { text = await chatOnce(body); }
+      catch (e1) {
+        if (!atHome || longModel() === body.model || Date.now() - t0 > 60000) throw e1;
+        console.error("Own brain: " + body.model + " broke off (" + String(e1.message || e1).slice(0, 60) + "); the PC's " + longModel() + " answers");
+        body.model = longModel(); text = await chatOnce(body); stats.steadyRetry = (stats.steadyRetry || 0) + 1;
+      }
       // asked in Telugu, answered in English (the brain-switch drill found this, 9 Dec): ask once more, plainly, in Telugu;
       // still English → the self brain answers instead (it always answers in the asked language)
       const replyOf = t => { try { return String(JSON.parse(t).reply || ""); } catch (e) { return t; } };
