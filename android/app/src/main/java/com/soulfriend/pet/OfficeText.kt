@@ -194,4 +194,15 @@ object OfficeText {
         w("trailer\n<</Size ${at.size + 1}/Root 1 0 R>>\nstartxref\n$xref\n%%EOF\n")
         return out.toByteArray()
     }
+
+    fun estimateTokens(text: String): Int {
+        if (text.isEmpty()) return 0
+        var count = 0
+        val cps = text.codePoints().toArray()
+        for (cp in cps) {
+            count += if (cp > 127) 2 else 1
+        }
+        val tokens = count / 3
+        return if (tokens < 1) 1 else tokens
+    }
 }
