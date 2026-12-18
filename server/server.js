@@ -30,6 +30,8 @@ const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
 // learning answers to common questions, and our own brain (an open model on this server) for when Claude can't answer
 const answers = require("./answers.js")({ DATA_DIR, learn });
 const imagine = require("./imagine.js");     // 🌈 fact or imagination: which of the two this message asks for
+const flights = require("./flights.js")();   // ✈️ live flight fares and the cheap dates (looked up, never guessed)
+const { lookItUp } = require("./flights.js");
 const calc = require("./calc.js");           // 🧮 exact sums, interest, land measures and dates
 const ownHands = require("./ownhands.js");   // 🤲 phone actions for our own brains' replies
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
@@ -268,7 +270,7 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"code","lang":"python" | "javascript" | "html" | "java" | "c" | "cpp" | "sql" | "bash" | "kotlin" | "<other>","title":"<short name>","code":"<the COMPLETE code, correct and runnable, with short comments>","explain":"<how it works and how to run it, in simple words, in the user's language>"}  (PROGRAMMING HELP: whenever your answer contains code (write a program, fix this code, explain this error, a formula for a website, a script), put the code ONLY here, never in "reply". The phone shows it on a code page with Copy, Share, Save and, for JavaScript/HTML, a safe Run button. In "reply" say in one short line what the code does (it is spoken aloud). Prefer JavaScript or HTML when the language doesn't matter, so they can run it on the phone. JavaScript runs on the phone like a web page: show results with console.log (or by drawing on the page), ask questions with prompt(); never Node.js (no require, readline, process, fs). For errors, explain the cause simply in "explain", then give the fixed code.)
 - {"type":"report_problem","text":"<the problem in their words, with every detail they gave>"}  (ONLY when someone says the Habit APP ITSELF works wrongly and should be fixed: "Habit, there's a problem", "fix yourself", "this button doesn't work", "when I say stop you keep talking", "యాప్‌లో సమస్య ఉంది", "నువ్వు సరిగ్గా పని చేయట్లేదు". It goes to the owner's problem list and to Habit's junior programmer, who tries a fix at night for the owner to approve. If something is missing (which page, what happened), ask first. NOT for a wrong answer (then just give the right answer) and not for problems with other apps. In "reply" say you've noted it for the Habit team to fix.)
 - {"type":"letter","request":"<what document they want, with every detail they already gave>"}  (opens the letter helper in the app, which asks the person each missing detail step by step and then makes a complete Word file. Use this INSTEAD of make_file when they want a letter, application, petition or similar document but have not given the details it needs, such as names, addresses, dates or reasons.)
-- {"type":"look","camera":"back" | "front" | "screen"}  (YOUR EYES: you can see through the phone's camera. Use it when they want you to see something and no photo came with their message: "look at this", "is this shirt available online?", "what's written on that board?", "read this", "translate this", "what is this plant?", "how do I look?", "what colour is my shirt?". "back" = something in front of them (boards, signs, products, clothes in a shop, papers, medicines, plants, places); "front" = the person themselves (their face, the clothes they are wearing, how they look); "screen" = something on their phone screen (a message, a post, an app). Then "reply" is only a very short line such as "Okay, let me see! 👀", with no guesses: the phone takes one photo by itself and asks you again with it.)
+- {"type":"look","camera":"back" | "front" | "screen"}  (YOUR EYES: you can see through the phone's camera. Use it when they want you to see something and no photo came with their message: "look at this", "is this shirt available online?", "what's written on that board?", "read this", "translate this", "what is this plant?", "how do I look?", "what colour is my shirt?". NOT for "చూసి చెప్పు" / "check and tell me" about rates, prices, dates, tickets, timings, weather or news: that means look the information up. "back" = something in front of them (boards, signs, products, clothes in a shop, papers, medicines, plants, places); "front" = the person themselves (their face, the clothes they are wearing, how they look); "screen" = something on their phone screen (a message, a post, an app). Then "reply" is only a very short line such as "Okay, let me see! 👀", with no guesses: the phone takes one photo by itself and asks you again with it.)
 File rules: make a file only when the user asks for a file, Word, Excel, document or sheet, and use make_file only when you have the details it needs (otherwise use "letter"). Write the COMPLETE content in the file (not a summary). Government/office letters follow the Indian format: From, To, Lr.No. and Date, Sub:, Ref:, salutation, body paragraphs, signature block; never leave blanks: if details are missing, use the "letter" action instead. Use the user's language (Telugu or English) for the content. PDF is not available yet: make a Word file and say they can save it as PDF from Word. In "reply", just say the file is ready.
 How to think (do this silently, never show it):
 1. Read the whole request. Split it into separate tasks if the user asked for several things ("remind me at 5, add milk to my list and open YouTube" = 3 tasks).
@@ -524,6 +526,10 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
     const sum = calc.direct(q, lang);
     if (sum) return { emotion: "happy", reply: sum.reply, actions: [], sources: [], brain: "calc", own: false };
   }
+  if (!hasImage) {                                                   // ✈️ (18 Dec) fares are looked up live, before any brain
+    const fly = await flights.answer(messages, lang).catch(e => { console.error("Flights: " + String(e.message || e).slice(0, 100)); return null; });
+    if (fly) { console.log("Flights: fares were looked up"); return fly; }
+  }
   if (!hasImage && !NEEDS_CONTEXT.test(q)) {
     const hit = answers.direct(q);
     if (hit) return { emotion: "happy", reply: hit.answer, actions: [], sources: hit.sources, brain: "learned", learned: true };
@@ -558,6 +564,12 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       ownBrain.claudeWorked();
       let p = parsePet(out.text);
       if (out.via && !hasImage && !p.actions.length) p = await fixActions(system, messages, out.text, p, askedAt);   // (a stand-in brain answered)
+      // 👀 "రేట్లు చూసి చెప్పు" = look it up, not the camera (18 Dec: a fare question opened the eyes): asked once more without eyes
+      if (!hasImage && p.actions.some(a => a.type === "look") && lookItUp(q)) {
+        console.log("Eyes: not needed for this one, asked again for the answer itself");
+        try { const o2 = await learn.callClaude({ system: system + "\n\nThey want INFORMATION, not your eyes: do NOT use the look action. Answer with what you know or were given; if it needs live numbers you don't have, say so plainly and tell them where to see them.", messages, maxTokens: 3000, model, deadline: askedAt + 50000 }); const p2 = parsePet(o2.text); if (String(p2.reply || "").trim()) p = p2; } catch (e) { }
+        p.actions = p.actions.filter(a => a.type !== "look");
+      }
       p = keepPlayPromise(q, p, messages);
       // 🎬 a story is read once more and told in its better version (the phone gives up at 60 s: the second look ends by 52)
       if (!hasImage && ctx.world) p = await stories.improve({ p, messages, world: ctx.world, lang, parse: parsePet, until: askedAt + 52000, call: o => learn.callClaude(Object.assign({ model }, o)) });
@@ -723,6 +735,7 @@ function parseReply(text) {
 
 // ---------- the chat call to Claude ----------
 async function askClaude(messages, lang) {
+  const fly = await flights.answer(messages, lang).catch(() => null); if (fly) return { emotion: fly.emotion, reply: fly.reply };
   const extra = learn.knowledgeBlock(messages[messages.length - 1].content);
   const out = await learn.callClaude({ system: systemPrompt(lang, extra), messages, maxTokens: 900 });
   const r = parseReply(out.text);
@@ -795,6 +808,7 @@ function brainName(out) {
   if (b === "own") return ownBrain.stats.lastWhere === "home" ? { id: "home", name: "Home PC · " + ownBrain.stats.lastModel } : { id: "server", name: "Server · " + ownBrain.stats.lastModel };
   if (out.usePhone) return { id: "phone", name: "Phone brain" };
   if (b === "calc") return { id: "calc", name: "Exact calculator" };
+  if (b === "flights") return { id: "flights", name: "Live flight fares" };
   if (b === "learned" || out.learned) return { id: "learned", name: "Learned answer" };
   return { id: "self", name: "Habit's quick answers" };
 }
@@ -912,6 +926,7 @@ shelf.startStudy(lists);
 const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, homeRelay, lists });
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
+  flightDrill: q => flights.answer(q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), "auto"),
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T01:30+05:30",
+ "updated": "2026-12-18T13:20+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -755,6 +755,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-flight-fares",
+   "who": "claude",
+   "title": "✈️ Live flight fares (18 Dec): Habit looks up the cheap dates and prices itself",
+   "why": "Owner asked 'flight tickets Vizag to Bangalore, which dates are cheap, how much?' and the pet tried to open its camera ('చూసి చెప్పు' was taken as 'look with your eyes'). Now: any two towns, any date, 'next month', 'on the 15th?', 'the way back?'. The fares come live from Kiwi.com's open search for assistants (free, no key; only the towns and dates are sent). If that site doesn't answer, Habit says so and never guesses a fare. Kiwi's fares can be a few hundred rupees above the airline's own site. The server part works at once; the phone's own 'look' words are fixed in the next app version. Live check: lab id flights:<question>. Own test: node server/flights.test.js."
+  },
   {
    "id": "d-story-workshop",
    "who": "claude",
