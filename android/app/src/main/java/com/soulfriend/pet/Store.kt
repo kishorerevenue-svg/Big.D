@@ -450,6 +450,10 @@ class Store(context: Context) {
     var assistLive: Boolean
         get() = p.getBoolean("assistLive2", true)   // (18 Dec: on by default — the owner wants it to keep listening)
         set(v) { p.edit().putBoolean("assistLive2", v).apply() }
+    /** (18 Dec) how far the last power-button answer was read aloud, so ▶ goes on from there after reopening */
+    var assistAt: Int
+        get() = p.getInt("assistAt", 0)
+        set(v) { p.edit().putInt("assistAt", v).apply() }
     var glowStyle: String
         get() = p.getString("glowStyle", "line") ?: "line"   // (18 Dec: Gemini's bottom line is the first light)
         set(v) { p.edit().putString("glowStyle", v).apply() }

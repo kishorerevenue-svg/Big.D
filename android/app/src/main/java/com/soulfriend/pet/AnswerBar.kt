@@ -47,7 +47,33 @@ object AnswerBar {
     @Volatile private var naturalOff = false
     private val main = Handler(Looper.getMainLooper())
 
+    // (18 Dec, the owner: "after I reopen and press play it starts from the beginning — it should continue") where the
+    // voice has got to, so ▶ goes on from the sentence it stopped at, on any page
+    private var spoken = ""                 // the cleaned text the parts come from
+    private var base0 = 0                   // where in [spoken] this reading started
+    private var starts = IntArray(0)        // where each part starts (relative to base0)
+    @Volatile private var partNow = 0
+    @Volatile private var rangeAt = 0       // the phone's voice: the exact letter inside the part
+    private var finished = false
+    /** after a stop: how many letters of the cleaned answer were already read (0 when it was read to the end) */
+    var stoppedAt = 0
+        private set
+    fun clean(text: String) = Talk.plain(text).replace(Regex("[*#_`>]+"), " ").replace(Regex("[ \\t]+"), " ").trim()
+
+    /** how far the voice got, moved back to the start of that sentence */
+    private fun reached(): Int {
+        if (starts.isEmpty() || spoken.isEmpty()) return 0
+        val i = partNow.coerceIn(0, starts.size - 1)
+        var inside = rangeAt
+        player?.let { mp -> try { if (mp.duration > 0) { val len = (if (i + 1 < starts.size) starts[i + 1] else spoken.length - base0) - starts[i]; inside = (len * mp.currentPosition.toLong() / mp.duration).toInt() } } catch (e: Exception) { } }
+        var at = (base0 + starts[i] + inside).coerceIn(0, spoken.length)
+        val back = spoken.substring(0, at).indexOfLast { it in ".!?।\n" }
+        at = if (back >= base0 + starts[i]) back + 1 else base0 + starts[i]
+        return if (at >= spoken.length - 2) 0 else at
+    }
+
     fun stop() {
+        stoppedAt = if (finished || playing == null) 0 else reached(); finished = false
         playing = null
         try { player?.stop(); player?.release() } catch (e: Exception) { }
         player = null
@@ -56,20 +82,24 @@ object AnswerBar {
     }
 
     /** Reads [text] aloud: Habit's natural voice in parts (the first part starts as soon as it is ready), else the phone's voice. */
-    fun listen(ctx: Context, store: Store, text: String, changed: (Boolean) -> Unit) {
+    fun listen(ctx: Context, store: Store, text: String, changed: (Boolean) -> Unit, from: Int = 0) {
         if (playing == text) { stop(); return }
         stop()
         playing = text; onStop = { changed(false) }; changed(true)
-        val parts = Speech.chunks(Talk.plain(text).replace(Regex("[*#_`>]+"), " "), 380)
-        if (parts.isEmpty()) { stop(); return }
+        spoken = clean(text); base0 = if (from in 1 until spoken.length) from else 0
+        val parts = Speech.chunks(spoken.substring(base0), 380)
+        if (parts.isEmpty()) { finished = true; stop(); return }
+        var cur = 0
+        starts = IntArray(parts.size) { k -> val f = spoken.indexOf(parts[k].take(12), base0 + cur); (if (f >= 0) f - base0 else cur).also { cur = it + parts[k].length } }
+        partNow = 0; rangeAt = 0
         if (naturalOff || !store.naturalVoice || !store.server.startsWith("https://")) { phone(ctx, parts, text); return }
         val brain = Brain(store)
         val dir = ctx.cacheDir
         fun play(i: Int, next: java.io.File?) {
             if (playing != text) return
-            if (i >= parts.size) { stop(); return }
+            if (i >= parts.size) { main.post { if (playing == text) { finished = true; stop() } }; return }
             val f = next ?: brain.ttsBlocking(parts[i], store.petKind, "happy", dir) { naturalOff = true }
-            if (f == null) { main.post { if (playing == text) phone(ctx, parts.drop(i), text) }; return }
+            if (f == null) { main.post { if (playing == text) phone(ctx, parts.drop(i), text, i) }; return }
             // the next part is fetched while this one plays
             var nf: java.io.File? = null
             val pre = Thread { if (i + 1 < parts.size) nf = brain.ttsBlocking(parts[i + 1], store.petKind, "happy", dir) { naturalOff = true } }.also { it.start() }
@@ -77,19 +107,19 @@ object AnswerBar {
                 if (playing != text) return@post
                 try {
                     val mp = MediaPlayer().apply { setDataSource(f.absolutePath); prepare() }
-                    player = mp
+                    player = mp; partNow = i; rangeAt = 0
                     mp.setOnCompletionListener { try { mp.release() } catch (e: Exception) { }; f.delete(); if (player === mp) player = null
                         Thread { pre.join(); play(i + 1, nf) }.start() }
                     mp.start()
-                } catch (e: Exception) { phone(ctx, parts.drop(i), text) }
+                } catch (e: Exception) { phone(ctx, parts.drop(i), text, i) }
             }
         }
         Thread { play(0, null) }.start()
     }
 
-    private fun phone(ctx: Context, parts: List<String>, text: String) {
+    private fun phone(ctx: Context, parts: List<String>, text: String, skip: Int = 0) {
         val t = tts
-        if (t == null) { tts = TextToSpeech(ctx.applicationContext) { st -> ttsOk = st == TextToSpeech.SUCCESS; main.post { if (playing == text) phone(ctx, parts, text) } }; return }
+        if (t == null) { tts = TextToSpeech(ctx.applicationContext) { st -> ttsOk = st == TextToSpeech.SUCCESS; main.post { if (playing == text) phone(ctx, parts, text, skip) } }; return }
         if (!ttsOk) { stop(); return }
         val all = parts.joinToString(" ")
         val te = all.any { it in 'ఀ'..'౿' }
@@ -101,8 +131,10 @@ object AnswerBar {
         t.setSpeechRate(0.95f)
         val base = "ab" + System.nanoTime(); val last = base + "_" + (parts.size - 1)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(u: String?) {}
-            override fun onDone(u: String?) { if (u == last) main.post { if (playing == text) stop() } }
+            private fun idx(u: String?) = u?.substringAfterLast('_')?.toIntOrNull()
+            override fun onStart(u: String?) { if (u?.startsWith(base) == true) idx(u)?.let { partNow = skip + it; rangeAt = 0 } }
+            override fun onRangeStart(u: String?, start: Int, end: Int, frame: Int) { if (u?.startsWith(base) == true) { idx(u)?.let { partNow = skip + it }; rangeAt = start } }
+            override fun onDone(u: String?) { if (u == last) main.post { if (playing == text) { finished = true; stop() } } }
             @Deprecated("Deprecated in Java") override fun onError(u: String?) { if (u == last) main.post { if (playing == text) stop() } }
         })
         parts.forEachIndexed { i, p -> t.speak(p, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, base + "_" + i) }

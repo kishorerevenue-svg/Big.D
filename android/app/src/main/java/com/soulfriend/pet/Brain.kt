@@ -30,6 +30,12 @@ class Brain(private val store: Store) {
     private var drafting = false
     fun adopt(text: String, j: JSONObject) = keep(text, j)
 
+    /** An earlier exchange (the power-button bar's saved conversation), so a new question can follow on from it. */
+    fun remember(q: String, a: String) {
+        history.add(JSONObject().put("role", "user").put("content", q)); history.add(JSONObject().put("role", "assistant").put("content", a))
+        while (history.size > 12) history.removeAt(0)
+    }
+
     /** Something the pet said by itself (an interesting fact in a pause), so "yes, tell me more" is understood. */
     fun noteSaid(text: String) {
         history.add(JSONObject().put("role", "assistant").put("content", text))

@@ -48,6 +48,20 @@ class AssistActivity : Activity() {
     private var lastReply = ""
     private var lastRid = ""
     private val black = Color.parseColor("#0B0B10")
+    private lateinit var thread: LinearLayout       // every exchange, oldest at the top
+    private lateinit var scroll: ScrollView
+    private var turnOpen = false                    // the bottom exchange is still being asked / answered
+
+    // (18 Dec, the owner: "it shows the old message again — keep everything we talked and add to it next time") the
+    // bar's conversation is kept on the phone (the last 300 exchanges); it opens where it was, new ones go underneath,
+    // and the last few go to the brain so a new question follows on.
+    private val chatFile by lazy { java.io.File(filesDir, "assist_chat.json") }
+    private fun loadChat(): org.json.JSONArray = try { org.json.JSONArray(chatFile.readText()) } catch (e: Exception) { org.json.JSONArray() }
+    private fun saveTurn(q: String, a: String, rid: String) {
+        val arr = loadChat(); arr.put(JSONObject().put("q", q).put("a", a).put("rid", rid).put("t", System.currentTimeMillis()))
+        val keep = org.json.JSONArray(); for (i in maxOf(0, arr.length() - 300) until arr.length()) keep.put(arr.get(i))
+        try { chatFile.writeText(keep.toString()) } catch (e: Exception) { }
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -57,9 +71,32 @@ class AssistActivity : Activity() {
         store.wasAssistant = true
         locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         build()
+        restore()
         GlowView.buzz(this, "line")
         listen()
     }
+
+    /** the kept conversation, scrolled to the newest; ▶ under the last answer goes on from where its reading stopped */
+    private fun restore() {
+        val arr = loadChat(); val b = brain ?: Brain(store).also { brain = it }
+        for (i in maxOf(0, arr.length() - 40) until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            addTurn(o.optString("q"), o.optString("a"))
+            if (i >= arr.length() - 5) b.remember(o.optString("q"), o.optString("a"))
+        }
+        if (arr.length() > 0) arr.optJSONObject(arr.length() - 1)?.let { o ->
+            lastQ = o.optString("q"); lastReply = o.optString("a"); lastRid = o.optString("rid"); turnOpen = false
+            tools(lastReply); speak.text = "▶"
+        }
+        toBottom()
+    }
+
+    // (18 Dec, the owner: "when the screen time runs out it closes — it isn't treated like a running app") while Habit
+    // listens or talks (and a minute after) the screen stays on; if the screen does go off, the reading goes on and the
+    // bar is still there with everything when the phone is opened again.
+    private val screenOff = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    private fun awake() { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); handler.removeCallbacks(screenOff); handler.postDelayed(screenOff, 60_000) }
+    private fun toBottom() { scroll.post { scroll.fullScroll(View.FOCUS_DOWN) } }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun t(en: String, te: String) = if (store.lang == "en") en else te
@@ -91,12 +128,11 @@ class AssistActivity : Activity() {
             background = round(black, 30, Color.parseColor("#22232E")); visibility = View.GONE
         }
         card.addView(View(this).apply { background = round(Color.parseColor("#55576A"), 3) }, LinearLayout.LayoutParams(dp(40), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8) })
-        said = TextView(this).apply { textSize = 14f; setTextColor(Color.parseColor("#9AA0B8")); setPadding(0, 0, 0, dp(6)) }
-        card.addView(said)
-        answer = TextView(this).apply { textSize = 18f; setTextColor(Color.WHITE); setLineSpacing(0f, 1.2f); setTextIsSelectable(true) }
-        card.addView(object : ScrollView(this) {
-            override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, View.MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * 0.42f).toInt(), View.MeasureSpec.AT_MOST)) }
-        }.apply { addView(answer) }, LinearLayout.LayoutParams(-1, -2))
+        thread = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll = object : ScrollView(this) {
+            override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, View.MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * 0.5f).toInt(), View.MeasureSpec.AT_MOST)) }
+        }.apply { addView(thread) }
+        card.addView(scroll, LinearLayout.LayoutParams(-1, -2))
         card.addView(TextView(this).apply { text = t("Habit is AI and can make mistakes.", "Habit AI — తప్పులు చేయొచ్చు, ముఖ్యమైనవి సరిచూసుకోండి."); textSize = 12f; setTextColor(Color.parseColor("#7C8196")); setPadding(0, dp(8), 0, dp(4)) })
         tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         card.addView(tools, LinearLayout.LayoutParams(-1, -2))
@@ -152,10 +188,23 @@ class AssistActivity : Activity() {
         mic.background = if (on) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#3A4A7A")) } else null
     }
 
+    /** one exchange in the conversation: what was said (grey) and Habit's answer (white) */
+    private fun addTurn(q: String, a: String) {
+        card.visibility = View.VISIBLE
+        if (thread.childCount > 0) thread.addView(View(this).apply { setBackgroundColor(Color.parseColor("#22232E")) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12); bottomMargin = dp(12) })
+        said = TextView(this).apply { textSize = 14f; setTextColor(Color.parseColor("#9AA0B8")); setPadding(0, 0, 0, dp(6)); setTextIsSelectable(true) }
+        answer = TextView(this).apply { textSize = 18f; setTextColor(Color.WHITE); setLineSpacing(0f, 1.2f); setTextIsSelectable(true) }
+        thread.addView(said); thread.addView(answer)
+        said.text = q; said.visibility = if (q.isBlank()) View.GONE else View.VISIBLE; answer.text = a
+    }
+
+    /** the exchange being asked now: a new one under the kept conversation (the old ones are never written over) */
     private fun showCard(q: String, a: String) {
+        if (!turnOpen) { addTurn(q, a); turnOpen = true; tools.removeAllViews() }
         card.visibility = View.VISIBLE
         said.text = q; said.visibility = if (q.isBlank()) View.GONE else View.VISIBLE
         answer.text = a
+        toBottom()
     }
 
     // (18 Dec, the owner: "it doesn't keep listening — it switched off as soon as I started") the voice typing stops at
@@ -174,7 +223,7 @@ class AssistActivity : Activity() {
         if (!more) { heard.setLength(0); empties = 0 }
         try { rec?.destroy() } catch (e: Exception) { }
         val r = Ears.create(this); rec = r
-        listeningLook(true); glow.thinking = false
+        listeningLook(true); glow.thinking = false; awake()
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(p: Bundle?) {}
             override fun onBeginningOfSpeech() { handler.removeCallbacks(sendNow) }
@@ -235,11 +284,12 @@ class AssistActivity : Activity() {
                     if (done.isNotEmpty()) text += "\n\n" + done.joinToString("\n") { if (it.startsWith("⚠")) it else "✓ $it" }
                 }
                 lastReply = reply; lastRid = j.optString("rid")
-                showCard(q, text)
+                showCard(q, text); turnOpen = false
+                saveTurn(q, text, lastRid); store.assistAt = 0
                 tools(text)
                 speakNow()
             }
-        }, { err -> runOnUiThread { showCard(q, err) } })
+        }, { err -> runOnUiThread { showCard(q, err); turnOpen = false } })
     }
 
     /** the same row as under every Habit answer, and a big ⏸ / ▶ for the voice on the right (like Gemini's) */
@@ -249,18 +299,28 @@ class AssistActivity : Activity() {
             rate = { good -> (brain ?: Brain(store)).rate(lastRid, lastQ, lastReply, good, "") { } ; android.widget.Toast.makeText(this, t("Thank you!", "ధన్యవాదాలు!"), android.widget.Toast.LENGTH_SHORT).show() },
             ask = { follow -> ask(follow) }, question = lastQ, where = "Assistant"))
         tools.addView(row, LinearLayout.LayoutParams(0, -2, 1f))
-        speak = icon("⏸", 20f, t("Pause / play", "ఆపు / వినిపించు")) { if (it.text == "⏸") { AnswerBar.stop(); it.text = "▶" } else speakNow() }
+        speak = icon("⏸", 20f, t("Pause / play", "ఆపు / వినిపించు")) { if (it.text == "⏸") { AnswerBar.stop(); it.text = "▶" } else speakNow(store.assistAt) }
         speak.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#3A4A7A")) }
         tools.addView(speak, LinearLayout.LayoutParams(dp(50), dp(50)))
     }
 
-    private fun speakNow() {
+    private fun speakNow(from: Int = 0) {
         if (::speak.isInitialized) speak.text = "⏸"
-        AnswerBar.listen(this, store, lastReply) { on -> runOnUiThread {
-            if (!on) { if (::speak.isInitialized) speak.text = "▶"; if (store.assistLive && !isFinishing && rec == null && hasWindowFocus()) listen() }
-        } }
+        awake()
+        val reply = lastReply
+        AnswerBar.listen(this, store, reply, { on ->
+            if (!on) store.assistAt = AnswerBar.stoppedAt   // where it stopped (0 = read to the end)
+            runOnUiThread {
+                if (!on) {
+                    if (::speak.isInitialized) speak.text = "▶"; awake()
+                    val screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+                    if (store.assistLive && AnswerBar.stoppedAt == 0 && !isFinishing && rec == null && screenOn) listen()
+                }
+            }
+        }, from)
     }
 
-    override fun onPause() { super.onPause(); stopRec(); AnswerBar.stop() }
-    override fun onDestroy() { handler.removeCallbacks(sendNow); stopRec(); super.onDestroy() }
+    // the screen going off is not "closing": the reading goes on; only Minimise / a tap above / back closes it
+    override fun onPause() { super.onPause(); stopRec(); if (isFinishing) AnswerBar.stop() }
+    override fun onDestroy() { handler.removeCallbacks(sendNow); handler.removeCallbacks(screenOff); stopRec(); if (isFinishing) AnswerBar.stop(); super.onDestroy() }
 }
