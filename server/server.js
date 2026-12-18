@@ -233,7 +233,10 @@ User's saved notes:
 ${notes}
 What you remember about the people who use this phone (from earlier chats):
 ${mem}
-${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
+${ctx.soon ? `From their life timeline — coming up soon, and on this day in earlier years:
+${ctx.soon}
+This is the first message of a new talk: if one of these really matters (a date tomorrow, a plan they made, something left to do), mention it once in a short, friendly line after answering them ("by the way, tomorrow is …", "a year ago today you went to …"). Not every time, never as a list, and not when they are busy with serious work.
+` : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
 ${ctx.recall}
 When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
 ` : ""}Use these memories like a good friend would, when they fit: ask how a routine or plan went, gently remind them of their schedule, wish them on their important days, and use what you know about their family and friends. Never read the list out.
@@ -1117,13 +1120,18 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "DELETE") { try { fs.unlinkSync(file); } catch (e) { } return send(res, 200, { ok: true, deleted: true }, origin); }
     if (req.method === "POST") {
-      let body; try { body = await readBody(req, 900 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+      let body; try { body = await readBody(req, 8 * 1024 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
       const mems = (Array.isArray(body.memories) ? body.memories : []).slice(-150).map(m => String(m || "").trim().slice(0, 300)).filter(Boolean);
       const diary = (Array.isArray(body.diary) ? body.diary : []).slice(-300).map(t => ({ t: Number(t && t.t) || 0, at: String((t && t.at) || "").slice(0, 25), who: String((t && t.who) || "").slice(0, 40),
         q: String((t && t.q) || "").slice(0, 500), a: String((t && t.a) || "").slice(0, 500), r: t && (t.r === "up" || t.r === "down") ? t.r : "" })).filter(t => t.q);
-      try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), memories: mems, diary }), { mode: 0o600 }); }
+      // 📅 (18 Dec) the life timeline and the life book (every talk) go into the same locked backup, so a lost phone loses nothing
+      const s1 = (v, n) => String(v || "").slice(0, n);
+      const events = (Array.isArray(body.events) ? body.events : []).slice(-3000).filter(e => e && e.title).map(e => ({ date: /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || "")) ? e.date : "",
+        title: s1(e.title, 120), where: s1(e.where, 120), who: s1(e.who, 160), what: s1(e.what, 400), why: s1(e.why, 400), next: s1(e.next, 400), saved: Number(e.saved) || 0 }));
+      const book = (Array.isArray(body.book) ? body.book : []).slice(-6000).map(t => ({ t: Number(t && t.t) || 0, at: s1(t && t.at, 25), who: s1(t && t.who, 40), q: s1(t && t.q, 600), a: s1(t && t.a, 800) })).filter(t => t.q);
+      try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), memories: mems, diary, events, book }), { mode: 0o600 }); }
       catch (e) { return send(res, 500, { error: "Couldn't save the backup now." }, origin); }
-      return send(res, 200, { ok: true, at: Date.now(), lines: mems.length, talks: diary.length }, origin);
+      return send(res, 200, { ok: true, at: Date.now(), lines: mems.length, talks: diary.length, events: events.length, book: book.length }, origin);
     }
     return send(res, 405, { error: "Use GET, POST or DELETE." }, origin);
   }
@@ -1235,6 +1243,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       // 📅 (18 Dec, the owner: "it must know everything we talked about, so years later it can say when we went where and
       // why") the phone sends the past events and earlier talks from its own diary that match this question
       recall: String(body.recall || "").slice(0, 6000),
+      soon: String(body.soon || "").slice(0, 1500),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
       uid: social.who(req),
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,

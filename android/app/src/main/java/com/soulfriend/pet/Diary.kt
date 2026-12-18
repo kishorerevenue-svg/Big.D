@@ -117,7 +117,7 @@ object Diary {
     // ---------------- the backup (only when the person turns it on) ----------------
     private fun call(store: Store, method: String, body: JSONObject? = null): Pair<Int, JSONObject?> {
         val c = URL(store.server + "/api/memory/backup").openConnection() as HttpURLConnection
-        c.requestMethod = method; c.connectTimeout = 15_000; c.readTimeout = 60_000
+        c.requestMethod = method; c.connectTimeout = 15_000; c.readTimeout = 120_000
         c.setRequestProperty("X-Device", store.deviceId)
         if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) } }
         val code = c.responseCode
@@ -128,7 +128,8 @@ object Diary {
 
     /** Saves the memory and the diary on Habit's server (call off the main thread). Null when it worked, else the reason. */
     fun backup(store: Store): String? = try {
-        val (code, j) = call(store, "POST", JSONObject().put("memories", JSONArray(store.memories())).put("diary", try { JSONArray(store.diary) } catch (e: Exception) { JSONArray() }))
+        val (code, j) = call(store, "POST", JSONObject().put("memories", JSONArray(store.memories())).put("diary", try { JSONArray(store.diary) } catch (e: Exception) { JSONArray() })
+            .put("events", LifeBook.eventsJson(store.ctx)).put("book", LifeBook.bookJson(store.ctx)))
         if (code in 200..299) { store.memBackupAt = System.currentTimeMillis(); null } else j?.optString("error")?.ifBlank { null } ?: "The backup didn't work now."
     } catch (e: Exception) { "No internet now. It will back up after the next talk." }
 
@@ -145,7 +146,8 @@ object Diary {
             val all = (0 until have.length()).mapNotNull { have.optJSONObject(it) }.toMutableList()
             j.optJSONArray("diary")?.let { d -> for (i in 0 until d.length()) d.optJSONObject(i)?.let { if (it.optLong("t") !in seen) all.add(it) } }
             val keep = JSONArray(); all.sortedBy { it.optLong("t") }.takeLast(MAX).forEach { keep.put(it) }
-            store.diary = keep.toString(); null
+            store.diary = keep.toString()
+            LifeBook.join(store.ctx, j.optJSONArray("book"), j.optJSONArray("events")); null
         }
     } catch (e: Exception) { "No internet now. Try again in a moment." }
 

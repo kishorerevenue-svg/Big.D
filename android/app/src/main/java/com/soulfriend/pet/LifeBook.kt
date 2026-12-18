@@ -126,5 +126,34 @@ object LifeBook {
         return sb.toString().take(6000)
     }
 
+    /** 🔔 what is coming up in the next week (dates, plans left to do) and what happened on this day in earlier years */
+    fun soon(ctx: Context): String {
+        val today = LocalDate.now(); val sb = StringBuilder()
+        events(ctx).forEach { e ->
+            val d = try { LocalDate.parse(e.optString("date")) } catch (x: Exception) { return@forEach }
+            val days = ChronoUnit.DAYS.between(today, d)
+            when {
+                days in 0..7 -> sb.append("🔜 ").append(line(e).take(400)).append('\n')
+                days < 0 && d.monthValue == today.monthValue && d.dayOfMonth == today.dayOfMonth -> sb.append("🕰 on this day: ").append(line(e).take(400)).append('\n')
+                days in -30..-1 && e.optString("next").isNotBlank() -> sb.append("📝 left to do: ").append(line(e).take(400)).append('\n')
+            }
+        }
+        return sb.toString().take(1500)
+    }
+
+    /** for the backup: the whole book and timeline as JSON arrays */
+    fun bookJson(ctx: Context) = JSONArray().also { a -> talks(ctx).takeLast(6000).forEach { a.put(it) } }
+    fun eventsJson(ctx: Context) = JSONArray(events(ctx))
+    /** a restored backup joined with what is on this phone (by time for talks, by date+title for events) */
+    fun join(ctx: Context, saved: JSONArray?, evs: JSONArray?) {
+        addEvents(ctx, evs)
+        if (saved == null || saved.length() == 0) return
+        synchronized(lock) {
+            val have = talks(ctx); val seen = have.map { it.optLong("t") }.toHashSet()
+            val all = have.toMutableList(); for (i in 0 until saved.length()) saved.optJSONObject(i)?.let { if (it.optLong("t") !in seen) all.add(it) }
+            try { book(ctx).writeText(all.sortedBy { it.optLong("t") }.joinToString("") { it.toString() + "\n" }) } catch (e: Exception) { }
+        }
+    }
+
     fun size(ctx: Context): Int = synchronized(lock) { seed(ctx); try { book(ctx).useLines { it.count() } } catch (e: Exception) { 0 } }
 }
