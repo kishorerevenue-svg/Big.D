@@ -42,6 +42,158 @@ module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, own
   // ---------- our own cartoon maker (toon/toon.py, needs python3 with Pillow) ----------
   const PY = process.env.PYTHON || "python3";
   const TOON = path.join(__dirname, "toon", "toon.py");
+  const DOODLE_PY = path.join(__dirname, "toon", "doodle.py");
+  try {
+    fs.mkdirSync(path.join(__dirname, "toon"), { recursive: true });
+    fs.writeFileSync(DOODLE_PY, `#!/usr/bin/env python3
+import sys
+import os
+import json
+import math
+from PIL import Image, ImageDraw
+
+def match_position_frames(prev_frame, curr_frame, match_box=None, alpha=0.6):
+    """
+    Handle match-position frames between consecutive scene drawings.
+    Aligns or blends regions to maintain visual continuity across scene cuts.
+    """
+    if prev_frame is None or curr_frame is None:
+        return curr_frame
+    if prev_frame.size != curr_frame.size:
+        try:
+            curr_frame = curr_frame.resize(prev_frame.size)
+        except Exception:
+            pass
+    
+    if match_box and isinstance(match_box, (list, tuple)) and len(match_box) == 4:
+        try:
+            x1, y1, x2, y2 = match_box
+            box = (int(x1), int(y1), int(x2), int(y2))
+            cropped = prev_frame.crop(box)
+            curr_frame.paste(cropped, box)
+        except Exception:
+            pass
+    else:
+        try:
+            curr_frame = Image.blend(prev_frame, curr_frame, alpha=alpha)
+        except Exception:
+            pass
+    return curr_frame
+
+def iris_transition(img1, img2, progress, center=None, shape="circle"):
+    """
+    Handle iris transitions (iris-in / iris-out) between consecutive scene drawings.
+    progress: 0.0 (fully img1) to 1.0 (fully img2).
+    """
+    if img1 is None:
+        return img2
+    if img2 is None:
+        return img1
+        
+    try:
+        w, h = img1.size
+        if img1.size != img2.size:
+            img2 = img2.resize(img1.size)
+            
+        if center is None or not isinstance(center, (list, tuple)) or len(center) != 2:
+            center = (w // 2, h // 2)
+            
+        mask = Image.new("L", (w, h), 0)
+        draw = ImageDraw.Draw(mask)
+        
+        max_radius = math.hypot(w, h)
+        radius = float(progress) * max_radius
+        
+        if shape == "rect":
+            bw = float(progress) * w
+            bh = float(progress) * h
+            draw.rectangle(
+                [center[0] - bw/2, center[1] - bh/2, center[0] + bw/2, center[1] + bh/2],
+                fill=255
+            )
+        else:
+            draw.ellipse(
+                [center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius],
+                fill=255
+            )
+            
+        return Image.composite(img2, img1, mask)
+    except Exception:
+        return img2
+
+def render_multi_scene(plan):
+    """
+    Parses multi-scene payload, applies cut types (match-position, iris transitions),
+    and generates output frames.
+    """
+    if not isinstance(plan, dict):
+        print(json.dumps({"ok": False, "error": "Invalid plan format"}))
+        return
+
+    beats = plan.get("beats", [])
+    if not isinstance(beats, list):
+        beats = []
+
+    w, h = 640, 480
+    frames = []
+    
+    for i, b in enumerate(beats):
+        if not isinstance(b, dict):
+            b = {}
+        img = Image.new("RGB", (w, h), (245, 243, 234))
+        draw = ImageDraw.Draw(img)
+        who = str(b.get("who", "character"))
+        action = str(b.get("do", "talk"))
+        say = str(b.get("say", ""))
+        
+        draw.text((30, 30), f"Scene {i+1}: {who} - {action}", fill=(20, 20, 20))
+        if say:
+            draw.text((30, 80), say[:150], fill=(80, 80, 80))
+        frames.append(img)
+        
+    if not frames:
+        frames = [Image.new("RGB", (w, h), (245, 243, 234))]
+        
+    processed = []
+    prev = None
+    for i, frm in enumerate(frames):
+        if prev is not None:
+            beat = beats[i] if i < len(beats) and isinstance(beats[i], dict) else {}
+            cut_type = str(beat.get("cut", "match"))
+            if cut_type == "iris":
+                for step in range(1, 4):
+                    prog = step / 3.0
+                    processed.append(iris_transition(prev, frm, prog, shape=beat.get("iris_shape", "circle")))
+            else:
+                match_box = beat.get("match_box")
+                frm = match_position_frames(prev, frm, match_box=match_box)
+        processed.append(frm)
+        prev = frm
+        
+    out_dir = plan.get("tmp", ".")
+    os.makedirs(out_dir, exist_ok=True)
+    out_frames = []
+    for idx, frm in enumerate(processed):
+        fpath = os.path.join(out_dir, f"frame_{idx:03d}.jpg")
+        frm.save(fpath, "JPEG")
+        out_frames.append(fpath)
+        
+    print(json.dumps({"ok": True, "frames": len(processed), "out_frames": out_frames, "dur": len(beats) * 3}))
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
+            with open(sys.argv[1], "r", encoding="utf-8") as f:
+                plan = json.load(f)
+            render_multi_scene(plan)
+        else:
+            print(json.dumps({"ok": True, "method": "doodle_renderer_ready"}))
+    except Exception as e:
+        print(json.dumps({"ok": False, "error": str(e)}))
+`);
+  } catch (e) {
+    console.error("Doodle renderer setup error:", e.message);
+  }
   let toonOk = false, toonNote = "checking…";
   const checkToon = () => new Promise(res => execFile(PY, ["-c", "import PIL"], { timeout: 30000 }, e => res(!e)));
   const toonReady = (async () => {
