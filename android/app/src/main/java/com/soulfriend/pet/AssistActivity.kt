@@ -23,22 +23,23 @@ import android.widget.TextView
 import org.json.JSONObject
 
 /**
- * 📲 Habit as the phone's assistant (15 Dec, the owner: "like Gemini: press the power button and Habit comes, even on
- * the lock screen — and the phone should unlock by itself when it can"). Android starts this when Habit is chosen as
- * the "Digital assistant app" (Settings › Apps › Default apps) and the power button is held / double-pressed (as the
- * phone allows) or the corner is swiped.
- *  • Unlocked, or the phone unlocks by face / fingerprint / trusted place → the floating pet takes over (with all its
- *    powers: calls, WhatsApp, apps…), with the listening light and a hello.
- *  • Still locked → Habit answers right here over the lock screen (talk and answers only; nothing private is opened).
+ * 📲 Habit as the phone's assistant (15 Dec; 18 Dec, the owner's video: "the power button plays hide and seek — it should
+ * be a bar at the bottom like Gemini's; the pet is separate"). Android starts this when Habit is the "Digital assistant
+ * app" and the power button is held (or the corner swiped). It is its own thing, not the floating pet: a Gemini-style card
+ * at the bottom of whatever is on the screen, with the flowing line of light under it. It listens at once, shows the words
+ * as they are spoken, answers in the card and out loud, and does phone actions (call, alarm, open an app…) when the phone
+ * is unlocked. Over the lock screen it only talks (nothing private is opened). A tap above the card closes it.
  */
 class AssistActivity : Activity() {
     private lateinit var store: Store
     private lateinit var glow: GlowView
     private lateinit var said: TextView
     private lateinit var answer: TextView
+    private lateinit var mic: TextView
+    private lateinit var input: android.widget.EditText
     private var rec: SpeechRecognizer? = null
     private var brain: Brain? = null
-    private var done = false
+    private var locked = false
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -46,70 +47,81 @@ class AssistActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else { @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON) }
         store.wasAssistant = true
-        val km = getSystemService(KeyguardManager::class.java)
-        if (km != null && km.isKeyguardLocked) {
-            build()                                                   // shown at once over the lock screen…
-            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {   // …and the phone unlocks when it can
-                override fun onDismissSucceeded() { handOver() }
-                override fun onDismissCancelled() { startHere() }
-                override fun onDismissError() { startHere() }
-            })
-        } else if (!handOver()) { build(); startHere() }
-    }
-
-    /** The floating pet does it (it has all the abilities). False when the pet can't float here (no overlay permission). */
-    private fun handOver(): Boolean {
-        if (done) return true
-        if (!Settings.canDrawOverlays(this)) return false
-        done = true
-        try {
-            startForegroundService(Intent(this, PetService::class.java).setAction(PetService.ACTION_LISTEN).putExtra("assist", true))
-        } catch (e: Exception) { done = false; return false }
-        finish(); overridePendingTransition(0, 0)
-        return true
+        locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        build()
+        start()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun t(en: String, te: String) = if (store.lang == "en") en else te
 
     private fun build() {
-        if (::glow.isInitialized) return
-        window.setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(120, 5, 8, 20), Color.argb(235, 5, 8, 20))))
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.argb(if (locked) 150 else 70, 0, 0, 0)))
         val root = FrameLayout(this)
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(80), dp(24), dp(250)) }
-        col.addView(TextView(this).apply { text = "✨ Habit AI"; textSize = 16f; setTextColor(Color.parseColor("#F5C84A")); setTypeface(typeface, android.graphics.Typeface.BOLD) })
-        said = TextView(this).apply { textSize = 24f; setTextColor(Color.WHITE); setPadding(0, dp(18), 0, dp(10)); text = t("Listening…", "వింటున్నాను…") }
-        col.addView(said)
-        answer = TextView(this).apply { textSize = 18f; setTextColor(Color.parseColor("#DBE3FF")); setLineSpacing(0f, 1.15f) }
-        col.addView(ScrollView(this).apply { addView(answer) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(col, FrameLayout.LayoutParams(-1, -1))
-        glow = GlowView(this, store.glowStyle.let { if (it == "off") "aurora" else it })
-        root.addView(glow, FrameLayout.LayoutParams(-1, if (store.glowStyle == "edge") -1 else dp(240), Gravity.BOTTOM))
-        glow.setOnClickListener { if (rec != null) stopRec() else listen() }
-        root.addView(TextView(this).apply {
-            text = "✕"; textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setOnClickListener { finish() }
-        }, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP or Gravity.END).apply { topMargin = dp(28); rightMargin = dp(10) })
+        root.setOnClickListener { finish() }                                   // a tap above the card closes it
+        // the card, like Gemini's: dark, rounded, at the bottom
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(14), dp(12)); isClickable = true
+            background = GradientDrawable().apply { setColor(Color.parseColor("#1E1F2B")); cornerRadius = dp(28).toFloat() }
+            elevation = dp(10).toFloat()
+        }
+        card.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(context).apply { text = "✨ Habit"; textSize = 14f; setTextColor(Color.parseColor("#F5C84A")); setTypeface(typeface, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(TextView(context).apply { text = "✕"; textSize = 18f; setTextColor(Color.parseColor("#9AA0B8")); gravity = Gravity.CENTER; setOnClickListener { finish() } }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        })
+        said = TextView(this).apply { textSize = 18f; setTextColor(Color.WHITE); setPadding(0, dp(4), 0, dp(4)); text = t("Listening…", "వింటున్నాను…") }
+        card.addView(said)
+        answer = TextView(this).apply { textSize = 16f; setTextColor(Color.parseColor("#DBE3FF")); setLineSpacing(0f, 1.15f); setTextIsSelectable(true) }
+        card.addView(object : ScrollView(this) {
+            override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, View.MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * 0.45f).toInt(), View.MeasureSpec.AT_MOST)) }
+        }.apply { addView(answer) }, LinearLayout.LayoutParams(-1, -2))
+        // "Ask Habit" + the mic, like Gemini's bar
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), 0, dp(4), 0)
+            background = GradientDrawable().apply { setColor(Color.parseColor("#2A2C3B")); cornerRadius = dp(24).toFloat() }
+        }
+        input = android.widget.EditText(this).apply {
+            hint = t("Ask Habit", "Habit ని అడగండి"); setHintTextColor(Color.parseColor("#8A90A8")); setTextColor(Color.WHITE); textSize = 15f
+            background = null; maxLines = 3; imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            setOnEditorActionListener { v, _, _ -> val q = v.text.toString().trim(); if (q.isNotEmpty()) { v.text = ""; stopRec(); ask(q) }; true }
+        }
+        row.addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+        mic = TextView(this).apply {
+            text = "🎤"; textSize = 20f; gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#4F7CFF")) }
+            setOnClickListener { if (rec != null) stopRec() else { AnswerBar.stop(); listen() } }
+        }
+        row.addView(mic, LinearLayout.LayoutParams(dp(42), dp(42)))
+        card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        val cardLp = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = dp(10); rightMargin = dp(10); bottomMargin = dp(26) }
+        root.addView(card, cardLp)
+        // (the app draws edge to edge) the card sits above the ◁ ▢ ≡ buttons and the keyboard; the line stays at the very bottom
+        root.setOnApplyWindowInsetsListener { _, ins ->
+            val bottom = if (Build.VERSION.SDK_INT >= 30) ins.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime()).bottom
+                else @Suppress("DEPRECATION") ins.systemWindowInsetBottom
+            cardLp.bottomMargin = dp(18) + bottom; card.layoutParams = cardLp
+            ins
+        }
+        // Gemini's flowing line of light along the very bottom (always the line here; the pet keeps the light it was given)
+        glow = GlowView(this, "line")
+        root.addView(glow, FrameLayout.LayoutParams(-1, dp(70), Gravity.BOTTOM))
         setContentView(root)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
-    /** Over the lock screen: listen, answer, speak — here. */
-    private fun startHere() {
-        if (done || isFinishing) return
-        build()
-        GlowView.buzz(this, glow.style)
-        val hi = if (store.lang == "en") "Yes? Tell me." else GlowView.of(glow.style).hello.random()
-        answer.text = hi
-        AnswerBar.listen(this, store, hi) { on -> if (!on) runOnUiThread { if (!isFinishing && rec == null) listen() } }
+    private fun start() {
+        GlowView.buzz(this, "line")
+        listen()
     }
 
     private fun listen() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED || !SpeechRecognizer.isRecognitionAvailable(this)) {
-            said.text = t("Unlock the phone and open Habit to allow the microphone.", "ఫోన్ అన్‌లాక్ చేసి Habit తెరిచి మైక్ అనుమతి ఇవ్వండి."); return
+            said.text = t("Type below — or open Habit once to allow the microphone.", "కింద టైప్ చేయండి — లేదా ఒకసారి Habit తెరిచి మైక్ అనుమతి ఇవ్వండి."); return
         }
         AnswerBar.stop()
         val r = SpeechRecognizer.createSpeechRecognizer(this); rec = r
-        said.text = t("Listening…", "వింటున్నాను…"); glow.thinking = false
+        said.text = t("Listening…", "వింటున్నాను…"); glow.thinking = false; mic.alpha = 1f; mic.text = "⏹"
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(p: Bundle?) {}
             override fun onBeginningOfSpeech() {}
@@ -121,9 +133,9 @@ class AssistActivity : Activity() {
             override fun onResults(b: Bundle?) {
                 val q = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
                 stopRec()
-                if (q.isNotEmpty()) ask(q) else said.text = t("Tap the light and speak", "వెలుగును నొక్కి మాట్లాడండి")
+                if (q.isNotEmpty()) ask(q) else said.text = t("Tap 🎤 and speak, or type", "🎤 నొక్కి మాట్లాడండి, లేదా టైప్ చేయండి")
             }
-            override fun onError(code: Int) { stopRec(); said.text = t("Didn't catch that — tap the light and speak", "వినబడలేదు — వెలుగును నొక్కి మాట్లాడండి") }
+            override fun onError(code: Int) { stopRec(); said.text = t("Didn't catch that — tap 🎤 and speak", "వినబడలేదు — 🎤 నొక్కి మాట్లాడండి") }
         })
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -132,21 +144,30 @@ class AssistActivity : Activity() {
         })
     }
 
-    private fun stopRec() { val r = rec; rec = null; try { r?.cancel(); r?.destroy() } catch (e: Exception) { }; glow.setLevel(0f) }
+    private fun stopRec() { val r = rec; rec = null; try { r?.cancel(); r?.destroy() } catch (e: Exception) { }; if (::glow.isInitialized) glow.setLevel(0f); if (::mic.isInitialized) mic.text = "🎤" }
 
     private fun ask(q: String) {
         said.text = q; answer.text = "…"; glow.thinking = true
         val b = brain ?: Brain(store).also { brain = it }
-        b.ask(q + "\n(asked from the phone's lock screen: answer by voice, short; don't open apps or show private things)", { j: JSONObject ->
+        val note = if (locked) "\n(asked from the phone's lock screen: answer by voice, short; don't open apps or show private things)"
+            else "\n(asked with the phone's assistant button: answer short; do the phone action if one is asked)"
+        b.ask(q + note, { j: JSONObject ->
             runOnUiThread {
                 glow.thinking = false
-                val text = Talk.plain(j.optString("reply")).ifBlank { "🐾" }
+                var text = Talk.plain(j.optString("reply")).ifBlank { "🐾" }
+                // unlocked: the phone actions happen right here (call, alarm, reminder, open an app…)
+                if (!locked) j.optJSONArray("actions")?.let { arr ->
+                    val acts = Actions(this, null) { title, body -> answer.post { answer.append("\n\n" + title + "\n" + body) } }
+                    val done = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.filter { it.optString("type") !in setOf("look", "speaker") }
+                        .mapNotNull { try { acts.run(it) } catch (e: Exception) { null } }
+                    if (done.isNotEmpty()) text += "\n\n" + done.joinToString("\n") { if (it.startsWith("⚠")) it else "✓ $it" }
+                }
                 answer.text = text
-                AnswerBar.listen(this, store, text) { on -> if (!on) runOnUiThread { if (!isFinishing && rec == null) listen() } }   // then it listens for more
+                AnswerBar.listen(this, store, Talk.plain(j.optString("reply"))) { on -> if (!on) runOnUiThread { if (!isFinishing && rec == null && hasWindowFocus()) listen() } }   // then it listens for more
             }
         }, { err -> runOnUiThread { glow.thinking = false; answer.text = err } })
     }
 
-    override fun onPause() { super.onPause(); if (!done) { stopRec(); AnswerBar.stop() } }
+    override fun onPause() { super.onPause(); stopRec(); AnswerBar.stop() }
     override fun onDestroy() { stopRec(); super.onDestroy() }
 }
