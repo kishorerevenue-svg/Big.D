@@ -111,7 +111,7 @@ object VoiceCheck {
         fun attempt(k: Int, last: Result?) {
             if (k >= tries.size) { save(ctx, last!!); onDone(last); return }
             val which = tries[k]
-            val sr = try { if (which == "usual") SpeechRecognizer.createSpeechRecognizer(ctx) else SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) }
+            val sr = try { if (which == "usual") Ears.create(ctx) else SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) }
                      catch (e: Exception) { attempt(k + 1, last ?: Result(false, "", 0, -2, which, service(ctx))); return }
             val tap = VoiceTap()
             val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)

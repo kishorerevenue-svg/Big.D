@@ -77,6 +77,10 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
 
     fun setLevel(v: Float) { target = v.coerceIn(0f, 1f) }
 
+    /** (18 Dec, the owner with Gemini's bar beside ours: "the listening inside the bar, in 6-7 styles") drawn small,
+     *  inside the power-button bar, in the style chosen for the bar ([Store.assistStyle]); the pet keeps its own light. */
+    var pill = false
+
     override fun onDraw(c: Canvas) {
         val t = (System.nanoTime() - t0) / 1e9f
         val goal = if (thinking) 0.25f + 0.2f * sin(t * 3f) else target
@@ -84,6 +88,7 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
         target *= 0.93f                       // falls back when the voice stops
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
+        if (pill) { inPill(c, w, h, t); postInvalidateOnAnimation(); return }
         if (compact) pocket(c, w, h, t) else when (style) {
             "waves" -> waves(c, w, h, t)
             "orb" -> orb(c, w, h, t)
@@ -95,6 +100,67 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
             else -> aurora(c, w, h, t)
         }
         postInvalidateOnAnimation()
+    }
+
+    /** Every style, small, inside the bar (the middle of Gemini's bar shows its live voice bars like this). */
+    private fun inPill(c: Canvas, w: Float, h: Float, t: Float) {
+        val cy = h / 2
+        when (style) {
+            "waves" -> {
+                p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                for (k in 0 until 3) {
+                    val amp = (2 * d + lv * h * 0.38f) * (1f - k * 0.25f); val ph = t * (3f + k) * (if (k % 2 == 0) 1 else -1)
+                    path.reset(); var x = 0f
+                    while (x <= w) { val y = cy + amp * sin(PI.toFloat() * x / w) * sin(x / w * 2 * PI.toFloat() * (1.5f + k * 0.4f) + ph); if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y); x += 4 * d }
+                    p.strokeWidth = (2.6f - k * 0.6f) * d; p.color = col(k, 235); c.drawPath(path, p)
+                }
+            }
+            "dots" -> {
+                p.style = Paint.Style.FILL; val gap = 22 * d; val x0 = w / 2 - gap * 1.5f
+                for (i in 0 until 4) { val j = (2 * d + lv * h * 0.32f) * abs(sin(t * 5f + i * 0.8f)); p.color = col(i, 255); c.drawCircle(x0 + i * gap, cy - j + 3 * d, 5.5f * d * (1f + 0.25f * lv), p) }
+            }
+            "orb" -> {
+                p.style = Paint.Style.FILL; val r = min(h * 0.42f, 10 * d + lv * 10 * d + 1.5f * d * sin(t * 2.2f))
+                p.shader = RadialGradient(w / 2, cy, r * 2.4f, intArrayOf(col(1, 140 + (80 * lv).toInt()), col(0, 0)), null, Shader.TileMode.CLAMP); c.drawCircle(w / 2, cy, r * 2.4f, p)
+                val sw = SweepGradient(w / 2, cy, intArrayOf(C[0], C[1], C[2], C[3], C[0]), null); m.setRotate(t * 90f, w / 2, cy); sw.setLocalMatrix(m)
+                p.shader = sw; c.drawCircle(w / 2, cy, r, p); p.shader = null
+            }
+            "line", "edge" -> {
+                if (style == "edge") {   // the bar's own outline lights up and turns
+                    val sw = SweepGradient(w / 2, cy, intArrayOf(C[0], C[1], C[2], C[3], C[4], C[0]), null); m.setRotate(t * 80f, w / 2, cy); sw.setLocalMatrix(m)
+                    p.shader = sw; p.style = Paint.Style.STROKE; p.strokeWidth = (2f + 3f * lv) * d; c.drawRoundRect(RectF(2 * d, 2 * d, w - 2 * d, h - 2 * d), h / 2, h / 2, p); p.shader = null
+                } else {
+                    val off = (t * 140f) % (w * 2)
+                    p.shader = LinearGradient(-off, 0f, w * 1.2f - off, 0f, intArrayOf(C[0], C[1], C[2], C[3], C[4], C[0]), null, Shader.TileMode.MIRROR)
+                    p.style = Paint.Style.FILL; val th = 2f * d + 6f * d * lv
+                    p.alpha = 90; c.drawRoundRect(RectF(w * 0.06f, cy - th * 2.2f, w * 0.94f, cy + th * 2.2f), th * 2.2f, th * 2.2f, p)
+                    p.alpha = 255; c.drawRoundRect(RectF(w * 0.06f, cy - th, w * 0.94f, cy + th), th, th, p); p.shader = null
+                }
+            }
+            "aurora" -> {
+                p.style = Paint.Style.FILL
+                for (i in 0 until 4) {
+                    val cx = w * (0.15f + 0.7f * (0.5f + 0.5f * sin(t * (0.6f + i * 0.17f) + i * 1.7f))); val r = h * (0.6f + 0.7f * lv)
+                    p.shader = RadialGradient(cx, cy, max(1f, r), intArrayOf(col(i, (140 + 100 * lv).toInt()), col(i, 0)), null, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p)
+                }
+                p.shader = null
+            }
+            "ripple" -> {
+                if (t - lastRing > 0.7f - 0.45f * lv) { rings.add(floatArrayOf(4 * d, 230f)); lastRing = t }
+                p.style = Paint.Style.STROKE; val it = rings.iterator(); var i = 0
+                while (it.hasNext()) { val r = it.next(); r[0] += (1.2f + 2.5f * lv) * d; r[1] -= 6f; if (r[1] <= 0 || r[0] > w / 2) { it.remove(); continue }; p.strokeWidth = 2 * d; p.color = col(i++, r[1].toInt()); c.drawCircle(w / 2, cy, r[0], p) }
+            }
+            else -> {   // "bars": Gemini's live voice bars (white, quiet at the sides, tall in the middle)
+                p.style = Paint.Style.FILL; val n = 13; val bw = 3.2f * d; val gap = 7f * d
+                var x = (w - (n * bw + (n - 1) * gap)) / 2
+                for (i in 0 until n) {
+                    val centre = 1f - abs(i - (n - 1) / 2f) / (n / 2f) * 0.65f
+                    val bh = max(5 * d, h * 0.72f * centre * (0.18f + lv) * (0.55f + 0.45f * abs(sin(t * (5f + i * 0.7f) + i))))
+                    p.color = if (lv > 0.08f) col(i, 255) else Color.argb(235, 255, 255, 255)
+                    c.drawRoundRect(RectF(x, cy - bh / 2, x + bw, cy + bh / 2), bw / 2, bw / 2, p); x += bw + gap
+                }
+            }
+        }
     }
 
     private fun col(i: Int, a: Int) = (C[((i % C.size) + C.size) % C.size] and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)

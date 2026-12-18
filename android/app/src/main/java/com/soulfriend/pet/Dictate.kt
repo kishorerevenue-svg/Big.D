@@ -89,7 +89,7 @@ object Dictate {
         box = e
         val t = e.text?.toString().orEmpty()
         base = if (t.isBlank()) "" else t.trimEnd() + " "
-        val r = SpeechRecognizer.createSpeechRecognizer(ctx); rec = r
+        val r = Ears.create(ctx); rec = r
         tint(e, true)
         e.hint.let { e.setTag(R.id.dictate_hint, it) }
         e.hint = if (te(ctx)) "🎤 వింటోంది… మాట్లాడండి" else "🎤 Listening… speak"

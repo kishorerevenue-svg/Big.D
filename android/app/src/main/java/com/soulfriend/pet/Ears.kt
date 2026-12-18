@@ -15,15 +15,20 @@ import android.speech.SpeechRecognizer
 object Ears {
     private const val GSA = "com.google.android.googlequicksearchbox"
 
-    /** The phone's usual voice typing (Settings), when the phone says which. */
+    /** The phone's usual voice typing (Settings), when the phone says which. (18 Dec: once Habit is the phone's assistant,
+     *  Android makes Habit's own placeholder recogniser the usual one — it hears nothing, so it is never used: the Google
+     *  app's voice typing, or any other real one, is.) */
     fun usual(ctx: Context): ComponentName? = try {
-        Settings.Secure.getString(ctx.contentResolver, "voice_recognition_service")?.takeIf { it.isNotBlank() }?.let { ComponentName.unflattenFromString(it) }
+        val set = Settings.Secure.getString(ctx.contentResolver, "voice_recognition_service")?.takeIf { it.isNotBlank() }?.let { ComponentName.unflattenFromString(it) }
+        if (set != null && set.packageName != ctx.packageName) set
+        else all(ctx).let { l -> l.firstOrNull { it.packageName == GSA } ?: l.firstOrNull() }
     } catch (e: Exception) { null }
 
-    /** Every voice typing on this phone. */
+    /** Every real voice typing on this phone (not Habit's own placeholder). */
     fun all(ctx: Context): List<ComponentName> = try {
         ctx.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
             .mapNotNull { r -> r.serviceInfo?.let { ComponentName(it.packageName, it.name) } }.distinct()
+            .filter { it.packageName != ctx.packageName }
     } catch (e: Exception) { emptyList() }
 
     /** The one that worked last time (if it's still on the phone), else the usual one. */
@@ -64,9 +69,13 @@ object Ears {
         } catch (e: Exception) { }
     }
 
-    fun create(ctx: Context, c: ComponentName?): SpeechRecognizer = try {
-        if (c == null) SpeechRecognizer.createSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx, c)
-    } catch (e: Exception) { SpeechRecognizer.createSpeechRecognizer(ctx) }
+    /** A recogniser: [c], else the real usual one (named, so Android's default — Habit's placeholder when Habit is the
+     *  assistant — is never picked). Every place in the app that listens makes its recogniser here. */
+    fun create(ctx: Context, c: ComponentName? = null): SpeechRecognizer {
+        val use = c ?: usual(ctx)
+        return try { if (use == null) SpeechRecognizer.createSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx, use) }
+        catch (e: Exception) { SpeechRecognizer.createSpeechRecognizer(ctx) }
+    }
 }
 
 /**

@@ -443,6 +443,13 @@ class Store(context: Context) {
 
     /** Double-tap on the floating pet: "edge" = a little tab at the side, "bar" = a thin line at the bottom (like Gemini), "off" = nothing. */
     /** ✨ The listening light's design (GlowView.STYLES), or "off". */
+    /** (18 Dec) the power-button bar's own listening style, separate from the pet's light; Gemini's voice bars first */
+    var assistStyle: String
+        get() = p.getString("assistStyle", "bars") ?: "bars"
+        set(v) { p.edit().putString("assistStyle", v).apply() }
+    var assistLive: Boolean
+        get() = p.getBoolean("assistLive", false)
+        set(v) { p.edit().putBoolean("assistLive", v).apply() }
     var glowStyle: String
         get() = p.getString("glowStyle", "line") ?: "line"   // (18 Dec: Gemini's bottom line is the first light)
         set(v) { p.edit().putString("glowStyle", v).apply() }

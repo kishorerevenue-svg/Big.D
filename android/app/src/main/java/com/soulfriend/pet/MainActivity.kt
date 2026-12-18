@@ -1089,6 +1089,28 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 📲 A 3-second look at the power-button bar with a listening style inside it (as if someone is speaking). */
+    private fun barPreview(code: String) {
+        val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+        val box = android.widget.FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.argb(120, 5, 8, 20)) }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(dp(14), 0, dp(10), 0)
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(android.graphics.Color.parseColor("#0B0B10")); cornerRadius = dp(34).toFloat() }
+        }
+        bar.addView(ui.text("＋", 22f, android.graphics.Color.WHITE), LinearLayout.LayoutParams(dp(40), -2))
+        val g = GlowView(this, code).apply { pill = true }
+        bar.addView(g, LinearLayout.LayoutParams(0, dp(68), 1f))
+        bar.addView(ui.text("⏹", 20f, android.graphics.Color.WHITE).apply { gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(android.graphics.Color.parseColor("#3A4A7A")) } }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        box.addView(bar, android.widget.FrameLayout.LayoutParams(-1, dp(74), android.view.Gravity.BOTTOM).apply { leftMargin = dp(12); rightMargin = dp(12); bottomMargin = dp(60) })
+        box.setOnClickListener { d.dismiss() }
+        d.setContentView(box); d.show()
+        GlowView.buzz(this, "line")
+        val h = android.os.Handler(mainLooper); var n = 0
+        val r = object : Runnable { override fun run() { if (!d.isShowing) return; g.setLevel((0.3f + 0.7f * Math.random().toFloat()) * (if (n % 6 < 4) 1f else 0.15f)); n++; if (n < 40) h.postDelayed(this, 90) else d.dismiss() } }
+        h.postDelayed(r, 300)
+    }
+
     /** ✨ A 3-second look at a listening-light design: the light, its vibration and its hello. */
     private fun glowPreview(code: String) {
         val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
@@ -1181,6 +1203,19 @@ class MainActivity : Activity() {
                 })
             }, 6)
             GlowView.STYLES.firstOrNull { it.id == store.glowStyle }?.let { put(ui.text(if (store.lang == "en") it.en else it.te, 12f, Ui.MUTED), 4) }
+            // 📲 (18 Dec, the owner: "the power-button bar like Gemini's, with 6-7 listening styles inside it — separate from the pet")
+            put(ui.text(t("📲 Power-button bar — its listening style (tap one to see it):", "📲 పవర్ బటన్ బార్ — అందులో వినే స్టైల్ (ఒకటి నొక్కి చూడండి):"), 14f, Ui.INK).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, 14)
+            put(android.widget.HorizontalScrollView(this@MainActivity).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    val names = mapOf("bars" to t("Voice bars (Gemini)", "గొంతు బార్లు (Gemini)"))
+                    (listOf("bars") + GlowView.STYLES.map { it.id }.filter { it != "bars" }).forEachIndexed { i, code ->
+                        val label = names[code] ?: GlowView.of(code).let { (if (store.lang == "en") it.en else it.te).substringBefore(" —") }
+                        addView(ui.chip(label, store.assistStyle == code) { store.assistStyle = code; render(); barPreview(code) }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8) })
+                    }
+                })
+            }, 6)
             // 📲 the power button (Android: the "digital assistant app")
             val isAssist = AssistCheck.isAssistant(this@MainActivity)
             if (isAssist) store.wasAssistant = true
