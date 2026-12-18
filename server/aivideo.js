@@ -297,8 +297,73 @@ ${s.lines.map((l, i) => `Dialogue: 1,${ts(i * per + 0.4)},${ts(Math.min(total, (
     for (const f of fs.readdirSync(DIR)) { const p = path.join(DIR, f); try { if (Date.now() - fs.statSync(p).mtimeMs > 45 * 86400e3) fs.unlinkSync(p); } catch (e) { } }
   }, 12 * 3600e3).unref();
 
+  // ---------- Telugu Phoneme-to-Viseme Mapper for Character Lip-Sync ----------
+  function textToVisemes(text) {
+    const clean = String(text || "").trim();
+    const visemes = [];
+    let time = 0.0;
+    // Simple phonetic mapping rule set for Telugu characters / sounds
+    // Mapping rules: vowels open jaw, labial consonants close/pucker lips, others use neutral/smile
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      let weights = { jawOpen: 0.1, mouthSmile: 0.1, mouthPucker: 0.0, lipOpen: 0.1 };
+      // Telugu vowel ranges and common consonants
+      const code = ch.charCodeAt(0);
+      if (code >= 0x0C00 && code <= 0x0C7F) {
+        // Telugu unicode block
+        if (/[అఆఇఈఉఊఋఎఏఐఒఓऔఅంఅః]/.test(ch) || (code >= 0x0C05 && code <= 0x0C14)) {
+          weights = { jawOpen: 0.6, mouthSmile: 0.2, mouthPucker: 0.1, lipOpen: 0.5 };
+        } else if (/[పఫబభమ]/.test(ch) || (code >= 0x0C2A && code <= 0x0C2E)) {
+          // Labials (p, b, m)
+          weights = { jawOpen: 0.0, mouthSmile: 0.1, mouthPucker: 0.7, lipOpen: 0.0 };
+        } else if (/[టఠడఢణతథదధనచఛజఝఞ]/.test(ch)) {
+          weights = { jawOpen: 0.3, mouthSmile: 0.4, mouthPucker: 0.1, lipOpen: 0.3 };
+        } else {
+          weights = { jawOpen: 0.2, mouthSmile: 0.3, mouthPucker: 0.0, lipOpen: 0.2 };
+        }
+      } else if (/[aeiouAEIOU]/.test(ch)) {
+        weights = { jawOpen: 0.5, mouthSmile: 0.2, mouthPucker: 0.2, lipOpen: 0.4 };
+      } else if (/[bpmBPM]/.test(ch)) {
+        weights = { jawOpen: 0.0, mouthSmile: 0.1, mouthPucker: 0.7, lipOpen: 0.0 };
+      } else if (/\s/.test(ch)) {
+        weights = { jawOpen: 0.0, mouthSmile: 0.0, mouthPucker: 0.0, lipOpen: 0.0 };
+        time += 0.08;
+        continue;
+      }
+      visemes.push({ time: Number(time.toFixed(2)), visemes: weights });
+      time += 0.12; // 120ms per phonetic unit on average for 15s reel timing
+    }
+    if (visemes.length === 0) {
+      visemes.push({ time: 0.0, visemes: { jawOpen: 0.0, mouthSmile: 0.1, mouthPucker: 0.0, lipOpen: 0.0 } });
+    }
+    return visemes;
+  }
+
   // ---------- GET /media/ai/<id>.mp4 | .jpg (with Range, for players) ----------
-  function handle(req, res, url) {
+  async function handle(req, res, url, origin) {
+    if (url.pathname === "/api/aivideo/visemes" && req.method === "POST") {
+      const originHeader = typeof origin === "function" ? origin(req) : (origin || "*");
+      try {
+        const body = h && h.readBody ? await h.readBody(req, 64 * 1024).catch(() => ({})) : {};
+        const text = String(body.text || body.query || body.audioPath || "నమస్కారం హ్యాబిట్");
+        const timeline = textToVisemes(text);
+        if (h && h.send) {
+          h.send(res, 200, { ok: true, text, timeline }, originHeader);
+        } else {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, text, timeline }));
+        }
+      } catch (e) {
+        if (h && h.send) {
+          h.send(res, 400, { error: "Bad request." }, originHeader);
+        } else {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Bad request." }));
+        }
+      }
+      return true;
+    }
+
     const m = url.pathname.match(/^\/media\/ai\/(\d+)\.(mp4|jpg)$/);
     if (!m || req.method !== "GET") return false;
     const f = path.join(DIR, `${Number(m[1])}.${m[2]}`);
