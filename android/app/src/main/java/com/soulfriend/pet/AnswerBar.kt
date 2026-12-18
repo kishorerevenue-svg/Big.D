@@ -82,7 +82,7 @@ object AnswerBar {
     }
 
     /** Reads [text] aloud: Habit's natural voice in parts (the first part starts as soon as it is ready), else the phone's voice. */
-    fun listen(ctx: Context, store: Store, text: String, changed: (Boolean) -> Unit, from: Int = 0) {
+    fun listen(ctx: Context, store: Store, text: String, from: Int = 0, changed: (Boolean) -> Unit) {
         if (playing == text) { stop(); return }
         stop()
         playing = text; onStop = { changed(false) }; changed(true)

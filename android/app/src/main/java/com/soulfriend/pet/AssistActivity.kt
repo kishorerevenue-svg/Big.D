@@ -308,7 +308,7 @@ class AssistActivity : Activity() {
         if (::speak.isInitialized) speak.text = "⏸"
         awake()
         val reply = lastReply
-        AnswerBar.listen(this, store, reply, { on ->
+        AnswerBar.listen(this, store, reply, from) { on ->
             if (!on) store.assistAt = AnswerBar.stoppedAt   // where it stopped (0 = read to the end)
             runOnUiThread {
                 if (!on) {
@@ -317,7 +317,7 @@ class AssistActivity : Activity() {
                     if (store.assistLive && AnswerBar.stoppedAt == 0 && !isFinishing && rec == null && screenOn) listen()
                 }
             }
-        }, from)
+        }
     }
 
     // the screen going off is not "closing": the reading goes on; only Minimise / a tap above / back closes it
