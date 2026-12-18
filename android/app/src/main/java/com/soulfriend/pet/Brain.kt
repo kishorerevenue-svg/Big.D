@@ -18,6 +18,8 @@ class Brain(private val store: Store) {
     private val history = mutableListOf<JSONObject>()
 
     fun clear() = history.clear()
+    /** (18 Dec) asked over the lock screen: nothing from the life book goes with the question (anyone holding the phone could ask) */
+    var noDiary = false
 
     companion object {
         // shared by the pet's brain and its quick "thinking while they talk" copies (idle threads end after a minute)
@@ -75,9 +77,9 @@ class Brain(private val store: Store) {
         pool.execute {
             try {
                 // 📅 what their own diary says that fits this question (past events and earlier talks, with dates)
-                if (photo == null) try { LifeBook.recall(store.ctx, text).takeIf { it.isNotBlank() }?.let { body.put("recall", Privacy.maybe(store, it)) } } catch (e: Exception) { }
+                if (photo == null && !noDiary) try { LifeBook.recall(store.ctx, text).takeIf { it.isNotBlank() }?.let { body.put("recall", Privacy.maybe(store, it)) } } catch (e: Exception) { }
                 // 🔔 the first message of a talk: what is coming up, left to do, or happened on this day
-                if (first && !drafting) try { LifeBook.soon(store.ctx).takeIf { it.isNotBlank() }?.let { body.put("soon", Privacy.maybe(store, it)) } } catch (e: Exception) { }
+                if (first && !drafting && !noDiary) try { LifeBook.soon(store.ctx).takeIf { it.isNotBlank() }?.let { body.put("soon", Privacy.maybe(store, it)) } } catch (e: Exception) { }
                 val (code, out) = post("$server/api/pet", body.toString())
                 val json = try { JSONObject(out) } catch (e: Exception) { JSONObject() }
                 if (json.has("reply")) json.put("reply", Talk.plain(json.optString("reply")))   // no citation marks shown or read (older servers)

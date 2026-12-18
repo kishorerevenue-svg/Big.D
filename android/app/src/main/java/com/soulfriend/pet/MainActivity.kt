@@ -116,6 +116,7 @@ class MainActivity : Activity() {
         const val REQ_LETTER_PDF = 4410
         const val REQ_MSG_CAMERA = 4411
         const val REQ_MSG_PHOTO = 4412
+        const val REQ_LIFE_PHOTOS = 4481          // 📅 photos for a timeline event
         const val REQ_VAULT_CARDS = 4413
         const val REQ_OFFICE_FILES = 4414
         const val REQ_CAM_INTENT = 24
@@ -1305,28 +1306,8 @@ class MainActivity : Activity() {
             // the diary: talks are kept on this phone, and after each conversation the important things go into this memory
             put(ui.text("📓 " + (if (store.lang == "te") "డైరీ: ${Diary.size(store)} మాటలు ఈ ఫోన్‌లోనే ఉన్నాయి. ప్రతి సంభాషణ తర్వాత ముఖ్యమైనవి (ప్రతి వ్యక్తి, స్నేహితులు, అలవాట్లు, షెడ్యూల్) ఇక్కడ గుర్తుంటాయి; చిన్న మాటలు మర్చిపోతుంది."
                 else "Diary: ${Diary.size(store)} talks kept on this phone. After each conversation the important things (each person, friends, habits, schedule) are remembered here; small talk is forgotten."), 12.5f, Ui.MUTED), 6)
-            // 📅 the life book and its timeline (18 Dec): every talk kept for good; the events Habit can tell back with dates
-            val evs = LifeBook.events(this@MainActivity)
-            put(ui.text("📅 " + t("Life timeline: ${evs.size} events · ${LifeBook.size(this@MainActivity)} talks kept for good on this phone. Ask any time: \"when did we go to …, why?\" — Habit answers from these with the date.",
-                "జీవిత కాలక్రమం: ${evs.size} సంఘటనలు · ${LifeBook.size(this@MainActivity)} మాటలు ఈ ఫోన్‌లో శాశ్వతంగా. ఎప్పుడైనా అడగండి: \"మనం … కి ఎప్పుడు వెళ్ళాం, ఎందుకు?\" — తేదీతో సహా చెబుతుంది."), 13.5f), 6)
-            val find = ui.input(t("Search the timeline (a place, a person, a word)", "కాలక్రమంలో వెతకండి (ఊరు, వ్యక్తి, ఏదైనా మాట)"), "")
-            val evBox = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
-            fun showEvents(f: String) {
-                evBox.removeAllViews()
-                val list = evs.filter { e -> f.isBlank() || listOf("date", "title", "where", "who", "what", "why", "next").any { e.optString(it).contains(f, true) } }.reversed().take(if (f.isBlank()) 30 else 100)
-                if (list.isEmpty()) evBox.addView(ui.text(t("Nothing yet. Talk with Habit about your trips, visits and plans — they come here by themselves.", "ఇంకా ఏమీ లేవు. మీ ప్రయాణాలు, పనులు, ప్లాన్‌ల గురించి Habit తో మాట్లాడండి — అవే ఇక్కడికి వస్తాయి."), 13f, Ui.MUTED))
-                list.forEach { e ->
-                    val txt = "📅 " + e.optString("date").ifBlank { "—" } + "  " + e.optString("title") +
-                        listOf("where" to "📍", "who" to "👥", "what" to "", "why" to t("why: ", "ఎందుకు: "), "next" to t("next: ", "తర్వాత: ")).mapNotNull { (k, l) -> e.optString(k).takeIf { it.isNotBlank() }?.let { "\n$l$it" } }.joinToString("")
-                    evBox.addView(ui.line(ui.text(txt, 14f), ui.button("✕", "ghost") { LifeBook.forget(this@MainActivity, e); render() }), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() })
-                }
-            }
-            find.addTextChangedListener(object : android.text.TextWatcher {
-                override fun afterTextChanged(x: android.text.Editable?) { showEvents(x?.toString()?.trim().orEmpty()) }
-                override fun beforeTextChanged(x: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(x: CharSequence?, a: Int, b: Int, c: Int) {}
-            })
-            put(find, 6); put(evBox, 10); showEvents("")
+            // 📅 the life book and its timeline (18 Dec): locked, by kind, searched, corrected, photos, a year book
+            put(LifePage(this@MainActivity).view(), 8)
             // ☁️ the backup: off unless they turn it on; locked to their Habit login; deleted at any time
             put(ui.check(t("☁️ Back up my memory (so a new phone gets it back after I log in)", "☁️ నా జ్ఞాపకాన్ని బ్యాకప్ చేయి (కొత్త ఫోన్‌లో లాగిన్ అయితే మళ్ళీ వస్తుంది)"), store.memBackup) { on ->
                 store.memBackup = on
@@ -2695,6 +2676,7 @@ class MainActivity : Activity() {
             REQ_LETTER_CAMERA -> { if (resultCode == RESULT_OK) letter.onCamera() }
             REQ_MSG_CAMERA -> { if (resultCode == RESULT_OK) messages.onCamera() }
             REQ_MSG_PHOTO -> { if (resultCode == RESULT_OK) data?.data?.let { messages.onPicture(it) } }
+            REQ_LIFE_PHOTOS -> { if (resultCode == RESULT_OK) LifePage(this).onPhotos(data) }
             REQ_VAULT_CARDS -> {
                 if (resultCode != RESULT_OK || data == null) { render(); return }
                 val list = ArrayList<Uri>()

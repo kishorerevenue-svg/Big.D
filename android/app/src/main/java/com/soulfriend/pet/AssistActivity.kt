@@ -78,7 +78,9 @@ class AssistActivity : Activity() {
 
     /** the kept conversation, scrolled to the newest; ▶ under the last answer goes on from where its reading stopped */
     private fun restore() {
+        if (locked) return   // over the lock screen the kept conversation is not shown (anyone could be holding the phone)
         val arr = loadChat(); val b = brain ?: Brain(store).also { brain = it }
+        b.noDiary = locked
         for (i in maxOf(0, arr.length() - 40) until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             addTurn(o.optString("q"), o.optString("a"))
@@ -270,6 +272,7 @@ class AssistActivity : Activity() {
         lastQ = q
         showCard(q, "…"); tools.removeAllViews()
         val b = brain ?: Brain(store).also { brain = it }
+        b.noDiary = locked
         val note = if (locked) "\n(asked from the phone's lock screen: answer by voice, short; don't open apps or show private things)"
             else "\n(asked with the phone's assistant button: answer short; do the phone action if one is asked)"
         b.ask(q + note, { j: JSONObject ->

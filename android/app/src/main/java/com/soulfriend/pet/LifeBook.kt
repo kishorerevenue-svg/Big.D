@@ -49,32 +49,135 @@ object LifeBook {
     }
 
     fun events(ctx: Context): List<JSONObject> = synchronized(lock) {
-        try { JSONArray(eventsFile(ctx).readText()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } } catch (e: Exception) { emptyList() }
+        val list = try { JSONArray(eventsFile(ctx).readText()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } } catch (e: Exception) { emptyList() }
+        if (list.any { it.optString("id").isBlank() }) { list.forEach { if (it.optString("id").isBlank()) it.put("id", newId()) }; save(ctx, list) }
+        list
+    }
+    private fun newId() = java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+    private fun save(ctx: Context, list: List<JSONObject>) {
+        val sorted = list.sortedWith(compareBy({ it.optString("date").ifBlank { "0" } }, { it.optLong("saved") }))
+        try { eventsFile(ctx).writeText(JSONArray(sorted).toString()) } catch (e: Exception) { }
+    }
+
+    /** the kinds, so office work and family life can be seen apart */
+    val KINDS = listOf("family" to "👪 కుటుంబం", "work" to "🏢 ఆఫీస్", "travel" to "🧳 ప్రయాణం", "health" to "🩺 ఆరోగ్యం", "money" to "💰 డబ్బు",
+        "study" to "📚 చదువు", "home" to "🏠 ఇల్లు", "social" to "🎉 ఫంక్షన్లు", "other" to "📌 ఇతర")
+    val KINDS_EN = mapOf("family" to "👪 Family", "work" to "🏢 Work", "travel" to "🧳 Travel", "health" to "🩺 Health", "money" to "💰 Money",
+        "study" to "📚 Study", "home" to "🏠 Home", "social" to "🎉 Functions", "other" to "📌 Other")
+
+    /** a change made by hand (the timeline page) */
+    fun update(ctx: Context, e: JSONObject) = synchronized(lock) {
+        val all = events(ctx).toMutableList(); val i = all.indexOfFirst { it.optString("id") == e.optString("id") }
+        if (i >= 0) all[i] = e else all.add(e.put("id", e.optString("id").ifBlank { newId() }).put("saved", System.currentTimeMillis()))
+        save(ctx, all)
     }
 
     private fun key(o: JSONObject) = o.optString("date") + "|" + o.optString("title").lowercase().replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), "")
 
-    /** new events from the brain: a same-day, same-title event is updated (filled in), others are added */
+    /**
+     * new events from the brain. One with the [id] of an event already here is a CORRECTION ("no, it was the 3rd"):
+     * it replaces that event (its photos stay); {"id", "remove": true} forgets one; a same-day, same-title event is
+     * filled in; the rest are added.
+     */
     fun addEvents(ctx: Context, arr: JSONArray?) {
         if (arr == null || arr.length() == 0) return
         synchronized(lock) {
             val all = events(ctx).toMutableList()
             for (i in 0 until arr.length()) {
                 val e = arr.optJSONObject(i) ?: continue
+                val id = e.optString("id")
+                val byId = if (id.isNotBlank()) all.indexOfFirst { it.optString("id") == id } else -1
+                if (e.optBoolean("remove")) { if (byId >= 0) all.removeAt(byId); continue }
                 if (e.optString("title").isBlank()) continue
+                if (byId >= 0) { val old = all[byId]; for (f in listOf("date", "title", "where", "who", "what", "why", "next", "kind")) if (e.optString(f).isNotBlank()) old.put(f, e.optString(f)); old.put("fixed", System.currentTimeMillis()); continue }
                 val k = key(e); val old = all.firstOrNull { key(it) == k }
-                if (old == null) all.add(e.put("saved", System.currentTimeMillis()))
-                else for (f in listOf("where", "who", "what", "why", "next")) if (e.optString(f).length > old.optString(f).length) old.put(f, e.optString(f))
+                if (old == null) all.add(e.put("id", if (id.isNotBlank() && all.none { it.optString("id") == id }) id else newId()).put("saved", System.currentTimeMillis()))
+                else for (f in listOf("where", "who", "what", "why", "next", "kind")) if (e.optString(f).length > old.optString(f).length) old.put(f, e.optString(f))
             }
-            val sorted = all.sortedWith(compareBy({ it.optString("date").ifBlank { "0" } }, { it.optLong("saved") }))
-            try { eventsFile(ctx).writeText(JSONArray(sorted).toString()) } catch (e: Exception) { }
+            save(ctx, all)
         }
     }
 
     fun forget(ctx: Context, e: JSONObject) = synchronized(lock) {
-        val k = key(e); val left = events(ctx).filter { key(it) != k }
-        try { eventsFile(ctx).writeText(JSONArray(left).toString()) } catch (x: Exception) { }
+        val id = e.optString("id"); val left = events(ctx).filter { it.optString("id") != id }
+        save(ctx, left); try { photoDir(ctx, id).deleteRecursively() } catch (x: Exception) { }
     }
+
+    /** for the memory brain: the events it may correct (the newest, and the ones the new talks speak about), with ids */
+    fun forTidy(ctx: Context, talk: String): String {
+        val q = words(talk); val evs = events(ctx)
+        val pick = (evs.takeLast(25) + evs.filter { e -> score(q, e.optString("title") + " " + e.optString("where") + " " + e.optString("who")) >= 2 }.take(25)).distinct()
+        return pick.joinToString("\n") { "[" + it.optString("id") + "] " + line(it).take(300) }.take(7000)
+    }
+
+    /** every event in one short line each, so the brain can match by meaning ("that hill trip" = Araku) */
+    private fun index(ctx: Context): String = events(ctx).joinToString("\n") { e ->
+        e.optString("date").ifBlank { "—" } + " · " + e.optString("kind") + " · " + e.optString("title") + (e.optString("where").takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+    }.takeLast(3500)
+
+    // ---------------- photos of an event ----------------
+    fun photoDir(ctx: Context, id: String) = File(ctx.filesDir, "life_photos/" + id.replace(Regex("[^A-Za-z0-9]"), ""))
+    fun photos(ctx: Context, id: String): List<File> = photoDir(ctx, id).listFiles()?.filter { it.name.endsWith(".jpg") }?.sortedBy { it.name } ?: emptyList()
+    /** a picture they chose, kept small (1280 px) with the event */
+    fun addPhoto(ctx: Context, id: String, uri: android.net.Uri): Boolean = try {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+        var sample = 1; while (maxOf(o.outWidth, o.outHeight) / sample > 1600) sample *= 2
+        val bmp = ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) }
+        if (bmp == null) false else {
+            val sc = minOf(1f, 1280f / maxOf(bmp.width, bmp.height)); val small = if (sc < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * sc).toInt(), (bmp.height * sc).toInt(), true) else bmp
+            val d = photoDir(ctx, id).apply { mkdirs() }
+            File(d, "${System.currentTimeMillis()}.jpg").outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }; true
+        }
+    } catch (e: Exception) { false }
+    /** the pictures the phone took on that day (only when Habit may see the gallery) */
+    fun dayPhotos(ctx: Context, date: String, max: Int = 12): List<android.net.Uri> = try {
+        if (!AutoCards.allowed(ctx)) emptyList() else {
+            val d = LocalDate.parse(date); val z = java.time.ZoneId.systemDefault()
+            val from = d.atStartOfDay(z).toInstant().toEpochMilli(); val to = d.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli()
+            val base = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI; val out = ArrayList<android.net.Uri>()
+            ctx.contentResolver.query(base, arrayOf(android.provider.MediaStore.Images.Media._ID), "${android.provider.MediaStore.Images.Media.DATE_TAKEN} >= ? AND ${android.provider.MediaStore.Images.Media.DATE_TAKEN} < ?",
+                arrayOf(from.toString(), to.toString()), "${android.provider.MediaStore.Images.Media.DATE_TAKEN} ASC")?.use { c ->
+                while (c.moveToNext() && out.size < max) out.add(android.content.ContentUris.withAppendedId(base, c.getLong(0)))
+            }
+            out
+        }
+    } catch (e: Exception) { emptyList() }
+
+    // ---------------- 📖 the year book (a PDF of the year's timeline, with a picture for each event that has one) ----------------
+    fun yearBook(ctx: Context, year: Int, te: Boolean): File? = try {
+        val evs = events(ctx).filter { it.optString("date").startsWith("$year-") }
+        val pdf = android.graphics.pdf.PdfDocument(); val W = 595; val H = 842; val M = 48
+        var pageNo = 0; var page: android.graphics.pdf.PdfDocument.Page? = null; var y = 0f
+        val title = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 22f; isFakeBoldText = true; color = android.graphics.Color.rgb(20, 60, 90) }
+        val head = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 16f; isFakeBoldText = true; color = android.graphics.Color.rgb(30, 100, 110) }
+        val body = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 11.5f; color = android.graphics.Color.rgb(30, 30, 30) }
+        fun newPage() { page?.let { pdf.finishPage(it) }; pageNo++; page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(W, H, pageNo).create()); y = M.toFloat() }
+        fun write(text: String, p: android.text.TextPaint, gap: Float = 6f) {
+            val l = android.text.StaticLayout.Builder.obtain(text, 0, text.length, p, W - 2 * M).setLineSpacing(2f, 1.1f).build()
+            if (y + l.height > H - M) newPage()
+            page!!.canvas.save(); page!!.canvas.translate(M.toFloat(), y); l.draw(page!!.canvas); page!!.canvas.restore(); y += l.height + gap
+        }
+        newPage()
+        write(if (te) "📖 $year — మా జీవిత కాలక్రమం" else "📖 $year — our life timeline", title, 4f)
+        write((if (te) "Habit AI · ${evs.size} సంఘటనలు" else "Habit AI · ${evs.size} events"), body, 18f)
+        var month = ""
+        evs.forEach { e ->
+            val m = e.optString("date").take(7)
+            if (m != month) { month = m; y += 6f; write(try { java.time.YearMonth.parse(m).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", if (te) java.util.Locale("te") else java.util.Locale.ENGLISH)) } catch (x: Exception) { m }, head) }
+            write("• " + e.optString("date").drop(8) + "  " + e.optString("title") +
+                listOf("where" to "📍 ", "who" to "👥 ", "what" to "", "why" to (if (te) "ఎందుకు: " else "why: "), "next" to (if (te) "తర్వాత: " else "next: "))
+                    .mapNotNull { (k, l) -> e.optString(k).takeIf { it.isNotBlank() }?.let { "\n   $l$it" } }.joinToString(""), body, 4f)
+            photos(ctx, e.optString("id")).firstOrNull()?.let { f ->
+                val b = android.graphics.BitmapFactory.decodeFile(f.absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })
+                if (b != null) { val h = 150f; val w = h * b.width / b.height; if (y + h > H - M) newPage()
+                    page!!.canvas.drawBitmap(b, null, android.graphics.RectF(M + 14f, y, M + 14f + w.coerceAtMost((W - 2 * M - 14).toFloat()), y + h), null); y += h + 8f }
+            }
+            y += 6f
+        }
+        page?.let { pdf.finishPage(it) }
+        val out = File(ShareFiles.dir(ctx), "Habit-life-$year.pdf"); out.outputStream().use { pdf.writeTo(it) }; pdf.close(); out
+    } catch (e: Exception) { null }
 
     // ---------------- finding what fits a question ----------------
     private val STOP = setOf("the", "and", "what", "when", "where", "did", "was", "were", "is", "are", "you", "me", "my", "we", "our", "to", "of", "in", "on", "for", "a", "an", "it",
@@ -96,7 +199,7 @@ object LifeBook {
 
     private fun line(e: JSONObject) = buildString {
         val d = e.optString("date"); append("📅 ").append(d.ifBlank { "(date not said)" }); ago(d).takeIf { it.isNotBlank() }?.let { append(" (").append(it).append(")") }
-        append(" · ").append(e.optString("title"))
+        append(" · ").append(e.optString("title")); e.optString("kind").takeIf { it.isNotBlank() }?.let { append(" [").append(it).append("]") }
         for ((k, v) in listOf("where" to "where", "who" to "who", "what" to "what", "why" to "why", "next" to "next")) e.optString(k).takeIf { it.isNotBlank() }?.let { append(" · ").append(v).append(": ").append(it) }
     }
 
@@ -114,7 +217,8 @@ object LifeBook {
         val tHit = talks.filter { it.optLong("t") < recent }.map { it to score(q, it.optString("q") + " " + it.optString("a")) }
             .filter { it.second >= need }.sortedWith(compareByDescending<Pair<JSONObject, Int>> { it.second }.thenByDescending { it.first.optLong("t") }).take(6)
             .map { it.first }.sortedBy { it.optLong("t") }
-        if (evHit.isEmpty() && tHit.isEmpty()) return ""
+        val idx = if (past || evHit.size < 2) index(ctx) else ""
+        if (evHit.isEmpty() && tHit.isEmpty() && idx.isBlank()) return ""
         val sb = StringBuilder()
         evHit.sortedBy { it.optString("date") }.forEach { sb.append(line(it).take(600)).append('\n') }
         tHit.forEach { o ->
@@ -123,7 +227,8 @@ object LifeBook {
                 .append(o.optString("who").takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
                 .append(" — said: ").append(o.optString("q").take(300)).append(" / Habit: ").append(o.optString("a").take(400)).append('\n')
         }
-        return sb.toString().take(6000)
+        if (idx.isNotBlank()) sb.append("\nALL EVENTS on the timeline (short, one per line — match by meaning, e.g. 'that hill trip' may be Araku):\n").append(idx).append('\n')
+        return sb.toString().take(9500)
     }
 
     /** 🔔 what is coming up in the next week (dates, plans left to do) and what happened on this day in earlier years */

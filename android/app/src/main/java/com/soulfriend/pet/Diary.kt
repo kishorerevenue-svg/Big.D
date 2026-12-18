@@ -68,6 +68,7 @@ object Diary {
             try {
                 val talk = JSONArray(); items.takeLast(80).forEach { talk.put(JSONObject().put("at", it.optString("at")).put("who", it.optString("who")).put("q", it.optString("q")).put("a", it.optString("a")).put("r", it.optString("r"))) }
                 val body = JSONObject().put("lang", store.lang).put("memories", JSONArray(store.memories())).put("talk", talk)
+                    .put("events", LifeBook.forTidy(store.ctx, items.takeLast(80).joinToString(" ") { it.optString("q") + " " + it.optString("a") }))   // (so "no, it was the 3rd" corrects the right one)
                 val c = URL(store.server + "/api/pet/memory").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"; c.connectTimeout = 15_000; c.readTimeout = 90_000; c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -100,6 +101,7 @@ object Diary {
             try {
                 val talk = JSONArray(); old.forEach { talk.put(JSONObject().put("at", it.optString("at")).put("who", it.optString("who")).put("q", it.optString("q")).put("a", it.optString("a"))) }
                 val body = JSONObject().put("lang", store.lang).put("eventsOnly", true).put("talk", talk)
+                    .put("events", LifeBook.forTidy(store.ctx, old.joinToString(" ") { it.optString("q") + " " + it.optString("a") }))
                 val c = URL(store.server + "/api/pet/memory").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"; c.connectTimeout = 15_000; c.readTimeout = 90_000; c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.setRequestProperty("X-Device", store.deviceId)

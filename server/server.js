@@ -238,7 +238,7 @@ ${ctx.soon}
 This is the first message of a new talk: if one of these really matters (a date tomorrow, a plan they made, something left to do), mention it once in a short, friendly line after answering them ("by the way, tomorrow is …", "a year ago today you went to …"). Not every time, never as a list, and not when they are busy with serious work.
 ` : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
 ${ctx.recall}
-When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
+When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. THINK like a friend who knows their life: work out how long ago or how long until, count ("this is your third trip to Araku"), link cause and result ("you went because of the holidays, and planned Lambasingi next"), notice what was left undone, and suggest the sensible next step. When they mention a new detail that changes an old event, say you have noted the correction. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
 ` : ""}Use these memories like a good friend would, when they fit: ask how a routine or plan went, gently remind them of their schedule, wish them on their important days, and use what you know about their family and friends. Never read the list out.
 ${ctx.speaker ? `The person talking to you now: ${ctx.speaker} (they told you). If you use a name, use this one, never another name from your memories.` : `Family members may share this phone, so the person talking now may not be the one your memories are about: don't call them by a name from your memories. Use a name only when they tell you who they are.`}
 
@@ -436,9 +436,9 @@ Rules:
 - HUMOUR TASTE: keep one or two lines per person about the jokes that worked and the ones that didn't, judged from what came next (a 👍 mark, "హహ్హా", "😂", "super", playing along = liked; a 👎 mark, "not funny", "బోర్", ignoring it or getting annoyed = didn't like). Name the KIND, not the joke: "Owner: laughs at office-life jokes in cricket-commentary style and Telugu wordplay; didn't like filmy punch dialogues (last 7 Dec)". Also keep their own way of talking when it is clear (dialect words they use, like Uttarandhra "ఏటి", "నువ్వేటి చేస్తున్నావ్", or a nickname they like), so Habit can talk the same way.
 - Drop small talk, greetings, the jokes themselves, games, and the content of one-time answers (news items, weather, general facts): keep only the interest behind them.
 - Never keep passwords, OTPs, PINs, or bank, card, Aadhaar or other ID numbers. Don't invent anything that wasn't said.
-- EVENTS (a separate list, the person's life timeline): from these talks only, every thing that HAPPENED or is PLANNED on a day — a trip or tour, a visit, a function or festival they went to, a purchase, a hospital or office visit, a meeting, a court or exam date, a payment made, a promise, something they lost or found, a decision. One item each: {"date": "YYYY-MM-DD" (work it out from the talk's time when they say yesterday / last Sunday / next week; "" only when there is no way to know), "title": "a few words", "where": "", "who": "who was there", "what": "what happened or was done, in one or two sentences", "why": "the reason if said", "next": "what is left to do or was planned next, if said"}. Their language. Only what was said; no small talk, no news, no general questions. None → [].
+- EVENTS (a separate list, the person's life timeline). The events already on the timeline are listed with their [id]. If a talk CORRECTS one ("no, it was the 3rd", "it was Lambasingi, not Araku", "Ravi also came") or adds to it, give it again with the same "id" and the corrected fields. If they ask to forget one, give {"id": "...", "remove": true}. Don't repeat unchanged ones. Every event gets "kind": one of family, work, health, money, travel, study, home, social, other (office files, court cases and duty are work). New events: from these talks only, every thing that HAPPENED or is PLANNED on a day — a trip or tour, a visit, a function or festival they went to, a purchase, a hospital or office visit, a meeting, a court or exam date, a payment made, a promise, something they lost or found, a decision. One item each: {"date": "YYYY-MM-DD" (work it out from the talk's time when they say yesterday / last Sunday / next week; "" only when there is no way to know), "title": "a few words", "where": "", "who": "who was there", "what": "what happened or was done, in one or two sentences", "why": "the reason if said", "next": "what is left to do or was planned next, if said"}. Their language. Only what was said; no small talk, no news, no general questions. None → [].
 Answer with JSON only: {"memories": ["...", "..."], "events": [ ... ]}`;
-const EVENTS_PROMPT = `You keep the life timeline of a person who uses Habit AI, a friendly assistant on their phone. You get some of their old talks with Habit (when, who spoke, what they said, what Habit answered). List every thing that HAPPENED or was PLANNED on a day: a trip or tour, a visit, a function or festival, a purchase, a hospital or office visit, a meeting, a court or exam date, a payment, a promise, something lost or found, a decision. One item each: {"date": "YYYY-MM-DD" (work it out from the talk's time when they say yesterday / last Sunday / next week; "" when there is no way to know), "title": "a few words", "where": "", "who": "", "what": "one or two sentences", "why": "", "next": "what was left to do or planned next"}. In their language. Only what was said; no small talk, no news, no general questions; never passwords or ID numbers.
+const EVENTS_PROMPT = `You keep the life timeline of a person who uses Habit AI, a friendly assistant on their phone. You get some of their old talks with Habit (when, who spoke, what they said, what Habit answered), and the events already on the timeline with their [id]: don't repeat those; if a talk corrects one, give it again with its "id" and the corrected fields. Every event gets "kind": one of family, work, health, money, travel, study, home, social, other. List every thing that HAPPENED or was PLANNED on a day: a trip or tour, a visit, a function or festival, a purchase, a hospital or office visit, a meeting, a court or exam date, a payment, a promise, something lost or found, a decision. One item each: {"date": "YYYY-MM-DD" (work it out from the talk's time when they say yesterday / last Sunday / next week; "" when there is no way to know), "title": "a few words", "where": "", "who": "", "what": "one or two sentences", "why": "", "next": "what was left to do or planned next"}. In their language. Only what was said; no small talk, no news, no general questions; never passwords or ID numbers.
 Answer with JSON only: {"events": [ ... ]}`;
 /** the events (life timeline) in a brain's answer, cleaned; [] when there are none */
 function parseEvents(text) {
@@ -446,11 +446,13 @@ function parseEvents(text) {
   try { obj = JSON.parse(text); } catch (e) { const a = text.indexOf("{"), b = text.lastIndexOf("}"); if (a >= 0 && b > a) { try { obj = JSON.parse(text.slice(a, b + 1)); } catch (e2) { } } }
   if (!obj || !Array.isArray(obj.events)) return [];
   const f = v => learn.noCites(String(v || "")).replace(/\s+/g, " ").trim().slice(0, 400);
-  return obj.events.filter(e => e && typeof e === "object").map(e => ({ date: /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || "")) ? e.date : "", title: f(e.title).slice(0, 120), where: f(e.where).slice(0, 120), who: f(e.who).slice(0, 160), what: f(e.what), why: f(e.why), next: f(e.next) }))
+  const KINDS = ["family", "work", "health", "money", "travel", "study", "home", "social", "other"];
+  return obj.events.filter(e => e && typeof e === "object").map(e => /^[a-z0-9]{6,12}$/i.test(String(e.id || "")) && e.remove === true ? { id: String(e.id), remove: true, title: "x", what: "" } : ({ id: /^[a-z0-9]{6,12}$/i.test(String(e.id || "")) ? String(e.id) : "", kind: KINDS.includes(e.kind) ? e.kind : "other", date: /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || "")) ? e.date : "", title: f(e.title).slice(0, 120), where: f(e.where).slice(0, 120), who: f(e.who).slice(0, 160), what: f(e.what), why: f(e.why), next: f(e.next) }))
     .filter(e => e.title && !/\d[\d\s-]{10,}\d/.test(e.title + e.what) && !/\b(password|passcode|otp|pin|cvv)\b|పాస్‌వర్డ్|ఓటీపీ/i.test(e.title + e.what)).slice(0, 60);
 }
-function memoryInput(mems, talk) {
+function memoryInput(mems, talk, events) {
   return "What Habit remembers now:\n" + (mems.length ? mems.map(m => "- " + m).join("\n") : "(nothing yet)") +
+    (events ? "\n\nEvents already on the timeline (with their id):\n" + events : "") +
     "\n\nRecent talks on this phone (oldest first):\n" + talk.map(t => `[${t.at}] ${t.who ? "(" + t.who + ") " : ""}Said: ${t.q}\nHabit: ${t.a}${t.r === "up" ? "  [they marked this answer 👍]" : t.r === "down" ? "  [they marked this answer 👎]" : ""}`).join("\n");
 }
 /** The new memory list from Claude's answer, without secrets (long numbers, passwords, OTPs); null when it isn't one. */
@@ -1127,7 +1129,7 @@ const server = http.createServer(async (req, res) => {
       // 📅 (18 Dec) the life timeline and the life book (every talk) go into the same locked backup, so a lost phone loses nothing
       const s1 = (v, n) => String(v || "").slice(0, n);
       const events = (Array.isArray(body.events) ? body.events : []).slice(-3000).filter(e => e && e.title).map(e => ({ date: /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || "")) ? e.date : "",
-        title: s1(e.title, 120), where: s1(e.where, 120), who: s1(e.who, 160), what: s1(e.what, 400), why: s1(e.why, 400), next: s1(e.next, 400), saved: Number(e.saved) || 0 }));
+        title: s1(e.title, 120), where: s1(e.where, 120), who: s1(e.who, 160), what: s1(e.what, 400), why: s1(e.why, 400), next: s1(e.next, 400), saved: Number(e.saved) || 0, id: /^[a-z0-9]{6,12}$/i.test(String(e.id || "")) ? String(e.id) : "", kind: s1(e.kind, 12) }));
       const book = (Array.isArray(body.book) ? body.book : []).slice(-6000).map(t => ({ t: Number(t && t.t) || 0, at: s1(t && t.at, 25), who: s1(t && t.who, 40), q: s1(t && t.q, 600), a: s1(t && t.a, 800) })).filter(t => t.q);
       try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), memories: mems, diary, events, book }), { mode: 0o600 }); }
       catch (e) { return send(res, 500, { error: "Couldn't save the backup now." }, origin); }
@@ -1145,13 +1147,14 @@ const server = http.createServer(async (req, res) => {
     const talk = (Array.isArray(body.talk) ? body.talk : []).slice(-80).map(t => ({ at: String((t && t.at) || "").slice(0, 25), who: String((t && t.who) || "").slice(0, 40),
       q: String((t && t.q) || "").slice(0, 500), a: learn.noCites(String((t && t.a) || "")).slice(0, 500), r: t && (t.r === "up" || t.r === "down") ? t.r : "" })).filter(t => t.q.trim());
     if (!talk.length) return send(res, 200, { memories: mems, changed: false, events: [] }, origin);
+    const evIn = String(body.events || "").slice(0, 8000);
     { const lim = dailyCheck(req, "msg"); if (lim) return send(res, 429, { error: lim }, origin); }
     try {
       if (body.eventsOnly) {   // older talks, only for the timeline (the memory list already has them)
-        const out = await learn.callClaude({ private: true, bulk: true, system: EVENTS_PROMPT, messages: [{ role: "user", content: memoryInput([], talk).replace(/^What Habit remembers now:\n\(nothing yet\)\n\n/, "") }], maxTokens: 4000, model: MODEL, search: false });
+        const out = await learn.callClaude({ private: true, bulk: true, system: EVENTS_PROMPT, messages: [{ role: "user", content: memoryInput([], talk, evIn).replace(/^What Habit remembers now:\n\(nothing yet\)\n\n/, "") }], maxTokens: 4000, model: MODEL, search: false });
         return send(res, 200, { events: parseEvents(out.text), changed: false }, origin);
       }
-      const out = await learn.callClaude({ private: true, bulk: true, system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk) }], maxTokens: 6000, model: MODEL, search: false });
+      const out = await learn.callClaude({ private: true, bulk: true, system: MEMORY_PROMPT, messages: [{ role: "user", content: memoryInput(mems, talk, evIn) }], maxTokens: 6000, model: MODEL, search: false });
       const list = parseMemories(out.text);
       if (!list) return send(res, 502, { error: "Couldn't update the memory now." }, origin);
       return send(res, 200, { memories: list, changed: true, events: parseEvents(out.text) }, origin);
@@ -1242,7 +1245,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       heardAlt: (Array.isArray(body.heardAlt) ? body.heardAlt : []).slice(0, 3).map(a => String(a).slice(0, 200)).filter(Boolean),
       // 📅 (18 Dec, the owner: "it must know everything we talked about, so years later it can say when we went where and
       // why") the phone sends the past events and earlier talks from its own diary that match this question
-      recall: String(body.recall || "").slice(0, 6000),
+      recall: String(body.recall || "").slice(0, 9500),
       soon: String(body.soon || "").slice(0, 1500),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
       uid: social.who(req),

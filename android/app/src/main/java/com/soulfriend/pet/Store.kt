@@ -525,6 +525,9 @@ class Store(context: Context) {
     var diary: String
         get() = p.getString("diary", "[]") ?: "[]"
         set(v) { p.edit().putString("diary", v).apply() }
+    var lifeLock: Boolean
+        get() = p.getBoolean("lifeLock", true)
+        set(v) { p.edit().putBoolean("lifeLock", v).apply() }
     var lifeBackfillTo: Long
         get() = p.getLong("lifeBackfillTo", 0L)
         set(v) { p.edit().putLong("lifeBackfillTo", v).apply() }
