@@ -58,6 +58,7 @@ object AnswerBar {
     /** after a stop: how many letters of the cleaned answer were already read (0 when it was read to the end) */
     var stoppedAt = 0
         private set
+    private var stoppedText: String? = null
     fun clean(text: String) = Talk.plain(text).replace(Regex("[*#_`>]+"), " ").replace(Regex("[ \\t]+"), " ").trim()
 
     /** how far the voice got, moved back to the start of that sentence */
@@ -74,6 +75,7 @@ object AnswerBar {
 
     fun stop() {
         stoppedAt = if (finished || playing == null) 0 else reached(); finished = false
+        if (playing != null) stoppedText = if (stoppedAt > 0) playing else null
         playing = null
         try { player?.stop(); player?.release() } catch (e: Exception) { }
         player = null
@@ -86,7 +88,9 @@ object AnswerBar {
         if (playing == text) { stop(); return }
         stop()
         playing = text; onStop = { changed(false) }; changed(true)
-        spoken = clean(text); base0 = if (from in 1 until spoken.length) from else 0
+        // every page's 🔊: the same answer, stopped half-way, goes on from where it stopped
+        val go = if (from > 0) from else if (text == stoppedText) stoppedAt else 0
+        spoken = clean(text); base0 = if (go in 1 until spoken.length) go else 0
         val parts = Speech.chunks(spoken.substring(base0), 380)
         if (parts.isEmpty()) { finished = true; stop(); return }
         var cur = 0
