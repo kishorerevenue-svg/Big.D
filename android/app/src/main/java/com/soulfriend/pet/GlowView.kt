@@ -18,6 +18,7 @@ import android.os.VibratorManager
 import android.view.View
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -52,6 +53,23 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
                 longArrayOf(0, 8, 25, 8, 25, 8, 25, 8), listOf("హాయ్! చెప్పండి", "రెడీ!", "చెప్పండి, వింటున్నాను")),
         )
         fun of(id: String) = STYLES.firstOrNull { it.id == id } ?: STYLES[0]
+
+        /** (18 Dec, the owner: "many kinds inside the bar") styles made only for the power-button bar; with every pet
+         *  light above they are its open list (more can be added here, nothing else to change). id, English, Telugu */
+        val BAR_ONLY = listOf(
+            Triple("bars", "Voice bars (Gemini)", "గొంతు బార్లు (Gemini)"),
+            Triple("spectrum", "Spectrum — a rainbow equaliser, mirrored", "స్పెక్ట్రమ్ — రంగుల ఈక్వలైజర్, అద్దంలా"),
+            Triple("pulse", "Heartbeat — a pulse line that jumps with the voice", "గుండె చప్పుడు — గొంతుతో ఎగిరే పల్స్ గీత"),
+            Triple("sparkle", "Sparkles — little stars twinkling", "మెరుపులు — మిణుకుమనే చిన్న నక్షత్రాలు"),
+            Triple("comet", "Comet — a bright comet running to and fro", "తోకచుక్క — అటూ ఇటూ పరుగెత్తే తోకచుక్క"),
+            Triple("beads", "Beads — a row of beads bouncing like a wave", "పూసలు — అలలా ఎగిరే పూసల వరుస"),
+            Triple("flame", "Flame — colour flames rising from below", "జ్వాల — కింద నుంచి లేచే రంగుల మంటలు"),
+            Triple("neon", "Neon — a neon tube wave", "నియాన్ — నియాన్ ట్యూబ్ అల"),
+        )
+        /** every style the bar can have, in order: its own first, then the pet's lights */
+        fun barStyles(te: Boolean): List<Pair<String, String>> =
+            BAR_ONLY.map { it.first to (if (te) it.third else it.second).substringBefore(" —") } +
+            STYLES.filter { s -> BAR_ONLY.none { it.first == s.id } }.map { it.id to (if (te) it.te else it.en).substringBefore(" —") }
 
         /** The style's own little vibration when the light comes on. */
         fun buzz(ctx: Context, id: String) {
@@ -149,6 +167,66 @@ class GlowView(ctx: Context, var style: String = "aurora", private val compact: 
                 if (t - lastRing > 0.7f - 0.45f * lv) { rings.add(floatArrayOf(4 * d, 230f)); lastRing = t }
                 p.style = Paint.Style.STROKE; val it = rings.iterator(); var i = 0
                 while (it.hasNext()) { val r = it.next(); r[0] += (1.2f + 2.5f * lv) * d; r[1] -= 6f; if (r[1] <= 0 || r[0] > w / 2) { it.remove(); continue }; p.strokeWidth = 2 * d; p.color = col(i++, r[1].toInt()); c.drawCircle(w / 2, cy, r[0], p) }
+            }
+            "spectrum" -> {
+                p.style = Paint.Style.FILL; val n = 21; val bw = 4f * d; val gap = 3.2f * d
+                var x = (w - (n * bw + (n - 1) * gap)) / 2
+                for (i in 0 until n) {
+                    val e = 0.25f + 0.75f * abs(sin(t * (3.5f + (i % 5) * 0.9f) + i * 0.6f))
+                    val bh = max(4 * d, h * 0.4f * (0.15f + lv) * e)
+                    p.shader = LinearGradient(0f, cy - bh, 0f, cy + bh, intArrayOf(col(i, 255), col(i + 2, 255), col(i, 255)), null, Shader.TileMode.CLAMP)
+                    c.drawRoundRect(RectF(x, cy - bh, x + bw, cy + bh), bw / 2, bw / 2, p); x += bw + gap
+                }
+                p.shader = null
+            }
+            "pulse" -> {
+                p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND; p.strokeWidth = 2.6f * d
+                path.reset(); var x = 0f; val beat = (t * 0.6f) % 1f
+                while (x <= w) {
+                    val u = x / w; val dd = u - beat
+                    val spike = if (abs(dd) < 0.06f) sin(dd / 0.06f * PI.toFloat() * 2) * h * 0.42f * (0.25f + lv) else 0f
+                    val y = cy - spike + 1.5f * d * sin(u * 30f + t * 4f) * lv
+                    if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y); x += 2 * d
+                }
+                p.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(C[0], C[1], C[2]), null, Shader.TileMode.CLAMP); c.drawPath(path, p); p.shader = null
+            }
+            "sparkle" -> {
+                p.style = Paint.Style.FILL
+                for (i in 0 until 16) {
+                    val sx = w * ((i * 0.618f) % 1f); val sy = h * (0.2f + 0.6f * ((i * 0.37f + 0.2f) % 1f))
+                    val tw = 0.5f + 0.5f * sin(t * (2.5f + i % 4) + i * 1.3f); val r = (1.5f + 3.5f * tw * (0.4f + lv)) * d
+                    p.color = col(i, (120 + 135 * tw).toInt()); path.reset()
+                    path.moveTo(sx, sy - r * 2); path.lineTo(sx + r * 0.5f, sy - r * 0.5f); path.lineTo(sx + r * 2, sy); path.lineTo(sx + r * 0.5f, sy + r * 0.5f)
+                    path.lineTo(sx, sy + r * 2); path.lineTo(sx - r * 0.5f, sy + r * 0.5f); path.lineTo(sx - r * 2, sy); path.lineTo(sx - r * 0.5f, sy - r * 0.5f); path.close()
+                    c.drawPath(path, p)
+                }
+            }
+            "comet" -> {
+                p.style = Paint.Style.FILL; val u = 0.5f + 0.5f * sin(t * (1.6f + 1.4f * lv)); val hx = w * (0.08f + 0.84f * u)
+                val dir = if (cos(t * (1.6f + 1.4f * lv)) >= 0) 1 else -1
+                for (k in 0 until 18) { val x = hx - dir * k * 6 * d; val r = (5f + 5f * lv) * d * (1f - k / 20f); p.color = col(k / 4, (230 * (1f - k / 18f)).toInt()); c.drawCircle(x, cy + sin(t * 6f + k * 0.4f) * 2 * d * lv, r, p) }
+            }
+            "beads" -> {
+                p.style = Paint.Style.FILL; val n = 15; val gap = w / (n + 1)
+                for (i in 0 until n) { val y = cy - sin(t * 5f - i * 0.55f) * h * 0.32f * (0.15f + lv); p.color = col(i, 255); c.drawCircle(gap * (i + 1), y, (3.2f + 1.8f * lv) * d, p) }
+            }
+            "flame" -> {
+                p.style = Paint.Style.FILL; val n = 18; val fw = w / n
+                for (i in 0 until n) {
+                    val fh = h * (0.2f + 0.7f * (0.2f + lv) * (0.5f + 0.5f * abs(sin(t * (4f + i % 3) + i * 1.1f))))
+                    p.shader = LinearGradient(0f, h, 0f, h - fh, intArrayOf(col(i, 230), col(i + 1, 120), col(i + 2, 0)), null, Shader.TileMode.CLAMP)
+                    path.reset(); val x = i * fw; path.moveTo(x, h); path.quadTo(x + fw * 0.1f, h - fh * 0.6f, x + fw / 2, h - fh); path.quadTo(x + fw * 0.9f, h - fh * 0.6f, x + fw, h); path.close(); c.drawPath(path, p)
+                }
+                p.shader = null
+            }
+            "neon" -> {
+                p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                path.reset(); var x = w * 0.05f
+                while (x <= w * 0.95f) { val y = cy + sin(x / w * 4 * PI.toFloat() + t * 4f) * h * 0.3f * (0.15f + lv); if (x <= w * 0.05f + 0.1f) path.moveTo(x, y) else path.lineTo(x, y); x += 3 * d }
+                val gc = col(((t * 0.5f).toInt()) % 5, 255)
+                p.color = gc; p.alpha = 60; p.strokeWidth = 12 * d; c.drawPath(path, p)
+                p.alpha = 130; p.strokeWidth = 6 * d; c.drawPath(path, p)
+                p.color = Color.WHITE; p.alpha = 255; p.strokeWidth = 2 * d; c.drawPath(path, p)
             }
             else -> {   // "bars": Gemini's live voice bars (white, quiet at the sides, tall in the middle)
                 p.style = Paint.Style.FILL; val n = 13; val bw = 3.2f * d; val gap = 7f * d

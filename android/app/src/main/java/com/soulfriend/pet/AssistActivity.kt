@@ -121,7 +121,7 @@ class AssistActivity : Activity() {
         glow = GlowView(this, store.assistStyle).apply { pill = true; visibility = View.GONE }
         middle.addView(glow, FrameLayout.LayoutParams(-1, -1))
         bar.addView(middle, LinearLayout.LayoutParams(0, dp(68), 1f))
-        mic = icon("🎤", 20f, t("Speak", "మాట్లాడండి")) { if (rec != null) stopRec() else { AnswerBar.stop(); listen() } }
+        mic = icon("🎤", 20f, t("Speak", "మాట్లాడండి")) { if (rec != null) { if (heard.isNotBlank()) { handler.removeCallbacks(sendNow); sendNow.run() } else stopRec() } else { AnswerBar.stop(); listen() } }
         bar.addView(mic, LinearLayout.LayoutParams(dp(52), dp(52)))
         live = icon("🗣", 19f, t("Live: keep talking", "లైవ్: మాట్లాడుతూనే ఉండండి")) { v ->
             store.assistLive = !store.assistLive; paintLive()
@@ -158,36 +158,61 @@ class AssistActivity : Activity() {
         answer.text = a
     }
 
-    private fun listen() {
+    // (18 Dec, the owner: "it doesn't keep listening — it switched off as soon as I started") the voice typing stops at
+    // the first short pause; Habit keeps the bar open: what was heard is kept, listening starts again, and the question
+    // goes only after a real pause (~1.6 s with no new words) — or when ⏹ is tapped. A start with no words tries again.
+    private val heard = StringBuilder()
+    private var empties = 0
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val sendNow = Runnable { val q = heard.toString().trim(); heard.setLength(0); stopRec(); if (q.isNotEmpty()) ask(q) }
+
+    private fun listen(more: Boolean = false) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED || !SpeechRecognizer.isRecognitionAvailable(this)) {
             showCard("", t("Type in the bar — or open Habit once to allow the microphone.", "బార్‌లో టైప్ చేయండి — లేదా ఒకసారి Habit తెరిచి మైక్ అనుమతి ఇవ్వండి.")); return
         }
         AnswerBar.stop()
+        if (!more) { heard.setLength(0); empties = 0 }
+        try { rec?.destroy() } catch (e: Exception) { }
         val r = Ears.create(this); rec = r
         listeningLook(true); glow.thinking = false
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(p: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
+            override fun onBeginningOfSpeech() { handler.removeCallbacks(sendNow) }
             override fun onRmsChanged(v: Float) { glow.setLevel(((v + 2f) / 12f).coerceIn(0f, 1f)) }
             override fun onBufferReceived(b: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(t: Int, b: Bundle?) {}
-            override fun onPartialResults(b: Bundle?) { b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { showCard(it, "") } }
+            override fun onPartialResults(b: Bundle?) {
+                b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
+                    handler.removeCallbacks(sendNow); showCard((heard.toString() + " " + it).trim(), "")
+                }
+            }
             override fun onResults(b: Bundle?) {
                 val q = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                stopRec()
-                if (q.isNotEmpty()) ask(q)
+                if (q.isNotEmpty()) { heard.append(' ').append(q); showCard(heard.toString().trim(), "") }
+                if (heard.isNotBlank()) { handler.removeCallbacks(sendNow); handler.postDelayed(sendNow, 1600); listen(true) }   // keep listening for more
+                else retryOrStop()
             }
             override fun onError(code: Int) {
-                stopRec()
-                if (card.visibility != View.VISIBLE) android.widget.Toast.makeText(this@AssistActivity, t("Didn't hear — tap 🎤 or type", "వినబడలేదు — 🎤 నొక్కండి లేదా టైప్ చేయండి"), android.widget.Toast.LENGTH_SHORT).show()
+                if (heard.isNotBlank()) { handler.removeCallbacks(sendNow); sendNow.run(); return }   // a pause after words: ask now
+                retryOrStop()
             }
         })
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (store.lang == "en") "en-IN" else "te-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
         })
+    }
+
+    /** nothing heard yet: listen again (twice), then wait for a tap */
+    private fun retryOrStop() {
+        if (++empties <= 2 && !isFinishing) { listen(true); return }
+        stopRec()
+        if (card.visibility != View.VISIBLE) android.widget.Toast.makeText(this, t("Didn't hear — tap 🎤 or type", "వినబడలేదు — 🎤 నొక్కండి లేదా టైప్ చేయండి"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun stopRec() { val r = rec; rec = null; try { r?.cancel(); r?.destroy() } catch (e: Exception) { }; if (::glow.isInitialized) { glow.setLevel(0f); listeningLook(false) } }
@@ -237,5 +262,5 @@ class AssistActivity : Activity() {
     }
 
     override fun onPause() { super.onPause(); stopRec(); AnswerBar.stop() }
-    override fun onDestroy() { stopRec(); super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacks(sendNow); stopRec(); super.onDestroy() }
 }

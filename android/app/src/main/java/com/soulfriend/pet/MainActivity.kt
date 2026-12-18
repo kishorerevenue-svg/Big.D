@@ -1209,9 +1209,7 @@ class MainActivity : Activity() {
                 isHorizontalScrollBarEnabled = false
                 addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    val names = mapOf("bars" to t("Voice bars (Gemini)", "గొంతు బార్లు (Gemini)"))
-                    (listOf("bars") + GlowView.STYLES.map { it.id }.filter { it != "bars" }).forEachIndexed { i, code ->
-                        val label = names[code] ?: GlowView.of(code).let { (if (store.lang == "en") it.en else it.te).substringBefore(" —") }
+                    GlowView.barStyles(store.lang != "en").forEachIndexed { i, (code, label) ->
                         addView(ui.chip(label, store.assistStyle == code) { store.assistStyle = code; render(); barPreview(code) }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8) })
                     }
                 })
