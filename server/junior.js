@@ -163,8 +163,14 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
     "the pet talking and listening → PetService.kt; voice typing → MainActivity.kt listen; Library → Library.kt box; server answers → server/server.js askPet; " +
     "EVERY request the app sends to the server (headers like X-Device, timeouts) → Net.kt post/get (and Brain.kt ask for the pet, ChatSync.kt api for chats); " +
     "settings saved on the phone → Store.kt; the app's version → BuildConfig.VERSION_NAME; letters on the server → server/extras.js; the junior itself → server/junior.js.";
+  // (18 Dec: 110 failed starts in the log — the open brains' day was used, Gemini's junior share still had room and the pick-up
+  // let the job in, but this first reading asked only the open brains, so the job never started) when they can't, Gemini reads it.
+  async function askBrain(o) {
+    try { return await learn.open.call(o); }
+    catch (e) { if (!(learn.gemini && learn.juniorGemOk && learn.juniorGemOk())) throw e; return learn.gemini(o); }
+  }
   async function understand(text) {
-    const o = await learn.open.call({ system: "You read a problem report about the Habit AI app (an Android pet app with a Node.js server) from its owner, maybe in Telugu. " +
+    const o = await askBrain({ system: "You read a problem report about the Habit AI app (an Android pet app with a Node.js server) from its owner, maybe in Telugu. " +
       "Reply with JSON only: {\"kind\": \"code\" if the app or server behaves wrongly, \"answer\" if only an answer's content was wrong, \"idea\" if it's a new feature wish, " +
       "\"summary\": \"the problem in one clear English sentence\", \"keywords\": [4 to 8 English words likely to appear in the code, e.g. function or variable names like stopListening, tts, reminder, alarm], " +
       "\"file\": \"the most likely file from the map below\", \"function\": \"the most likely function from the map, or empty\"}. " +
@@ -201,7 +207,7 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
       past.map(l => "- Problem: " + l.problem.slice(0, 200) + " | Real cause: " + l.cause.slice(0, 220) + " | Real fix: " + l.fix.slice(0, 220) + (l.files ? " | Files: " + l.files : "")).join("\n") : "";
     const user = "Error (seen " + e.times + " times):\n" + e.stack + "\n\nFile: " + e.file + " (lines " + c.from + "…)\n" + c.text +
       (e.retry ? "\n\nYOUR LAST TRY FAILED: " + e.retry + ". Copy each \"find\" EXACTLY from the code above (whole lines, same spaces, without the line numbers), and make it appear only once." : "");
-    const o = await learn.open.call({ system: sys + lessons, messages: [{ role: "user", content: user }], maxTokens: 2500, deep: true });
+    const o = await askBrain({ system: sys + lessons, messages: [{ role: "user", content: user }], maxTokens: 2500, deep: true });
     const t = String(o.text || "");
     const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
     return { cause: String(j.cause || "").slice(0, 600), fix: String(j.fix || "").slice(0, 600), risk: String(j.risk || "?").slice(0, 10),
