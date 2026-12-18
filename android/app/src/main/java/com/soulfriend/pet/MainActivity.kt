@@ -1114,10 +1114,11 @@ class MainActivity : Activity() {
     private fun assistSteps(): String {
         val mk = android.os.Build.MANUFACTURER.lowercase()
         val en = store.lang == "en"
-        val first = if (en) "1. Tap the button below › 'Digital assistant app' (or 'Assist app') › choose Habit AI." else "1. కింది బటన్ నొక్కండి › 'Digital assistant app' (లేదా 'Assist app') › Habit AI ఎంచుకోండి."
+        val first = if (en) "1. Tap the button below › 'Digital assistant app' › 'Default digital assistant app' › choose Habit AI. Not in the list? Settings › search 'digital assistant'." else "1. కింది బటన్ నొక్కండి › 'Digital assistant app' › 'Default digital assistant app' › Habit AI ఎంచుకోండి. కనబడకపోతే Settings పైన సెర్చ్‌లో 'digital assistant' అని టైప్ చేయండి."
         val second = when {
             "samsung" in mk -> if (en) "2. Samsung: Settings › Advanced features › Side button › Double press › Open app › Habit AI (or Press and hold › Digital assistant)." else "2. Samsung: Settings › Advanced features › Side button › Double press › Open app › Habit AI (లేదా Press and hold › Digital assistant)."
-            "oppo" in mk || "realme" in mk || "oneplus" in mk -> if (en) "2. Settings › Additional settings › Power button › 'Press and hold the power button' › Voice assistant." else "2. Settings › Additional settings › Power button › 'Press and hold the power button' › Voice assistant."
+            // (18 Dec, the owner's OPPO Reno15 Pro Max, ColorOS 16: the power button is under "Accessibility & convenience")
+            "oppo" in mk || "realme" in mk || "oneplus" in mk -> if (en) "2. Settings › Accessibility & convenience › (Other) Power button › choose 'Digital assistant'. Not there? Settings › search 'power button'." else "2. Settings › Accessibility & convenience › (Other) Power button › 'Digital assistant' ఎంచుకోండి. కనబడకపోతే Settings పైన సెర్చ్‌లో 'power button' అని టైప్ చేయండి."
             "xiaomi" in mk || "redmi" in mk || "poco" in mk -> if (en) "2. Settings › Additional settings › Gesture shortcuts › 'Launch assistant' › Press and hold the power button." else "2. Settings › Additional settings › Gesture shortcuts › 'Launch assistant' › Press and hold the power button."
             "vivo" in mk || "iqoo" in mk -> if (en) "2. Settings › Shortcuts & accessibility › Power button › Press and hold › Voice assistant." else "2. Settings › Shortcuts & accessibility › Power button › Press and hold › Voice assistant."
             else -> if (en) "2. Settings › System › Gestures › 'Press and hold power button' › Digital assistant." else "2. Settings › System › Gestures › 'Press and hold power button' › Digital assistant."

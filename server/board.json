@@ -55,12 +55,11 @@
    "prio": "now",
    "title": "📲 Put Habit on the power button (2 minutes)",
    "steps": [
-    "Needs the app update of 18 Dec (Habit now registers as a real digital assistant). Install the update card first.",
-    "1. Open Habit › bottom bar 'హోమ్' › the Pet page (🐶) › scroll to '📲 Habit on the power button'.",
-    "2. Tap '📲 తెరువు: Default apps › Digital assistant' › 'Digital assistant app' (or 'Assist app') › choose 'Habit AI' › OK.",
-    "3. Phone settings › Additional settings › Power button › 'Press and hold the power button' › 'Voice assistant' (Samsung: Side button › Press and hold › Digital assistant).",
-    "4. Hold the power button: Habit comes with its line of light at the bottom. On the lock screen it unlocks with face / fingerprint.",
-    "Note: on most phones only HOLDING the power button opens the assistant; a double press is for the camera or wallet and can't be given to an assistant."
+    "Your phone: OPPO Reno15 Pro Max (ColorOS 16). First install Habit's newest update (1.0.474 or later): before it, Habit is NOT in the assistant list.",
+    "1. Phone Settings (⚙️) › Apps › Default apps › Digital assistant app › 'Default digital assistant app' › choose 'Habit AI' › OK. (Can't find it? Settings › search box at the top › type 'digital assistant'.)",
+    "2. Phone Settings › Accessibility & convenience › scroll to 'Other' › Power button › choose 'Digital assistant'. (Can't find it? Settings › search 'power button'.)",
+    "3. Hold the power button half a second: Habit comes with its line of light at the bottom.",
+    "Double press on OPPO is for the camera / wallet; the assistant is on HOLD."
    ],
    "why": "Android lets an app sit on the power button only when the phone's owner chooses it in Settings (an app can't do it by itself)."
   },
