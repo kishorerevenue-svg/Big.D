@@ -36,12 +36,15 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
   // (16 Dec, tested on the PC: the old habit-gemma wrote a 620-word Telugu answer in 113 s; the new 88% Q4 copy didn't finish
   // in 5 minutes, and it broke off Feeds' posts again and again) long writing goes to the brain that finishes; chat stays on the new one
   const longModel = () => String(process.env.PC_LONG_MODEL || (has("habit-gemma-old") ? "habit-gemma-old" : homeModel())).trim();
+  // (18 Dec: the PC has no gemma3:1b, so when the new habit-gemma broke off nothing took over and a tiny phone brain
+  // answered) the stand-in is the old habit-gemma (proven on the PC: it finishes long Telugu answers), else the small one
+  const spare = () => has("habit-gemma-old") && bigModel() !== "habit-gemma-old" ? "habit-gemma-old" : has(smallModel()) ? smallModel() : "";
   const homeModel = () => {
-    if (!has(bigModel()) && has(smallModel())) return smallModel();
-    if (Date.now() < lightUntil && has(smallModel())) return smallModel();
+    if (!has(bigModel()) && spare()) return spare();
+    if (Date.now() < lightUntil && spare()) return spare();
     return bigModel();
   };
-  const bigStruggled = why => { if (has(smallModel())) { lightUntil = Date.now() + 30 * 60e3; lightWhy = why; console.log("Home PC: the big brain " + why + "; the small one answers for 30 minutes"); } };
+  const bigStruggled = why => { if (spare()) { lightUntil = Date.now() + 30 * 60e3; lightWhy = why; console.log("Home PC: the big brain " + why + "; " + spare() + " answers for 30 minutes"); } };
   let home = { at: 0, ok: false, writeFails: 0, writeRest: 0 };
   async function homeReady() {
     if (!homeUrl() || off()) return false;
