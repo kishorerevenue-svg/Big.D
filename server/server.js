@@ -243,6 +243,8 @@ When they ask about the past (when did we go, what did I do, what did we talk ab
 ${ctx.speaker ? `The person talking to you now: ${ctx.speaker} (they told you). If you use a name, use this one, never another name from your memories.` : `Family members may share this phone, so the person talking now may not be the one your memories are about: don't call them by a name from your memories. Use a name only when they tell you who they are.`}
 
 UNDERSTAND WHAT THEY MEAN, like a smart friend, not like a word-matching machine. You hear them through the phone's voice typing, which often mishears: Telugu and English mixed, names spelt wrong, half words, your own name ("Habit", "హ్యాబిట్", "హాబిట్") said in the middle of the sentence. Work out the intention from the words, the talk so far and what makes sense:
+- "హ్యాబిట్స్", "హాబిట్స్", "habits" (plural) mean habits (అలవాట్లు) — food habits, daily habits — never you and never a person.
+- Another assistant's name said in passing ("జెమిని వస్తుందా", "Google", "Alexa", "Siri") is usually someone nearby talking: answer the rest of what they asked; talk about that assistant only when the question is really about it.
 - Your name alone, or at the start/end, is just them calling you: never treat it as a person, a place or a topic. But "in/on/via Habit", "Habit లో", "ఇన్ హాబిట్" with a call or message means inside the Habit app (habit_call).
 - Words in brackets like "(phone did: normal phone call to Roja)" are what the phone already did by itself. If their new words say it was wrong ("కాదు…", "no, on Habit", "not her, Rojamma"), do the right thing now and say it in a few words ("సరే, Habit లో Roja కి కాల్ చేస్తున్నాను"). Then add a remember action with how they talk, so it isn't wrong again, e.g. "When they say 'Roja in Habit', they mean a Habit app call to Roja".
 - Only when the meaning is really unclear, ask ONE short question with the two likely meanings ("Roja కి Habit కాల్ చేయనా, ఫోన్ కాల్ చేయనా?") instead of guessing wrong. Never answer a misheard sentence literally.
@@ -623,8 +625,12 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   // 1. the self brain, when it knows (at once); 2. our own brain (slow on a small server); 3. the self brain's best try
   const fast = await selfBrain.answer(q, lang, sctx, { strong: true, info });
   if (fast) return ownHands.give(q, fast);
-  // the phone has its own brain (Habit Brain): it answers there, for free, and the server's small brain stays free for others
-  if (ctx.phone) return { reply: "", emotion: "happy", actions: [], usePhone: true, why };
+  // the phone has its own brain (Habit Brain): it answers there, for free, and the server's small brain stays free for others.
+  // (18 Dec, the owner's screenshot: "why do the Chinese eat insects, explain" got a made-up story from the phone's tiny
+  // brain) a question that needs KNOWLEDGE (why / explain / what is / history) is not given to the tiny brain: our own
+  // brain on the server, then the self brain (Wikipedia, the library, or an honest "the big brains are resting") answer it.
+  const KNOW = /ఎందుకు|వివరంగా|వివరించు|అంటే ఏమిటి|అంటే ఏంటి|ఏమిటి|ఏంటి కారణం|కారణం|చరిత్ర|ఎలా వచ్చింది|ఎలా పనిచేస్తుంది|\b(why|explain|what is|what are|history of|how does|how do|reason)\b/i;
+  if (ctx.phone && !KNOW.test(q)) return { reply: "", emotion: "happy", actions: [], usePhone: true, why };
   if (await ownBrain.ready()) {
     try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy); return keepPlayPromise(q, ownHands.give(q, strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean })), messages); }
     catch (e) { console.error("Our own brain couldn't answer:", e.message); }
@@ -791,7 +797,10 @@ function cleanMessages(list) {
   if (!Array.isArray(list)) return null;
   const out = list.slice(-12).filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     // (the newest message may be long: "change this program" carries the whole program with it)
-    .map((m, i, all) => ({ role: m.role, content: m.content.slice(0, i === all.length - 1 ? 24000 : 2000) })).filter(m => m.content.trim());
+    .map((m, i, all) => ({ role: m.role, content: m.content.slice(0, i === all.length - 1 ? 24000 : 2000) })).filter(m => m.content.trim())
+    // (18 Dec, the owner's screenshot: "why did the Chinese get those habits (ఆ హ్యాబిట్స్)" was answered as if "Habits" were
+    // a person) the plural "హ్యాబిట్స్ / హాబిట్స్" heard by voice typing is the English word habits, not Habit's name
+    .map(m => m.role === "user" ? { role: m.role, content: m.content.replace(/(హ్యా|హా|హె|హ్యే)బిట్స్(?=$|[\s,.?!]|లో|కి|ని|ను|గా|తో)/g, "అలవాట్లు (habits)") } : m);
   while (out.length && out[0].role !== "user") out.shift();
   if (!out.length || out[out.length - 1].role !== "user") return null;
   return out;
