@@ -17,6 +17,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
+const tipTricks = require("./tiptricks");
 
 module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, ownBrain, voice, h, engagement, aiPeople, isAdmin, freeVoice, trends, claudeOut, storyTip }) {
   const FFMPEG = process.env.FFMPEG || "ffmpeg";
@@ -76,7 +77,8 @@ module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, own
     riddle: { te: "పొడుపు కథ", en: "Riddle", cat: "fun", scene: "school", place: "school", mood: "happy", music: "music-happy.m4a" },
     fact: { te: "మీకు తెలుసా", en: "Fact", cat: "facts", scene: "school", place: "school", mood: "useful", music: "music-inspiring.m4a" },
     story: { te: "కథ", en: "Story", cat: "kids", scene: "park", place: "village", mood: "happy", music: "music-happy.m4a" },
-    thought: { te: "మంచి మాట", en: "Good thought", cat: "fun", scene: "park", place: "park", mood: "inspiring", music: "music-inspiring.m4a" }
+    thought: { te: "మంచి మాట", en: "Good thought", cat: "fun", scene: "park", place: "park", mood: "inspiring", music: "music-inspiring.m4a" },
+    tip: { te: "చిట్కా", en: "Tip", cat: "useful", scene: "school", place: "school", mood: "useful", music: "music-inspiring.m4a" }
   };
   const SCENES = ["park", "room", "night", "school", "stage"];
 
@@ -104,7 +106,7 @@ module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, own
 
   // ---------- the screenplay, by our own brain ----------
   const SYSTEM = (type) => `You write a very short cartoon for Habit AI, a Telugu app used by families in Andhra Pradesh and Telangana, with children watching too.
-Kind: ${TYPES[type].en} (${TYPES[type].te}).${type === "riddle" ? ' A riddle: one character asks it, another thinks, and the last line gives the answer, starting with "జవాబు:".' : ""}${type === "fact" ? " Only true, well-known facts; nothing doubtful. The teacher or Ammamma tells it to a child." : ""}${type === "story" ? " A tiny story with a happy ending and a clear moral in the last line." : ""}${type === "joke" ? " A clean, gentle joke from everyday Telugu life, with a funny action (a slip, a surprise, a dance...) when it fits." : ""}${type === "thought" ? " A good thought for the day, said kindly." : ""}
+Kind: ${TYPES[type].en} (${TYPES[type].te}).${type === "riddle" ? ' A riddle: one character asks it, another thinks, and the last line gives the answer, starting with "జవాబు:".' : ""}${type === "fact" ? " Only true, well-known facts; nothing doubtful. The teacher or Ammamma tells it to a child." : ""}${type === "story" ? " A tiny story with a happy ending and a clear moral in the last line." : ""}${type === "joke" ? " A clean, gentle joke from everyday Telugu life, with a funny action (a slip, a surprise, a dance...) when it fits." : ""}${type === "thought" ? " A good thought for the day, said kindly." : ""}${type === "tip" ? " A tip & comedy cartoon with 4 strict screenplay beats: 1) problem (everyday struggle), 2) Chitti showing big formula/shortcut, 3) wrong vs right, 4) joke-world character banter and Habit branding. Must include a 'big' key text field in the JSON strictly summarizing the verified trick/shortcut." : ""}
 The characters (use 1 to 3; write their key). They are cute cartoon characters:
 - chai: Chai (చాయ్), a jolly fellow with a glass of tea for a head
 - idli: Idli (ఇడ్లీ), a naughty little boy with an idli for a head
@@ -122,12 +124,25 @@ Like the cartoons trending on Reels: the first line is a hook that grabs attenti
 The story grammar of short viral animations (server/storykit/STORY.md): one small hero from the first beat to the last; every beat is one true step that follows from the one before, so nothing needs explaining; there is a turn, a moment where it could go wrong; the turn builds, then changes all at once; the last beat comes back to the first image or line, changed by the story (a callback). ${storyTip ? storyTip() + " " : ""}3 to 5 beats, 8 to 20 seconds. Every line in simple, everyday Telugu (Telugu script), at most 10 words.
 Be kind: never make fun of women or men, any caste, religion, region, colour, body or disability, or any real person; no politics, no violence, nothing scary or adult. Slapstick stays gentle: nobody gets hurt.
 If the idea you are given is unkind, unsafe, about real or famous people, or not something to show children, set "skip" to true.
-Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "cast": ["..."], "beats": [{"who": "...", "do": "...", "say": "...", "prop": "..."}], "mood": one of funny, happy, inspiring, calm, useful, "skip": false}`;
+Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "cast": ["..."], "big": "<big formula/shortcut text if tip>", "beats": [{"who": "...", "do": "...", "say": "...", "prop": "..."}], "mood": one of funny, happy, inspiring, calm, useful, "skip": false}`;
   const SCHEMA = { type: "object", required: ["title", "place", "cast", "beats", "mood", "skip"], properties: { title: { type: "string" },
     place: { type: "string", enum: PLACES }, cast: { type: "array", items: { type: "string", enum: CHARS } },
+    big: { type: "string" },
     beats: { type: "array", items: { type: "object", required: ["who", "do", "say"], properties: { who: { type: "string", enum: CHARS },
       do: { type: "string", enum: ACTIONS }, say: { type: "string" }, prop: { type: "string", enum: [...PROPS, "none"] } } } },
     mood: { type: "string", enum: ["happy", "funny", "inspiring", "calm", "useful"] }, skip: { type: "boolean" } } };
+
+  function tipPrompt(idea) {
+    const trick = tipTricks[Math.floor(Math.random() * tipTricks.length)];
+    const base = idea ? `The person's idea for a tip trick: «${idea}»` : `Use this verified trick: ${trick.title} (${trick.te}) - Problem: ${trick.problem} | Shortcut: ${trick.shortcut}`;
+    return `${base}
+Enforce the 4-beat structure strictly:
+Beat 1: Problem (everyday struggle with the problem).
+Beat 2: Chitti showing the big formula/shortcut (must include the 'big' key text field summarizing the shortcut).
+Beat 3: Wrong vs Right comparison (trying the old hard way vs applying the new smart shortcut).
+Beat 4: Joke-world character banter and Habit branding (Habit puppy / app praise).
+Ensure JSON strictly includes 'big' field and exactly 4 beats.`;
+  }
   const clean = t => String(t || "").replace(/[{}\\]/g, "").replace(/\s+/g, " ").trim();
   /** It learns from the internet every day: light topics from today's Media posts (festivals, weather, farming, facts,
    *  kids) give the writer fresh ideas. (Never the news or politics.) */
@@ -182,7 +197,7 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     for (const m of text.slice(bi).matchAll(/\{[^{}]*\}/g)) { try { beats.push(JSON.parse(m[0])); } catch (e) { } }
     const castM = text.match(/"cast"\s*:\s*\[([^\]]*)\]/);
     const skipM = text.match(/"skip"\s*:\s*(true|false)/);
-    return { title: str("title"), place: str("place"), mood: str("mood"), cast: castM ? [...castM[1].matchAll(/"([a-z]+)"/g)].map(x => x[1]) : [],
+    return { title: str("title"), place: str("place"), mood: str("mood"), big: str("big"), cast: castM ? [...castM[1].matchAll(/"([a-z]+)"/g)].map(x => x[1]) : [],
       beats, skip: !!skipM && skipM[1] === "true" };
   }
   /** Checks and tidies a screenplay; throws when it isn't good enough to make. */
@@ -199,18 +214,21 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     if (says.length < 2 || tel(says.map(b => b.say).join("")) < 15) throw new Error("couldn't write it well, please try again");
     const place = PLACES.includes(j.place) ? j.place : (TYPES[type].place || "park");
     const mood = ["happy", "funny", "inspiring", "calm", "useful"].includes(j.mood) ? j.mood : TYPES[type].mood;
+    const big = type === "tip" ? clean(j.big || "").slice(0, 80) : undefined;
+    if (type === "tip" && (!big || beats.length < 4)) throw new Error("tip cartoon requires 4 beats and big key text");
     return { title: clean(j.title || TYPES[type].te).slice(0, 80), place, cast, beats, mood,
+      big,
       says: says.map(b => b.say), lines: says.map(b => `${NAMES[b.who]}: ${b.say}`), scene: OLD_SCENE[place] || TYPES[type].scene };
   }
   async function script(type, idea, theme) {
     const fav = favourites(), asked = db.asks.slice(-6).map(a => a.prompt);
-    const prompt = idea ? `The person's idea: «${idea}»\nTurn it into this cartoon with the characters, place and props above (pick the closest ones).` :
+    const prompt = type === "tip" ? tipPrompt(idea) : (idea ? `The person's idea: «${idea}»\nTurn it into this cartoon with the characters, place and props above (pick the closest ones).` :
       [theme ? `TODAY'S THEME (make the cartoon about it): ${theme}` : `Make a new ${TYPES[type].en.toLowerCase()} for today.`,
         fav.length ? `People liked these recently (make something new in the same spirit, not a copy): ${fav.join(" | ")}` : "",
         asked.length && !theme ? `Ideas people asked for recently (for inspiration): ${asked.join(" | ")}` : "",
         todayTopics().length && !theme ? `What people are reading about today (only if one fits and stays kind; never real people or politics): ${todayTopics().join(" | ")}` : "",
         ...(theme ? [] : todayLines()),
-        `Seed: ${crypto.randomBytes(3).toString("hex")}`].filter(Boolean).join("\n");
+        `Seed: ${crypto.randomBytes(3).toString("hex")}`].filter(Boolean).join("\n"));
     let j = null, by = "own";
     // (Telugu takes many tokens: room for a whole screenplay, and what was cut off at the end is left out)
     try { j = await ownBrain.writeJson({ system: SYSTEM(type), prompt, schema: SCHEMA, maxTokens: 2500, timeoutMs: 240000 }); }
