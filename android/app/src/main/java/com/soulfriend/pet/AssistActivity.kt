@@ -286,6 +286,7 @@ class AssistActivity : Activity() {
                 lastReply = reply; lastRid = j.optString("rid")
                 showCard(q, text); turnOpen = false
                 saveTurn(q, text, lastRid); store.assistAt = 0
+                Diary.add(store, store.speakerNow() ?: "", q, reply)   // (into the diary, the memory and the life book like every talk)
                 tools(text)
                 speakNow()
             }
@@ -322,5 +323,5 @@ class AssistActivity : Activity() {
 
     // the screen going off is not "closing": the reading goes on; only Minimise / a tap above / back closes it
     override fun onPause() { super.onPause(); stopRec(); if (isFinishing) AnswerBar.stop() }
-    override fun onDestroy() { handler.removeCallbacks(sendNow); handler.removeCallbacks(screenOff); stopRec(); if (isFinishing) AnswerBar.stop(); super.onDestroy() }
+    override fun onDestroy() { try { Diary.tidy(this, afterTalk = true) } catch (e: Exception) { }; handler.removeCallbacks(sendNow); handler.removeCallbacks(screenOff); stopRec(); if (isFinishing) AnswerBar.stop(); super.onDestroy() }
 }

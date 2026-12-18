@@ -73,6 +73,8 @@ class Brain(private val store: Store) {
         }
         pool.execute {
             try {
+                // 📅 what their own diary says that fits this question (past events and earlier talks, with dates)
+                if (photo == null) try { LifeBook.recall(store.ctx, text).takeIf { it.isNotBlank() }?.let { body.put("recall", Privacy.maybe(store, it)) } } catch (e: Exception) { }
                 val (code, out) = post("$server/api/pet", body.toString())
                 val json = try { JSONObject(out) } catch (e: Exception) { JSONObject() }
                 if (json.has("reply")) json.put("reply", Talk.plain(json.optString("reply")))   // no citation marks shown or read (older servers)

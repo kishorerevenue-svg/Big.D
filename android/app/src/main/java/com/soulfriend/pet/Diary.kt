@@ -23,8 +23,10 @@ object Diary {
     fun add(store: Store, who: String, said: String, answer: String) {
         if (said.isBlank()) return
         val a = try { JSONArray(store.diary) } catch (e: Exception) { JSONArray() }
-        a.put(JSONObject().put("t", System.currentTimeMillis()).put("at", LocalDateTime.now().format(WHEN))
+        val now = System.currentTimeMillis(); val at = LocalDateTime.now().format(WHEN)
+        a.put(JSONObject().put("t", now).put("at", at)
             .put("who", who.take(40)).put("q", said.take(500)).put("a", Talk.plain(answer).take(500)))
+        LifeBook.add(store.ctx, now, at, who.take(40), said, Talk.plain(answer))   // (and for good, in the life book)
         val keep = JSONArray()
         for (i in maxOf(0, a.length() - MAX) until a.length()) keep.put(a.get(i))
         store.diary = keep.toString()
@@ -59,9 +61,8 @@ object Diary {
         val store = Store(ctx.applicationContext)
         if (busy || !store.server.startsWith("https://")) return
         val items = fresh(store)
-        if (items.isEmpty()) return
         val day = System.currentTimeMillis() - store.diaryTidyAt > 24 * 3600_000L
-        if (!(items.size >= 20 || (afterTalk && items.size >= 2) || day)) return
+        if (items.isEmpty() || !(items.size >= 20 || (afterTalk && items.size >= 2) || day)) { backfill(store); return }
         busy = true
         Thread {
             try {
@@ -79,9 +80,35 @@ object Diary {
                     val j = JSONObject(text)
                     val m = j.optJSONArray("memories")
                     if (m != null && j.optBoolean("changed")) store.setMemories((0 until m.length()).map { m.optString(it) })
+                    LifeBook.addEvents(store.ctx, j.optJSONArray("events"))   // 📅 the life timeline
                     store.diaryTidyAt = items.last().optLong("t")       // (later talks wait for the next time)
                     if (store.memBackup) backup(store)                  // (only when they turned the backup on)
                 }
+            } catch (e: Exception) {
+            } finally { busy = false }
+        }.start()
+    }
+
+    /** 📅 the talks from before the timeline existed: a batch at a time, only for the events */
+    private fun backfill(store: Store) {
+        if (busy || store.lifeBackfillTo >= store.diaryTidyAt) return
+        val a = try { JSONArray(store.diary) } catch (e: Exception) { return }
+        val old = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optLong("t") > store.lifeBackfillTo && it.optLong("t") <= store.diaryTidyAt }.take(80)
+        if (old.isEmpty()) { store.lifeBackfillTo = store.diaryTidyAt; return }
+        busy = true
+        Thread {
+            try {
+                val talk = JSONArray(); old.forEach { talk.put(JSONObject().put("at", it.optString("at")).put("who", it.optString("who")).put("q", it.optString("q")).put("a", it.optString("a"))) }
+                val body = JSONObject().put("lang", store.lang).put("eventsOnly", true).put("talk", talk)
+                val c = URL(store.server + "/api/pet/memory").openConnection() as HttpURLConnection
+                c.requestMethod = "POST"; c.connectTimeout = 15_000; c.readTimeout = 90_000; c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.setRequestProperty("X-Device", store.deviceId)
+                c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                if (c.responseCode in 200..299) {
+                    val j = JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    LifeBook.addEvents(store.ctx, j.optJSONArray("events")); store.lifeBackfillTo = old.last().optLong("t")
+                }
+                c.disconnect()
             } catch (e: Exception) {
             } finally { busy = false }
         }.start()
