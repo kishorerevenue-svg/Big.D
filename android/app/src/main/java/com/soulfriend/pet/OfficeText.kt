@@ -194,4 +194,64 @@ object OfficeText {
         w("trailer\n<</Size ${at.size + 1}/Root 1 0 R>>\nstartxref\n$xref\n%%EOF\n")
         return out.toByteArray()
     }
+
+    /** Estimates token count for a string (~3 chars per token average, weighted for Telugu/Unicode). */
+    fun estimateTokens(text: String): Int {
+        if (text.isEmpty()) return 0
+        var tokens = 0
+        for (c in text) {
+            tokens += if (c.code > 127) 2 else 1
+        }
+        return maxOf(1, tokens / 3)
+    }
+
+    /** A small progress bar and text indicator showing estimated token usage (limit 8000), with a warning if >70%. */
+    fun tokenIndicatorView(ctx: Context, text: String, isTelugu: Boolean = false): android.view.View {
+        val tokens = estimateTokens(text)
+        val limit = 8000
+        val pct = (tokens * 100) / limit
+        val over = pct > 70
+        fun p(v: Int) = (ctx.resources.displayMetrics.density * v + 0.5f).toInt()
+
+        val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(p(10), p(6), p(10), p(6))
+            setBackgroundColor(if (over) Color.parseColor("#33FF5722") else Color.parseColor("#1A000000"))
+        }
+
+        val infoRow = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val label = android.widget.TextView(ctx).apply {
+            this.text = if (isTelugu) "📊 టోకెన్లు: $tokens / $limit ($pct%)" else "📊 Tokens: $tokens / $limit ($pct%)"
+            textSize = 12.5f
+            setTextColor(if (over) Color.parseColor("#FFD32F2F") else Color.parseColor("#FF388E3C"))
+        }
+        infoRow.addView(label, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(infoRow)
+
+        val barContainer = android.widget.FrameLayout(ctx).apply {
+            setBackgroundColor(Color.parseColor("#22000000"))
+        }
+        val fillView = android.view.View(ctx).apply {
+            setBackgroundColor(if (over) Color.parseColor("#FFD32F2F") else Color.parseColor("#FF388E3C"))
+        }
+        val fillFraction = minOf(1f, tokens.toFloat() / limit)
+        val screenW = ctx.resources.displayMetrics.widthPixels - p(20)
+        val barW = maxOf(p(4), (screenW * fillFraction).toInt())
+        barContainer.addView(fillView, android.widget.FrameLayout.LayoutParams(barW, p(4)))
+        box.addView(barContainer, android.widget.LinearLayout.LayoutParams(-1, p(4)).apply { topMargin = p(4) })
+
+        if (over) {
+            val warn = android.widget.TextView(ctx).apply {
+                this.text = if (isTelugu) "⚠️ టోకెన్ వినియోగం >70%. దయచేసి ఫైల్‌ని విభజించండి లేదా ప్రాంప్ట్‌ని తగ్గించండి." else "⚠️ High token usage (>70%). Suggest splitting the file or shortening the prompt."
+                textSize = 11.5f
+                setTextColor(Color.parseColor("#FFD32F2F"))
+                setPadding(0, p(4), 0, 0)
+            }
+            box.addView(warn)
+        }
+        return box
+    }
 }
