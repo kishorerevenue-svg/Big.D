@@ -17,6 +17,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
+const tiptricks = require("./tiptricks.js");
 
 module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, ownBrain, voice, h, engagement, aiPeople, isAdmin, freeVoice, trends, claudeOut, storyTip }) {
   const FFMPEG = process.env.FFMPEG || "ffmpeg";
@@ -231,6 +232,38 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     if (!j) throw new Error("couldn't write it, please try again");
     if (j.skip) throw Object.assign(new Error("Sorry, we can't make that one. Please try a kind, happy idea."), { refused: true });
     return Object.assign(tidy(j, type), { by });
+  }
+
+  function pickTip() {
+    return tiptricks[Math.floor(Math.random() * tiptricks.length)];
+  }
+  function tipScript(tip) {
+    const t = tip || pickTip();
+    const title = t.title || "ఉపయోగకరమైన చిట్కా";
+    const text = t.te || t.trick || "";
+    const beats = [
+      { who: "ammamma", do: "point", say: title, prop: "none" },
+      { who: "ammamma", do: "talk", say: text, prop: "none" },
+      { who: "idli", do: "cheer", say: "చాలా మంచి చిట్కా! · Very useful tip!", prop: "none" }
+    ];
+    return tidy({
+      title,
+      place: "home",
+      cast: ["ammamma", "idli"],
+      beats,
+      mood: "useful",
+      skip: false
+    }, "fact");
+  }
+  async function generateTipCartoon(customTip) {
+    const t = customTip || pickTip();
+    const s = tipScript(t);
+    const id = "tip_" + crypto.randomBytes(4).toString("hex");
+    await toonReady;
+    const dur = toonOk ? await renderToon(id, s, "fact") : await render(id, s, "fact");
+    const out = path.join(DIR, id + ".mp4");
+    const poster = path.join(DIR, id + ".jpg");
+    return { id, title: s.title, dur, video: `/media/cartoon/${id}.mp4`, file: out, poster };
   }
 
   // ---------- making the video ----------
@@ -539,6 +572,17 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
       const job = db.jobs[String(url.searchParams.get("id") || "")];
       return send(job ? 200 : 404, job ? view(job) : { error: "Not found" }), true;
     }
+    if (p === "/api/cartoon/tip" && (req.method === "POST" || req.method === "GET")) {
+      const body = req.method === "POST" ? await h.readBody(req).catch(() => ({})) : {};
+      const tipId = body.id || url.searchParams.get("id");
+      const tip = tipId ? tiptricks.find(x => x.id === tipId) : null;
+      try {
+        const resJob = await generateTipCartoon(tip);
+        return send(200, resJob), true;
+      } catch (e) {
+        return send(500, { error: e.message }), true;
+      }
+    }
     if (p === "/api/cartoon/post" && req.method === "POST") {
       const body = await h.readBody(req).catch(() => ({}));
       const job = db.jobs[String(body.id || "")];
@@ -566,5 +610,5 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
     if (o && o.daily !== undefined && o.daily !== "" && isFinite(Number(o.daily))) db.settings.daily = Math.max(0, Math.min(24, Math.round(Number(o.daily))));
     save(); return status();
   }
-  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, db: () => db } };
+  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, generateTipCartoon, tipScript, tiptricks, db: () => db } };
 };
