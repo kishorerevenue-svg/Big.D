@@ -76,21 +76,45 @@ class AssistActivity : Activity() {
         listen()
     }
 
-    /** the kept conversation, scrolled to the newest; ▶ under the last answer goes on from where its reading stopped */
+    // (20 Dec, the owner's screenshot: "after a restart the old message came, and listening didn't start") every press of
+    // the power button opens a FRESH bar that is listening, like Gemini; the kept conversation is behind the
+    // "🕘 Earlier" chip (with ▶ going on from where the last reading stopped), and the brain still knows the last few
+    // exchanges when they were in the last half hour, so "tell me more" follows on.
+    private var historyShown = false
+    private lateinit var histChip: TextView
     private fun restore() {
-        if (locked) return   // over the lock screen the kept conversation is not shown (anyone could be holding the phone)
         val arr = loadChat(); val b = brain ?: Brain(store).also { brain = it }
         b.noDiary = locked
-        for (i in maxOf(0, arr.length() - 40) until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            addTurn(o.optString("q"), o.optString("a"))
-            if (i >= arr.length() - 5) b.remember(o.optString("q"), o.optString("a"))
+        val lastT = if (arr.length() > 0) arr.optJSONObject(arr.length() - 1)?.optLong("t") ?: 0L else 0L
+        if (!locked && System.currentTimeMillis() - lastT < 30 * 60_000L)
+            for (i in maxOf(0, arr.length() - 3) until arr.length()) arr.optJSONObject(i)?.let { b.remember(it.optString("q"), it.optString("a")) }
+        histChip.visibility = if (!locked && arr.length() > 0) View.VISIBLE else View.GONE   // (never over the lock screen)
+    }
+
+    /** the kept conversation, scrolled to the newest; ▶ under the last answer goes on from where its reading stopped */
+    private fun showHistory() {
+        if (locked || turnOpen) { toBottom(); return }
+        historyShown = true; histChip.visibility = View.GONE
+        val arr = loadChat(); if (arr.length() == 0) return
+        val hadTools = tools.childCount > 0
+        thread.removeAllViews()                       // (today's answers are in the kept talk already: all of it, in order)
+        for (i in maxOf(0, arr.length() - 40) until arr.length()) arr.optJSONObject(i)?.let { addTurn(it.optString("q"), it.optString("a")) }
+        arr.optJSONObject(arr.length() - 1)?.let { o ->
+            lastQ = o.optString("q"); lastReply = o.optString("a"); lastRid = o.optString("rid")
+            if (!hadTools) { tools(lastReply); speak.text = "▶" }
         }
-        if (arr.length() > 0) arr.optJSONObject(arr.length() - 1)?.let { o ->
-            lastQ = o.optString("q"); lastReply = o.optString("a"); lastRid = o.optString("rid"); turnOpen = false
-            tools(lastReply); speak.text = "▶"
-        }
-        toBottom()
+        card.visibility = View.VISIBLE; toBottom()
+    }
+
+    /** the power button pressed again while the bar is open (or kept after the screen went off): start fresh, listening */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        AnswerBar.stop(); stopRec(); handler.removeCallbacks(sendNow)
+        thread.removeAllViews(); tools.removeAllViews(); card.visibility = View.GONE; turnOpen = false; historyShown = false
+        restore()
+        GlowView.buzz(this, "line")
+        listen()
     }
 
     // (18 Dec, the owner: "when the screen time runs out it closes — it isn't treated like a running app") while Habit
@@ -119,11 +143,19 @@ class AssistActivity : Activity() {
         val root = FrameLayout(this)
         root.setOnClickListener { finish() }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }
-        // "Minimise" chip
-        col.addView(TextView(this).apply {
+        // "🕘 Earlier" (the kept conversation) and "Minimise" chips
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        histChip = TextView(this).apply {
+            text = t("🕘  Earlier", "🕘  ముందు మాట్లాడినవి"); textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(16), dp(9), dp(16), dp(9))
+            background = round(black, 22); visibility = View.GONE; setOnClickListener { showHistory() }
+        }
+        chips.addView(histChip, LinearLayout.LayoutParams(-2, -2))
+        chips.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        chips.addView(TextView(this).apply {
             text = t("⤡  Minimise", "⤡  చిన్నది చేయి"); textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(16), dp(9), dp(16), dp(9))
             background = round(black, 22); setOnClickListener { finish() }
-        }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; bottomMargin = dp(8) })
+        }, LinearLayout.LayoutParams(-2, -2))
+        col.addView(chips, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         // the answer card
         card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(14), dp(12)); isClickable = true
@@ -261,9 +293,10 @@ class AssistActivity : Activity() {
 
     /** nothing heard yet: listen again (twice), then wait for a tap */
     private fun retryOrStop() {
-        if (++empties <= 2 && !isFinishing) { listen(true); return }
+        // (after a phone restart the voice service may still be waking up: "busy" / "client" errors) wait a little each time
+        if (++empties <= 3 && !isFinishing) { val r = rec; rec = null; try { r?.cancel(); r?.destroy() } catch (e: Exception) { }; handler.postDelayed({ if (!isFinishing && rec == null) listen(true) }, 500L * empties); return }
         stopRec()
-        if (card.visibility != View.VISIBLE) android.widget.Toast.makeText(this, t("Didn't hear — tap 🎤 or type", "వినబడలేదు — 🎤 నొక్కండి లేదా టైప్ చేయండి"), android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, t("Didn't hear — tap 🎤 or type", "వినబడలేదు — 🎤 నొక్కండి లేదా టైప్ చేయండి"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun stopRec() { val r = rec; rec = null; try { r?.cancel(); r?.destroy() } catch (e: Exception) { }; if (::glow.isInitialized) { glow.setLevel(0f); listeningLook(false) } }
