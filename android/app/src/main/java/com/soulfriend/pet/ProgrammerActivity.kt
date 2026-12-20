@@ -155,7 +155,7 @@ function waitBox(){
   for(const w of W){
     h+="<div class='wc'><div class='t'>"+esc(w.title)+"</div><div class='s'>"+esc(w.state)+"</div>"+
       (w.what?"<p>📝 "+esc(w.what)+"</p>":"")+(w.see?"<p>👀 "+esc(w.see)+"</p>":"")+
-      (w.advice?"<div class='adv "+(w.advice==="release"?"ok":"no")+"'>🤖 "+(w.advice==="release"?T("Habit's check: release","Habit చెక్: రిలీజ్ చేయొచ్చు"):T("Habit's check: drop","Habit చెక్: వద్దు"))+(w.why?" — "+esc(w.why):"")+"</div>":"")+
+      (w.advice?"<div class='adv "+(w.advice==="release"?"ok":"no")+"'>🤖 "+(w.advice==="release"?T("Habit's check: release","Habit చెక్: రిలీజ్ చేయొచ్చు"):w.advice==="fix"?T("Habit's check: needs a fix first","Habit చెక్: ముందు సరిచేయాలి"):T("Habit's check: drop","Habit చెక్: వద్దు"))+(w.why?" — "+esc(w.why):"")+"</div>":"")+
       // 🔍 Claude's own verification, on its own (the owner and Claude decide together, 16 Dec)
       "<div class='cv'><b>🔍 "+T("Claude's verification","Claude వెరిఫికేషన్")+"</b>"+(w.claude&&w.claude.found?
         "<p>"+esc(w.claude.found)+"</p><div class='adv "+(w.claude.advice==="release"?"ok":"no")+"'>"+(w.claude.advice==="release"?"✅ "+T("Claude: go ahead, release","Claude సలహా: ముందుకు వెళ్ళొచ్చు, రిలీజ్ చేయండి"):w.claude.advice==="fix"?"🔁 "+T("Claude: the junior is redoing it","Claude సలహా: జూనియర్ మళ్ళీ సరిగ్గా చేస్తోంది, ఇది వద్దు"):"⛔ "+T("Claude: drop","Claude సలహా: వద్దు (Drop)"))+"</div>"
