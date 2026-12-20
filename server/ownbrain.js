@@ -315,7 +315,14 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
       catch (e1) {
         if (!atHome || longModel() === body.model || Date.now() - t0 > 60000) throw e1;
         console.error("Own brain: " + body.model + " broke off (" + String(e1.message || e1).slice(0, 60) + "); the PC's " + longModel() + " answers");
-        body.model = longModel(); text = await chatOnce(body); stats.steadyRetry = (stats.steadyRetry || 0) + 1;
+        body.model = longModel();
+        try { text = await chatOnce(body); }
+        catch (e2) {   // (20 Dec) the PC's old graphics card breaks off: once more on its processor alone (num_gpu 0)
+          if (Date.now() - t0 > 90000) throw e2;
+          body.options = Object.assign({}, body.options, { num_gpu: 0 }); text = await chatOnce(body); stats.cpuRetry = (stats.cpuRetry || 0) + 1;
+          console.log("Own brain: the PC answered on its processor alone (its graphics card broke off)");
+        }
+        stats.steadyRetry = (stats.steadyRetry || 0) + 1;
       }
       // asked in Telugu, answered in English (the brain-switch drill found this, 9 Dec): ask once more, plainly, in Telugu;
       // still English → the self brain answers instead (it always answers in the asked language)
