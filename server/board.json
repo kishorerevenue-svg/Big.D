@@ -7,13 +7,13 @@
    "who": "you",
    "prio": "now",
    "title": "🗑 Press Drop on the junior cards left in the top box (2 minutes)",
-   "why": "20 Dec afternoon: 4 cards went to the server by a wrong tap. Claude took them all back, and cards marked Drop no longer show the 🚀 button, so it can't happen again. 3 cards are left with Claude's 'no'.",
+   "why": "20 Dec afternoon: 4 cards went to the server by a wrong tap. Claude took them all back, and cards marked Drop no longer show the 🚀 button, so it can't happen again. 3 or 4 cards are left with Claude's 'no'.",
    "steps": [
     "Phone › open the Habit app › bottom bar › tap 'పని' (Work).",
     "Scroll down › tap '👨‍💻 ప్రోగ్రామర్ గది' (Programmer room) › tap 'పూర్తి గది తెరువు' (Open the full room).",
     "At the top you see the box '🧪 మీ కోసం వేచి ఉన్నవి' (Waiting for you).",
     "On each card read the part '🔍 Claude వెరిఫికేషన్'.",
-    "If it says '⛔ Claude సలహా: వద్దు (Drop)' or '🔁 … ఇది వద్దు': tap '🗑 వద్దు (Drop)' on that card. Today there should be 3 such cards.",
+    "If it says '⛔ Claude సలహా: వద్దు (Drop)' or '🔁 … ఇది వద్దు': tap '🗑 వద్దు (Drop)' on that card. Today there are 3 or 4 such cards.",
     "If it says '⏳ ఇంకా చూడలేదు' (not checked yet): leave it, press nothing.",
     "Never tap '🚀' unless Claude's part says '✅ రిలీజ్ చేయండి'.",
     "Check it worked: go back, open the full room again › the dropped cards are gone from the top box."
