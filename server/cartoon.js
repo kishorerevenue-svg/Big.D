@@ -17,6 +17,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
+const tipTricks = require("./tiptricks");
 
 module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, ownBrain, voice, h, engagement, aiPeople, isAdmin, freeVoice, trends, claudeOut, storyTip }) {
   const FFMPEG = process.env.FFMPEG || "ffmpeg";
@@ -85,7 +86,8 @@ module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, own
     riddle: { te: "పొడుపు కథ", en: "Riddle", cat: "fun", scene: "school", place: "school", mood: "happy", music: "music-happy.m4a" },
     fact: { te: "మీకు తెలుసా", en: "Fact", cat: "facts", scene: "school", place: "school", mood: "useful", music: "music-inspiring.m4a" },
     story: { te: "కథ", en: "Story", cat: "kids", scene: "park", place: "village", mood: "happy", music: "music-happy.m4a" },
-    thought: { te: "మంచి మాట", en: "Good thought", cat: "fun", scene: "park", place: "park", mood: "inspiring", music: "music-inspiring.m4a" }
+    thought: { te: "మంచి మాట", en: "Good thought", cat: "fun", scene: "park", place: "park", mood: "inspiring", music: "music-inspiring.m4a" },
+    tip: { te: "చిట్కా", en: "Tip & Comedy", cat: "facts", scene: "school", place: "school", mood: "useful", music: "music-inspiring.m4a" }
   };
   const SCENES = ["park", "room", "night", "school", "stage"];
 
@@ -211,7 +213,45 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     return { title: clean(j.title || TYPES[type].te).slice(0, 80), place, cast, beats, mood,
       says: says.map(b => b.say), lines: says.map(b => `${NAMES[b.who]}: ${b.say}`), scene: OLD_SCENE[place] || TYPES[type].scene };
   }
+  async function tipScript(idea, theme) {
+    const trick = tipTricks[Math.floor(Math.random() * tipTricks.length)] || tipTricks[0];
+    const prompt = idea ? `The person's idea: «${idea}»\nTurn it into a 4-beat Tip + Comedy cartoon.` :
+      [theme ? `TODAY'S THEME: ${theme}` : `Make a tip & comedy cartoon using this verified trick:\n- Problem: ${trick.problem}\n- Chitti's Shortcut / Big Formula: ${trick.shortcut}\n- Wrong vs Right: ${trick.wrong} vs ${trick.right}\n- Branding: ${trick.brand}`,
+       `Strictly enforce 4 distinct beats:\nBeat 1: Problem (everyday trouble).\nBeat 2: Chitti (mango) showing big formula/shortcut (big key text).\nBeat 3: Wrong vs Right (mistake vs correct way).\nBeat 4: Joke-world character banter & Habit branding (Habit puppy).\nEvery line in simple Telugu, at most 10 words.`,
+       `Seed: ${crypto.randomBytes(3).toString("hex")}`].filter(Boolean).join("\n");
+    let j = null, by = "own";
+    const tipSystem = `You write a 4-beat tip and comedy cartoon screenplay for Habit AI (Telugu app).
+Characters: mango (Chitti, clever girl with mango head), bigd (Habit puppy), idli, chai, ammamma, tatayya, teacher.
+Must have exactly 4 beats:
+Beat 1: The everyday problem or common mistake.
+Beat 2: Chitti showing the big formula / smart shortcut (big key text on screen).
+Beat 3: Wrong vs Right contrast.
+Beat 4: Joke-world character banter and Habit app branding.
+Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "school", "cast": ["mango", "bigd"], "beats": [{"who": "mango", "do": "talk", "say": "...", "prop": "phone"}], "mood": "useful", "skip": false}`;
+    try {
+      j = await ownBrain.writeJson({ system: tipSystem, prompt, schema: SCHEMA, maxTokens: 2500, timeoutMs: 240000 });
+    } catch (e) {
+      if (!API_KEY) throw new Error(e.reason === "busy" ? "our brain is busy, try again in a little while" : "our brain isn't ready yet");
+      by = "claude";
+      for (let k = 0; k < 2 && !j; k++) {
+        let data;
+        try {
+          data = await ai({ model: MODEL, max_tokens: 4000, system: tipSystem, messages: [{ role: "user", content: prompt }] }, { tries: 1, backup: true, gemini: true });
+        } catch (x) {
+          if (x.resting || x.why || (claudeOut && claudeOut())) throw new Error(restingError());
+          throw x;
+        }
+        const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+        j = parseLoose(text);
+        if (j && !j.skip && !(Array.isArray(j.beats) && j.beats.length >= 2)) j = null;
+      }
+    }
+    if (!j) throw new Error("couldn't write it, please try again");
+    if (j.skip) throw Object.assign(new Error("Sorry, we can't make that one. Please try a kind, happy idea."), { refused: true });
+    return Object.assign(tidy(j, "tip"), { by });
+  }
   async function script(type, idea, theme) {
+    if (type === "tip") return await tipScript(idea, theme);
     const fav = favourites(), asked = db.asks.slice(-6).map(a => a.prompt);
     const prompt = idea ? `The person's idea: «${idea}»\nTurn it into this cartoon with the characters, place and props above (pick the closest ones).` :
       [theme ? `TODAY'S THEME (make the cartoon about it): ${theme}` : `Make a new ${TYPES[type].en.toLowerCase()} for today.`,
