@@ -44,6 +44,8 @@ async function write(o) {
   const out = await o.call({ private: !!o.isOffice, system: RULES(o.lang, today, { office: o.isOffice }), messages: [{ role: "user", content: (o.more || []).length ? o.more.concat([{ type: "text", text: words }]) : words }], maxTokens: o.maxTokens || 9000, search: false, ...(o.model ? { model: o.model } : {}), ...(o.deadline ? { deadline: o.deadline } : {}) });
   const r = read(out.text), content = r && slides.clean(r.content);
   if (!content || content.slides.length < 2) throw new Error("no readable slides");
+  // (a brain ended English slides with the Telugu thanks of the instructions)
+  const end = content.slides[content.slides.length - 1]; if (/^ధన్యవాదాలు[.!]?$/.test(end.title) && !slides.isTe(JSON.stringify(content.slides.slice(0, -1)))) end.title = "Thank you";
   // an answer that stopped in the middle: a change must never lose slides they had; a new one is given when most of it is there
   if (r.cut && (o.change || content.slides.length < 3)) throw new Error("no readable slides (cut off)");
   const given = [o.ask, o.change, o.file, o.history, o.office, o.given, o.now ? JSON.stringify(o.now) : ""].filter(Boolean).join("\n"), odd = o.checkable === false ? [] : stray(content, given + " " + calc.block(String(o.ask || "").slice(0, 400)));
