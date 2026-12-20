@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-20T16:40+05:30",
+ "updated": "2026-12-20T23:39+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -283,7 +283,7 @@
     "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
     "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
     "✅ 3. Make PowerPoint and PDF files — built 20 Dec (server/slides.js, slidemaker.js, pdf.js, filewish.js). Known limit: a person's OWN Word file is not turned into a PDF with its format kept (Habit says how to do it in Word)",
-    "4. Charts from a table or an Excel file",
+    "✅ 4. Charts from a table or an Excel file — built 20 Dec, night (server/charts.js, chartmaker.js). Known limits: no chart inside the person's OWN Word file yet (it comes as its own file), and none in the Model box's documents (they hold hardly any number tables)",
     "5. Posters and banners as pictures",
     "6. Read and write e-mail with the person's own login and permission",
     "7. Do steps on a website for the person, with their yes before anything is sent",
@@ -294,10 +294,10 @@
    "id": "o-pdf-ppt-app",
    "who": "you",
    "prio": "soon",
-   "title": "📄 App part of PDF / PowerPoint: the 'Open' button inside the app (branch ui-pdf-ppt)",
+   "title": "📄 App part of PDF / PowerPoint / chart pictures: the 'Open' button inside the app (branch ui-pdf-ppt)",
    "why": "The files are made by the server, so they work in today's app: they come to Downloads › Habit AI and open from the download notification. Only the 'Open' and 'Share' buttons INSIDE the app still think every file is Word or Excel. The fix is ready on the branch ui-pdf-ppt; it goes to everyone only when you say so.",
    "steps": [
-    "Until then: 1. Pull down the notification bar on the phone. 2. Tap the downloaded file (….pdf or ….pptx): it opens.",
+    "Until then: 1. Pull down the notification bar on the phone. 2. Tap the downloaded file (….pdf, ….pptx or a chart ….png): it opens.",
     "Or: open the phone's 'Files' / 'My Files' app › Downloads › Habit AI › tap the file.",
     "To give the new buttons to everyone: 1. Open the Claude app on the phone. 2. Open the chat where you talk about Habit (or tap ＋ New chat). 3. Type or say: 'ui-pdf-ppt మార్పును యాప్‌లో విడుదల చెయ్యి'. 4. Tap the send arrow ➤.",
     "5. After about 20 minutes open Habit: it shows '⬆️ Update'. Tap it › Install.",
@@ -705,6 +705,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-charts",
+   "who": "claude",
+   "title": "📊 Charts (20 Dec, night): say the numbers or attach an Excel file, and Habit draws the chart",
+   "why": "Night 2 of the list you said yes to. Pet: 'అద్దె 5000, కూరగాయలు 3200, కరెంట్ 1450 బార్ చార్ట్ చెయ్యి' gives a picture; then 'పై చార్ట్ లా మార్చు', 'దీన్ని Excel చెయ్యి' (or PDF, Word, PPT). Work page and office: attach an Excel file with 📎 and say 'దీనికి చార్ట్ చెయ్యి', or ask for a report 'చార్ట్ కూడా పెట్టు'; as a change: 'చార్ట్ పెట్టు', 'చార్ట్ తీసెయ్యి'. The numbers are read by code; an AI never writes them, and without numbers Habit asks for them. The total row is left out, the same village is added up, a register without amounts is counted ('status wise'). In Excel and PowerPoint it is a real chart that changes with the numbers. Excel files are also read better now (empty cells, dates, percents). Tested live on the server: a spoken list, a long sentence, a Collector's report (first try the AI typed a false chart of blocks: fixed). Not tested: on a phone, in Microsoft Office itself. Live check: lab id make-drill:chart <words>. Own test: node server/charts.test.js."
+  },
   {
    "date": "2026-12-20",
    "items": [
