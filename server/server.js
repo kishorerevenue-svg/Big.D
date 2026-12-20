@@ -41,7 +41,7 @@ ownBrain.setRelay(homeRelay);
 const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
-const fileWish = require("./filewish.js"), slideMaker = require("./slidemaker.js");   // 📄 PDF and PowerPoint (20 Dec): which file they want; a brain writes the slides
+const fileWish = require("./filewish.js"), slideMaker = require("./slidemaker.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js");   // 📊 charts; 📄 PDF and PowerPoint (20 Dec): which file they want; a brain writes the slides
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
 const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain });
 // Habit's talk skills: a coach's recipes (explaining, comforting, planning…), the ones that fit each message (talkskills.js)
@@ -275,7 +275,7 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"speaker","name":"<their first name>"}  (when the person talking tells you who they are: "I'm Ravi", "నేను రవి", "this is Ravi's mother". Then greet them by that name. The phone remembers who is talking for this conversation only.)
 - {"type":"forget","text":"<the remembered fact to remove>"}  (when they ask you to forget something)
 - {"type":"make_file","format":"docx","title":"<file name>","content":{"blocks":[ ... ]}}  (a Word file: letters, reports, notices, applications, minutes). Blocks, in order: {"right":"Lr.No. ... / Date: ..."}, {"head":"title with a line under it (notices, reports)"}, {"h":"heading"}, {"sub":"subject line of a letter"}, {"ref":"references of a letter"}, {"p":"paragraph; **bold** allowed; \\n for a new line; add \"justify\":false for address blocks"}, {"list":["...","..."],"numbered":true}, {"table":[["Header1","Header2"],["a","b"]]}, {"sign":"Name\\nDesignation\\nOffice"}, {"center":"..."}.
-- {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets; "format":"pdf" with the same content gives it as a PDF). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above).
+- {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets; "format":"pdf" with the same content gives it as a PDF). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above). For a chart of the list add "charts":[{"type":"bar" | "line" | "pie"}] to the sheet: it is drawn from the rows by itself.
 - {"type":"make_file","format":"pdf","title":"<file name>","content":{"blocks":[ ... ]}}  (a PDF file: exactly the same blocks as a Word file. Use it when they say PDF; for a list or statement give "sheets" instead of "blocks".)
 - {"type":"make_file","format":"pptx","title":"<file name>","content":{"slides":[{"title":"<the point>","points":["short point","short point"]}]}}  (PowerPoint slides: 6 to 10 slides, few words on each; the first has "title" and "subtitle", the last says thanks. A slide may have "points", or "steps":["..."], or "stats":[{"n":"<a number they gave>","t":"what it is"}], or "columns":[{"h":"...","points":["..."]}], or "table":[["Head"],["cell"]]. Never invented figures.)
 - {"type":"code","lang":"python" | "javascript" | "html" | "java" | "c" | "cpp" | "sql" | "bash" | "kotlin" | "<other>","title":"<short name>","code":"<the COMPLETE code, correct and runnable, with short comments>","explain":"<how it works and how to run it, in simple words, in the user's language>"}  (PROGRAMMING HELP: whenever your answer contains code (write a program, fix this code, explain this error, a formula for a website, a script), put the code ONLY here, never in "reply". The phone shows it on a code page with Copy, Share, Save and, for JavaScript/HTML, a safe Run button. In "reply" say in one short line what the code does (it is spoken aloud). Prefer JavaScript or HTML when the language doesn't matter, so they can run it on the phone. JavaScript runs on the phone like a web page: show results with console.log (or by drawing on the page), ask questions with prompt(); never Node.js (no require, readline, process, fs). For errors, explain the cause simply in "explain", then give the fixed code.)
@@ -347,15 +347,27 @@ async function makeFileActions(actions, req, o = {}) {
     try {
       // (a brain sometimes makes a Word file when a PDF or PowerPoint was asked: the person's own word decides)
       if (one && (want === "pdf" || want === "pptx")) a.format = want;
+      if (!a.chartDone && one && charts.wish(o.q || "")) { const k = a.content && typeof a.content === "object" ? a.content : a; if (!charts.has(k) && !Array.isArray(k.slides)) { const r = charts.add(k, charts.wish(o.q)); if (r.n) a.content = r.content; } }      // 📊 ("…Excel చేసి చార్ట్ పెట్టు")
       const f = await files.create(a, { who, ms: Math.max(9000, 56000 - (Date.now() - (o.at || Date.now()))) });       // (the phone gives up at 60 s)
       out.push({ type: "download", url: base + f.path, name: f.name, format: f.format });
-      if (f.failed && o.out) o.out.reply = String(o.out.reply || "").trim() + (o.lang !== "en" ? ` (${f.failed === "pdf" ? "PDF" : "PowerPoint"} ఇప్పుడు తయారు కాలేదు, అందుకే ${f.format === "xlsx" ? "Excel" : "Word"} ఫైల్ ఇచ్చాను. కాసేపటి తర్వాత "దీన్ని PDF చెయ్యి" అనండి.)` : ` (I couldn't make the ${f.failed === "pdf" ? "PDF" : "PowerPoint"} just now, so this is ${f.format === "xlsx" ? "an Excel" : "a Word"} file. Ask again in a while.)`);
+      if (f.failed && o.out && (f.failed === "png" || f.failed === "chart")) o.out.reply = String(o.out.reply || "").trim() + (o.lang !== "en" ? " (చార్ట్ ఫోటో ఇప్పుడు తయారు కాలేదు, అందుకే " + (f.format === "xlsx" ? "Excel" : "Word") + " ఫైల్ ఇచ్చాను. కాసేపటి తర్వాత మళ్ళీ అడగండి.)" : " (The chart's picture couldn't be made just now, so this is the " + (f.format === "xlsx" ? "Excel" : "Word") + " file. Ask again in a while.)");
+      else if (f.failed && o.out) o.out.reply = String(o.out.reply || "").trim() + (o.lang !== "en" ? ` (${f.failed === "pdf" ? "PDF" : "PowerPoint"} ఇప్పుడు తయారు కాలేదు, అందుకే ${f.format === "xlsx" ? "Excel" : "Word"} ఫైల్ ఇచ్చాను. కాసేపటి తర్వాత "దీన్ని PDF చెయ్యి" అనండి.)` : ` (I couldn't make the ${f.failed === "pdf" ? "PDF" : "PowerPoint"} just now, so this is ${f.format === "xlsx" ? "an Excel" : "a Word"} file. Ask again in a while.)`);
     } catch (e) {
       console.error("File error:", e.message);
       out.push({ type: "show_text", title: String(a.title || "File"), text: "Sorry, I couldn't make that file. Please try again." });
     }
   }
   return out;
+}
+/** 📊 "అద్దె 5000, పాలు 1800 … బార్ చార్ట్ చెయ్యి", "దీన్ని పై చార్ట్ లా మార్చు": the numbers by code, a brain only to find them in a
+ *  long sentence. null: not about a chart. */
+async function chartOrder(q, messages, lang, ctx, askedAt, ownOnly) {
+  try {
+    const te = lang === "te" || (lang !== "en" && (/[\u0c00-\u0c7f]/.test(q) || !/\b(?:make|create|draw|plot|give|show|it|a|the|of|chart for|please)\b/i.test(q)));
+    const r = await chartMaker.pet({ q, messages, te, last: files.recall(ctx.fileWho), call: x => learn.callClaude(x), model: MODEL, canCall: !ownOnly && !(learn.claudeOut() && learn.aiStatus().gemini === "off" && !learn.open.on()), deadline: askedAt + 30000 });
+    if (!r) return null; console.log("Chart: " + (r.file ? "made for the pet (" + r.file.format + ")" : "asked for the numbers"));
+    return { emotion: "happy", reply: r.reply, actions: r.file ? [Object.assign({ type: "make_file", chartDone: true }, r.file)] : [], sources: [], brain: "files", own: false };
+  } catch (e) { console.error("Chart: " + String(e.message || e).slice(0, 120)); return null; }
 }
 /** 📄 "దీన్ని PDF చెయ్యి" → the last file again in that kind, by code; "నీటి మీద PPT చెయ్యి" → a brain writes only the slides.
  *  null: the pet answers as always. */
@@ -573,6 +585,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const q = hasImage ? String((last.content[1] && last.content[1].text) || "") : String(last.content || "");
   // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
   // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
+  if (!hasImage) { const c = await chartOrder(q, messages, lang, ctx, askedAt, ownOnly); if (c) return c; }        // 📊 a chart asked for
   if (!hasImage && !ownHands.read(q).length) {
     const sum = calc.direct(q, lang);
     if (sum) return { emotion: "happy", reply: sum.reply, actions: [], sources: [], brain: "calc", own: false };
@@ -594,7 +607,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   // (16 Dec, the owner: "does it do the work, or just talk?") our own brain only talks — it can't press buttons yet. The
   // drill caught it answering "open my downloads page" / "call the hospital" with words and no action. A COMMAND (do
   // something on the phone) now goes to a brain that acts; everyday talk stays with ours.
-  const command = ownHands.read(q).length > 0 || DO_WORDS.test(q) || fileWish.order(q);
+  const command = ownHands.read(q).length > 0 || DO_WORDS.test(q) || fileWish.order(q) || !!charts.wish(q);
   if (!hasImage && !command && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && !STORY_AWAY(ctx) && await ownBrain.homeReady().catch(() => false)) {
     try {
       const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
@@ -989,6 +1002,12 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   makeDrill: async q => {
     const t0 = Date.now(), out = [], lap = () => ((Date.now() - t0) / 1000).toFixed(1) + " s", letter = { blocks: [{ center: "TEST OFFICE" }, { sub: "నమూనా లేఖ" }, { p: "ఇది **పరీక్ష** కోసం మాత్రమే." }, { table: [["గ్రామం", "పేజీలు"], ["కొత్తూరు", "500"]] }] };
     try { const b = await require("./pdf.js").make(letter, "Test", 60000); out.push(`Letter PDF: ${Math.round(b.length / 1024)} KB, at ${lap()}`); } catch (e) { out.push("Letter PDF FAILED: " + e.message); }
+    if (/^chart\b/.test(q)) {                                  // make-drill:chart <what a person would say>, || between turns
+      const said = q.slice(5).trim() || "అద్దె 5000, కూరగాయలు 3200, కరెంట్ 1450, పాలు 1800 బార్ చార్ట్ చెయ్యి", m = said.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c.trim() }));
+      const r = await chartMaker.pet({ q: m[m.length - 1].content, messages: m, te: /[\u0c00-\u0c7f]/.test(said), last: null, call: x => learn.callClaude(x), model: MODEL, canCall: true, deadline: Date.now() + 30000 }); out.push(`Chart at ${lap()}: ` + (r ? r.reply : "(not about a chart)"));
+      if (r && r.file) { out.push(JSON.stringify(charts.all(r.file.content).map(c => [c.type, c.title, c.unit, c.labels, c.series.map(s => s.values)]))); for (const k of [r.file.format, "xlsx", "docx"]) { const f = await files.create({ title: "Habit drill chart", format: k, content: r.file.content }, { ms: 60000 }); out.push(`${k}: ${f.failed ? "FAILED, gave " + f.format : f.name + " " + (process.env.PUBLIC_BASE_URL || "https://bigdai.tech") + f.path} at ${lap()}`); } }
+      return out.join("\n");
+    }
     if (q) try { const o = await slideMaker.write({ call: x => learn.callClaude(x), ask: q, lang: "auto", model: MODEL, maxTokens: 6000, deadline: Date.now() + 60000 }); out.push(`Slides: ${o.content.slides.length} written at ${lap()}, title "${o.title}"`);
       const p = await require("./slides.js").pptx(o.content, o.title); out.push(`PowerPoint: ${Math.round(p.length / 1024)} KB at ${lap()}`); const b = await require("./pdf.js").make(o.content, o.title, 60000); out.push(`Slides PDF: ${Math.round(b.length / 1024)} KB at ${lap()}`); out.push(o.say, ...require("./slides.js").lines(o.content)); } catch (e) { out.push("Slides FAILED: " + e.message); }
     return out.join("\n");

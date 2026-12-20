@@ -51,7 +51,12 @@ function oldFontOf(buf) {
 
 /** The text of an Excel (.xlsx) file: each sheet's rows, cells split by tabs. */
 function xlsxText(buf) {
-  const f = zipRead(buf, n => n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const f = zipRead(buf, n => n === "xl/sharedStrings.xml" || n === "xl/styles.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  // (20 Dec) empty cells keep their place, so every number stays under its own heading; dates and percents are written as they look
+  const st = String(f["xl/styles.xml"] || ""), own = new Map([...st.matchAll(/<numFmt [^>]*?\/>/g)].map(m => [Number((/numFmtId="(\d+)"/.exec(m[0]) || [])[1]), unxml((/formatCode="([^"]*)"/.exec(m[0]) || [])[1] || "")]));
+  const kinds = [...String((/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(st) || [])[1] || "").matchAll(/<xf\b[^>]*>/g)].map(m => { const id = Number((/numFmtId="(\d+)"/.exec(m[0]) || [])[1] || 0), c = (own.get(id) || "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, ""); return id === 9 || id === 10 || /%/.test(c) ? "%" : (id >= 14 && id <= 17) || id === 22 || /[dy]/i.test(c) && !/[#0]/.test(c) ? "date" : ""; });
+  const look = (v, s) => { if (!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(v)) return v; const n = Number(v), k = kinds[s] || ""; if (k === "date" && n > 366 && n < 80000) return new Date(Math.round((Math.floor(n) - 25569) * 864e5)).toISOString().slice(0, 10).split("-").reverse().join("-"); return k === "%" ? String(Number((n * 100).toPrecision(12))) + "%" : v.length > 12 ? String(Number(n.toPrecision(12))) : v; };
+  const colOf = r => [...r].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
   const shared = [...String(f["xl/sharedStrings.xml"] || "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => unxml(m[1].replace(/<rPh[\s\S]*?<\/rPh>/g, "").replace(/<[^>]+>/g, "")));
   const sheets = Object.keys(f).filter(n => n.startsWith("xl/worksheets/")).sort((a, b) => parseInt(a.replace(/\D/g, "")) - parseInt(b.replace(/\D/g, "")));
   const out = [];
@@ -61,13 +66,14 @@ function xlsxText(buf) {
       for (const c of row[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const t = (/\bt="([^"]+)"/.exec(c[1]) || [])[1], body = c[2] || "";
         const v = (/<v>([\s\S]*?)<\/v>/.exec(body) || [])[1];
-        cells.push(t === "s" ? (shared[Number(v)] || "") : t === "inlineStr" ? unxml(body.replace(/<[^>]+>/g, "")) : unxml(v || ""));
+        const at = /\br="([A-Z]+)\d+"/.exec(c[1]), j = at ? colOf(at[1]) : cells.length; while (cells.length < Math.min(j, 200)) cells.push("");
+        cells.push((t === "s" ? (shared[Number(v)] || "") : t === "inlineStr" ? unxml(body.replace(/<[^>]+>/g, "")) : t ? unxml(v || "") : look(unxml(v || ""), Number((/\bs="(\d+)"/.exec(c[1]) || [])[1] || 0))).replace(/\s*[\r\n\t]+\s*/g, " "));
       }
       if (cells.some(x => x.trim())) out.push(cells.join("\t"));
     }
     out.push("");
   }
-  const text = tidy(out.join("\n"));
+  const text = out.join("\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\s+$/g, "");      // (an empty first cell stays)
   if (!text) throw Object.assign(new Error("No text was found in that Excel file."), { user: true });
   return text;
 }

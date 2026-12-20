@@ -4,6 +4,7 @@
 //   clean(content) → safe slides · lines(content) → the slides as lines · layout(content, title) → pages of boxes
 //   pptx(content, title) → the file · html(content, title) → the same pages for the PDF · fromAny(content, title) → slides
 //   out of a letter or an Excel list, by code
+const charts = require("./charts.js");                              // 📊 (20 Dec) a slide may hold a chart of given numbers
 const W = 13.333, H = 7.5, M = 0.7, FONT = "Nirmala UI";           // (Windows' own Telugu + English font; phones use theirs)
 const COVER = { x: 1.25, y: 1.35, w: 10.9, h: 2.95 };                // where the first page's title sits
 const str = (v, n = 600) => String(v == null ? "" : typeof v === "object" ? (v.text || v.t || v.p || "") : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").replace(/[ \t]+/g, " ").trim().slice(0, n);
@@ -49,10 +50,11 @@ function clean(content) {
     if (cols.length) x.columns = cols;
     const sts = (Array.isArray(s.stats) ? s.stats : []).filter(k => k && typeof k === "object").slice(0, 4).map(k => ({ n: str(k.n || k.value || k.number, 24), t: str(k.t || k.label || k.text, 140) })).filter(k => k.n); if (sts.length) x.stats = sts;
     const tb = (Array.isArray(s.table) ? s.table : []).filter(Array.isArray).slice(0, 120).map(r => r.slice(0, 9).map(k => str(k, 300))); if (tb.length && tb[0].length) x.table = tb;
+    if (s.chart) { const k = charts.clean(Object.assign({}, s.chart, { title: "" })); if (k) x.chart = { type: k.type, labels: k.labels, series: k.series, unit: k.unit, ...(k.note ? { note: k.note } : {}), ...(k.colour ? { colour: k.colour } : {}) }; }
     if (str(s.note)) x.note = str(s.note, 300);
     if (str(s.say)) x.say = str(s.say, 1500);
     if (s.end === true || s.cover === true) x.cover = true;
-    if (x.title || x.points || x.table || x.columns || x.stats || x.steps) out.push(x);
+    if (x.title || x.points || x.table || x.chart || x.columns || x.stats || x.steps) out.push(x);
   }
   return { slides: out, ...(THEMES[String(c.theme || "").toLowerCase()] ? { theme: String(c.theme).toLowerCase() } : {}) };
 }
@@ -63,7 +65,9 @@ function lines(content) {
     out.push(`🖥 ${++i}. ${plain(s.title)}`); if (s.subtitle) out.push(plain(s.subtitle));
     (s.points || []).forEach(p => out.push("• " + plain(p))); (s.steps || []).forEach((p, k) => out.push(`${k + 1}) ${plain(p)}`));
     (s.stats || []).forEach(k => out.push(`${plain(k.n)} — ${plain(k.t)}`)); (s.columns || []).forEach(k => { out.push(plain(k.h) + ":"); k.points.forEach(p => out.push("• " + plain(p))); });
-    (s.table || []).forEach(r => out.push(r.map(plain).join(" | "))); if (s.note) out.push("📌 " + plain(s.note));
+    (s.table || []).forEach(r => out.push(r.map(plain).join(" | ")));
+    if (s.chart) { const k = s.chart; out.push("📊 " + charts.nameOf(k.type, isTe(s.title))); k.labels.slice(0, 40).forEach((x, i) => out.push(`${x}: ${k.series.map(q => (k.series.length > 1 && q.name ? q.name + " " : "") + (q.values[i] == null ? "–" : charts.say(q.values[i], k.unit))).join(", ")}`)); }
+    if (s.note) out.push("📌 " + plain(s.note));
   }
   return out.slice(0, 400);
 }
@@ -77,7 +81,7 @@ function layout(content, title) {
     p.items.push({ k: "text", title: true, x: M, y: 0.45, w: W - 2 * M, h: 1.05, paras: [t], size, color: DARK, bold: true, valign: "middle" }); pages.push(p); return p; };
   const TOP = 1.75, BOT = 6.85, FULL = W - 2 * M;
   c.slides.forEach((s, i) => {
-    const bare = !s.points && !s.table && !s.columns && !s.stats && !s.steps;
+    const bare = !s.points && !s.table && !s.columns && !s.stats && !s.steps && !s.chart;
     if (bare && !s.note) {                                          // the first page, a chapter page, or "thank you"
       const t = plain(s.title), first = i === 0, size = fit([t], 10.6, 2.9, first ? 48 : 44, 24, 0, true) || 24, p = { bg: DARK, say: s.say || "", dark: true, items: [] };
       const sub = plain(s.subtitle || ""), ss = sub ? fit([sub], 10.6, 1.9, 22, 13, 0) || 13 : 0;
@@ -92,11 +96,11 @@ function layout(content, title) {
     const note = p => { if (noteH) { p.items.push({ k: "rect", x: M, y: BOT - noteH, w: FULL, h: noteH, fill: SOFT, r: 0.08 }, { k: "text", x: M + 0.25, y: BOT - noteH, w: FULL - 0.5, h: noteH, paras: [s.note], size: fit([s.note], FULL - 0.5, noteH - 0.1, 16, 11, 0) || 11, color: DARK, valign: "middle" }); } };
     const subs = s.subtitle ? [s.subtitle] : [];
     // each kind of content is laid in turn; one that doesn't fit beside the one before starts a new slide
-    if (s.stats) { const p = page(s, k++), n = s.stats.length, g = 0.35, w = (FULL - g * (n - 1)) / n, h = s.points || s.steps || s.columns || s.table ? 2 : 2.9, y = h > 2 ? 2.35 : TOP;
+    if (s.stats) { const p = page(s, k++), n = s.stats.length, g = 0.35, w = (FULL - g * (n - 1)) / n, h = s.points || s.steps || s.columns || s.table || s.chart ? 2 : 2.9, y = h > 2 ? 2.35 : TOP;
       const ns = Math.min(...s.stats.map(q => fit([plain(q.n)], w - 0.5, 0.95, h > 2 ? 46 : 36, 16, 0, true) || 16));
       s.stats.forEach((q, j) => { const x = M + j * (w + g); p.items.push({ k: "rect", x, y, w, h, fill: SOFT, r: 0.1 }, { k: "text", x: x + 0.25, y: y + 0.2, w: w - 0.5, h: h * 0.42, paras: [plain(q.n)], size: ns, color: ACC, bold: true, valign: "middle" },
         { k: "text", x: x + 0.25, y: y + 0.2 + h * 0.42, w: w - 0.5, h: h * 0.5 - 0.15, paras: [q.t], size: fit([q.t], w - 0.5, h * 0.5 - 0.15, 18, 11, 0) || 11, color: INK, valign: "top" }); });
-      p.used = y + h + 0.35; if (!s.points && !s.steps && !s.columns && !s.table) note(p); else p.more = true; }
+      p.used = y + h + 0.35; if (!s.points && !s.steps && !s.columns && !s.table && !s.chart) note(p); else p.more = true; }
     const start = need => { const last = pages[pages.length - 1]; if (k && last.more && bottom - last.used >= need) { last.more = false; return [last, last.used]; } return [page(s, k++), TOP]; };
     if (s.points || subs.length) {
       let left = subs.concat(s.points || []);
@@ -108,7 +112,7 @@ function layout(content, title) {
         if (!size) { size = SMALL + 2; const pagesN = Math.max(2, Math.ceil(high(left, size, FULL - 0.5, 0.6) / room)); take = Math.max(1, Math.ceil(left.length / pagesN)); while (take > 1 && high(left.slice(0, take), size, FULL - 0.5, 0.6) > room) take--; if (take === 1) size = fit(left.slice(0, 1), FULL - 0.5, room, size, 10, 0.6) || 10; }
         const now = left.slice(0, take); left = left.slice(take);
         p.items.push({ k: "text", x: M, y, w: FULL, h: Math.min(room, high(now, size, FULL - 0.5, 0.6) + 0.15), paras: now, size, color: INK, valign: "top", bullet: !(now.length === 1 && subs.length), accent: ACC, gap: 0.6 });
-        p.used = y + high(now, size, FULL - 0.5, 0.6) + 0.35; p.more = !left.length && !!(s.steps || s.columns || s.table); if (!left.length && !p.more) note(p);
+        p.used = y + high(now, size, FULL - 0.5, 0.6) + 0.35; p.more = !left.length && !!(s.steps || s.columns || s.table || s.chart); if (!left.length && !p.more) note(p);
       }
     }
     if (s.steps) {
@@ -118,7 +122,7 @@ function layout(content, title) {
         const size = Math.min(...now.map(q => fit([q], w - 0.5, h - 1, 20, 11, 0) || 11));
         now.forEach((q, j) => { const x = M + (j % cols) * (w + g), yy = y + Math.floor(j / cols) * (h + g);
           p.items.push({ k: "rect", x, y: yy, w, h, fill: SOFT, r: 0.1 }, { k: "text", x: x + 0.25, y: yy + 0.18, w: 1.2, h: 0.6, paras: [String(a + j + 1)], size: 26, color: ACC, bold: true, valign: "middle" }, { k: "text", x: x + 0.25, y: yy + 0.82, w: w - 0.5, h: h - 0.95, paras: [q], size, color: INK, valign: "top" }); });
-        if (a + per >= n && !s.columns && !s.table) note(p);
+        if (a + per >= n && !s.columns && !s.table && !s.chart) note(p);
       }
     }
     if (s.columns) {
@@ -128,8 +132,9 @@ function layout(content, title) {
       s.columns.forEach((q, j) => { const x = M + j * (w + g); p.items.push({ k: "rect", x, y, w, h: ch, fill: j % 2 ? "F4F5F8" : SOFT, r: 0.1 });
         if (q.h) p.items.push({ k: "text", x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.75, paras: [q.h], size: hs, color: ACC, bold: true, valign: "middle" });
         if (q.points.length) p.items.push({ k: "text", x: x + 0.3, y: y + 1.05, w: w - 0.6, h: ch - 1.2, paras: q.points, size, color: INK, valign: "top", bullet: true, accent: ACC, gap: 0.5 }); });
-      if (!s.table) note(p);
+      if (!s.table && !s.chart) note(p);
     }
+    if (s.chart) { const [p, y] = start(3.6); p.items.push({ k: "chart", x: M, y, w: FULL, h: bottom - y, chart: s.chart, alt: plain(s.title) }); if (!s.table) note(p); }
     if (s.table) {
       const n = Math.max(...s.table.map(r => r.length)), all = s.table.map(r => Array.from({ length: n }, (_, j) => r[j] || "")), head = all[0], rows = all.slice(1);
       const num = Array.from({ length: n }, (_, j) => rows.length > 0 && rows.filter(r => /^[₹\d.,%\s/-]*\d[₹\d.,%\s/-]*$/.test(r[j]) || !r[j]).length >= rows.length * 0.8);
@@ -152,6 +157,7 @@ function layout(content, title) {
 }
 
 // ---------- PowerPoint ----------
+const deckName = t => str(t, 60) || "Habit";
 const bits = t => String(t).split(/(\*\*[^*]+\*\*)/).filter(Boolean).map(p => /^\*\*.*\*\*$/.test(p) ? { t: p.slice(2, -2), b: true } : { t: p.replace(/\*\*/g, ""), b: false });
 async function pptx(content, title) {
   const Pptx = require("pptxgenjs"), d = new Pptx(), L = layout(content, title);
@@ -166,6 +172,11 @@ async function pptx(content, title) {
       else if (q.k === "text") {
         const runs = []; q.paras.forEach((t, i) => { const b = bits(t); b.forEach((r, j) => runs.push({ text: r.t, options: { bold: q.bold || r.b, lang: isTe(r.t) ? "te-IN" : "en-IN", ...(j === 0 && q.bullet ? { bullet: { indent: 20 } } : {}), ...(j === b.length - 1 && i < q.paras.length - 1 ? { breakLine: true } : {}) } })); });
         s.addText(runs, { ...(q.title ? { placeholder: "title" } : {}), x: q.x, y: q.y, w: q.w, h: q.h, fontFace: FONT, fontSize: q.size, color: q.color, bold: !!q.bold, align: q.align || "left", valign: q.valign || "top", margin: 0, fit: "shrink", ...(q.gap ? { paraSpaceAfter: Math.round(q.size * q.gap) } : {}) });
+      } else if (q.k === "chart") {                              // a real PowerPoint chart: its numbers can be changed there
+        const c = q.chart, one = c.series.length === 1, pie = c.type === "pie", hbar = c.type === "bar", few = c.labels.length * c.series.length <= 30 && (c.type !== "line" || one);
+        s.addChart(pie ? d.ChartType.pie : c.type === "line" ? d.ChartType.line : d.ChartType.bar, c.series.map((k, i) => ({ name: k.name || deckName(title), labels: c.labels, values: k.values.map(v => v == null ? 0 : v) })), { x: q.x, y: q.y, w: q.w, h: q.h, altText: q.alt, barDir: hbar ? "bar" : "col", barGapWidthPct: 60,
+          chartColors: charts.colours(c).slice(0, pie ? c.labels.length : c.series.length), showLegend: pie || !one, legendPos: pie ? "r" : "t", legendFontSize: 14, legendFontFace: FONT, showValue: few && !pie, showPercent: pie, dataLabelFontSize: 13, dataLabelColor: pie ? "FFFFFF" : "191919", dataLabelFontFace: FONT, dataLabelFormatCode: pie ? "0%" : charts.INR, ...(pie ? {} : { dataLabelPosition: c.type === "line" ? "t" : "outEnd" }),
+          catAxisLabelFontSize: c.labels.length > 14 ? 11 : 14, catAxisLabelFontFace: FONT, valAxisLabelFontSize: 12, valAxisLabelFontFace: FONT, valAxisLabelFormatCode: charts.INR, valGridLine: { color: "E7E7E7", size: 0.75 }, catGridLine: { style: "none" }, lineSize: 2.5, lineDataSymbolSize: 8, ...(hbar ? { catAxisOrientation: "maxMin", valAxisHidden: true } : {}), ...(c.unit && !pie ? { showValAxisTitle: !hbar, valAxisTitle: c.unit, valAxisTitleFontSize: 12 } : {}) });
       } else if (q.k === "table") {
         const cell = (t, j, head, i) => ({ text: bits(t).map(r => ({ text: r.t, options: { bold: head || r.b, lang: isTe(r.t) ? "te-IN" : "en-IN" } })), options: { color: head ? "FFFFFF" : q.ink, fill: { color: head ? q.dark : i % 2 ? q.soft : "FFFFFF" }, align: q.num[j] ? "right" : "left", valign: "middle" } });
         s.addTable([q.head.map((t, j) => cell(t, j, true)), ...q.rows.map((r, i) => r.map((t, j) => cell(t, j, false, i)))], { x: q.x, y: q.y, w: q.w, colW: q.colW, rowH: q.heights, fontFace: FONT, fontSize: q.size, margin: [0.06, 0.11, 0.06, 0.11], border: { type: "solid", pt: 0.75, color: "D8DDE8" }, autoPage: false });
@@ -194,6 +205,7 @@ function html(content, title) {
     if (q.k === "rect") return `<div style="position:absolute;${at(q)};background:#${q.fill};border-radius:${q.r || 0}in"></div>`;
     if (q.k === "table") return `<table style="position:absolute;${at(q)};font-size:${q.size}pt;color:#${q.ink}"><colgroup>${q.colW.map(w => `<col style="width:${w.toFixed(3)}in">`).join("")}</colgroup>` +
       [q.head, ...q.rows].map((r, i) => `<tr style="background:#${!i ? q.dark : i % 2 ? "FFFFFF" : q.soft}${!i ? ";color:#fff;font-weight:700" : ""}">${r.map((t, j) => `<td style="text-align:${q.num[j] ? "right" : "left"}">${rich(t)}</td>`).join("")}</tr>`).join("") + "</table>";
+    if (q.k === "chart") return `<div style="position:absolute;${at(q)}">${charts.svg(q.chart, { w: Math.round(q.w * 96), h: Math.round(q.h * 96), bare: true, big: true }).svg}</div>`;
     const v = q.valign === "middle" ? "center" : q.valign === "bottom" ? "flex-end" : "flex-start";
     return `<div class="t" style="${at(q)};justify-content:${v};font-size:${q.size}pt;color:#${q.color};text-align:${q.align || "left"};font-weight:${q.bold ? 700 : 400}">${q.paras.map(t => q.bullet ? `<p class="b" style="margin-bottom:${(q.gap || 0)}em"><i style="color:#${q.accent}">•</i><span>${rich(t)}</span></p>` : `<p style="margin-bottom:${(q.gap || 0)}em">${rich(t)}</p>`).join("")}</div>`;
   }).join("") + "</section>").join("\n");
@@ -205,10 +217,11 @@ function fromAny(content, title) {
   if (Array.isArray(c.slides)) return clean(c);
   const out = [{ title: str(title, 120) || "Habit" }]; let cur = null;
   const open = t => { cur = { title: str(t, 160) || str(title, 120), points: [] }; out.push(cur); };
-  if (Array.isArray(c.sheets)) for (const s of c.sheets.slice(0, 8).filter(x => x && typeof x === "object")) { const g = require("./pdf.js").sheetOf(s); out.push({ title: str(s.title || s.name || title, 160), table: (g.head ? [g.head] : []).concat(g.rows).slice(0, 100).map(r => r.map(String)) }); }   // (sums worked out)
-  for (const b of Array.isArray(c.blocks) ? c.blocks : []) {
+  if (Array.isArray(c.sheets)) for (const s of c.sheets.slice(0, 8).filter(x => x && typeof x === "object")) { const g = require("./pdf.js").sheetOf(s); out.push({ title: str(s.title || s.name || title, 160), table: (g.head ? [g.head] : []).concat(g.rows).slice(0, 100).map(r => r.map(String)) }); const t = out.pop(); charts.ofSheet(s, g).forEach(c => out.push({ title: str(c.title || t.title, 160), chart: c })); out.push(t); }   // (sums worked out; the chart comes before its numbers)
+  for (const [i, b] of (Array.isArray(c.blocks) ? c.blocks : []).entries()) {
     if (!b || typeof b !== "object") continue;
-    if (b.head) { if (out.length === 1 && !cur) out[0].title = str(b.head, 160); else open(b.head); }
+    if (b.chart) charts.ofBlock(c.blocks, i).forEach(k => { out.push({ title: str(k.title || (out[out.length - 1] || {}).title || title, 160), chart: k }); cur = null; });
+    else if (b.head) { if (out.length === 1 && !cur) out[0].title = str(b.head, 160); else open(b.head); }
     else if (b.h) open(b.h);
     else if (b.sub) { open(b.sub); }
     else if (Array.isArray(b.table)) { out.push({ title: cur ? cur.title : str(title, 120), table: b.table.filter(Array.isArray) }); cur = null; }
@@ -217,11 +230,11 @@ function fromAny(content, title) {
       // a long paragraph becomes its sentences
       for (const x of t.length > 220 ? t.split(/(?<=[.!?।])\s+(?=[\p{Lu}\p{Script=Telugu}])/u) : [t]) cur.points.push(x.slice(0, 500)); }
   }
-  return clean({ slides: out.filter((s, i) => !i || (s.points || s.table || []).length), theme: c.theme });
+  return clean({ slides: out.filter((s, i) => !i || (s.points || s.table || (s.chart ? [1] : [])).length), theme: c.theme });
 }
 
 /** What a brain is told when slides are wanted. */
 const HOW = `{"slides":[ ... ],"theme":"blue" | "green" | "maroon" | "orange" | "violet"}. Each slide has a short "title" (say the point, not only the topic) and ONE main thing:
-{"title":"…","subtitle":"…"} the first slide (subtitle: who it is for, the office, the date if given) · {"title":"…","points":["3 to 5 short points, each one line; **bold** for the key words"]} · {"title":"…","stats":[{"n":"1,240","t":"what this number is"}]} up to 4 big numbers, only real ones that were given · {"title":"…","steps":["first…","then…"]} a process of 3 to 6 steps · {"title":"…","columns":[{"h":"Before","points":["…"]},{"h":"Now","points":["…"]}]} to compare 2 or 3 things · {"title":"…","table":[["Head 1","Head 2"],["a","b"]]} · {"title":"ధన్యవాదాలు"} at the end ({"title":"Thank you"} when the slides are in English).
+{"title":"…","subtitle":"…"} the first slide (subtitle: who it is for, the office, the date if given) · {"title":"…","points":["3 to 5 short points, each one line; **bold** for the key words"]} · {"title":"…","stats":[{"n":"1,240","t":"what this number is"}]} up to 4 big numbers, only real ones that were given · {"title":"…","steps":["first…","then…"]} a process of 3 to 6 steps · {"title":"…","columns":[{"h":"Before","points":["…"]},{"h":"Now","points":["…"]}]} to compare 2 or 3 things · {"title":"…","table":[["Head 1","Head 2"],["a","b"]]} · {"title":"…","chart":{"type":"bar" | "line" | "pie","unit":"…","labels":["…","…"],"series":[{"name":"…","values":[12,30]}]}} a chart, only when they gave the real numbers (line: over time) · {"title":"ధన్యవాదాలు"} at the end ({"title":"Thank you"} when the slides are in English).
 Any slide may also have "note":"one line to remember" and "say":"2 to 4 spoken sentences for the speaker" (hidden speaker notes). Slides hold few words; the detail goes in "say". 6 to 10 slides unless they asked for another number. Change the kind of slide, don't make all of them points.`;
-module.exports = { clean, lines, layout, pptx, html, fromAny, HOW, esc, rich, isTe };
+module.exports = { clean, lines, layout, pptx, html, fromAny, HOW, esc, rich, isTe, em };

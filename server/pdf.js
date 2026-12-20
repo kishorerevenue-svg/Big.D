@@ -2,7 +2,7 @@
 // the server's own headless browser (topdf.py), with the Hind Guntur font (open licence) inside, so Telugu looks the same on
 // every phone. One at a time (the server has one processor). When the browser can't, the caller gives the Word file instead.
 const fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto"), { execFile } = require("child_process");
-const slides = require("./slides.js"), { esc, rich } = slides;
+const slides = require("./slides.js"), charts = require("./charts.js"), { esc, rich } = slides;
 const PY = process.env.PYTHON || "python3";
 const str = (v, n = 4000) => String(v == null ? "" : typeof v === "object" ? "" : v).slice(0, n);
 
@@ -57,7 +57,8 @@ const DOC = `p{margin-bottom:8pt;white-space:pre-wrap;orphans:2;widows:2}.j{text
 h1{font-size:15pt;line-height:1.4;text-align:center;border-bottom:1pt solid #1c2140;padding-bottom:5pt;margin-bottom:12pt;white-space:pre-wrap}h2{font-size:14pt;line-height:1.4;margin:8pt 0;break-after:avoid;white-space:pre-wrap}
 .sr{display:flex;margin:6pt 0}.sr>b:first-child{flex:0 0 1in}.sr p{margin:0;flex:1}.sign{display:flex;justify-content:flex-end;margin-top:24pt;break-inside:avoid}.sign p{font-weight:700;text-align:left}
 ol,ul{margin:0 0 8pt 22pt}li{margin-bottom:3pt;white-space:pre-wrap}table{border-collapse:collapse;width:100%;margin:4pt 0 12pt;font-size:11pt;line-height:1.4}thead{display:table-header-group}tr{break-inside:avoid}
-td,th{border:.75pt solid #444;padding:3pt 5pt;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#e3e7f8;font-weight:700}.n{text-align:right;white-space:nowrap}`;
+td,th{border:.75pt solid #444;padding:3pt 5pt;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#e3e7f8;font-weight:700}.n{text-align:right;white-space:nowrap}.ch{margin:6pt 0 12pt;break-inside:avoid;text-align:center}.ch svg{width:100%;height:auto;max-height:225mm}`;
+const chartHtml = c => `<div class="ch">${charts.svg(c, { w: 760, clear: true }).svg}</div>`;
 const isNum = v => typeof v === "number" || /^[₹\s]*-?\d[\d,]*(?:\.\d+)?%?$/.test(String(v));
 
 function table(head, rows, widths) {
@@ -72,9 +73,10 @@ function table(head, rows, widths) {
 }
 function blocksHtml(blocks) {
   const out = [];
-  for (const b of (Array.isArray(blocks) ? blocks : []).slice(0, 300)) {
+  for (const [i, b] of (Array.isArray(blocks) ? blocks : []).slice(0, 300).entries()) {
     if (!b || typeof b !== "object") continue;
-    if (b.head) out.push(`<h1>${rich(str(b.head))}</h1>`);
+    if (b.chart) charts.ofBlock(blocks, i).forEach(c => out.push(chartHtml(c)));
+    else if (b.head) out.push(`<h1>${rich(str(b.head))}</h1>`);
     else if (b.sub) out.push(`<div class="sr"><b>Sub:</b><p><b>${rich(str(b.sub))}</b></p></div>`);
     else if (b.ref) out.push(`<div class="sr"><b>Ref:</b><p>${rich(str(b.ref))}</p></div>`);
     else if (b.h) out.push(`<h2 class="${b.align === "left" ? "" : "c"}">${rich(str(b.h))}</h2>`);
@@ -97,31 +99,37 @@ function page(content, title) {
     numbers = false; css += "@page{size:A4;margin:8mm}.ph{height:280mm;display:flex;align-items:center;justify-content:center;break-after:page}.ph:last-child{break-after:auto}.ph img{max-width:100%;max-height:280mm}";
     body = c.pictures.filter(x => /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x)).slice(0, 20).map(x => `<div class="ph"><img src="${x}"></div>`).join("");
   } else if (Array.isArray(c.sheets) || Array.isArray(c.rows)) {
-    const sh = (Array.isArray(c.sheets) && c.sheets.length ? c.sheets : [{ title, columns: c.columns, rows: c.rows }]).slice(0, 10).filter(s => s && typeof s === "object").map(sheetOf);
+    const sh = (Array.isArray(c.sheets) && c.sheets.length ? c.sheets : [{ title, columns: c.columns, rows: c.rows }]).slice(0, 10).filter(s => s && typeof s === "object").map(s => { const d = sheetOf(s); d.charts = charts.ofSheet(s, d); return d; });
     const wide = Math.max(1, ...sh.map(s => Math.max(s.head ? s.head.length : 0, ...s.rows.map(r => r.length)))) > 7;
     css += DOC + `@page{size:A4 ${wide ? "landscape" : "portrait"};margin:15mm 14mm 16mm}${wide ? "table{font-size:9.5pt}" : ""}.sh+.sh{break-before:page}`;
-    body = sh.map(s => `<div class="sh">${s.title ? `<h1>${rich(s.title)}</h1>` : ""}${table(s.head, s.rows)}</div>`).join("");
+    body = sh.map(s => `<div class="sh">${s.title ? `<h1>${rich(s.title)}</h1>` : ""}${s.charts.map(c => chartHtml(c.title === s.title ? Object.assign({}, c, { title: "" }) : c)).join("")}${table(s.head, s.rows)}</div>`).join("");
   } else { css += DOC + "@page{size:A4;margin:20mm 20mm 18mm}"; body = blocksHtml(c.blocks) || "<p>(empty)</p>"; }
   return { numbers, html: `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(str(title, 200))}</title><style>${fontCss()}\n${css}</style></head><body>${body}</body></html>` };
 }
 
 // ---------- printed one at a time ----------
 let line = Promise.resolve(), last = { made: 0, failed: 0 };
-function print(html, numbers, ms) {
+function print(html, numbers, ms, size) {             // size: { w, h } → a PNG picture of the page instead of a PDF
   return new Promise((ok, no) => {
-    const id = crypto.randomBytes(6).toString("hex"), a = path.join(os.tmpdir(), `topdf-${id}.html`), z = a.replace(/html$/, "pdf"), gone = () => { for (const f of [a, z]) try { fs.unlinkSync(f); } catch (e) { } };
+    const id = crypto.randomBytes(6).toString("hex"), a = path.join(os.tmpdir(), `topdf-${id}.html`), z = a.replace(/html$/, size ? "png" : "pdf"), gone = () => { for (const f of [a, z]) try { fs.unlinkSync(f); } catch (e) { } };
     fs.writeFileSync(a, html, { mode: 0o600 });
-    execFile(PY, [path.join(__dirname, "topdf.py"), a, z, numbers ? "1" : "0"], { timeout: ms, killSignal: "SIGKILL", maxBuffer: 1e6 }, (e, out, err) => {
+    execFile(PY, [path.join(__dirname, "topdf.py"), a, z, ...(size ? ["png", String(size.w), String(size.h)] : [numbers ? "1" : "0"])], { timeout: ms, killSignal: "SIGKILL", maxBuffer: 1e6 }, (e, out, err) => {
       let buf = null; try { buf = fs.readFileSync(z); } catch (x) { } gone();
-      if (e || !buf || buf.slice(0, 4).toString() !== "%PDF") { last.failed++; return no(new Error("the PDF printer: " + String(e && e.killed ? "too slow" : err || (e && e.message) || "nothing came out").trim().split("\n").pop().slice(0, 160))); }
+      if (e || !buf || buf.slice(0, 4).toString("latin1") !== (size ? "\x89PNG" : "%PDF")) { last.failed++; return no(new Error((size ? "the picture maker: " : "the PDF printer: ") + String(e && e.killed ? "too slow" : err || (e && e.message) || "nothing came out").trim().split("\n").pop().slice(0, 160))); }
       last.made++; ok(buf);
     });
   });
 }
 /** content → a PDF. ms: how long the person can wait (the turn in the line counts too). */
-function make(content, title, ms = 45000) {
-  const t0 = Date.now(), p = page(content, title);
-  const job = line.then(() => { const left = ms - (Date.now() - t0); if (left < 2500) throw new Error("the PDF printer: too many waiting"); return print(p.html, p.numbers, left); });
+function make(content, title, ms = 45000) { const p = page(content, title); return turn(left => print(p.html, p.numbers, left), ms); }
+function turn(run, ms) {
+  const t0 = Date.now(), job = line.then(() => { const left = ms - (Date.now() - t0); if (left < 2500) throw new Error("the PDF printer: too many waiting"); return run(left); });
   line = job.catch(() => { }); return job;
 }
-module.exports = { make, page, workOut, sheetOf, status: () => last };
+/** 📊 Charts (resolved) → one PNG picture, one under the other. → { png, w, h } (h, w in page pixels; the picture has twice as many) */
+function picture(list, ms = 45000, o = {}) {
+  const s = list.map(c => charts.svg(c, { w: o.w || 900 })), w = s[0].w, h = s.reduce((a, x) => a + x.h, 0);
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fontCss()}\n*{margin:0;padding:0}body{background:#fff}svg{display:block}</style></head><body>${s.map(x => x.svg).join("")}</body></html>`;
+  return turn(left => print(html, false, left, { w, h }), ms).then(png => ({ png, w, h }));
+}
+module.exports = { make, picture, page, workOut, sheetOf, status: () => last };

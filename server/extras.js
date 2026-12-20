@@ -146,7 +146,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const FMT = require("./formats.js");
   // 📄 (20 Dec) PDF and PowerPoint: which file their words ask for, the slides' words by a brain, the rest by code
-  const fileWish = require("./filewish.js"), slides = require("./slides.js"), slideMaker = require("./slidemaker.js"), { kindFor } = require("./files.js");
+  const fileWish = require("./filewish.js"), slides = require("./slides.js"), slideMaker = require("./slidemaker.js"), { kindFor } = require("./files.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js");   // 📊 charts (20 Dec)
   function asText(x) {
     const name = str(x && x.name, 120), type = String((x && x.mediaType) || "");
     const data = String((x && x.data) || "").replace(/\s/g, "");
@@ -162,7 +162,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
       else if (/^text\//.test(type) || /\.(txt|md|csv)$/i.test(name)) text = buf.toString("utf8");
       else return null;
     } catch (e) { if (e.user) throw e; throw userError("That Word/Excel file couldn't be read. Save it as PDF and attach the PDF."); }
-    text = String(text || "").trim().slice(0, 40000);
+    text = String(text || "").replace(/^\s*\n|\s+$/g, "").slice(0, 40000);
     if (!text) throw userError("No text was found in that file.");
     return { name: name || "file", mediaType: "text/plain", data: Buffer.from(text, "utf8").toString("base64"), orig };
   }
@@ -309,6 +309,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     let o = parseJson(out.text);
     if ((!o || !o.content) && SMART_MODEL && SMART_MODEL !== MODEL) o = parseJson((await ask(MODEL)).text);
     if (!o || !o.content) throw new Error("empty_letter");
+    if (charts.wish(str(body.request, 1500)) && !charts.has(o.content)) { const r = charts.add(o.content, charts.wish(str(body.request, 1500))); if (r.n) o.content = r.content; }      // 📊
     const f = await files.create({ type: "make_file", format: want === "pdf" ? "pdf" : o.format === "xlsx" ? "xlsx" : "docx", title: str(o.title, 80) || str(body.title, 80) || "Letter", content: o.content }, { who: files.who(req) });
     if (skills) skills.learnFrom(body, { title: str(o.title, 80), format: o.format, content: o.content });   // Habit learns this kind of file (in the background)
     return { url: baseUrl(req) + f.path, name: f.name, format: f.format, preview: str(o.preview, 8000), say: (f.failed ? noPdf(lang) + " " : "") + str(o.say, 300) };
@@ -318,6 +319,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
 
   // ---- the rough copy: the letter as numbered lines, changed by what the person says, then the final Word file ----
   /** The document's lines as the person sees them on the rough copy (each is numbered there). */
+  const chartLine = c => { const te = /[\u0c00-\u0c7f]/.test(c.title + c.labels.join("")); return `📊 [${charts.nameOf(c.type, te)}${c.title ? ": " + c.title : ""}]`; };
   function roughLines(content) {
     if (content && Array.isArray(content.slides)) return slides.lines(content);
     const out = [];
@@ -328,10 +330,12 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
       for (const k of ["head", "center", "right", "sub", "ref", "p", "sign"]) if (b[k]) add(b[k]);
       if (Array.isArray(b.list)) b.list.forEach((x, i) => add((b.numbered ? (i + 1) + ". " : "• ") + x));
       if (Array.isArray(b.table)) b.table.forEach(r => add((Array.isArray(r) ? r : [r]).join(" | ")));
+      if (b.chart) charts.ofBlock(blocks, blocks.indexOf(b)).forEach(c => add(chartLine(c)));
     }
     if (!blocks.length && content && Array.isArray(content.sheets)) for (const s of content.sheets.slice(0, 5)) {
       add(s.title || s.name); if (Array.isArray(s.columns)) add(s.columns.join(" | "));
       (Array.isArray(s.rows) ? s.rows : []).slice(0, 200).forEach(r => add((Array.isArray(r) ? r : [r]).join(" | ")));
+      if (Array.isArray(s.charts) && s.charts.length) charts.ofSheet(s, require("./pdf.js").sheetOf(s)).forEach(c => add(chartLine(c)));
     }
     return out.slice(0, 400);
   }
@@ -922,6 +926,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
   }
 
   const pdfError = e => { console.error("Letter: the PDF couldn't be made (" + String(e.message || e).slice(0, 140) + ")"); return userError("PDF ఇప్పుడు తయారు కాలేదు. ఒక నిమిషం తర్వాత మళ్ళీ నొక్కండి; లేదా మార్పులో \"Word ఇవ్వు\" అని చెప్పండి. The PDF couldn't be made just now: try again in a minute, or say \"give Word\" as a change."); };
+  const chartError = e => { console.error("Letter: the chart couldn't be drawn (" + String(e.message || e).slice(0, 140) + ")"); return userError("చార్ట్ ఇప్పుడు గీయలేకపోయాను. ఒక నిమిషం తర్వాత మళ్ళీ నొక్కండి. The chart couldn't be drawn just now: please try again in a minute."); };
   // ---- 📄 the kind of file they ask for on the letter page (20 Dec): Word / Excel as always, PDF, or PowerPoint slides ----
   const kindSay = (f, te) => te ? { pdf: "📄 ఫైల్ PDF గా వస్తుంది.", pptx: "🖥 ఫైల్ PowerPoint గా వస్తుంది.", docx: "📝 ఫైల్ Word గా వస్తుంది.", xlsx: "📊 ఫైల్ Excel గా వస్తుంది." }[f] : { pdf: "📄 The file will be a PDF.", pptx: "🖥 The file will be a PowerPoint.", docx: "📝 The file will be a Word file.", xlsx: "📊 The file will be an Excel file." }[f];
   /** What can be done with no brain: only the kind changes, or their photos become a PDF. null: not such a request. */
@@ -937,7 +942,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
         throw ownPdf();
       }
       const own = Array.isArray(c.slides) ? "pptx" : Array.isArray(c.sheets) ? "xlsx" : "docx";
-      if (w.format === "pdf" || w.format === own || (w.format === "docx" && own === "pptx")) return Object.assign(same, { format: w.format, say: kindSay(w.format, te) });
+      if (w.format === "pdf" || w.format === own || (w.format === "docx" && (own === "pptx" || charts.has(c)))) return Object.assign(same, { format: w.format, say: kindSay(w.format, te) });
+      if (w.format === "pptx" && Array.isArray(c.sheets) && charts.has(c)) return Object.assign(same, { format: "pptx", say: kindSay("pptx", te) });      // (a list with its chart needs no brain)
       return null;                                         // (a letter → slides: a brain picks what goes on them)
     }
     if (draft && w.format === "pdf") {
@@ -949,6 +955,25 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       if (w.only && papers.some(p => p.orig)) throw ownPdf();
     }
     return null;
+  }
+  /** 📊 A chart asked for: from the Excel file or table they gave, or put in / changed in the document on the screen. No AI. */
+  function chartOnly(body, draft) {
+    if (isCourt(body)) return null;
+    const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
+    const r = chartMaker.letter({ body, draft, te: langOf(body) !== "en" && !(langOf(body) === "auto" && !/[\u0c00-\u0c7f]/.test(str(body.request, 8000) + str(body.change, 3000))), request: draft ? str(body.request, 8000) : "", change: draft ? "" : str(body.change, 3000).replace(/^\s*-\s+/gm, ""), papers: textPapers(papers), scans: papers.some(p => p.type !== "text/plain") });
+    if (!r) return null; if (r.error) throw userError(r.error);
+    console.log("Letter page: a chart " + (draft ? "made from their numbers" : "put in or changed") + " (no AI)");
+    return Object.assign(r, { lines: roughLines(r.content), docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
+  }
+  const textPapers = papers => papers.filter(d => d.type === "text/plain").map(d => ({ name: d.name, text: Buffer.from(d.data, "base64").toString("utf8") }));
+  /** After a brain wrote it: the chart they asked for goes in, the ones they had stay. */
+  function withCharts(r, body, draft) {
+    if (!r || !r.content || (!charts.has(body.content) && !charts.wish(draft ? str(body.request, 8000) : str(body.change, 3000)))) return r;
+    try {
+      const a = chartMaker.after({ draft, te: langOf(body) !== "en", request: str(body.request, 8000), change: str(body.change, 3000), before: body.content, content: r.content, papers: draft ? textPapers(loadPapers(r.docsId || body.docsId)) : [] });
+      r.content = a.content; r.lines = roughLines(a.content); if (a.say) r.say = (r.say ? r.say + "\n" : "") + a.say;
+    } catch (e) { console.error("Letter: the chart couldn't be put in (" + String(e.message || e).slice(0, 100) + ")"); }
+    return r;
   }
   const ownPdf = () => userError("మీ సొంత Word ఫైల్‌ని దాని ఫార్మాట్ చెడకుండా PDF చేయడం నాకు ఇంకా రాదు. ఫోన్‌లో ఆ ఫైల్‌ని Word లో తెరిచి, పైన ⋮ నొక్కి, Save as లో PDF ఎంచుకోండి. I can't yet turn your own Word file into a PDF with its format kept: open it in Word, tap ⋮, then Save as, and choose PDF.");
   /** Slides for the letter page and the office: new ones, a change in them, or out of the document on the screen. */
@@ -965,7 +990,8 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
   /** The kind they asked for (now, or before: a PDF stays a PDF after a change) is written on the answer. */
   function inKind(r, body, draft) {
     if (!r || !r.content || r.content.inplace || r.content.photos) return r;
-    const w = fileWish.format(draft ? str(body.request, 8000) : str(body.change, 3000)), f = kindFor(r.content, w || (!draft && body.format === "pdf" ? "pdf" : ""));
+    withCharts(r, body, draft);
+    const w = fileWish.format(draft ? str(body.request, 8000) : str(body.change, 3000)), f = kindFor(r.content, w || (!draft && (body.format === "pdf" || (charts.has(r.content) && ["docx", "png"].includes(body.format))) ? body.format : ""));
     if (f === r.format) return r;
     r.format = f; if (w) r.say = (r.say ? r.say + "\n" : "") + kindSay(f, langOf(body) !== "en");
     return r;
@@ -981,7 +1007,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       if (!pics.length) throw userError("The photos were kept here for 6 hours and are now deleted. Please attach them again. ఫోటోలు ఇక్కడ 6 గంటలే ఉంటాయి, ఇప్పుడు తొలగిపోయాయి. దయచేసి మళ్ళీ జత చేయండి.");
       f = await files.create({ format: "pdf", title, content: { pictures: pics.map(p => `data:${p.type};base64,${p.data}`) } }, { strict: true }).catch(e => { throw pdfError(e); });
     } else if (own) f = files.save(own, title);
-    else f = await files.create({ type: "make_file", format: body.format || "docx", title, content: body.content }, { who: files.who(req), strict: body.format === "pdf", ms: 80000 }).catch(e => { throw body.format === "pdf" ? pdfError(e) : e; });
+    else f = await files.create({ type: "make_file", format: body.format || "docx", title, content: body.content }, { who: files.who(req), strict: body.format === "pdf" || charts.has(body.content), ms: 80000 }).catch(e => { throw body.format === "pdf" ? pdfError(e) : charts.has(body.content) ? chartError(e) : e; });
     // learning by itself: the owner's finished letter becomes an example of its kind (private to the owner, as text)
     if (body._office && offices && Array.isArray(body.content.blocks)) offices.addText(body._office.office, str(body.title, 80), roughLines(body.content).join("\n"), str(body.docType, 60));
     else if (body._owner && formats && Array.isArray(body.content.blocks)) {
@@ -1187,6 +1213,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         let mine = false;
         try {
           if (!draft && !okContent(body.content)) throw userError("The rough copy was lost. Please start again.");
+          const chart = chartOnly(body, draft); if (chart) { send(res, 200, chart, origin); return true; }
           const kind = kindOnly(body, draft); if (kind) { send(res, 200, kind, origin); return true; }
           const done = await inplace.swap(body, draft); if (done) { send(res, 200, done, origin); return true; }
           mine = inplace.is(body, draft) && !wantsSlides(body, draft);

@@ -6,16 +6,16 @@ const path = require("path");
 const crypto = require("crypto");
 const docx = require("docx");
 const ExcelJS = require("exceljs");
-const slides = require("./slides.js"), pdf = require("./pdf.js");
+const slides = require("./slides.js"), pdf = require("./pdf.js"), charts = require("./charts.js");
 const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", pdf: "application/pdf" };
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", pdf: "application/pdf", png: "image/png" };
 /** Slides written out as a Word document's blocks. */
 function slideBlocks(content) {
   const out = []; slides.clean(content).slides.forEach((s, i) => {
     out.push(i ? { h: s.title, align: "left" } : { head: s.title }); if (s.subtitle) out.push({ center: s.subtitle });
     if (s.stats) out.push({ list: s.stats.map(k => `**${k.n}** ${k.t}`) }); if (s.points) out.push({ list: s.points }); if (s.steps) out.push({ list: s.steps, numbered: true });
     (s.columns || []).forEach(k => { if (k.h) out.push({ p: "**" + k.h.replace(/\*\*/g, "") + "**" }); if (k.points.length) out.push({ list: k.points }); });
-    if (s.table) out.push({ table: s.table }); if (s.note) out.push({ p: s.note }); if (s.say) out.push({ p: s.say }); });
+    if (s.table) out.push({ table: s.table }); if (s.chart) out.push({ chart: s.chart }); if (s.note) out.push({ p: s.note }); if (s.say) out.push({ p: s.say }); });
   return { blocks: out };
 }
 /** The kind of file this content can really be given in (a letter can't become an Excel file by itself). */
@@ -23,7 +23,8 @@ function kindFor(content, want) {
   const c = content && typeof content === "object" ? content : {}, own = Array.isArray(c.slides) ? "pptx" : Array.isArray(c.sheets) || Array.isArray(c.rows) ? "xlsx" : "docx";
   want = String(want || "").toLowerCase();
   if (want === "pdf" || want === "pptx") return want;
-  if (want === "docx") return own === "xlsx" ? "xlsx" : "docx";
+  if (want === "png" && charts.has(c)) return "png";                                   // (a chart as a picture)
+  if (want === "docx") return own === "xlsx" && !charts.has(c) ? "xlsx" : "docx";
   return own === "pptx" ? "pptx" : own;
 }
 
@@ -57,9 +58,12 @@ module.exports = function makeFiles({ DATA_DIR }) {
     const { Paragraph, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle } = docx;
     const children = [];
     const blocks = Array.isArray(doc.blocks) ? doc.blocks.slice(0, 200) : [];
+    // 📊 the charts are drawn first, all in one go (a picture each, so every phone's Word viewer shows them)
+    const pics = new Map(); for (const [i, b] of blocks.entries()) if (b && b.chart) { const k = charts.ofBlock(blocks, i); if (k.length) pics.set(b, await pdf.picture(k, doc.ms || 45000, { w: 820 })); }
     for (const b of blocks) {
       if (!b || typeof b !== "object") continue;
-      if (b.head) children.push(new Paragraph({ children: runs(b.head, { bold: true, size: 30 }), alignment: AlignmentType.CENTER, spacing: { after: 240 },
+      if (b.chart) { const p = pics.get(b); if (!p) continue; const w = Math.min(600, 900 * p.w / p.h); children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 200 }, children: [new docx.ImageRun({ type: "png", data: p.png, transformation: { width: Math.round(w), height: Math.round(w * p.h / p.w) }, altText: { title: "chart", description: str(b.chart.title || "chart", 200), name: "chart" } })] })); }
+      else if (b.head) children.push(new Paragraph({ children: runs(b.head, { bold: true, size: 30 }), alignment: AlignmentType.CENTER, spacing: { after: 240 },
         border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: "1C2140", space: 6 } } }));
       else if (b.sub) children.push(new Paragraph({ children: [new docx.TextRun({ text: "Sub:\t", bold: true, font: FONT, size: 24 }), ...runs(b.sub, { bold: true })],
         indent: { left: 1440, hanging: 1440 }, tabStops: [{ type: "left", position: 1440 }], spacing: { before: 120, after: 120 } }));
@@ -105,8 +109,8 @@ module.exports = function makeFiles({ DATA_DIR }) {
     const wb = new ExcelJS.Workbook();
     wb.creator = "Habit AI";
     const sheets = Array.isArray(book.sheets) && book.sheets.length ? book.sheets.slice(0, 10) : [{ name: book.title || "Sheet1", rows: book.rows || [] }];
-    const used = new Set();
-    for (const sh of sheets) {
+    const used = new Set(), jobs = [], calc = [];            // jobs: the charts, put in after the sheets are written
+    for (const [si, sh] of sheets.entries()) {
       let name = str(sh.name || "Sheet", 31).replace(/[\\/?*[\]:]/g, " ").trim() || "Sheet";
       while (used.has(name)) name = name.slice(0, 28) + "_" + used.size;
       used.add(name);
@@ -129,33 +133,54 @@ module.exports = function makeFiles({ DATA_DIR }) {
         }));
         row.eachCell(c => { c.font = { name: "Arial" }; c.alignment = { vertical: "top", wrapText: true }; });
       }
-      const n = Math.max(header ? header.length : 0, ...rows.map(r => r.length), 1);
+      const n = Math.max(header ? header.length : 0, ...rows.map(r => r.length), 1), widths = [];
       for (let i = 1; i <= n; i++) {
         let w = 8;
         ws.getColumn(i).eachCell({ includeEmpty: false }, c => { const v = c.value && c.value.formula ? 10 : String(c.value == null ? "" : c.value).length; w = Math.max(w, Math.min(v + 2, 50)); });
-        ws.getColumn(i).width = w;
+        ws.getColumn(i).width = w; widths.push(w);
         ws.getColumn(i).eachCell(c => { c.border = { top: { style: "thin", color: { argb: "FFBFC5D6" } }, bottom: { style: "thin", color: { argb: "FFBFC5D6" } }, left: { style: "thin", color: { argb: "FFBFC5D6" } }, right: { style: "thin", color: { argb: "FFBFC5D6" } } }; });
       }
+      if (Array.isArray(sh.charts) && sh.charts.length) { ws.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };     // beside a narrow list, under a wide one
+        const at = widths.reduce((a, b) => a + b, 0) < 60 ? { col: n + 1, row: 1 } : { col: 0, row: ws.rowCount + 2 }, q = "'" + name.replace(/'/g, "''") + "'!", top = sh.title ? 2 : 0; let down = 0;
+        for (const c of charts.ofSheet(sh, pdf.sheetOf(sh))) {
+          const cell = { col: at.col, row: at.row + down }; down += c.type === "bar" ? Math.ceil((1.3 + c.labels.length * (0.16 + 0.17 * c.series.length)) * 4.8) + 3 : 21;
+          const d = c.direct, L = charts.letter;
+          if (d && header) jobs.push({ sheet: si, cell, chart: c, refs: { labels: `${q}$${L(d.label)}$${top + d.from + 1}:$${L(d.label)}$${top + d.to + 1}`, names: d.cols.map(j => `${q}$${L(j)}$${top + d.head + 1}`), values: d.cols.map(j => `${q}$${L(j)}$${top + d.from + 1}:$${L(j)}$${top + d.to + 1}`) } });
+          else calc.push({ si, cell, c });
+        }
+      }
     }
-    return wb.xlsx.writeBuffer();
+    // a chart of sums or counts worked out from the list: its own small table, on a sheet of its own
+    if (calc.length) {
+      let name = "Chart"; while (used.has(name)) name += "_"; const ws = wb.addWorksheet(name); let col = 0; ws.getColumn(1).width = 30;
+      for (const { si, cell, c } of calc) {
+        const L = charts.letter, n = c.labels.length; ws.getCell(1, col + 1).value = c.title || ""; c.series.forEach((s, k) => { ws.getCell(1, col + 2 + k).value = s.name; s.values.forEach((v, i) => { ws.getCell(i + 2, col + 2 + k).value = v; }); }); c.labels.forEach((x, i) => { ws.getCell(i + 2, col + 1).value = x; });
+        jobs.push({ sheet: si, cell, chart: c, refs: { labels: `'${name}'!$${L(col)}$2:$${L(col)}$${n + 1}`, names: c.series.map((_, k) => `'${name}'!$${L(col + 1 + k)}$1`), values: c.series.map((_, k) => `'${name}'!$${L(col + 1 + k)}$2:$${L(col + 1 + k)}$${n + 1}`) } }); col += c.series.length + 2;
+      }
+      ws.getRow(1).font = { bold: true };
+    }
+    return charts.xlsx(Buffer.from(await wb.xlsx.writeBuffer()), jobs);
   }
 
   async function build(format, title, content, ms) {
     if (format === "pptx") return slides.pptx(slides.fromAny(content, title), title);
     if (format === "pdf") return pdf.make(content, title, ms);
+    if (format === "png") { const k = charts.all(content); if (!k.length) throw new Error("no chart in it"); return (await pdf.picture(k, ms)).png; }
     if (format === "xlsx") return buildXlsx({ title, ...content });
-    return buildDocx({ title, ...(Array.isArray(content.slides) ? slideBlocks(content) : content) });
+    return buildDocx({ title, ms, ...(Array.isArray(content.slides) ? slideBlocks(content) : Array.isArray(content.sheets) ? charts.pageOf(content) : content) });
   }
   /** Builds the file and returns { path, name, format }. A PDF or PowerPoint file that can't be made now is given as Word or
-   *  Excel with failed: "pdf" | "pptx", or, with strict, throws. ms: how long the person can wait for a PDF. */
+   *  Excel with failed: "pdf" | "pptx" | "png" | "chart" (a Word page without its chart), or, with strict, throws. ms: how long the person can wait for a PDF. */
   async function create(action, opt = {}) {
     const content = action.content && typeof action.content === "object" ? action.content : action, title = str(action.title, 120);
     let format = kindFor(content, action.format), failed = "", buf;
     try { buf = await build(format, title, content, opt.ms); }
     catch (e) {
-      if (opt.strict || (format !== "pdf" && format !== "pptx")) throw e;
+      if (opt.strict || (!["pdf", "pptx", "png"].includes(format) && !(format === "docx" && charts.has(content)))) throw e;
       console.error("File: couldn't make the " + format + " (" + String(e.message || e).slice(0, 160) + "), another kind is given");
-      failed = format; format = kindFor(content, ""); if (format === failed) format = "docx"; buf = await build(format, title, content);
+      failed = format; format = kindFor(content, ""); if (format === failed) format = "docx";
+      // (a Word page with a chart needs the same picture maker: without it, the page is given without the chart)
+      buf = await build(format, title, format === "docx" && charts.has(content) ? charts.add(content, { remove: true }).content : content, opt.ms); if (failed === "docx") failed = "chart";
     }
     if (opt.who) remember(opt.who, { title, content });
     const f = save(Buffer.from(buf), action.title, format); console.log(`File: ${format} made (${Math.round(buf.length / 1024)} KB)`);
