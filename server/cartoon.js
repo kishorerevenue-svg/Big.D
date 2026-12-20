@@ -159,6 +159,47 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
         (n.when === "tomorrow" ? "Show the happy preparations for it. " : "") + "Never make fun of any faith or its customs, and keep it safe for children.";
     } catch (e) { return ""; }
   }
+  const TIP_FILE = path.join(__dirname, "tiptricks.json");
+  function loadTips() {
+    try {
+      if (!fs.existsSync(TIP_FILE)) {
+        const defaults = [
+          { id: "tip_1", title: "నీళ్లు త్రాగే విధానం", tip: "గడగడ నీళ్లు తాగకుండా కూర్చుని మెల్లగా సిప్ చేస్తూ తాగాలి.", needs_check: false, used: false },
+          { id: "tip_2", title: "ఫోన్ భద్రత", tip: "ఎవరికీ మీ UPI పిన్ లేదా OTP చెప్పకండి.", needs_check: true, used: false },
+          { id: "tip_3", title: "ఉదయం నడక", tip: "రోజూ ఉదయం 20 నిమిషాలు నడవడం ఆరోగ్యానికి చాలా మంచిది.", needs_check: false, used: false }
+        ];
+        fs.writeFileSync(TIP_FILE, JSON.stringify(defaults, null, 2), "utf8");
+      }
+      const raw = fs.readFileSync(TIP_FILE, "utf8");
+      const data = JSON.parse(raw);
+      const items = Array.isArray(data) ? data : (data.tips || data.items || []);
+      return items.filter(item => item && !item.needs_check);
+    } catch (e) {
+      console.error("TipTricks load error:", e.message);
+      return [];
+    }
+  }
+  function selectUnusedTip() {
+    const valid = loadTips();
+    if (!valid.length) return null;
+    let unused = valid.filter(t => !t.used);
+    if (!unused.length) {
+      for (const t of valid) t.used = false;
+      unused = valid;
+    }
+    const chosen = unused[Math.floor(Math.random() * unused.length)];
+    try {
+      const raw = fs.readFileSync(TIP_FILE, "utf8");
+      const data = JSON.parse(raw);
+      const items = Array.isArray(data) ? data : (data.tips || data.items || []);
+      const target = items.find(t => t && t.id === chosen.id);
+      if (target) {
+        target.used = true;
+        fs.writeFileSync(TIP_FILE, JSON.stringify(items, null, 2), "utf8");
+      }
+    } catch (e) {}
+    return chosen;
+  }
   /** Is our cartoon writer resting? (Claude's monthly limit is used up and our own brain is too small to write.) */
   const writerResting = () => { const o = claudeOut && claudeOut(); return !!o && !(ownBrain && ownBrain.quick && ownBrain.quick().ready && ownBrain.canWrite && ownBrain.canWrite()); };
   function restingError() {
@@ -204,8 +245,16 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
   }
   async function script(type, idea, theme) {
     const fav = favourites(), asked = db.asks.slice(-6).map(a => a.prompt);
+    let tipPrompt = "";
+    if (!idea && !theme && (type === "fact" || type === "thought" || Math.random() < 0.3)) {
+      const tip = selectUnusedTip();
+      if (tip && tip.tip) {
+        tipPrompt = `Verified tip/trick to base this cartoon on: «${tip.title}: ${tip.tip}»`;
+      }
+    }
     const prompt = idea ? `The person's idea: «${idea}»\nTurn it into this cartoon with the characters, place and props above (pick the closest ones).` :
-      [theme ? `TODAY'S THEME (make the cartoon about it): ${theme}` : `Make a new ${TYPES[type].en.toLowerCase()} for today.`,
+      [tipPrompt,
+        theme ? `TODAY'S THEME (make the cartoon about it): ${theme}` : `Make a new ${TYPES[type].en.toLowerCase()} for today.`,
         fav.length ? `People liked these recently (make something new in the same spirit, not a copy): ${fav.join(" | ")}` : "",
         asked.length && !theme ? `Ideas people asked for recently (for inspiration): ${asked.join(" | ")}` : "",
         todayTopics().length && !theme ? `What people are reading about today (only if one fits and stays kind; never real people or politics): ${todayTopics().join(" | ")}` : "",
@@ -566,5 +615,5 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
     if (o && o.daily !== undefined && o.daily !== "" && isFinite(Number(o.daily))) db.settings.daily = Math.max(0, Math.min(24, Math.round(Number(o.daily))));
     save(); return status();
   }
-  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, db: () => db } };
+  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, loadTips, selectUnusedTip, db: () => db } };
 };
