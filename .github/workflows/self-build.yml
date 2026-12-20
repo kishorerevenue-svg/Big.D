@@ -96,10 +96,10 @@ jobs:
             for f in $(git diff --name-only HEAD~1 -- . | sed 's#^server/##'); do
               case "$f" in *.js) node --check "$f" 2>>"$log" || fail "Code check failed: $f";; esac
             done
-            timeout 40 node -e 'process.env.PORT=0;process.on("uncaughtException",e=>{console.log("FAIL",e.message);process.exit(1)});require("./server.js");setTimeout(()=>{console.log("STARTED OK");process.exit(0)},8000)' > "$RUNNER_TEMP/start.txt" 2>&1
+            timeout 100 node smoke.js > "$RUNNER_TEMP/start.txt" 2>&1
             tail -3 "$RUNNER_TEMP/start.txt" >> "$log"
-            grep -q "STARTED OK" "$RUNNER_TEMP/start.txt" || fail "The server didn't start with this fix."
-            echo "Passed the code check and the start test." >> "$log"
+            grep -q "STARTED OK" "$RUNNER_TEMP/start.txt" || fail "The real page check failed with this fix."
+            echo "Passed the code check and the real page check." >> "$log"
             cd ..
           else
             [ -n "$KEYSTORE_B64" ] || fail "No app stamp (KEYSTORE_BASE64) to sign a test app."

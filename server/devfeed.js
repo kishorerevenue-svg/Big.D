@@ -23,9 +23,11 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
     else if (st === "queued-build" || st === "building") state = "⏳ " + (app ? "Building the test app" : "Testing the server fix") + (selfBuild && selfBuild.canKick() ? " (about 15 minutes)" : " (waits for GitHub's timer: up to a few hours, until the build token is set)");
     else if (st === "queued-release" || st === "releasing") state = "⏳ Releasing…";
     else if (st === "test-ok") {
-      state = app ? "🧪 Test app ready: install it, try it, then release" : "🧪 Passed the code check and the start test";
+      state = app ? "🧪 Test app ready: install it, try it, then release" : "🧪 Passed the code check and the real page check";
       if (app && s.apk) acts.push({ label: "📲 Install test app", act: "open:" + s.apk });
-      acts.push({ label: app ? "🚀 Release to everyone" : "🚀 Put on the server", act: "sb:release:" + i.id }, drop);
+      // (20 Dec: the owner tapped 🚀 by mistake on fixes Claude had marked Drop) no 🚀 where Claude's advice is drop or fix
+      if (s.claude && s.claude.advice !== "release") { state += " · 🔍 Claude: drop"; acts.push(drop); }
+      else acts.push({ label: app ? "🚀 Release to everyone" : "🚀 Put on the server", act: "sb:release:" + i.id }, drop);
     } else if (st === "test-failed") {
       state = "❌ Test failed: " + String(s.log || "").split("\n").filter(Boolean).slice(-2).join(" · ").slice(0, 240);
       acts.push({ label: "↻ Try again", act: "sb:build:" + i.id }, drop);
@@ -191,7 +193,7 @@ module.exports = function makeDevFeed({ serverDir, health, junior, workshop, own
         const acts = [];
         if (s.status === "test-ok") {
           if (app && s.apk) acts.push({ label: "📲 టెస్ట్ యాప్ ఇన్‌స్టాల్", en: "📲 Install test app", act: "open:" + s.apk });
-          acts.push({ label: app ? "🚀 అందరికీ రిలీజ్" : "🚀 సర్వర్‌లో పెట్టు", en: app ? "🚀 Release to everyone" : "🚀 Put on the server", act: "sb:release:" + i.id });
+          if (!s.claude || s.claude.advice === "release") acts.push({ label: app ? "🚀 అందరికీ రిలీజ్" : "🚀 సర్వర్‌లో పెట్టు", en: app ? "🚀 Release to everyone" : "🚀 Put on the server", act: "sb:release:" + i.id });
         }
         if (s.status !== "building") acts.push({ label: "🗑 వద్దు (Drop)", en: "🗑 Drop", act: "sb:drop:" + i.id });
         waiting.push({ id: i.id, at: s.built || s.asked || i.at, app, status: s.status,

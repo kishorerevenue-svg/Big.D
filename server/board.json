@@ -1,20 +1,20 @@
 {
- "updated": "2026-12-20T10:05+05:30",
+ "updated": "2026-12-20T16:40+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
    "id": "o-drop-cards",
    "who": "you",
    "prio": "now",
-   "title": "🗑 Press Drop on 7 junior cards. Do NOT press 🚀 on them (5 minutes)",
-   "why": "20 Dec: Claude checked the junior's waiting work. None is ready. One of them makes the whole website stop answering, and another wipes our cartoon drawings, even though 'Habit చెక్' says 'release' on them. Your Drop also teaches the junior.",
+   "title": "🗑 Press Drop on the junior cards left in the top box (2 minutes)",
+   "why": "20 Dec afternoon: 4 cards went to the server by a wrong tap. Claude took them all back, and cards marked Drop no longer show the 🚀 button, so it can't happen again. 3 cards are left with Claude's 'no'.",
    "steps": [
     "Phone › open the Habit app › bottom bar › tap 'పని' (Work).",
     "Scroll down › tap '👨‍💻 ప్రోగ్రామర్ గది' (Programmer room) › tap 'పూర్తి గది తెరువు' (Open the full room).",
     "At the top you see the box '🧪 మీ కోసం వేచి ఉన్నవి' (Waiting for you).",
     "On each card read the part '🔍 Claude వెరిఫికేషన్'.",
-    "If it ends with '⛔ Claude సలహా: వద్దు (Drop)': tap '🗑 Drop' on that card. Do this for every such card (about 7).",
-    "If it says '🔁 జూనియర్ మళ్ళీ సరిగ్గా చేస్తోంది' or '⏳ ఇంకా చూడలేదు': leave it, press nothing.",
+    "If it says '⛔ Claude సలహా: వద్దు (Drop)' or '🔁 … ఇది వద్దు': tap '🗑 వద్దు (Drop)' on that card. Today there should be 3 such cards.",
+    "If it says '⏳ ఇంకా చూడలేదు' (not checked yet): leave it, press nothing.",
     "Never tap '🚀' unless Claude's part says '✅ రిలీజ్ చేయండి'.",
     "Check it worked: go back, open the full room again › the dropped cards are gone from the top box."
    ]
@@ -493,7 +493,7 @@
    "steps": [
     "✅ 20 Dec: both causes fixed (long results are cut to fit; the brain is told why its call was refused). Own test: node server/junior3.test.js",
     "Watch the next 10 jobs. Target by 27 Dec: 6 of 10 finish",
-    "Next: D1 in the plan (a real page check), because finishing is not enough: the work must be right"
+    "✅ 20 Dec: the real page check (D1) runs on every server fix"
    ]
   },
   {
@@ -708,6 +708,8 @@
   {
    "date": "2026-12-20",
    "items": [
+    "↩️ 4 junior fixes released by a wrong tap are taken back; the cartoon drawing file is restored",
+    "🔎 Real page check: each junior server fix must open 8 real pages and may not change our code files; no 🚀 button where Claude says Drop",
     "📋 This board: 15 of your items were hidden since about 8 Dec (the page looked for a different word). Fixed: you see all your work now, and the newest finished work shows again in Done",
     "🐣 Junior: the two causes of 7 of its last 7 failures fixed (too-long results, the same broken call again and again)",
     "🔍 Claude checked 4 more junior fixes marked 'release': all 4 are broken; the reason is on each card in Telugu",
@@ -1305,9 +1307,9 @@
     "items": [
      {
       "n": "D1",
-      "work": "⭐ Real page check for every junior server fix: start the server with the fix and open the home page, the board, chat and privacy. If a page doesn't answer, the card can't say 'release'. (Today one 'release' card stopped all four.)",
+      "work": "✅ 20 Dec: built (server/smoke.js). ⭐ Real page check for every junior server fix: start the server with the fix and open the home page, the board, chat and privacy. If a page doesn't answer, the card can't say 'release'. (Today one 'release' card stopped all four.)",
       "who": "Claude",
-      "target": "22 Dec"
+      "target": "✅ 20 Dec"
      },
      {
       "n": "D2",

@@ -16,7 +16,7 @@ const { execFile } = require("child_process");
 
 const CODE_DIRS = [["server", /\.js$/], ["android/app/src/main/java/com/soulfriend/pet", /\.kt$/], ["android/app/src/main", /AndroidManifest\.xml$/], ["server/public", /\.html$/]];
 // the doors that keep "nothing reaches people until the owner releases it" (and the secrets): never touched by the junior
-const LOCKED = /(^\.github\/)|(\.env)|(server\/(selfbuild|mcp|junior|junior3|quick-update|set-key|job-runner|report-push)\.(js|sh))|(\.(jks|keystore|pem|key)$)|(google-services\.json)/;
+const LOCKED = /(^\.github\/)|(\.env)|(server\/(selfbuild|mcp|junior|junior3|smoke|quick-update|set-key|job-runner|report-push)\.(js|sh))|(\.(jks|keystore|pem|key)$)|(google-services\.json)/;
 
 module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }) {
   const sh = (cmd, args, opts = {}) => new Promise(r => execFile(cmd, args, Object.assign({ timeout: 60000, maxBuffer: 8 * 1024 * 1024 }, opts), (e, out, err) => r({ ok: !e, out: String(out || ""), err: String(err || "") })));
@@ -134,9 +134,10 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
           for (const f of [...staged.keys()].filter(f => f.startsWith("server/"))) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), staged.get(f)); }
           for (const f of js) { const c = await sh(process.execPath, ["--check", path.join(dir, f)]); if (!c.ok) { ok = false; lines.push("✖ " + f + ": " + c.err.split("\n").slice(0, 5).join(" ").slice(0, 400)); } else lines.push("✔ " + f + " passes the code check"); }
           if (ok) {
-            const t = await sh(process.execPath, ["-e", 'process.env.PORT=0;process.env.DATA_DIR=require("os").tmpdir()+"/hj3data";process.on("uncaughtException",e=>{console.log("FAIL",e.message);process.exit(1)});require("./server.js");setTimeout(()=>{console.log("STARTED OK");process.exit(0)},8000)'], { cwd: path.join(dir, "server"), timeout: 30000 });
-            if (/STARTED OK/.test(t.out)) lines.push("✔ the server starts with these changes");
-            else { ok = false; lines.push("✖ the server does NOT start: " + (t.out + " " + t.err).split("\n").filter(Boolean).slice(-4).join(" ").slice(0, 400)); }
+            // (D1, 20 Dec) not only "it starts": real pages must answer, and no code file may be changed by the start
+            const t = await sh(process.execPath, ["smoke.js"], { cwd: path.join(dir, "server"), timeout: 100000 });
+            if (/STARTED OK/.test(t.out)) lines.push("✔ the server starts with these changes and the real pages answer");
+            else { ok = false; lines.push("✖ the real page check fails: " + (t.out + " " + t.err).split("\n").filter(Boolean).slice(-4).join(" ").slice(0, 400)); }
           }
         }
         for (const f of [...staged.keys()].filter(f => f.endsWith(".kt"))) {

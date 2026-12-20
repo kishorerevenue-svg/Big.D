@@ -42,158 +42,15 @@ module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, own
   // ---------- our own cartoon maker (toon/toon.py, needs python3 with Pillow) ----------
   const PY = process.env.PYTHON || "python3";
   const TOON = path.join(__dirname, "toon", "toon.py");
-  const DOODLE_PY = path.join(__dirname, "toon", "doodle.py");
+  // (20 Dec: a junior fix, released by a wrong tap, wrote a 145-line stand-in over doodle.py on the server; an update doesn't
+  // bring back a file changed on the server, so a drawing file without its render() is taken again from the saved code)
   try {
-    fs.mkdirSync(path.join(__dirname, "toon"), { recursive: true });
-    fs.writeFileSync(DOODLE_PY, `#!/usr/bin/env python3
-import sys
-import os
-import json
-import math
-from PIL import Image, ImageDraw
-
-def match_position_frames(prev_frame, curr_frame, match_box=None, alpha=0.6):
-    """
-    Handle match-position frames between consecutive scene drawings.
-    Aligns or blends regions to maintain visual continuity across scene cuts.
-    """
-    if prev_frame is None or curr_frame is None:
-        return curr_frame
-    if prev_frame.size != curr_frame.size:
-        try:
-            curr_frame = curr_frame.resize(prev_frame.size)
-        except Exception:
-            pass
-    
-    if match_box and isinstance(match_box, (list, tuple)) and len(match_box) == 4:
-        try:
-            x1, y1, x2, y2 = match_box
-            box = (int(x1), int(y1), int(x2), int(y2))
-            cropped = prev_frame.crop(box)
-            curr_frame.paste(cropped, box)
-        except Exception:
-            pass
-    else:
-        try:
-            curr_frame = Image.blend(prev_frame, curr_frame, alpha=alpha)
-        except Exception:
-            pass
-    return curr_frame
-
-def iris_transition(img1, img2, progress, center=None, shape="circle"):
-    """
-    Handle iris transitions (iris-in / iris-out) between consecutive scene drawings.
-    progress: 0.0 (fully img1) to 1.0 (fully img2).
-    """
-    if img1 is None:
-        return img2
-    if img2 is None:
-        return img1
-        
-    try:
-        w, h = img1.size
-        if img1.size != img2.size:
-            img2 = img2.resize(img1.size)
-            
-        if center is None or not isinstance(center, (list, tuple)) or len(center) != 2:
-            center = (w // 2, h // 2)
-            
-        mask = Image.new("L", (w, h), 0)
-        draw = ImageDraw.Draw(mask)
-        
-        max_radius = math.hypot(w, h)
-        radius = float(progress) * max_radius
-        
-        if shape == "rect":
-            bw = float(progress) * w
-            bh = float(progress) * h
-            draw.rectangle(
-                [center[0] - bw/2, center[1] - bh/2, center[0] + bw/2, center[1] + bh/2],
-                fill=255
-            )
-        else:
-            draw.ellipse(
-                [center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius],
-                fill=255
-            )
-            
-        return Image.composite(img2, img1, mask)
-    except Exception:
-        return img2
-
-def render_multi_scene(plan):
-    """
-    Parses multi-scene payload, applies cut types (match-position, iris transitions),
-    and generates output frames.
-    """
-    if not isinstance(plan, dict):
-        print(json.dumps({"ok": False, "error": "Invalid plan format"}))
-        return
-
-    beats = plan.get("beats", [])
-    if not isinstance(beats, list):
-        beats = []
-
-    w, h = 640, 480
-    frames = []
-    
-    for i, b in enumerate(beats):
-        if not isinstance(b, dict):
-            b = {}
-        img = Image.new("RGB", (w, h), (245, 243, 234))
-        draw = ImageDraw.Draw(img)
-        who = str(b.get("who", "character"))
-        action = str(b.get("do", "talk"))
-        say = str(b.get("say", ""))
-        
-        draw.text((30, 30), f"Scene {i+1}: {who} - {action}", fill=(20, 20, 20))
-        if say:
-            draw.text((30, 80), say[:150], fill=(80, 80, 80))
-        frames.append(img)
-        
-    if not frames:
-        frames = [Image.new("RGB", (w, h), (245, 243, 234))]
-        
-    processed = []
-    prev = None
-    for i, frm in enumerate(frames):
-        if prev is not None:
-            beat = beats[i] if i < len(beats) and isinstance(beats[i], dict) else {}
-            cut_type = str(beat.get("cut", "match"))
-            if cut_type == "iris":
-                for step in range(1, 4):
-                    prog = step / 3.0
-                    processed.append(iris_transition(prev, frm, prog, shape=beat.get("iris_shape", "circle")))
-            else:
-                match_box = beat.get("match_box")
-                frm = match_position_frames(prev, frm, match_box=match_box)
-        processed.append(frm)
-        prev = frm
-        
-    out_dir = plan.get("tmp", ".")
-    os.makedirs(out_dir, exist_ok=True)
-    out_frames = []
-    for idx, frm in enumerate(processed):
-        fpath = os.path.join(out_dir, f"frame_{idx:03d}.jpg")
-        frm.save(fpath, "JPEG")
-        out_frames.append(fpath)
-        
-    print(json.dumps({"ok": True, "frames": len(processed), "out_frames": out_frames, "dur": len(beats) * 3}))
-
-if __name__ == "__main__":
-    try:
-        if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
-            with open(sys.argv[1], "r", encoding="utf-8") as f:
-                plan = json.load(f)
-            render_multi_scene(plan)
-        else:
-            print(json.dumps({"ok": True, "method": "doodle_renderer_ready"}))
-    except Exception as e:
-        print(json.dumps({"ok": False, "error": str(e)}))
-`);
-  } catch (e) {
-    console.error("Doodle renderer setup error:", e.message);
-  }
+    const dood = path.join(__dirname, "toon", "doodle.py");
+    if (!/^def render\(/m.test(fs.existsSync(dood) ? fs.readFileSync(dood, "utf8") : "")) {
+      require("child_process").execFileSync("git", ["-C", __dirname, "checkout", "--", "toon/doodle.py"], { timeout: 20000 });
+      console.log("Cartoons: the drawing file doodle.py was damaged: the real one is back");
+    }
+  } catch (e) { console.error("Cartoons: couldn't bring doodle.py back:", String(e.message || e).slice(0, 160)); }
   let toonOk = false, toonNote = "checking…";
   const checkToon = () => new Promise(res => execFile(PY, ["-c", "import PIL"], { timeout: 30000 }, e => res(!e)));
   const toonReady = (async () => {
@@ -311,47 +168,6 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
         (n.when === "tomorrow" ? "Show the happy preparations for it. " : "") + "Never make fun of any faith or its customs, and keep it safe for children.";
     } catch (e) { return ""; }
   }
-  const TIP_FILE = path.join(__dirname, "tiptricks.json");
-  function loadTips() {
-    try {
-      if (!fs.existsSync(TIP_FILE)) {
-        const defaults = [
-          { id: "tip_1", title: "నీళ్లు త్రాగే విధానం", tip: "గడగడ నీళ్లు తాగకుండా కూర్చుని మెల్లగా సిప్ చేస్తూ తాగాలి.", needs_check: false, used: false },
-          { id: "tip_2", title: "ఫోన్ భద్రత", tip: "ఎవరికీ మీ UPI పిన్ లేదా OTP చెప్పకండి.", needs_check: true, used: false },
-          { id: "tip_3", title: "ఉదయం నడక", tip: "రోజూ ఉదయం 20 నిమిషాలు నడవడం ఆరోగ్యానికి చాలా మంచిది.", needs_check: false, used: false }
-        ];
-        fs.writeFileSync(TIP_FILE, JSON.stringify(defaults, null, 2), "utf8");
-      }
-      const raw = fs.readFileSync(TIP_FILE, "utf8");
-      const data = JSON.parse(raw);
-      const items = Array.isArray(data) ? data : (data.tips || data.items || []);
-      return items.filter(item => item && !item.needs_check);
-    } catch (e) {
-      console.error("TipTricks load error:", e.message);
-      return [];
-    }
-  }
-  function selectUnusedTip() {
-    const valid = loadTips();
-    if (!valid.length) return null;
-    let unused = valid.filter(t => !t.used);
-    if (!unused.length) {
-      for (const t of valid) t.used = false;
-      unused = valid;
-    }
-    const chosen = unused[Math.floor(Math.random() * unused.length)];
-    try {
-      const raw = fs.readFileSync(TIP_FILE, "utf8");
-      const data = JSON.parse(raw);
-      const items = Array.isArray(data) ? data : (data.tips || data.items || []);
-      const target = items.find(t => t && t.id === chosen.id);
-      if (target) {
-        target.used = true;
-        fs.writeFileSync(TIP_FILE, JSON.stringify(items, null, 2), "utf8");
-      }
-    } catch (e) {}
-    return chosen;
-  }
   /** Is our cartoon writer resting? (Claude's monthly limit is used up and our own brain is too small to write.) */
   const writerResting = () => { const o = claudeOut && claudeOut(); return !!o && !(ownBrain && ownBrain.quick && ownBrain.quick().ready && ownBrain.canWrite && ownBrain.canWrite()); };
   function restingError() {
@@ -397,16 +213,8 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
   }
   async function script(type, idea, theme) {
     const fav = favourites(), asked = db.asks.slice(-6).map(a => a.prompt);
-    let tipPrompt = "";
-    if (!idea && !theme && (type === "fact" || type === "thought" || Math.random() < 0.3)) {
-      const tip = selectUnusedTip();
-      if (tip && tip.tip) {
-        tipPrompt = `Verified tip/trick to base this cartoon on: «${tip.title}: ${tip.tip}»`;
-      }
-    }
     const prompt = idea ? `The person's idea: «${idea}»\nTurn it into this cartoon with the characters, place and props above (pick the closest ones).` :
-      [tipPrompt,
-        theme ? `TODAY'S THEME (make the cartoon about it): ${theme}` : `Make a new ${TYPES[type].en.toLowerCase()} for today.`,
+      [theme ? `TODAY'S THEME (make the cartoon about it): ${theme}` : `Make a new ${TYPES[type].en.toLowerCase()} for today.`,
         fav.length ? `People liked these recently (make something new in the same spirit, not a copy): ${fav.join(" | ")}` : "",
         asked.length && !theme ? `Ideas people asked for recently (for inspiration): ${asked.join(" | ")}` : "",
         todayTopics().length && !theme ? `What people are reading about today (only if one fits and stays kind; never real people or politics): ${todayTopics().join(" | ")}` : "",
@@ -767,5 +575,5 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
     if (o && o.daily !== undefined && o.daily !== "" && isFinite(Number(o.daily))) db.settings.daily = Math.max(0, Math.min(24, Math.round(Number(o.daily))));
     save(); return status();
   }
-  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, loadTips, selectUnusedTip, db: () => db } };
+  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, db: () => db } };
 };

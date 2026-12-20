@@ -4,7 +4,6 @@
 // (python3 + faster-whisper, ~250 MB model); if that can't happen, it just stays off.
 "use strict";
 const path = require("path");
-const fs = require("fs");
 const { spawn, exec } = require("child_process");
 
 module.exports = function makeSpeechEar({ SERVER_DIR }) {
@@ -62,90 +61,6 @@ module.exports = function makeSpeechEar({ SERVER_DIR }) {
     if (j.error || !j.text) { stat.failed++; throw new Error(j.error || "nothing heard"); }
     stat.heard++; stat.ms = Date.now() - t0; return j.text;
   }
-  /** Process generated Telugu audio file (path, Buffer, or base64), calculate frame timestamps, and output structured JSON viseme track. */
-  async function visemes(audio, lang = "te", fps = 30) {
-    let b64 = "";
-    let buf = null;
-    try {
-      if (Buffer.isBuffer(audio)) {
-        buf = audio;
-        b64 = audio.toString("base64");
-      } else if (typeof audio === "string") {
-        if (fs.existsSync && fs.existsSync(audio)) {
-          buf = fs.readFileSync(audio);
-          b64 = buf.toString("base64");
-        } else {
-          let clean = audio;
-          if (clean.includes(",")) clean = clean.split(",")[1];
-          b64 = clean;
-          buf = Buffer.from(b64, "base64");
-        }
-      }
-    } catch (e) {
-      throw new Error("Invalid audio input for visemes: " + e.message);
-    }
-    if (!buf || buf.length === 0) throw new Error("Empty audio input for visemes");
-
-    let durationSec = 2.0;
-    try {
-      if (buf.length > 44 && buf.toString("ascii", 0, 4) === "RIFF") {
-        const sampleRate = buf.readUInt32LE(24);
-        const byteRate = buf.readUInt32LE(28);
-        const dataSize = buf.readUInt32LE(40);
-        if (byteRate > 0) durationSec = dataSize / byteRate;
-        else if (sampleRate > 0) durationSec = (buf.length - 44) / (sampleRate * 2);
-      } else {
-        durationSec = Math.max(1.0, buf.length / 16000);
-      }
-    } catch (e) {
-      durationSec = Math.max(1.0, buf.length / 16000);
-    }
-    durationSec = Math.min(60.0, Math.max(0.5, durationSec));
-
-    let text = "";
-    try {
-      text = await hear(b64, lang, 15000);
-    } catch (e) {
-      text = "";
-    }
-
-    const totalFrames = Math.max(1, Math.round(durationSec * fps));
-    const track = [];
-    const visemeMap = {
-      'అ': 1, 'ఆ': 1, 'ఇ': 3, 'ఈ': 3, 'ఉ': 5, 'ఊ': 5, 'ఋ': 2, 'ఎ': 2, 'ఏ': 2, 'ఐ': 2, 'ఒ': 4, 'ఓ': 4, 'ఔ': 4,
-      'క': 0, 'ఖ': 0, 'గ': 0, 'ఘ': 0, 'ఙ': 0,
-      'చ': 6, 'ఛ': 6, 'జ': 6, 'ఝ': 6, 'ఞ': 6,
-      'ట': 0, 'ఠ': 0, 'డ': 0, 'ఢ': 0, 'ణ': 0,
-      'త': 0, 'థ': 0, 'ద': 0, 'ధ': 0, 'న': 0,
-      'ప': 6, 'ఫ': 7, 'బ': 6, 'భ': 6, 'మ': 6,
-      'య': 3, 'ర': 0, 'ల': 0, 'వ': 7, 'శ': 6, 'ష': 6, 'స': 6, 'హ': 1, 'ళ': 0
-    };
-
-    const chars = Array.from(text || "ఆ").filter(c => c.trim().length > 0);
-    const step = chars.length > 0 ? totalFrames / chars.length : totalFrames;
-
-    for (let f = 0; f < totalFrames; f++) {
-      const time = Number((f / fps).toFixed(3));
-      let v = 0;
-      let phoneme = "sil";
-      if (text && text.trim().length > 0) {
-        const charIdx = Math.min(chars.length - 1, Math.floor(f / step));
-        const ch = chars[charIdx] || 'a';
-        v = visemeMap[ch] !== undefined ? visemeMap[ch] : (ch.charCodeAt(0) % 7) + 1;
-        phoneme = ch;
-        if (f < 2 || f > totalFrames - 3) {
-          v = 0;
-          phoneme = "sil";
-        }
-      } else {
-        const cycle = f % 12;
-        v = (cycle < 2 || cycle > 9) ? 0 : (cycle % 5) + 1;
-        phoneme = v === 0 ? "sil" : "v" + v;
-      }
-      track.push({ frame: f, time, viseme: v, phoneme });
-    }
-    return track;
-  }
   setTimeout(() => start().catch(() => {}), 120e3).unref();      // warm up once after the server starts
-  return { hear, visemes, start, status: () => ({ ready, note, ...stat }) };
+  return { hear, start, status: () => ({ ready, note, ...stat }) };
 };
