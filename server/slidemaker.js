@@ -27,8 +27,9 @@ function read(text) {
 const nums = t => String(t || "").replace(/(\d),(?=\d)/g, "$1").match(/\d+(?:\.\d+)?/g) || [];
 /** Numbers on the slides that are in nothing they gave (single digits and today's year are left out). */
 function stray(content, given) {
-  const have = new Set(nums(given)), y = new Date().getFullYear(), out = [];
-  for (const l of slides.lines(content)) for (const n of nums(l.replace(/^🖥 \d+\.|^\d+\)/, ""))) if (n.length > 1 && !have.has(n) && Number(n) !== y && Number(n) !== y + 1 && !out.includes(n)) out.push(n);
+  const now = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse(), y = +now[2], out = [];      // (today's own date is no doubt)
+  const have = new Set(nums(given)), date = new RegExp(`0?${+now[0]}\\s*[-./]\\s*0?${+now[1]}\\s*[-./]\\s*(?:20)?${now[2].slice(2)}(?!\\d)`, "g");
+  for (const l of slides.lines(content)) for (const n of nums(l.replace(date, " ").replace(/^🖥 \d+\.|^\d+\)/, ""))) if (n.length > 1 && !have.has(n) && Number(n) !== y && Number(n) !== y + 1 && !out.includes(n)) out.push(n);
   return out;
 }
 
