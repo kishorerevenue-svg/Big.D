@@ -1319,9 +1319,9 @@
      },
      {
       "n": "D3",
-      "work": "⭐ When all free brains are resting, the feeds wait for the next free hour instead of asking again and again (about 80 useless tries in the log on 20 Dec)",
+      "work": "✅ 20 Dec: built (server/feeds.js; one hour's rest). ⭐ When all free brains are resting, the feeds wait for the next free hour instead of asking again and again (about 80 useless tries in the log on 20 Dec)",
       "who": "Claude",
-      "target": "26 Dec"
+      "target": "✅ 20 Dec"
      }
     ]
    },

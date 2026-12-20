@@ -200,9 +200,13 @@ Reply only with JSON: {"title": "<Telugu title, at most 12 words>", "body": "<Te
   }
   const telugu = s => (String(s).match(/[ఀ-౿]/g) || []).length;
 
+  // (20 Dec, plan D3: about 80 useless tries a day) when no brain could write, every section waits an hour, not only this round
+  // (our own brain too: it says "ready" even while the home PC rests 45 minutes from writing)
+  let restUntil = 0;
   /** Writes up to [n] new posts for a section. Returns how many were added. */
   async function run(cat, n) {
     if (!media.CATS[cat] || cat === "kids") return 0;
+    if (Date.now() < restUntil) return 0;
     let added = 0, tried = 0;
     const list = await fresh(cat);
     for (const s of list) {
@@ -221,8 +225,9 @@ Reply only with JSON: {"title": "<Telugu title, at most 12 words>", "body": "<Te
         if (e.reason === "busy") { console.log("Feeds: paused, the own brain is answering people while Claude rests"); break; }
         // no brain could write (Claude's credit out and Gemini/open brains resting): the next stories would fail the same way
         // within seconds and use up the free brains' share (10 Dec: this line came ~13 times in a row), so stop this round;
-        // the stories are not marked seen, so they are tried again next round
-        console.error("Feeds: couldn't write a post (trying again next round):", e.message); break;
+        // the stories are not marked seen, so they are tried again after the rest
+        restUntil = Date.now() + 60 * 60e3;
+        console.error("Feeds: couldn't write a post (all sections wait an hour):", e.message); break;
       }
       mark();
       if (!p || p.skip) { count("skipped"); continue; }
@@ -255,6 +260,7 @@ Reply only with JSON: {"title": "<Telugu title, at most 12 words>", "body": "<Te
   }
   /** Can posts be written at all right now (own brain, or Claude with credit left today)? */
   async function canWrite() {
+    if (Date.now() < restUntil) return false;
     if (await ownBrain.ready() && ownBrain.canWrite()) return true;
     return !!API_KEY && !(db.claude.day === today() && db.claude.n >= CLAUDE_DAILY());
   }
