@@ -29,7 +29,11 @@ module.exports = function makeOwnBrain({ DATA_DIR, SERVER_DIR, learn, answers })
   // the PC's big brain (gemma3:4b), and its small brain (gemma3:1b) as a backup: the small one is used when the PC has no big
   // one, or for 30 minutes after the big one was too slow (over 70 s) or failed (a PC that is busy or struggling)
   // Habit's own trained brain (habit-gemma: exam 83% vs plain Gemma 57%, 6 Dec) is used whenever the home machine has it
-  const bigModel = () => String(process.env.HOME_BRAIN_MODEL || (pcHas.some(n => /^habit-gemma(:latest)?$/.test(n)) ? "habit-gemma" : "gemma3:4b")).trim();
+  // (20 Dec, tested on the PC: the old habit-gemma wrote 661 tokens in 57 s; the new 88% Q4 copy hung the PC helper for
+  // over 3 minutes — the same "broke off" seen 30+ times a day) the PC uses the old one for everything until a new
+  // copy passes the long-answer test (then HOME_BRAIN_MODEL=habit-gemma, or PC_TRUST_NEW=1, brings the new one back)
+  const bigModel = () => String(process.env.HOME_BRAIN_MODEL || (pcHas.some(n => /^habit-gemma-old(:latest)?$/.test(n)) && process.env.PC_TRUST_NEW !== "1" ? "habit-gemma-old"
+    : pcHas.some(n => /^habit-gemma(:latest)?$/.test(n)) ? "habit-gemma" : "gemma3:4b")).trim();
   const smallModel = () => String(process.env.HOME_BRAIN_SMALL || "gemma3:1b").trim();
   let pcHas = [], lightUntil = 0, lightWhy = "";
   const has = m => pcHas.includes(m) || pcHas.includes(m + ":latest");
