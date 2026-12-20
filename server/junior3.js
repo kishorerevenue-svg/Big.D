@@ -213,11 +213,14 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     // 📚 the code book: what each named file is for, and the latest changes (so it works on the app as it is now)
     const book = opts.codeBook ? (() => { try { const s = opts.codeBook.summary(big ? 5000 : 1200); return s; } catch (e) { return ""; } })() : "";
     // (lean: when even the start is too big for the free brain's one-minute room, the code book and outlines get shorter)
-    let lean = 0;
+    // (20 Dec, 5 of the last 15 jobs died with "too big for one minute's room": the LATEST tool result, the notebook and the
+    // step list were never shortened) squeeze: how hard everything is shortened on the free brain
+    let lean = 0, squeeze = 0, badWhy = "";
+    const lastBit = (t, n) => t.length > n ? "…" + t.slice(-n) : t;
     const makeTask = () => "TASK from the app's owner:\n" + String(task).slice(0, big ? 8000 : lean ? 2500 : 4000) + (book && lean < 2 ? "\n\nFROM HABIT'S CODE BOOK:\n" + book.slice(0, lean ? 500 : 99999) : "") + (start.length ? "\n\nTHE FILES THIS TASK NAMES (outlined for you; read only the lines you need, then change them):\n" + start.join("\n\n").slice(0, big ? 12000 : lean ? 1200 : 3000) : "");
     let TASK = makeTask();
     const head = { role: "user", content: TASK };
-    const remake = () => { head.content = TASK + (notes.length ? "\n\nYOUR NOTEBOOK:\n" + notes.map((x, i) => "(" + (i + 1) + ") " + x).join("\n") : "") + (journal.length ? "\n\nWHAT YOU DID SO FAR (results may be dropped):\n" + journal.slice(-30).join("\n") : "") + (staged.size ? "\nFiles changed so far: " + [...staged.keys()].join(", ") : ""); };
+    const remake = () => { head.content = TASK + (notes.length ? "\n\nYOUR NOTEBOOK:\n" + lastBit(notes.map((x, i) => "(" + (i + 1) + ") " + x).join("\n"), big ? 1e6 : [2400, 1600, 900, 500][squeeze]) : "") + (journal.length ? "\n\nWHAT YOU DID SO FAR (results may be dropped):\n" + journal.slice(big ? -30 : [-18, -12, -8, -5][squeeze]).join("\n") : "") + (staged.size ? "\nFiles changed so far: " + [...staged.keys()].join(", ") : ""); };
     const log = [];                                          // the conversation after the task: assistant tool calls and their results
     let final = null, fails = 0, restWaited = 0;
     // keep within one call's room: older results are shortened first, then the oldest steps are dropped
@@ -229,6 +232,12 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       while (log.length > 2 && size() > budget) {                 // drop the oldest step: its call and all its results
         log.shift(); while (log.length && log[0].role === "tool") log.shift();
       }
+      // what is left is the newest step: its result is cut too when it alone is bigger than the room (Telugu counts ~4x)
+      for (let k = 0; !big && k < 12 && size() > budget; k++) {
+        const m = log.filter(x => x.role === "tool").sort((a, b) => est(b.content) - est(a.content))[0];
+        if (!m || m.content.length < 500) break;
+        m.content = m.content.slice(0, Math.floor(m.content.length * 0.7)) + "\n…(cut for room: read fewer lines at a time)";
+      }
     };
 
     for (let n = 1; n <= MAX_STEPS && !final; n++) {
@@ -238,13 +247,18 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       if (open.dayLeft && open.dayLeft() < 0.35) return { ok: false, retryLater: true, why: "the open brains' day is kept for people now: the job waits", steps, tokens };
       const msgs = [head].concat(log);
       if (!log.length || log[log.length - 1].role === "assistant") msgs.push({ role: "user", content: "Your next step: call one tool." });
+      // (20 Dec: 3 jobs died asking the same broken call 4 times) the reason goes back to the brain, so it can correct it
+      if (badWhy) msgs.push({ role: "user", content: "Your last tool call was refused: " + badWhy + "\nCall the tool again with the right arguments: line numbers are whole numbers without quotes, and every required argument is given." });
       let r;
       const left = MAX_STEPS - n + 1;
       const hurry = left <= 10 && !staged.size ? " Only " + left + " steps left and nothing is changed yet: stop looking, make the change NOW, then check and finish." : left <= 5 ? " Only " + left + " steps left: check and finish now." : "";
-      try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ". Searches used " + Math.min(searches, SEARCH_MAX) + " of " + SEARCH_MAX + ".)" + hurry, messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); }
+      try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ". Searches used " + Math.min(searches, SEARCH_MAX) + " of " + SEARCH_MAX + ".)" + hurry, messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); badWhy = ""; fails = 0; }
       catch (e) {
+        // a job begun in Gemini's big room can't go on in the small one: it waits for the next turn (at most 4 times)
+        if (e.tooBig && big) return { ok: false, retryLater: (Number(opts.waits) || 0) < 4, why: "the big brain's share ended in the middle: the job waits", steps, tokens };
         if (e.tooBig && log.length > 2) { log.splice(0, 2); while (log.length && log[0].role === "tool") log.shift(); n--; continue; }
         if (e.tooBig && lean < 2) { lean++; TASK = makeTask(); n--; continue; }       // the start itself is too big: make it leaner
+        if (e.tooBig && squeeze < 3) { squeeze++; n--; continue; }
         // (review 10 Dec: 5 of 8 jobs "failed" only because the free brains rested for a minute) a rest is waited out, up to
         // about 10 minutes in all; a long rest (the day's share is used) puts the job back to wait — it is not a failure
         if (e.status === 429) {
@@ -253,7 +267,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
           if (wait > 30 * 60e3 || (restWaited += Math.max(20000, Math.min(wait, 180000))) > 10 * 60e3) return { ok: false, retryLater: true, why: "the free brains are resting: the job waits and is tried again later", steps, tokens };
           await new Promise(res => setTimeout(res, Math.max(20000, Math.min(wait, 180000)))); n--; continue;
         }
-        if (e.badCall && ++fails <= 4) { n--; continue; }                // a broken tool call: just ask again
+        if (e.badCall && ++fails <= 4) { badWhy = String(e.message || "").slice(0, 300); n--; continue; }                // a broken tool call: just ask again
         if (++fails > 4) return { ok: false, why: "the brain couldn't answer (" + String(e.message || "").slice(0, 80) + ")", steps, tokens };
         await new Promise(res => setTimeout(res, e.status >= 500 ? 45000 : 20000)); n--; continue;
       }
