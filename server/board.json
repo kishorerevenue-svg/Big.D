@@ -1,13 +1,31 @@
 {
- "updated": "2026-12-20T09:10+05:30",
+ "updated": "2026-12-20T10:05+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
-   "id": "o-test-app",
-   "who": "owner",
+   "id": "o-drop-cards",
+   "who": "you",
    "prio": "now",
+   "title": "🗑 Press Drop on 7 junior cards. Do NOT press 🚀 on them (5 minutes)",
+   "why": "20 Dec: Claude checked the junior's waiting work. None is ready. One of them makes the whole website stop answering, and another wipes our cartoon drawings, even though 'Habit చెక్' says 'release' on them. Your Drop also teaches the junior.",
+   "steps": [
+    "1. Phone › open the Habit app › bottom bar › tap 'పని' (Work).",
+    "2. Scroll down › tap '👨‍💻 ప్రోగ్రామర్ గది' (Programmer room) › tap 'పూర్తి గది తెరువు' (Open the full room).",
+    "3. At the top you see the box '🧪 మీ కోసం వేచి ఉన్నవి' (Waiting for you).",
+    "4. On each card read the part '🔍 Claude వెరిఫికేషన్'.",
+    "5. If it ends with '⛔ Claude సలహా: వద్దు (Drop)': tap '🗑 Drop' on that card. Do this for every such card (about 7).",
+    "6. If it says '🔁 జూనియర్ మళ్ళీ సరిగ్గా చేస్తోంది' or '⏳ ఇంకా చూడలేదు': leave it, press nothing.",
+    "7. Never tap '🚀' unless Claude's part says '✅ రిలీజ్ చేయండి'.",
+    "Check it worked: go back, open the full room again › the dropped cards are gone from the top box."
+   ]
+  },
+  {
+   "id": "o-test-app",
+   "who": "you",
+   "prio": "ongoing",
    "title": "📲 Try the Lab's test app and release it (on the PHONE, not the desktop)",
    "steps": [
+    "First read '🔍 Claude వెరిఫికేషన్' on the card. Install and release only a card where Claude says ✅. Today (20 Dec) there is none: do the 🗑 Drop item first.",
     "Everything is in the Habit app on your phone. Nothing to press on the PC.",
     "1. Open the Habit app › bottom bar 'పని' (Work).",
     "2. Scroll down › tap '👨‍💻 ప్రోగ్రామర్ గది' (Programmer room) › tap 'పూర్తి గది తెరువు' (Open the full room).",
@@ -21,7 +39,7 @@
   },
   {
    "id": "o-youtube-key",
-   "who": "owner",
+   "who": "you",
    "prio": "now",
    "title": "▶️ Habit's own YouTube Shorts: make the channel and the Google key (about 15 minutes)",
    "steps": [
@@ -45,27 +63,13 @@
   {
    "id": "c-characters",
    "who": "claude",
-   "prio": "next",
+   "prio": "soon",
    "title": "🎭 Moving characters for the Reels and Shorts (cartoon & 3D, not still pictures)",
    "why": "The owner (15 Dec): use the newest moving cartoon / 3D characters, not only Claude's built-in drawings. Plan: 1) a 3D presenter that talks and moves with Habit's voice, rendered on our server in the browser (TalkingHead / Talking Avatar, both free MIT three.js), split screen with the working model; 2) Habit's own cast (original characters, our own designs: no copied ones) as 3D models; 3) heavier talking-cartoon videos on Kaggle's free GPU (SadTalker / EchoMimic, Apache-2.0) from our own character art; 4) the Lab studies new character tools every week by itself (mission 'Moving characters') and adds what's better."
   },
   {
-   "id": "o-power-button",
-   "who": "owner",
-   "prio": "now",
-   "title": "📲 Put Habit on the power button (2 minutes)",
-   "steps": [
-    "Your phone: OPPO Reno15 Pro Max (ColorOS 16). First install Habit's newest update (1.0.474 or later): before it, Habit is NOT in the assistant list.",
-    "1. Phone Settings (⚙️) › Apps › Default apps › Digital assistant app › 'Default digital assistant app' › choose 'Habit AI' › OK. (Can't find it? Settings › search box at the top › type 'digital assistant'.)",
-    "2. Phone Settings › Accessibility & convenience › scroll to 'Other' › Power button › choose 'Digital assistant'. (Can't find it? Settings › search 'power button'.)",
-    "3. Hold the power button half a second: Habit comes with its line of light at the bottom.",
-    "Double press on OPPO is for the camera / wallet; the assistant is on HOLD."
-   ],
-   "why": "Android lets an app sit on the power button only when the phone's owner chooses it in Settings (an app can't do it by itself)."
-  },
-  {
    "id": "o-insta-key",
-   "who": "owner",
+   "who": "you",
    "prio": "now",
    "title": "📸 Make Habit's own Instagram page and give its key (about 15 minutes)",
    "steps": [
@@ -88,14 +92,14 @@
   {
    "id": "c-team-agents",
    "who": "claude",
-   "prio": "next",
+   "prio": "soon",
    "title": "👥 Habit team mode (from the owner's '/ultracode' reel): one request → Research, Design, Build and Test helpers work on their own parts, then a checker joins them",
    "why": "Like the reel's 4 agents. Habit already has the pieces (study, Model box, junior, checker); next: run them as one team per request, parts side by side, using the free brains within the day's room. Plan → parts → check each part (the new principal skill)."
   },
   {
    "id": "c-studio-style",
    "who": "claude",
-   "prio": "next",
+   "prio": "soon",
    "title": "🎬 Habit Studio v3 — the 'video engine' from the owner's reel (14 Dec): learn a style from reference videos, then make 9:16 reels by itself",
    "why": "The reel showed 4 free tools: animations from HTML, FFmpeg cuts, Whisper captions, free narration voice. Habit already has FFmpeg, Whisper and a free Telugu voice; new: a STYLE SHEET learned from reference reels (cut speed, word-by-word animated captions, soft sound effects) used for every reel. Starts after the stabilize week (from 16 Dec). No AI video goes to YouTube by itself — only the owner presses Release.",
    "steps": [
@@ -106,33 +110,22 @@
    ]
   },
   {
-   "id": "c-speech",
-   "who": "claude",
-   "prio": "now",
-   "title": "🗣 Habit's own speech ear (Whisper small taught Telugu + office talk) — training queued after the wake-word run (13 Dec)",
-   "why": "The owner: addresses, places, names and numbers get misheard. Big companies' ears are tuned on their users' speech; Habit's is taught real Telugu (Google FLEURS, OpenSLR 66) and office talk said by free voices (Acts, sections, survey/door numbers, mandals, posts, schemes) — no one's own voice. Kept only if it beats plain Whisper on both exams.",
-   "steps": [
-    "Nothing for the owner: the server starts it on Kaggle by itself after the wake-word run (GPU, about 3-4 hours)",
-    "It now learns from many real voices: AI4Bharat Kathbath Telugu (1,218 people, 203 districts) + FLEURS + OpenSLR + the ways people ask Habit (shapes only)",
-    "Exam on people it never heard; kept only if better",
-    "If it passes: the ear that answers when the cloud ears rest, then the first choice if it beats them"
-   ]
-  },
-  {
    "id": "c-gemma-small",
    "who": "claude",
    "prio": "now",
-   "title": "🧠 Run #6 (Sat 19 Dec, by itself): make habit-gemma small again (3 GB) so the home PC can use the 88% brain",
-   "why": "Run #5 is better (88%) but came out 8.9 GB (F16) — too heavy for the PC's 16 GB memory on the CPU. The shrink step is fixed (13 Dec) and now writes why if it fails.",
+   "title": "🧠 Run #6 is waiting in Kaggle's line (started by itself Sat 19 Dec, 9:44 pm)",
+   "why": "The small copy was already made on 14 Dec, but on your PC the new small brain hung for 3+ minutes, so the PC uses the steady older one (tested 20 Dec). Run #6 trains with the new lessons; on Sunday 20 Dec, 9:50 am, Kaggle still said 'queued' after 12 hours.",
    "steps": [
-    "Nothing for the owner to do: Kaggle starts by itself Saturday night",
-    "Sunday 20 Dec: Claude reads the Kaggle log; if the file is ~3 GB, Claude puts the owner's steps for the PC here"
+    "Nothing for the owner to do: the server looks every 30 minutes and reads the exam when the run ends",
+    "Target: exam above 88% (run #5). The small copy is made by itself only if it passes",
+    "Then Claude runs the long-answer test on the PC; only if it passes does the PC change to the new brain",
+    "If it is still 'queued' on Monday 21 Dec evening, Claude checks the Kaggle GPU hours and starts it again"
    ]
   },
   {
    "id": "o-quiet-ear",
-   "who": "owner",
-   "prio": "now",
+   "who": "you",
+   "prio": "soon",
    "title": "🔇 New app: no more tick-tick, the pet ends listening by itself, ✓/✗ on law sections",
    "why": "12 Dec: the tick was the phone's voice-typing beep (~590 Hz) started again and again by the wake word while the pet waited. Now the floating pet never uses the phone's voice typing; it listens with its own ear and the server.",
    "steps": [
@@ -145,7 +138,7 @@
   },
   {
    "id": "o-up-1",
-   "who": "owner",
+   "who": "you",
    "prio": "later",
    "title": "💳 Upgrade choice 1 — Paid Gemini brain (no hardware). Smartest letters. Cost: pay per use, ~₹2–10 per office letter (Claude's estimate), set a monthly cap",
    "why": "Gives the strongest brain directly: choosing the right Act/section improves most. Paid terms: Google doesn't use what is sent to train (good for office files). Prices on Google's page (Dec 2026): Gemini 3.5 Flash output $9 per 1M tokens; newer Flash models $0.75/$3.75 per 1M in/out until 31 Dec 2026, $1.5/$7.5 from 1 Jan 2027. The code is ready: it switches on with one setting.",
@@ -160,7 +153,7 @@
   },
   {
    "id": "o-up-2",
-   "who": "owner",
+   "who": "you",
    "prio": "later",
    "title": "🖥 Upgrade choice 2 — RTX 3060 12GB + 650W power supply. About ₹36,000–48,000 total (card ~₹32,000–42,000 + PSU ~₹4,300–5,900)",
    "why": "Runs qwen3:14b at home: free, private, no daily limits; takes the background work (study, practice, Lab) so the cloud shares stay for your live work. Honest: not smarter than today's free cloud brains (they are bigger). The card needs 170 W and a 550W+ supply; your 2012 PC's supply is probably smaller. The code is ready: it switches on by itself when the helper reports the new card.",
@@ -175,7 +168,7 @@
   },
   {
    "id": "o-up-3",
-   "who": "owner",
+   "who": "you",
    "prio": "later",
    "title": "🖥 Upgrade choice 3 — RTX 5060 Ti 16GB + 650W power supply. About ₹65,000–1,00,000 total (card ~₹61,000–94,000 now, prices swing a lot + PSU ~₹4,300–5,900)",
    "why": "16 GB runs gpt-oss:20b at home — better reasoning than choice 2, same benefits (free, private, no limits). Honest: still not as strong as the big cloud brains. Needs 180 W and a 650W+ supply. Works on the old motherboard (loading the brain is a little slower). The code is ready.",
@@ -210,8 +203,8 @@
   },
   {
    "id": "o-oldfile-rows",
-   "who": "owner",
-   "prio": "now",
+   "who": "you",
+   "prio": "soon",
    "title": "🔎 Search a Sy.No. in old files and write a letter that uses them (next app version)",
    "why": "11 Dec: the search showed the whole Excel; letters didn't use the office files' information; additions should show in another colour.",
    "steps": [
@@ -225,8 +218,8 @@
   },
   {
    "id": "o-file-chain",
-   "who": "owner",
-   "prio": "now",
+   "who": "you",
+   "prio": "soon",
    "title": "📁 One office file, many letters — corrections carry forward (app 1.0.436)",
    "why": "11 Dec evening: does a change remember the earlier correspondence, and does the next letter continue with it? Checked with a 5-step test file on the server; now try it with a real matter.",
    "steps": [
@@ -242,8 +235,8 @@
   },
   {
    "id": "o-modelbox-open",
-   "who": "owner",
-   "prio": "now",
+   "who": "you",
+   "prio": "soon",
    "title": "🧩 Open the Model box and mark Habit's sample apps (next app version)",
    "why": "Habit has made a new small app every 2 hours since 8 Dec; your ✅/❌ with a note teaches the next ones.",
    "steps": [
@@ -283,7 +276,7 @@
   {
    "id": "c-skills-need-features",
    "who": "claude",
-   "prio": "next",
+   "prio": "soon",
    "title": "🧰 Claude's abilities Habit still does NOT have: each needs a feature, not only a lesson (17 Dec)",
    "why": "One is built every night at 11:17 pm by Claude's scheduled task (owner's yes, 17 Dec) until all are done; then the task stops itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail, website steps. Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
    "steps": [
@@ -299,7 +292,7 @@
   },
   {
    "id": "o-pdf-ppt-app",
-   "who": "owner",
+   "who": "you",
    "prio": "soon",
    "title": "📄 App part of PDF / PowerPoint: the 'Open' button inside the app (branch ui-pdf-ppt)",
    "why": "The files are made by the server, so they work in today's app: they come to Downloads › Habit AI and open from the download notification. Only the 'Open' and 'Share' buttons INSIDE the app still think every file is Word or Excel. The fix is ready on the branch ui-pdf-ppt; it goes to everyone only when you say so.",
@@ -314,7 +307,7 @@
   {
    "id": "c-new-faces",
    "who": "claude",
-   "prio": "next",
+   "prio": "soon",
    "title": "😌 New faces and voice colours for the pet (needs a new app version)",
    "why": "The pet has 18 faces. The new manners need a few more: calm, respectful (namaste), sorry, curious, determined, relieved, storyteller. The voice changes only its speed with the mood today, not its tone.",
    "steps": [
@@ -326,7 +319,7 @@
   },
   {
    "id": "o-skills-try",
-   "who": "owner",
+   "who": "you",
    "prio": "later",
    "title": "🧪 Try each new skill with the pet and mark 👍 / 👎 (from 16 Dec)",
    "why": "Your 👍 / 👎 go into Habit's memory and show which skill needs more teaching.",
@@ -337,39 +330,9 @@
    ]
   },
   {
-   "id": "plan-stabilize",
-   "who": "claude",
-   "prio": "now",
-   "title": "🛠 Stabilize week (10–15 Dec): no new features, only fixing",
-   "why": "Owner and Claude agreed on 10 Dec. Order: office letters → the pet listening/talking → the Junior and the Lab really working. A short report of numbers every night at 10:37 pm.",
-   "steps": [
-    "Nothing for the owner to do here; read the nightly report",
-    "After 15 Dec, Claude asks whether to go on",
-    "13 Dec: weakest parts this week: the free brains run out (Claude credit 0, Gemini's 500 a day used by afternoon, Groq per-minute limits) and the build key (no test apps)"
-   ]
-  },
-  {
-   "id": "o-buildkey",
-   "who": "owner",
-   "prio": "now",
-   "title": "🔑 New build key for Habit's self-build (GitHub says 401) — most important this week",
-   "why": "Since 9 Dec GitHub refuses the build key (401 = the key expired or was removed), so Habit can't start its own test-app builds; the Junior's changes can't be built by themselves.",
-   "steps": [
-    "Chrome › github.com › sign in › your picture (top right corner) › Settings",
-    "Left side, at the very bottom › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token",
-    "Token name: type Habit build · Expiration: 1 year · Repository access: Only select repositories › choose Big.D",
-    "Permissions › Repository permissions › find Actions › choose Read and write (change nothing else)",
-    "Press Generate token at the bottom › a key starting with github_pat_ shows › press the copy button next to it (don't send it to anyone, not even Claude)",
-    "Open the black screen of the server the same way you did for the Kaggle key (Hostinger › VPS › Browser terminal)",
-    "Type: bash /root/Big.D/server/set-key.sh BUILD_TOKEN › Enter › paste with right-click (nothing shows, that's normal) › Enter",
-    "It worked if it says 'Looks like a GitHub token ✓' and 'KEY WORKS' and then 'server restarted'. If it says 'NOT SAVED', go back to step 3 and check Only select repositories › Big.D",
-    "Tell Claude 'build key done' — Claude checks that Habit's test apps build again"
-   ]
-  },
-  {
    "id": "o-career",
-   "who": "owner",
-   "prio": "now",
+   "who": "you",
+   "prio": "soon",
    "title": "🎓 See the junior's and the Lab's career cards (Programmer room)",
    "why": "The ladder, the numbers, 'when at this speed', and the promise for this week.",
    "steps": [
@@ -382,7 +345,7 @@
   {
    "id": "c-self-correct",
    "who": "claude",
-   "prio": "next",
+   "prio": "soon",
    "title": "🔁 Thinking and self-correcting Habit (look back, find the mistake, fix, remember the lesson)",
    "why": "Owner, 7 Dec: 'the way you analysed, rectified and re-thought — will our app do the same?' Plan so Habit learns from its own wrong answers.",
    "steps": [
@@ -409,13 +372,14 @@
   {
    "id": "c-wake2",
    "who": "claude",
-   "prio": "soon",
-   "title": "Wake word v2 ready: wakes on every way you call it (Habit, Hey/Hello Habit, Habit listen, Habit wake up, Habit akkada, akkada vunnavu Habit…)",
-   "why": "Run of 6 Dec (107 min, CPU). 'Habit' is a short 2-syllable name and the 'not my name' practice was only ~31 hours of talk; the phone keeps its old way of waking meanwhile.",
+   "prio": "now",
+   "title": "👂 Wake word: v2 was NOT good enough (hears 'Habit' 51%, wakes by mistake 8.6 times an hour)",
+   "why": "The run of 13 Dec failed its test, so it was not sent to phones; they keep the old way of waking.",
    "steps": [
-    "Done by Claude: all your ways of calling it, 3x more 'not my name' talk (80 h English, 9 h Telugu)",
-    "13 Dec: the server starts this run on Kaggle by itself (CPU, no GPU hours) — nothing for the owner to press",
-    "Goal: hears ≥ 85%, wakes by mistake < 1 per hour; only then it goes to phones by itself"
+    "Claude: find which kinds fail (far voice, noise, short 'Habit' alone) from the run's table",
+    "Try a longer name as the main call ('Hey Habit' / 'హలో హ్యాబిట్'), which is much easier to hear than 2 syllables",
+    "New CPU run after run #6 ends (one Kaggle job at a time). Target date: 27 Dec",
+    "Goal stays: hears 85% or more, wakes by mistake less than once an hour"
    ]
   },
   {
@@ -442,19 +406,6 @@
     "Look at the Lab, the junior's scorecard, habit-gemma, errors, your reports",
     "Add the best new ideas to this board with dates",
     "Start the most useful one; send you a short summary"
-   ]
-  },
-  {
-   "id": "t-age",
-   "who": "you",
-   "prio": "soon",
-   "title": "Junior's test: 📅 Age button on New Program (test app 2eb2c4eb0e)",
-   "why": "The junior's own small feature; if good, it goes to everyone.",
-   "steps": [
-    "Only if the test app 'Habit-AI-Lite-test-2eb2c4eb0e' is still on your phone (updating to the public app removes it)",
-    "Habit › New Program › example buttons › press '📅 Age' › enter a birth date › check the age",
-    "Good → Programmer room › Junior › card 'Insert the Age entry after Timer' › 🚀 Release",
-    "Not good → do nothing (or ❌ Drop on that card)"
    ]
   },
   {
@@ -537,12 +488,12 @@
    "id": "c-junior-rate",
    "who": "claude",
    "prio": "now",
-   "title": "Junior: too many jobs fail ('ran out of steps', Gemini busy)",
-   "why": "Review 8 Dec: of the last 14 jobs only 3 made a fix. Causes: 5 ran out of steps while still searching, 3 stopped when Gemini's share was used, 2 broken tool calls (fixed 7 Dec), and some Lab tasks asked for old designs.",
+   "title": "🐣 Junior: half of its jobs still fail, and 0 are released",
+   "why": "Score 20 Dec: last 15 jobs = 8 finished, 7 failed. 4 failed with 'too big for one minute's room', 3 with the same broken tool call again and again. Of the finished ones Claude checked, none was good enough to release.",
    "steps": [
-    "Done 8 Dec: the files a task names are outlined in the task; 55 steps; a change that passes the check is kept; the open brain carries on when Gemini's share is used",
-    "Next (Claude): watch the next 10 jobs; target 6 of 10 with a fix",
-    "Owner: nothing to do; the Programmer room shows each request's state (Your request: … ⏳ / ✓ / ✖)"
+    "✅ 20 Dec: both causes fixed (long results are cut to fit; the brain is told why its call was refused). Own test: node server/junior3.test.js",
+    "Watch the next 10 jobs. Target by 27 Dec: 6 of 10 finish",
+    "Next: D1 in the plan (a real page check), because finishing is not enough: the work must be right"
    ]
   },
   {
@@ -550,7 +501,7 @@
    "who": "claude",
    "prio": "now",
    "title": "Lab missions: review each part as it finishes (Voice, Deep thinking per subject, Weekly posts)",
-   "why": "The owner's big themes; each part must really work.",
+   "why": "20 Dec: 10 missions are open: 27 parts 'ready to test', 24 failed, 71 still planned, 1 fully learned. Too many open at once, so nothing gets finished well.",
    "steps": [
     "habit_lab / habit_junior",
     "Review, build test app, owner tries, 🚀 Release"
@@ -691,20 +642,6 @@
    ]
   },
   {
-   "id": "c-ear2",
-   "who": "claude",
-   "prio": "now",
-   "title": "Check Ear v2's result and fix it if it is still weak",
-   "steps": []
-  },
-  {
-   "id": "c-gemma",
-   "who": "claude",
-   "prio": "soon",
-   "title": "Kaggle script to shrink habit-gemma (50% exam) for the home PC brain",
-   "steps": []
-  },
-  {
    "id": "c-studio",
    "who": "claude",
    "prio": "soon",
@@ -768,6 +705,18 @@
   }
  ],
  "done": [
+  {
+   "date": "2026-12-20",
+   "items": [
+    "📋 This board: 15 of your items were hidden since about 8 Dec (the page looked for a different word). Fixed: you see all your work now, and the newest finished work shows again in Done",
+    "🐣 Junior: the two causes of 7 of its last 7 failures fixed (too-long results, the same broken call again and again)",
+    "🔍 Claude checked 4 more junior fixes marked 'release': all 4 are broken; the reason is on each card in Telugu",
+    "🔑 Build key works: test apps were built by themselves on 18 and 19 Dec",
+    "🗣 Habit's own speech ear is trained and listening on the server (wrong letters in real Telugu: 151% → 13.6%)",
+    "📲 Habit is on your phone's power button (18-20 Dec)",
+    "🛠 Stabilize week finished; the old ear and first shrink items are closed (the wake word goes on in its own item)"
+   ]
+  },
   {
    "id": "d-pdf-pptx",
    "who": "claude",
@@ -1349,8 +1298,31 @@
   ]
  },
  "plan": {
-  "goal": "🎯 First priority: fix the 6 things Habit can't do yet (by 12 Dec). Then the Play Store launch (target mid-January 2027).",
+  "goal": "🎯 This week: finish fewer things, but right (plan D). Then the Play Store launch (target mid-January 2027).",
   "weeks": [
+   {
+    "title": "💪 Strength plan D · finish fewer things, but right · 20 – 27 Dec",
+    "items": [
+     {
+      "n": "D1",
+      "work": "⭐ Real page check for every junior server fix: start the server with the fix and open the home page, the board, chat and privacy. If a page doesn't answer, the card can't say 'release'. (Today one 'release' card stopped all four.)",
+      "who": "Claude",
+      "target": "22 Dec"
+     },
+     {
+      "n": "D2",
+      "work": "⭐ The Lab stops making new ideas while the junior has 4 or more jobs waiting, and works on only 3 missions at a time. The saved brain time goes to finishing.",
+      "who": "Claude",
+      "target": "24 Dec"
+     },
+     {
+      "n": "D3",
+      "work": "⭐ When all free brains are resting, the feeds wait for the next free hour instead of asking again and again (about 80 useless tries in the log on 20 Dec)",
+      "who": "Claude",
+      "target": "26 Dec"
+     }
+    ]
+   },
    {
     "title": "💪 Strength plan A · the Junior (better hands) · 6 – 12 Dec",
     "items": [
@@ -1374,21 +1346,21 @@
      },
      {
       "n": "A4",
-      "work": "Brain use: cheap free brain (Groq) for searching/reading, Gemini only for writing the change; wait instead of failing when busy",
+      "work": "✅ 16-18 Dec: the junior has its own share of Gemini and the two brains take over from each other. Brain use: cheap free brain (Groq) for searching/reading, Gemini only for writing the change; wait instead of failing when busy",
       "who": "Claude",
       "target": "9 Dec"
      },
      {
       "n": "A5",
-      "work": "Every failure becomes a lesson by itself (cause + what to do next time); retried once the next day",
+      "work": "🟢 Lessons from its own mistakes work; the retry is still missing. Every failure becomes a lesson by itself (cause + what to do next time); retried once the next day",
       "who": "Claude",
-      "target": "10 Dec"
+      "target": "moved: 27 Dec"
      },
      {
       "n": "A6",
-      "work": "🟡 13 Dec score: 45% of jobs make a fix (target 50%), ~1.3 jobs a day (target 3), 0 released (blocked by the build key). Scorecard on this board: jobs finished per day and % passing review. Target by 12 Dec: 3 finished jobs a day, half of them good enough to Release",
+      "work": "🟡 20 Dec score: last 15 jobs = 8 finished, 7 failed (53%, target 50% ✓); about 3 a day (target 3 ✓); 0 released (target: half good enough ✗). 🟡 13 Dec score: 45% of jobs make a fix (target 50%), ~1.3 jobs a day (target 3), 0 released (blocked by the build key). Scorecard on this board: jobs finished per day and % passing review. Target by 12 Dec: 3 finished jobs a day, half of them good enough to Release",
       "who": "Claude builds · you test",
-      "target": "12 Dec"
+      "target": "moved: 27 Dec"
      }
     ]
    },
@@ -1397,13 +1369,13 @@
     "items": [
      {
       "n": "B1",
-      "work": "🟢 13 Dec first scorecard: 50 goals tried → 16 made (47%) → 0 released. Mission 'Voice': 8 parts ready, 13 failed (most 'ran out of steps' or Gemini resting). Weekly Lab scorecard: ideas → built → released → did it help (errors down, 👍 up)",
+      "work": "🟡 20 Dec scorecard: 93 goals tried → 42 made (45%) → 0 released. In the last 24 hours 23 of 28 new ideas never started, because the junior was busy. 🟢 13 Dec first scorecard: 50 goals tried → 16 made (47%) → 0 released. Mission 'Voice': 8 parts ready, 13 failed (most 'ran out of steps' or Gemini resting). Weekly Lab scorecard: ideas → built → released → did it help (errors down, 👍 up)",
       "who": "Claude",
       "target": "13 Dec"
      },
      {
       "n": "B2",
-      "work": "Lab learns from your decisions: Release = good idea, Drop / ❌ = bad idea; it plans more like your good ones",
+      "work": "✅ 16 Dec: your Release / Drop on a verified card becomes a lesson. Lab learns from your decisions: Release = good idea, Drop / ❌ = bad idea; it plans more like your good ones",
       "who": "Claude",
       "target": "14 Dec"
      },
@@ -1417,13 +1389,13 @@
       "n": "B4",
       "work": "Mission progress view: each mission's parts done / left, and a short Sunday summary for you",
       "who": "Claude",
-      "target": "17 Dec"
+      "target": "moved: 27 Dec"
      },
      {
       "n": "B5",
-      "work": "Judge check: the second brain must give a reason that matches each idea (wrong reasons were seen on 5 Dec)",
+      "work": "🔴 20 Dec: Habit's own check said 'release' on 4 broken fixes. Needs the real page check (D1). Judge check: the second brain must give a reason that matches each idea (wrong reasons were seen on 5 Dec)",
       "who": "Claude",
-      "target": "18 Dec"
+      "target": "moved: 24 Dec"
      },
      {
       "n": "B6",
@@ -1456,9 +1428,9 @@
      },
      {
       "n": "C4",
-      "work": "🟡 13 Dec: it beats plain Gemma, but the PC needs the small file — waits for run #6 (Sat 19 Dec, by itself). If it beats plain Gemma: put habit-gemma in the brain chain (home PC first, then the bigger server)",
+      "work": "🟡 20 Dec: the steady older habit-gemma answers on your PC; the new small one hung, so it waits for run #6 and the long test. 🟡 13 Dec: it beats plain Gemma, but the PC needs the small file — waits for run #6 (Sat 19 Dec, by itself). If it beats plain Gemma: put habit-gemma in the brain chain (home PC first, then the bigger server)",
       "who": "Claude · you turn the PC on",
-      "target": "20 Dec (after run #6)"
+      "target": "moved: 27 Dec"
      },
      {
       "n": "C5",
@@ -1470,7 +1442,7 @@
       "n": "C6",
       "work": "Habit's own voice: VoiceStudio test on the home PC; if Telugu sounds good, design Habit's voice",
       "who": "you + Claude",
-      "target": "by 20 Dec"
+      "target": "moved: 31 Dec"
      }
     ]
    },
@@ -1505,13 +1477,13 @@
       "n": "I5",
       "work": "Check-up with the 8 skill areas of Anthropic's developer exam (agents & workflows, apps, Claude Code, testing & debugging, choosing brains, prompts & context, safety, tools & MCP): one honest score per area for Habit's Lab, Junior and brains, and fix the weakest first",
       "who": "Claude",
-      "target": "20 Dec"
+      "target": "moved: 3 Jan"
      },
      {
       "n": "I6",
-      "work": "Jam cleaner: the junior's queue had 12-14 waiting jobs, so new Lab goals couldn't start. A job that fails twice is parked with its reason (for Claude's Sunday review) instead of blocking the line",
+      "work": "🟡 Still jams: 5 jobs wait and new ideas can't start → now D2. Jam cleaner: the junior's queue had 12-14 waiting jobs, so new Lab goals couldn't start. A job that fails twice is parked with its reason (for Claude's Sunday review) instead of blocking the line",
       "who": "Claude",
-      "target": "9 Dec"
+      "target": "24 Dec"
      },
      {
       "n": "I7",
@@ -1523,25 +1495,25 @@
       "n": "I8",
       "work": "Voice error 11 (23 times this week on OPPO and vivo phones): try again once by itself, quietly, before showing an error",
       "who": "Claude (test app first) · you try it",
-      "target": "10 Dec"
+      "target": "moved: 3 Jan"
      },
      {
       "n": "I9",
-      "work": "⭐ Office letters never stop when Claude's credit is out: the daily file drill failed 0/1 on 13 Dec only because Claude had no credit — it should go to the next free brain like the pet does",
+      "work": "🟢 20 Dec: when Claude has no credit, Gemini and the open brains answer. The file drill still has to be checked. ⭐ Office letters never stop when Claude's credit is out: the daily file drill failed 0/1 on 13 Dec only because Claude had no credit — it should go to the next free brain like the pet does",
       "who": "Claude",
-      "target": "15 Dec"
+      "target": "moved: 27 Dec"
      },
      {
       "n": "I10",
-      "work": "⭐ Your 3 open reports (Tamil post on Trending since 4 Dec, attachment on New Program since 3 Dec, upload photos to read 6 Dec) waited 9+ days in the junior's queue: Claude fixes them himself on a ui- branch this week, then they go to your test app",
+      "work": "✅ 15 Dec: all 3 reports are closed as fixed; 0 open on 20 Dec. ⭐ Your 3 open reports (Tamil post on Trending since 4 Dec, attachment on New Program since 3 Dec, upload photos to read 6 Dec) waited 9+ days in the junior's queue: Claude fixes them himself on a ui- branch this week, then they go to your test app",
       "who": "Claude",
       "target": "17 Dec"
      },
      {
       "n": "I11",
-      "work": "Training: your own lessons were 0 in run #5 and 333 topics were left for lack of time (6 h for lessons). Check that your corrections reach Hugging Face; give the newest topics first next run",
+      "work": "🟢 Your lessons are now sent to Hugging Face by themselves; run #6 will show if they are used. Training: your own lessons were 0 in run #5 and 333 topics were left for lack of time (6 h for lessons). Check that your corrections reach Hugging Face; give the newest topics first next run",
       "who": "Claude",
-      "target": "18 Dec"
+      "target": "moved: after run #6"
      }
     ]
    },

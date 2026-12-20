@@ -145,6 +145,7 @@ function show() {
     for (const x of L.next || []) { const c = el("div", "card"); const h = el("div", "title", x.skill); if (x.status) h.appendChild(el("span", "chip " + (/NEXT|training/i.test(x.status) ? "now" : /top|Planned/i.test(x.status) ? "soon" : "later"), x.status)); c.appendChild(h); c.appendChild(el("div", "why", x.what)); list.appendChild(c); }
   } else if (tab === "done") {
     for (const d of data.done || []) {
+      if (!d.items) { const c = el("div", "card"); c.appendChild(el("div", "title", d.title || "")); const w = d.why || d.what; if (w) c.appendChild(el("div", "why", w)); list.appendChild(c); continue; }
       const c = el("div", "card"); c.appendChild(el("div", "day", d.date));
       const ul = el("ul"); for (const i of d.items || []) ul.appendChild(el("li", "", i)); c.appendChild(ul); list.appendChild(c);
     }
@@ -153,7 +154,7 @@ function show() {
   }
 }
 async function load() {
-  try { data = await api("board"); $("login").hidden = true; $("board").hidden = false; show(); }
+  try { data = await api("board"); (data.todo || []).forEach(t => { if (t.who === "owner") t.who = "you"; if (t.prio === "next") t.prio = "soon"; }); $("login").hidden = true; $("board").hidden = false; show(); }
   catch (e) { $("board").hidden = true; $("login").hidden = false; $("err").textContent = e.status === 401 && key ? "Wrong password." : ""; }
 }
 $("go").onclick = () => { key = $("pw").value; try { localStorage.setItem("habitBoardKey", key); } catch (e) {} load(); };
