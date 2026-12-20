@@ -65,6 +65,8 @@ ok("another kind on a slide, then out", C.add(deck, C.retype("పై చార�
   r = M.after({ draft: true, te: true, request: "రిపోర్ట్ రాయి, చార్ట్ కూడా పెట్టు", content: { blocks: [{ p: "x" }, { sign: "s" }] }, papers: [{ name: "a", text: reg }] }); ok("the paper's table goes in before the signature", r.content.blocks[1].table && r.content.blocks[2].chart && r.content.blocks[3].sign, r);
   r = M.after({ draft: false, te: true, change: "తేదీ మార్చు", before: put.content, content: doc }); ok("a change keeps the chart", C.has(r.content));
 
+  r = M.after({ draft: true, te: true, request: "రిపోర్ట్ రాయి, బార్ చార్ట్ పెట్టు", content: { blocks: [{ table: C.grids(reg)[0] }, { p: "చార్ట్:\nఅ : [█████  ] 5\nఆ : [███] 3" }, { p: "██████" }, { sign: "s" }] } }); ok("a chart typed with blocks is taken out, the real one put in", r.content.blocks.length === 4 && r.content.blocks[1].chart && r.content.blocks[2].p === "చార్ట్:" && !/█/.test(JSON.stringify(r.content)), r);
+
   // ---- the pet
   let asked = 0; const brain = j => async () => { asked++; return { text: JSON.stringify(j) }; }, pet = (q, o = {}) => M.pet(Object.assign({ q, messages: (o.before || []).concat([{ role: "user", content: q }]), te: true, last: null, canCall: true, call: brain({ labels: [] }) }, o));
   r = await pet("అద్దె 5000, పాలు 1800, కరెంట్ 1450 బార్ చార్ట్ చెయ్యి"); ok("the pet, with no brain", r && r.file && r.file.format === "png" && asked === 0 && /అద్దె/.test(r.reply), r); const last = r.file;

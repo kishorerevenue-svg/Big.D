@@ -533,6 +533,7 @@ Reply with JSON only:
 List ONLY real problems, each one short and exact, for example: "the table they asked for is missing", "they asked for Telugu but it is in English", "it is a letter but an RTI reply must be an ENDORSEMENT", "line 4 says ప్రేక్షకులు (audience) but should say ప్రేషకులు (From)", "the enclosures they listed are missing", "the date of the application is wrong (papers say 12-11-2026)".
 Check: every instruction in their words (each asked part, table, language, points, enclosures, copy to, the addressee); the kind of document; wrong words or spellings; facts, names, numbers and dates against their words and papers. Do NOT list style preferences or things they didn't ask for.
 Write each problem in the same language as their instructions (Telugu if they wrote Telugu).
+A line like "📊 [బార్ చార్ట్: …]" is a real chart drawn in the final copy: it is there, and right.
 Reply with only a JSON object: {"problems":["..."]} (an empty list when it is right).`;
   async function checkDoc(body, o, papers, office) {
     try {
@@ -642,6 +643,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       + (body._office && offices ? offices.related(body._office.office.id, str(body.request, 3000)) : "")
       + (body._owner ? ownerRelated(str(body.request, 3000) + " " + str(body.file, 3000)) : "");
     if (old) lines.push(old.trim() + "\nUse this older information only where it really belongs to this matter (an earlier order, a rule, the history of the case); the facts of this letter come first from the person's words and papers.");
+    if (charts.wish(str(body.request, 8000))) lines.push(chartMaker.RULE);
     lines.push("Write the complete document now: this is a rough copy the person will read line by line and then ask to change.");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
     const ask = model => whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change),
@@ -651,6 +653,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     if ((!o || !okContent(o.content)) && SMART_MODEL && SMART_MODEL !== MODEL) o = parseJson((await ask(MODEL)).text);
     if (!o || !okContent(o.content)) throw new Error("empty_letter");
     o.content = applyCorrections(body, mendTelugu(o.content));
+    o.content = withCharts({ content: o.content }, body, true, papers).content;       // 📊 (the check below sees it too)
     // ✅ checked against their words; what was missed is fixed at once (one more pass), and they are told what was fixed
     let checked = "";
     // every section / G.O. / rule written must be in what was read or what they gave (scanned papers can't be checked here)
@@ -701,6 +704,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       "Their instructions (their own words):\n<<<\n" + str(body.request, 6000) + "\n>>>",
       "The document now (JSON):\n" + JSON.stringify({ title: str(o.title, 80), format: o.format === "xlsx" ? "xlsx" : "docx", content: o.content }),
       "The same document as numbered lines:\n" + now.map((l, i) => `${i + 1}. ${l}`).join("\n"),
+      charts.has(o.content) || charts.wish(str(body.request, 6000)) ? chartMaker.RULE : "",
       change + "\nThen return the WHOLE updated document in the same JSON format.", lang !== "en" ? TE_WORDS : ""].filter(Boolean).join("\n\n");
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
     const out = await whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change),
@@ -903,6 +907,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       old ? old.trim() + "\nUse this older information only where the change needs it; quote the facts exactly." : "",
       "The document now (JSON):\n" + JSON.stringify({ title: str(body.title, 80), format: body.format === "xlsx" ? "xlsx" : "docx", content: body.content }),
       "The person sees it as these numbered lines:\n" + now.map((l, i) => `${i + 1}. ${l}`).join("\n"),
+      charts.has(body.content) || charts.wish(change) ? chartMaker.RULE : "",
       "The change they want (line numbers refer to the list above; they may speak Telugu or English):\n<<<\n" + change + "\n>>>",
       "Make that change smartly, the way an experienced office clerk would:\n" +
         "- If a fact changes (a Sy.No., extent, name, village, date, letter number), change it EVERYWHERE it appears — subject, references, body, tables, the endorsement — so the document never contradicts itself.\n" +
@@ -967,10 +972,10 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
   }
   const textPapers = papers => papers.filter(d => d.type === "text/plain").map(d => ({ name: d.name, text: Buffer.from(d.data, "base64").toString("utf8") }));
   /** After a brain wrote it: the chart they asked for goes in, the ones they had stay. */
-  function withCharts(r, body, draft) {
+  function withCharts(r, body, draft, papers) {
     if (!r || !r.content || (!charts.has(body.content) && !charts.wish(draft ? str(body.request, 8000) : str(body.change, 3000)))) return r;
     try {
-      const a = chartMaker.after({ draft, te: langOf(body) !== "en", request: str(body.request, 8000), change: str(body.change, 3000), before: body.content, content: r.content, papers: draft ? textPapers(loadPapers(r.docsId || body.docsId)) : [] });
+      const a = chartMaker.after({ draft, te: langOf(body) !== "en", request: str(body.request, 8000), change: str(body.change, 3000), before: body.content, content: r.content, papers: draft ? textPapers(papers || loadPapers(r.docsId || body.docsId)) : [] });
       r.content = a.content; r.lines = roughLines(a.content); if (a.say) r.say = (r.say ? r.say + "\n" : "") + a.say;
     } catch (e) { console.error("Letter: the chart couldn't be put in (" + String(e.message || e).slice(0, 100) + ")"); }
     return r;
@@ -1426,7 +1431,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
   }, 5 * 60e3).unref();
   // a test office letter from the connector (Claude checks research-first live; test words only, never a real person's data)
   handle.letterTest = async request => {
-    const r = await letterDraft({ mode: "office", lang: "te", request: "- " + String(request).slice(0, 2000), office: { desig: "Tahsildar", office: "O/o Tahsildar, Pendurthi Mandal", district: "Visakhapatnam District" }, _owner: false, _office: null });
+    const asked = { mode: "office", lang: "te", request: "- " + String(request).slice(0, 2000), office: { desig: "Tahsildar", office: "O/o Tahsildar, Pendurthi Mandal", district: "Visakhapatnam District" }, _owner: false, _office: null }, r = inKind(await letterDraft(asked), asked, true);
     return (r.say ? r.say + "\n\n" : "") + (r.lines || []).join("\n") + (r.sources ? "\n\nSources: " + r.sources.map(x => x.title.slice(0, 60) + " — " + x.h.slice(0, 50)).join(" | ") : "");
   };
   handle.fileDrill = () => { fileDrill().catch(() => {}); return "File drill started: ask with id \"file-drill\" in about 8 minutes."; };

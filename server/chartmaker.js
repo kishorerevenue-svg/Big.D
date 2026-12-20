@@ -81,10 +81,19 @@ function letter(o) {
   if (r.n && C.all(r.content).length) return done(r.content, title, format);
   return { error: te ? "ఇందులో చార్ట్ చేయడానికి అంకెల పట్టిక లేదు. ముందు పట్టిక పెట్టించండి (\"ఈ వివరాలు పట్టికలో పెట్టు\"), తర్వాత \"చార్ట్ పెట్టు\" అనండి." : "There is no table of numbers in it to draw. First ask for a table, then say \"add a chart\"." };
 }
+/** What a brain writing the document is told when a chart was asked (one typed a "chart" out of ███ blocks in a Collector's report). */
+const RULE = 'A CHART: never draw or type a chart yourself (no ███ blocks, no "bar chart" section or description, no note about it). Put the numbers in a {"table":[[...]]} with one heading row; the real chart is drawn from that table and placed under it automatically. Keep every {"chart":{...}} block that is already there exactly as it is.';
+const TYPED = /[\u2580-\u259f\u25a0\u25ac\u25ae]{3,}|[|:]\s*[=#*]{6,}/;
+/** Charts typed with letters are taken out. */
+function untyped(c) {
+  if (!Array.isArray(c.blocks) || !c.blocks.some(b => b && (TYPED.test(b.p || "") || (Array.isArray(b.list) && b.list.some(x => TYPED.test(String(x))))))) return c;
+  return Object.assign({}, c, { blocks: c.blocks.map(b => { if (!b || typeof b !== "object") return b; if (typeof b.p === "string" && TYPED.test(b.p)) return Object.assign({}, b, { p: b.p.split("\n").filter(l => !TYPED.test(l)).join("\n").trim() }); return Array.isArray(b.list) ? Object.assign({}, b, { list: b.list.filter(x => !TYPED.test(String(x))) }) : b; }).filter(b => b && !(b.p === "" || (Array.isArray(b.list) && !b.list.length))) });
+}
 /** After a brain wrote or changed a document: the chart they asked for is put in, the ones they had are kept. */
 function after(o) {
   const ask = o.draft ? o.request : o.change, w = C.wish(ask); let c = o.content;
   if (!c || c.inplace || c.photos || Array.isArray(c.slides)) return { content: c, say: "" };
+  if (w || C.has(c) || C.has(o.before)) c = untyped(c);
   if (!o.draft) c = w && w.remove ? C.add(c, w).content : C.keep(o.before, c);
   if (!w || w.remove || (o.draft && w.type === "" && !/\d|పట్టిక|టేబుల్|table|excel|ఎక్సెల్|చార్ట్|గ్రాఫ్|chart|graph/iu.test(ask))) return { content: c, say: "" };
   if (C.has(c) && (o.draft || !w.type)) return { content: c, say: "" };
@@ -97,4 +106,4 @@ function after(o) {
   if (r.n && C.all(r.content).length) return { content: r.content, say: o.te ? "📊 చార్ట్ పెట్టాను; చివరి కాపీలో కనిపిస్తుంది." : "📊 The chart is in; you will see it in the final copy." };
   return { content: c, say: o.te ? "⚠️ చార్ట్ పెట్టలేదు: ఇందులో అంకెల పట్టిక లేదు." : "⚠️ No chart: there is no table of numbers in it." };
 }
-module.exports = { pet, letter, after, NEED };
+module.exports = { pet, letter, after, NEED, RULE };
