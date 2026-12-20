@@ -688,7 +688,8 @@ module.exports = function makeSkills({ DATA_DIR, learn, files, MODEL, ownBrain }
       preview = plain(blocks);
     }
     const subject = str(vals.subject || vals.cert || vals.meeting || "", 50);
-    const f = await files.create({ type: "make_file", format, title: (s.title + (subject ? " - " + subject : "")).slice(0, 80), content });
+    const want = require("./filewish.js").format(str(body.request, 1500));      // (a PDF or PowerPoint asked for)
+    const f = await files.create({ type: "make_file", format: want === "pdf" || want === "pptx" ? want : format, title: (s.title + (subject ? " - " + subject : "")).slice(0, 80), content }, { who: files.who(req) });
     if (s.from === "claude") s.made = (s.made || 0) + 1;
     data.made++; save();
     const te = lang === "te";

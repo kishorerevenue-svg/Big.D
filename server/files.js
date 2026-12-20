@@ -1,10 +1,31 @@
-// Habit AI files: turns the AI's "make_file" content into real Word (.docx) and Excel (.xlsx) files.
+// Habit AI files: turns the AI's "make_file" content into real Word (.docx), Excel (.xlsx), PowerPoint (.pptx, slides.js) and
+// PDF (pdf.js) files. The same content can be given in another kind ("దీన్ని PDF చెయ్యి") with no AI.
 // Files are kept for 24 hours under data/files and then deleted.
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const docx = require("docx");
 const ExcelJS = require("exceljs");
+const slides = require("./slides.js"), pdf = require("./pdf.js");
+const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", pdf: "application/pdf" };
+/** Slides written out as a Word document's blocks. */
+function slideBlocks(content) {
+  const out = []; slides.clean(content).slides.forEach((s, i) => {
+    out.push(i ? { h: s.title, align: "left" } : { head: s.title }); if (s.subtitle) out.push({ center: s.subtitle });
+    if (s.stats) out.push({ list: s.stats.map(k => `**${k.n}** ${k.t}`) }); if (s.points) out.push({ list: s.points }); if (s.steps) out.push({ list: s.steps, numbered: true });
+    (s.columns || []).forEach(k => { if (k.h) out.push({ p: "**" + k.h.replace(/\*\*/g, "") + "**" }); if (k.points.length) out.push({ list: k.points }); });
+    if (s.table) out.push({ table: s.table }); if (s.note) out.push({ p: s.note }); if (s.say) out.push({ p: s.say }); });
+  return { blocks: out };
+}
+/** The kind of file this content can really be given in (a letter can't become an Excel file by itself). */
+function kindFor(content, want) {
+  const c = content && typeof content === "object" ? content : {}, own = Array.isArray(c.slides) ? "pptx" : Array.isArray(c.sheets) || Array.isArray(c.rows) ? "xlsx" : "docx";
+  want = String(want || "").toLowerCase();
+  if (want === "pdf" || want === "pptx") return want;
+  if (want === "docx") return own === "xlsx" ? "xlsx" : "docx";
+  return own === "pptx" ? "pptx" : own;
+}
 
 module.exports = function makeFiles({ DATA_DIR }) {
   const DIR = path.join(DATA_DIR, "files");
@@ -119,17 +140,33 @@ module.exports = function makeFiles({ DATA_DIR }) {
     return wb.xlsx.writeBuffer();
   }
 
-  /** Builds the file and returns { url path, name }. */
-  async function create(action) {
-    const format = String(action.format || "").toLowerCase() === "xlsx" ? "xlsx" : "docx";
-    const content = action.content && typeof action.content === "object" ? action.content : action;
-    const buf = format === "xlsx" ? await buildXlsx({ title: action.title, ...content }) : await buildDocx({ title: action.title, ...content });
-    const id = crypto.randomBytes(12).toString("hex");
-    const name = safeName(action.title, format);
-    fs.mkdirSync(path.join(DIR, id), { recursive: true });
-    fs.writeFileSync(path.join(DIR, id, name), Buffer.from(buf));
-    return { path: `/files/${id}/${encodeURIComponent(name)}`, name, format };
+  async function build(format, title, content, ms) {
+    if (format === "pptx") return slides.pptx(slides.fromAny(content, title), title);
+    if (format === "pdf") return pdf.make(content, title, ms);
+    if (format === "xlsx") return buildXlsx({ title, ...content });
+    return buildDocx({ title, ...(Array.isArray(content.slides) ? slideBlocks(content) : content) });
   }
+  /** Builds the file and returns { path, name, format }. A PDF or PowerPoint file that can't be made now is given as Word or
+   *  Excel with failed: "pdf" | "pptx", or, with strict, throws. ms: how long the person can wait for a PDF. */
+  async function create(action, opt = {}) {
+    const content = action.content && typeof action.content === "object" ? action.content : action, title = str(action.title, 120);
+    let format = kindFor(content, action.format), failed = "", buf;
+    try { buf = await build(format, title, content, opt.ms); }
+    catch (e) {
+      if (opt.strict || (format !== "pdf" && format !== "pptx")) throw e;
+      console.error("File: couldn't make the " + format + " (" + String(e.message || e).slice(0, 160) + "), another kind is given");
+      failed = format; format = kindFor(content, ""); if (format === failed) format = "docx"; buf = await build(format, title, content);
+    }
+    if (opt.who) remember(opt.who, { title, content });
+    const f = save(Buffer.from(buf), action.title, format); console.log(`File: ${format} made (${Math.round(buf.length / 1024)} KB)`);
+    return failed ? Object.assign(f, { failed }) : f;
+  }
+  // the last file of each phone, for "దీన్ని PDF చెయ్యి" (in memory only, and no longer than the file itself is kept)
+  const lastOf = new Map();
+  function remember(who, x) { if (!who || JSON.stringify(x.content).length > 400000) return; lastOf.delete(who); lastOf.set(who, Object.assign({ at: Date.now() }, x)); while (lastOf.size > 300) lastOf.delete(lastOf.keys().next().value); }
+  function recall(who) { const x = who && lastOf.get(who); return x && Date.now() - x.at < KEEP_MS ? x : null; }
+  /** The phone a request comes from ("" when it doesn't say: then nothing is remembered). */
+  const who = req => { const d = String((req && req.headers && req.headers["x-device"]) || ""); return d ? crypto.createHash("sha256").update("file|" + d).digest("hex").slice(0, 24) : ""; };
 
   /** A ready file (the person's own Word file with its changes) kept for download like the others. */
   function save(buf, title, format = "docx") {
@@ -145,7 +182,7 @@ module.exports = function makeFiles({ DATA_DIR }) {
     if (!m) return false;
     const file = path.join(DIR, m[1], path.basename(decodeURIComponent(m[2])));
     if (!file.startsWith(DIR) || !fs.existsSync(file)) { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("This file has expired. Ask Habit to make it again."); return true; }
-    const type = file.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const type = TYPES[file.split(".").pop()] || "application/octet-stream";
     res.writeHead(200, { "Content-Type": type, "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(file))}`, "Cache-Control": "private, max-age=3600" });
     fs.createReadStream(file).pipe(res);
     return true;
@@ -153,6 +190,7 @@ module.exports = function makeFiles({ DATA_DIR }) {
 
   function cleanup() {
     const now = Date.now();
+    for (const [k, x] of lastOf) if (now - x.at > KEEP_MS) lastOf.delete(k);
     for (const id of fs.readdirSync(DIR)) {
       const p = path.join(DIR, id);
       try { if (now - fs.statSync(p).mtimeMs > KEEP_MS) fs.rmSync(p, { recursive: true, force: true }); } catch (e) { }
@@ -160,5 +198,7 @@ module.exports = function makeFiles({ DATA_DIR }) {
   }
   setInterval(cleanup, 3600 * 1000).unref();
 
-  return { create, save, serve };
+  return { create, save, serve, remember, recall, who };
 };
+module.exports.kindFor = kindFor;
+module.exports.slideBlocks = slideBlocks;

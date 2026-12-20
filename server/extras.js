@@ -145,6 +145,8 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   // Word, Excel and text files (shared from WhatsApp or Docs): read here into text, then go to the AI as text
   const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const FMT = require("./formats.js");
+  // 📄 (20 Dec) PDF and PowerPoint: which file their words ask for, the slides' words by a brain, the rest by code
+  const fileWish = require("./filewish.js"), slides = require("./slides.js"), slideMaker = require("./slidemaker.js"), { kindFor } = require("./files.js");
   function asText(x) {
     const name = str(x && x.name, 120), type = String((x && x.mediaType) || "");
     const data = String((x && x.data) || "").replace(/\s/g, "");
@@ -292,6 +294,12 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     if (body.notes) lines.push("Details read from their papers:\n" + str(body.notes, 3000));
     const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
     if (papers.length) lines.push(`Their ${papers.length} paper(s) about the matter are attached above (an earlier letter, an order, a petition): take the references, numbers, dates and facts from them.`);
+    const want = fileWish.format(str(body.request, 1500)) || fileWish.format(str(body.note, 1500));
+    if (want === "pptx") {
+      const o = await slideMaker.write({ call: x => learn.callClaude(x), ask: lines.join("\n"), lang, isOffice: office, more: papers.length ? paperBlocks(papers) : [], checkable: papers.every(d => d.type === "text/plain"), given: papersText(papers), model: SMART_MODEL || MODEL });
+      const f = await files.create({ format: "pptx", title: o.title, content: o.content }, { who: files.who(req) });
+      return { url: baseUrl(req) + f.path, name: f.name, format: f.format, preview: slides.lines(o.content).join("\n").slice(0, 8000), say: o.say };
+    }
     const date = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10).split("-").reverse().join("-");
     const ask = model => whole({ private: !!office, system: (office ? MAKE_OFFICE(lang, date) : MAKE_PROMPT(lang, date)) + craft(body.docType, body.request, body.change),
       messages: [{ role: "user", content: withPapers(papers, lines.join("\n")) }], maxTokens: 16000, search: false, model });
@@ -301,14 +309,17 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     let o = parseJson(out.text);
     if ((!o || !o.content) && SMART_MODEL && SMART_MODEL !== MODEL) o = parseJson((await ask(MODEL)).text);
     if (!o || !o.content) throw new Error("empty_letter");
-    const f = await files.create({ type: "make_file", format: o.format === "xlsx" ? "xlsx" : "docx", title: str(o.title, 80) || str(body.title, 80) || "Letter", content: o.content });
+    const f = await files.create({ type: "make_file", format: want === "pdf" ? "pdf" : o.format === "xlsx" ? "xlsx" : "docx", title: str(o.title, 80) || str(body.title, 80) || "Letter", content: o.content }, { who: files.who(req) });
     if (skills) skills.learnFrom(body, { title: str(o.title, 80), format: o.format, content: o.content });   // Habit learns this kind of file (in the background)
-    return { url: baseUrl(req) + f.path, name: f.name, format: f.format, preview: str(o.preview, 8000), say: str(o.say, 300) };
+    return { url: baseUrl(req) + f.path, name: f.name, format: f.format, preview: str(o.preview, 8000), say: (f.failed ? noPdf(lang) + " " : "") + str(o.say, 300) };
   }
+  const noPdf = lang => lang === "en" ? "⚠️ The PDF couldn't be made just now, so this is the Word/Excel file." : "⚠️ PDF ఇప్పుడు తయారు కాలేదు, అందుకే Word/Excel ఫైల్ ఇచ్చాను.";
+  const papersText = papers => papers.filter(d => d.type === "text/plain").map(d => Buffer.from(d.data, "base64").toString("utf8")).join("\n");
 
   // ---- the rough copy: the letter as numbered lines, changed by what the person says, then the final Word file ----
   /** The document's lines as the person sees them on the rough copy (each is numbered there). */
   function roughLines(content) {
+    if (content && Array.isArray(content.slides)) return slides.lines(content);
     const out = [];
     const add = t => String(t || "").split(/\n/).map(x => x.replace(/\*\*/g, "").trim()).filter(Boolean).forEach(x => out.push(x.slice(0, 1500)));
     const blocks = content && Array.isArray(content.blocks) ? content.blocks : [];
@@ -340,7 +351,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     return content;
   }
   const roughOut = o => { oneSignOff(o.content); return { title: str(o.title, 80) || "Letter", format: o.format === "xlsx" ? "xlsx" : "docx", content: o.content, lines: roughLines(o.content), say: str(o.say, 300) }; };
-  const okContent = c => c && typeof c === "object" && (Array.isArray(c.blocks) || Array.isArray(c.sheets)) && JSON.stringify(c).length < 300000;
+  const okContent = c => c && typeof c === "object" && (Array.isArray(c.blocks) || Array.isArray(c.sheets) || Array.isArray(c.slides)) && JSON.stringify(c).length < 300000;
 
   /** The first rough copy: from everything they wrote (and their papers). */
   // ---------- ⚖️ COURT INSTRUCTIONS (written instructions to the Government Pleader on a writ petition) ----------
@@ -910,11 +921,67 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     return Object.assign(rr, { docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
   }
 
-  /** The final Word (or Excel) file from the rough copy (no AI). */
+  const pdfError = e => { console.error("Letter: the PDF couldn't be made (" + String(e.message || e).slice(0, 140) + ")"); return userError("PDF ఇప్పుడు తయారు కాలేదు. ఒక నిమిషం తర్వాత మళ్ళీ నొక్కండి; లేదా మార్పులో \"Word ఇవ్వు\" అని చెప్పండి. The PDF couldn't be made just now: try again in a minute, or say \"give Word\" as a change."); };
+  // ---- 📄 the kind of file they ask for on the letter page (20 Dec): Word / Excel as always, PDF, or PowerPoint slides ----
+  const kindSay = (f, te) => te ? { pdf: "📄 ఫైల్ PDF గా వస్తుంది.", pptx: "🖥 ఫైల్ PowerPoint గా వస్తుంది.", docx: "📝 ఫైల్ Word గా వస్తుంది.", xlsx: "📊 ఫైల్ Excel గా వస్తుంది." }[f] : { pdf: "📄 The file will be a PDF.", pptx: "🖥 The file will be a PowerPoint.", docx: "📝 The file will be a Word file.", xlsx: "📊 The file will be an Excel file." }[f];
+  /** What can be done with no brain: only the kind changes, or their photos become a PDF. null: not such a request. */
+  function kindOnly(body, draft) {
+    const said = draft ? str(body.request, 8000) : str(body.change, 3000), w = fileWish.wish(said.replace(/^\s*-\s+/gm, "")), te = langOf(body) !== "en";
+    if (!draft && body.content.photos && !w.format) throw userError("This PDF is made of your photos. To change it, start again and attach the photos you want, in order. ఈ PDF మీ ఫోటోలతో చేసింది. మార్చాలంటే కొత్తగా మొదలుపెట్టి, కావలసిన ఫోటోలను వరుసగా జత చేయండి.");
+    if (!w.format) return null;
+    if (!draft && w.only) {
+      const c = body.content, title = str(body.title, 80) || "Letter", same = { title, content: c, lines: roughLines(c), docsId: /^[a-f0-9]{24}$/.test(String(body.docsId || "")) ? body.docsId : "" };
+      if (c.inplace || c.photos) {
+        if (w.format === (c.photos ? "pdf" : "docx")) return Object.assign(same, { format: c.photos ? "pdf" : "docx", say: kindSay(w.format, te) });
+        if (c.photos) throw userError("Photos can be given only as a PDF. ఫోటోలను PDF గా మాత్రమే ఇవ్వగలను.");
+        throw ownPdf();
+      }
+      const own = Array.isArray(c.slides) ? "pptx" : Array.isArray(c.sheets) ? "xlsx" : "docx";
+      if (w.format === "pdf" || w.format === own || (w.format === "docx" && own === "pptx")) return Object.assign(same, { format: w.format, say: kindSay(w.format, te) });
+      return null;                                         // (a letter → slides: a brain picks what goes on them)
+    }
+    if (draft && w.format === "pdf") {
+      const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10), pics = papers.filter(p => /^image\//.test(p.type)), t = fileWish.bare(said);
+      if (papers.length && pics.length === papers.length && (w.only || (/ఫోటో|పేజీ|స్కాన్|\b(?:photo|picture|image|scan|page)/i.test(t) && t.length < 90 && !/రాయి|రాసి|లెటర్|రిపోర్ట్|లేఖ|నివేదిక|రిప్లై|\b(?:write|letter|report|reply|draft|rayi|rasi)/i.test(t)))) {
+        const id = keepPapers(papers);
+        return { title: te ? "ఫోటోల PDF" : "Photos PDF", format: "pdf", content: { blocks: pics.map((p, i) => ({ p: `📷 ${i + 1}. ${p.name}` })), photos: id }, lines: pics.map((p, i) => `📷 ${i + 1}. ${p.name}`), docsId: id, say: te ? `${pics.length} ఫోటోలు ఒకే PDF లో, ఒక్కోటి ఒక్కో పేజీగా వస్తాయి.` : `${pics.length} photo(s) in one PDF, one on each page.` };
+      }
+      if (w.only && papers.some(p => p.orig)) throw ownPdf();
+    }
+    return null;
+  }
+  const ownPdf = () => userError("మీ సొంత Word ఫైల్‌ని దాని ఫార్మాట్ చెడకుండా PDF చేయడం నాకు ఇంకా రాదు. ఫోన్‌లో ఆ ఫైల్‌ని Word లో తెరిచి, పైన ⋮ నొక్కి, Save as లో PDF ఎంచుకోండి. I can't yet turn your own Word file into a PDF with its format kept: open it in Word, tap ⋮, then Save as, and choose PDF.");
+  /** Slides for the letter page and the office: new ones, a change in them, or out of the document on the screen. */
+  async function slidesFor(body, draft) {
+    const lang = langOf(body), office = body.mode === "office", papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10), scans = papers.some(d => d.type !== "text/plain");
+    const ask = model => slideMaker.write({ call: x => learn.callClaude(x), ask: str(body.request, 8000), change: draft ? "" : str(body.change, 3000), now: draft ? null : body.content, file: str(body.file, 16000), lang, isOffice: office, office: office ? officeLine(body.office) : "",
+      more: papers.length ? paperBlocks(papers) : [], given: papersText(papers), checkable: !scans, model });
+    let o; try { o = await ask(SMART_MODEL || MODEL); } catch (e) { if (e.user || !SMART_MODEL || SMART_MODEL === MODEL) throw e; o = await ask(MODEL); }
+    o.content = applyCorrections(body, mendTelugu(o.content));
+    console.log("Letter page: " + o.content.slides.length + " slides " + (draft ? "written" : "changed"));
+    return { title: o.title, format: "pptx", content: o.content, lines: roughLines(o.content), say: o.say, docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" };
+  }
+  const wantsSlides = (body, draft) => { const f = fileWish.format(draft ? str(body.request, 8000) : str(body.change, 3000)); return f === "pptx" || (!draft && !!body.content && Array.isArray(body.content.slides)); };
+  /** The kind they asked for (now, or before: a PDF stays a PDF after a change) is written on the answer. */
+  function inKind(r, body, draft) {
+    if (!r || !r.content || r.content.inplace || r.content.photos) return r;
+    const w = fileWish.format(draft ? str(body.request, 8000) : str(body.change, 3000)), f = kindFor(r.content, w || (!draft && body.format === "pdf" ? "pdf" : ""));
+    if (f === r.format) return r;
+    r.format = f; if (w) r.say = (r.say ? r.say + "\n" : "") + kindSay(f, langOf(body) !== "en");
+    return r;
+  }
+
+  /** The final Word, Excel, PDF or PowerPoint file from the rough copy (no AI). */
   async function letterFinal(body, req) {
     if (!okContent(body.content)) throw userError("The rough copy was lost. Please start again.");
     const own = inplace.final(body.content);              // their own Word file, with its changes
-    const f = own ? files.save(own, str(body.title, 80) || "Letter") : await files.create({ type: "make_file", format: body.format === "xlsx" ? "xlsx" : "docx", title: str(body.title, 80) || "Letter", content: body.content });
+    let f; const title = str(body.title, 80) || "Letter";
+    if (body.content.photos) {                             // their photos as the pages of one PDF
+      const pics = loadPapers(body.content.photos).filter(p => /^image\//.test(p.type));
+      if (!pics.length) throw userError("The photos were kept here for 6 hours and are now deleted. Please attach them again. ఫోటోలు ఇక్కడ 6 గంటలే ఉంటాయి, ఇప్పుడు తొలగిపోయాయి. దయచేసి మళ్ళీ జత చేయండి.");
+      f = await files.create({ format: "pdf", title, content: { pictures: pics.map(p => `data:${p.type};base64,${p.data}`) } }, { strict: true }).catch(e => { throw pdfError(e); });
+    } else if (own) f = files.save(own, title);
+    else f = await files.create({ type: "make_file", format: body.format || "docx", title, content: body.content }, { who: files.who(req), strict: body.format === "pdf", ms: 80000 }).catch(e => { throw body.format === "pdf" ? pdfError(e) : e; });
     // learning by itself: the owner's finished letter becomes an example of its kind (private to the owner, as text)
     if (body._office && offices && Array.isArray(body.content.blocks)) offices.addText(body._office.office, str(body.title, 80), roughLines(body.content).join("\n"), str(body.docType, 60));
     else if (body._owner && formats && Array.isArray(body.content.blocks)) {
@@ -1120,30 +1187,38 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         let mine = false;
         try {
           if (!draft && !okContent(body.content)) throw userError("The rough copy was lost. Please start again.");
+          const kind = kindOnly(body, draft); if (kind) { send(res, 200, kind, origin); return true; }
           const done = await inplace.swap(body, draft); if (done) { send(res, 200, done, origin); return true; }
-          mine = inplace.is(body, draft);
+          mine = inplace.is(body, draft) && !wantsSlides(body, draft);
           if (mine && !draft && str(body.change, 3000).length < 2) throw userError("Write what to change first.");
           if (mine && !claudeOk) throw inplace.busy();
         } catch (e) { if (e.user) { send(res, 400, { error: e.message }, origin); return true; } console.error("Word file: " + String(e.message || e).slice(0, 100)); }
-        const own = async () => send(res, 200, draft ? await ownDraft(body) : await ownRevise(body), origin);
+        const deck = !mine && wantsSlides(body, draft);
+        const own = async () => send(res, 200, inKind(draft ? await ownDraft(body) : await ownRevise(body), body, draft), origin);
+        if (!claudeOk && deck) {
+          // no brain to write slides: a document that is ready becomes slides by code; new ones have to wait
+          if (!draft && !Array.isArray(body.content.slides) && !body.content.inplace) { const c = slides.fromAny(body.content, str(body.title, 80)); if (c.slides.length > 1) { send(res, 200, { title: str(body.title, 80) || "Slides", format: "pptx", content: c, lines: roughLines(c), docsId: str(body.docsId, 24), say: kindSay("pptx", langOf(body) !== "en") }, origin); return true; } }
+          send(res, 503, { error: "No AI is free to write slides just now. Your text is kept: please try again in a few minutes. స్లైడ్స్ రాయడానికి ఇప్పుడు AI ఖాళీగా లేదు. మీ మాటలు ఇక్కడే ఉన్నాయి, కొన్ని నిమిషాల తర్వాత మళ్ళీ ప్రయత్నించండి." }, origin); return true;
+        }
         if (!claudeOk) {
           // Claude can't now (no credit, no key): Habit's own model writes it, free
           if (await ownReady()) {
             try { await own(); } catch (e) { console.error("Letter: our own model couldn't (" + String(e.message || "").slice(0, 80) + ")"); send(res, 503, { error: "Habit's own brain couldn't write it just now. Please try again in a few minutes. Habit సొంత మెదడు ఇప్పుడు రాయలేకపోయింది, కొన్ని నిమిషాల తర్వాత మళ్లీ ప్రయత్నించండి." }, origin); }
-          } else if (draft) send(res, 200, plainDraft(body), origin);
+          } else if (draft) send(res, 200, inKind(plainDraft(body), body, draft), origin);
           else send(res, 503, { error: "No AI can make changes just now. Copy the line, fix it in the Word file after Final copy, or try again later. ఇప్పుడు మార్పులు చేయగల AI లేదు; తర్వాత మళ్లీ ప్రయత్నించండి." }, origin);
           return true;
         }
         if (hasPapers && !papersAllowed(req)) { send(res, 429, { error: "You've reached today's limit for reading papers. Please try again tomorrow." }, origin); return true; }
         if (!hasPapers && !body.docsId) { const lim = dailyCheck(req, "msg"); if (lim) { send(res, 429, { error: lim }, origin); return true; } }
-        try { send(res, 200, mine ? await inplace.edit(body, draft) : draft ? await letterDraft(body) : await letterRevise(body), origin); }
+        try { send(res, 200, mine ? await inplace.edit(body, draft) : deck ? inKind(await slidesFor(body, draft), Object.assign({}, body, { change: "" }), false) : inKind(draft ? await letterDraft(body) : await letterRevise(body), body, draft), origin); }
         catch (e) {
           if (e.user) { send(res, 400, { error: e.message }, origin); return true; }
+          if (deck) { console.error("Slides: couldn't write them (" + (e.status || "") + " " + String(e.message || "").slice(0, 100) + ")"); send(res, 503, { error: "The AI is busy just now, so the slides couldn't be written. Your text is kept: please try again in a few minutes. AI ఇప్పుడు బిజీగా ఉంది, స్లైడ్స్ రాలేదు. మీ మాటలు ఇక్కడే ఉన్నాయి, కొన్ని నిమిషాల తర్వాత మళ్ళీ ప్రయత్నించండి." }, origin); return true; }
           console.error("Letter " + (draft ? "draft" : "change") + ": the AI couldn't (" + (e.status || "") + " " + String(e.message || "").slice(0, 80) + ")" + (e instanceof TypeError ? " at " + String(e.stack || "").split("\n").slice(1, 3).map(l => l.trim().replace(/^at /, "").replace(/\/root\/Big\.D\/server\//g, "")).join(" < ") : ""));
           // the papers (photos, PDFs) can only be read by Gemini: when it can't now, write it from the person's words (the open brains)
           if (draft && (hasPapers || body.docsId) && str(body.request, 8000).length >= 3) {
             try {
-              const out = await letterDraft(Object.assign({}, body, { docs: [], docsId: "" }));
+              const out = inKind(await letterDraft(Object.assign({}, body, { docs: [], docsId: "" })), body, true);
               out.docsId = /^[a-f0-9]{24}$/.test(String(body.docsId || "")) ? body.docsId : "";
               out.say = body.lang === "te" ? "ఫోటో/పేపర్‌ని ఇప్పుడు చదవగల AI లేదు (కొంచెం సేపు విశ్రాంతిలో ఉంది): మీ మాటలతోనే రాశాను. రిఫరెన్స్ నంబర్లు, తేదీలు చూసి సరిచేయండి."
                 : "No AI can read the photo or paper just now (it's resting a little): I wrote it from your words. Please check the reference numbers and dates.";

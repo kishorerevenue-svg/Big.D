@@ -41,6 +41,7 @@ ownBrain.setRelay(homeRelay);
 const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
+const fileWish = require("./filewish.js"), slideMaker = require("./slidemaker.js");   // 📄 PDF and PowerPoint (20 Dec): which file they want; a brain writes the slides
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
 const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain });
 // Habit's talk skills: a coach's recipes (explaining, comforting, planning…), the ones that fit each message (talkskills.js)
@@ -274,12 +275,14 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"speaker","name":"<their first name>"}  (when the person talking tells you who they are: "I'm Ravi", "నేను రవి", "this is Ravi's mother". Then greet them by that name. The phone remembers who is talking for this conversation only.)
 - {"type":"forget","text":"<the remembered fact to remove>"}  (when they ask you to forget something)
 - {"type":"make_file","format":"docx","title":"<file name>","content":{"blocks":[ ... ]}}  (a Word file: letters, reports, notices, applications, minutes). Blocks, in order: {"right":"Lr.No. ... / Date: ..."}, {"head":"title with a line under it (notices, reports)"}, {"h":"heading"}, {"sub":"subject line of a letter"}, {"ref":"references of a letter"}, {"p":"paragraph; **bold** allowed; \\n for a new line; add \"justify\":false for address blocks"}, {"list":["...","..."],"numbered":true}, {"table":[["Header1","Header2"],["a","b"]]}, {"sign":"Name\\nDesignation\\nOffice"}, {"center":"..."}.
-- {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above).
+- {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets; "format":"pdf" with the same content gives it as a PDF). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above).
+- {"type":"make_file","format":"pdf","title":"<file name>","content":{"blocks":[ ... ]}}  (a PDF file: exactly the same blocks as a Word file. Use it when they say PDF; for a list or statement give "sheets" instead of "blocks".)
+- {"type":"make_file","format":"pptx","title":"<file name>","content":{"slides":[{"title":"<the point>","points":["short point","short point"]}]}}  (PowerPoint slides: 6 to 10 slides, few words on each; the first has "title" and "subtitle", the last says thanks. A slide may have "points", or "steps":["..."], or "stats":[{"n":"<a number they gave>","t":"what it is"}], or "columns":[{"h":"...","points":["..."]}], or "table":[["Head"],["cell"]]. Never invented figures.)
 - {"type":"code","lang":"python" | "javascript" | "html" | "java" | "c" | "cpp" | "sql" | "bash" | "kotlin" | "<other>","title":"<short name>","code":"<the COMPLETE code, correct and runnable, with short comments>","explain":"<how it works and how to run it, in simple words, in the user's language>"}  (PROGRAMMING HELP: whenever your answer contains code (write a program, fix this code, explain this error, a formula for a website, a script), put the code ONLY here, never in "reply". The phone shows it on a code page with Copy, Share, Save and, for JavaScript/HTML, a safe Run button. In "reply" say in one short line what the code does (it is spoken aloud). Prefer JavaScript or HTML when the language doesn't matter, so they can run it on the phone. JavaScript runs on the phone like a web page: show results with console.log (or by drawing on the page), ask questions with prompt(); never Node.js (no require, readline, process, fs). For errors, explain the cause simply in "explain", then give the fixed code.)
 - {"type":"report_problem","text":"<the problem in their words, with every detail they gave>"}  (ONLY when someone says the Habit APP ITSELF works wrongly and should be fixed: "Habit, there's a problem", "fix yourself", "this button doesn't work", "when I say stop you keep talking", "యాప్‌లో సమస్య ఉంది", "నువ్వు సరిగ్గా పని చేయట్లేదు". It goes to the owner's problem list and to Habit's junior programmer, who tries a fix at night for the owner to approve. If something is missing (which page, what happened), ask first. NOT for a wrong answer (then just give the right answer) and not for problems with other apps. In "reply" say you've noted it for the Habit team to fix.)
 - {"type":"letter","request":"<what document they want, with every detail they already gave>"}  (opens the letter helper in the app, which asks the person each missing detail step by step and then makes a complete Word file. Use this INSTEAD of make_file when they want a letter, application, petition or similar document but have not given the details it needs, such as names, addresses, dates or reasons.)
 - {"type":"look","camera":"back" | "front" | "screen"}  (YOUR EYES: you can see through the phone's camera. Use it when they want you to see something and no photo came with their message: "look at this", "is this shirt available online?", "what's written on that board?", "read this", "translate this", "what is this plant?", "how do I look?", "what colour is my shirt?". NOT for "చూసి చెప్పు" / "check and tell me" about rates, prices, dates, tickets, timings, weather or news: that means look the information up. "back" = something in front of them (boards, signs, products, clothes in a shop, papers, medicines, plants, places); "front" = the person themselves (their face, the clothes they are wearing, how they look); "screen" = something on their phone screen (a message, a post, an app). Then "reply" is only a very short line such as "Okay, let me see! 👀", with no guesses: the phone takes one photo by itself and asks you again with it.)
-File rules: make a file only when the user asks for a file, Word, Excel, document or sheet, and use make_file only when you have the details it needs (otherwise use "letter"). Write the COMPLETE content in the file (not a summary). Government/office letters follow the Indian format: From, To, Lr.No. and Date, Sub:, Ref:, salutation, body paragraphs, signature block; never leave blanks: if details are missing, use the "letter" action instead. Use the user's language (Telugu or English) for the content. PDF is not available yet: make a Word file and say they can save it as PDF from Word. In "reply", just say the file is ready.
+File rules: make a file only when the user asks for a file, Word, Excel, PDF, PowerPoint, slides, document or sheet, and use make_file only when you have the details it needs (otherwise use "letter"). Write the COMPLETE content in the file (not a summary). Government/office letters follow the Indian format: From, To, Lr.No. and Date, Sub:, Ref:, salutation, body paragraphs, signature block; never leave blanks: if details are missing, use the "letter" action instead. Use the user's language (Telugu or English) for the content. Give the kind of file they name; when they name none, Word for letters and Excel for lists. In "reply", just say the file is ready.
 How to think (do this silently, never show it):
 1. Read the whole request. Split it into separate tasks if the user asked for several things ("remind me at 5, add milk to my list and open YouTube" = 3 tasks).
 2. For each task, decide the right action and fill in every detail. Add ONE action per task, in the order asked.
@@ -336,20 +339,46 @@ async function draftReply(ctx) {
 }
 
 /** Turns "make_file" actions into real files and "download" actions with a link. */
-async function makeFileActions(actions, req) {
-  const base = baseUrl(req);
+async function makeFileActions(actions, req, o = {}) {
+  const base = baseUrl(req), who = files.who(req), want = fileWish.format(o.q || ""), one = (actions || []).filter(a => a.type === "make_file").length === 1;
   const out = [];
   for (const a of actions || []) {
     if (a.type !== "make_file") { out.push(a); continue; }
     try {
-      const f = await files.create(a);
+      // (a brain sometimes makes a Word file when a PDF or PowerPoint was asked: the person's own word decides)
+      if (one && (want === "pdf" || want === "pptx")) a.format = want;
+      const f = await files.create(a, { who, ms: Math.max(9000, 56000 - (Date.now() - (o.at || Date.now()))) });       // (the phone gives up at 60 s)
       out.push({ type: "download", url: base + f.path, name: f.name, format: f.format });
+      if (f.failed && o.out) o.out.reply = String(o.out.reply || "").trim() + (o.lang !== "en" ? ` (${f.failed === "pdf" ? "PDF" : "PowerPoint"} ఇప్పుడు తయారు కాలేదు, అందుకే ${f.format === "xlsx" ? "Excel" : "Word"} ఫైల్ ఇచ్చాను. కాసేపటి తర్వాత "దీన్ని PDF చెయ్యి" అనండి.)` : ` (I couldn't make the ${f.failed === "pdf" ? "PDF" : "PowerPoint"} just now, so this is ${f.format === "xlsx" ? "an Excel" : "a Word"} file. Ask again in a while.)`);
     } catch (e) {
       console.error("File error:", e.message);
       out.push({ type: "show_text", title: String(a.title || "File"), text: "Sorry, I couldn't make that file. Please try again." });
     }
   }
   return out;
+}
+/** 📄 "దీన్ని PDF చెయ్యి" → the last file again in that kind, by code; "నీటి మీద PPT చెయ్యి" → a brain writes only the slides.
+ *  null: the pet answers as always. */
+async function fileOrder(q, messages, lang, ctx, askedAt, ownOnly) {
+  if (!fileWish.order(q)) return null;
+  const w = fileWish.wish(q), te = lang === "te" || (lang !== "en" && (/[\u0c00-\u0c7f]/.test(q) || !/\b(?:make|create|give|convert|it|a|the|on|about)\b/i.test(q))), NAME = { pdf: "PDF", pptx: "PowerPoint", docx: "Word", xlsx: "Excel" };
+  const last = files.recall(ctx.fileWho);
+  if (w.only && last) {
+    const kind = require("./files.js").kindFor(last.content, w.format);
+    if (kind !== w.format) return null;
+    return { emotion: "happy", actions: [{ type: "make_file", format: kind, title: last.title, content: last.content }], sources: [], brain: "files", own: false,
+      reply: te ? `ఇదిగో, "${last.title}" ${NAME[kind]} ఫైల్‌గా ఇచ్చాను. Downloads లో Habit AI ఫోల్డర్‌లో ఉంటుంది.` : `Here is "${last.title}" as a ${NAME[kind]} file. It is in Downloads, in the Habit AI folder.` };
+  }
+  if (w.format !== "pptx" || w.only || ownOnly) return null;
+  if (learn.claudeOut() && learn.aiStatus().gemini === "off" && !learn.open.on()) return null;
+  try {
+    const before = messages.slice(-7, -1).map(m => (m.role === "user" ? "Person: " : "Habit: ") + (typeof m.content === "string" ? m.content : "[photo]").slice(0, 700)).join("\n");
+    const o = await slideMaker.write({ call: x => learn.callClaude(x), ask: q, history: before, lang: lang === "en" ? "en" : te ? "te" : "auto", model: MODEL, maxTokens: 6000, deadline: askedAt + 45000 });
+    console.log("Slides: " + o.content.slides.length + " written for the pet");
+    const odd = o.odd.length ? (te ? ` అందులో ఈ అంకెలు ఒకసారి సరిచూడండి: ${o.odd.slice(0, 4).join(", ")}.` : ` Please check these numbers in it: ${o.odd.slice(0, 4).join(", ")}.`) : "";
+    return { emotion: "proud", actions: [{ type: "make_file", format: "pptx", title: o.title, content: o.content }], sources: [], brain: "fast", own: false,
+      reply: te ? `మీ PowerPoint సిద్ధం: ${o.content.slides.length} స్లైడ్స్.${o.cut ? " చివరి కొన్ని స్లైడ్స్ రాలేదు." : ""}${odd} Downloads లో Habit AI ఫోల్డర్‌లో ఉంటుంది. PDF కావాలంటే "దీన్ని PDF చెయ్యి" అనండి.` : `Your PowerPoint is ready: ${o.content.slides.length} slides.${o.cut ? " The last few didn't come." : ""}${odd} It is in Downloads, in the Habit AI folder. Say "make it a PDF" if you want a PDF too.` };
+  } catch (e) { console.error("Slides: couldn't write them (" + String(e.message || e).slice(0, 100) + ")"); return !/readable/.test(String(e.message)) || Date.now() - askedAt > 30000 ? { emotion: "sad", actions: [], sources: [], brain: "files", own: false, reply: te ? "క్షమించండి, స్లైడ్స్ రాయడానికి ఇప్పుడు AI ఖాళీగా లేదు. కొన్ని నిమిషాల తర్వాత మళ్ళీ అడగండి." : "Sorry, no AI was free to write the slides just now. Please ask again in a few minutes." } : null; }
 }
 
 // ---------- good-morning briefing ----------
@@ -552,6 +581,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
     const fly = await flights.answer(messages, lang).catch(e => { console.error("Flights: " + String(e.message || e).slice(0, 100)); return null; });
     if (fly) { console.log("Flights: fares were looked up"); return fly; }
   }
+  if (!hasImage) { const f = await fileOrder(q, messages, lang, ctx, askedAt, ownOnly); if (f) return f; }       // 📄 a PDF or PowerPoint asked for
   if (!hasImage && !NEEDS_CONTEXT.test(q)) {
     const hit = answers.direct(q);
     if (hit) return { emotion: "happy", reply: hit.answer, actions: [], sources: hit.sources, brain: "learned", learned: true };
@@ -564,7 +594,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   // (16 Dec, the owner: "does it do the work, or just talk?") our own brain only talks — it can't press buttons yet. The
   // drill caught it answering "open my downloads page" / "call the hospital" with words and no action. A COMMAND (do
   // something on the phone) now goes to a brain that acts; everyday talk stays with ours.
-  const command = ownHands.read(q).length > 0 || DO_WORDS.test(q);
+  const command = ownHands.read(q).length > 0 || DO_WORDS.test(q) || fileWish.order(q);
   if (!hasImage && !command && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && !STORY_AWAY(ctx) && await ownBrain.homeReady().catch(() => false)) {
     try {
       const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
@@ -955,6 +985,14 @@ shelf.startStudy(lists);
 const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, homeRelay, lists });
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
+  // 📄 the live check of PDF and PowerPoint (made-up words only): a brain writes slides, the server makes both files
+  makeDrill: async q => {
+    const t0 = Date.now(), out = [], lap = () => ((Date.now() - t0) / 1000).toFixed(1) + " s", letter = { blocks: [{ center: "TEST OFFICE" }, { sub: "నమూనా లేఖ" }, { p: "ఇది **పరీక్ష** కోసం మాత్రమే." }, { table: [["గ్రామం", "పేజీలు"], ["కొత్తూరు", "500"]] }] };
+    try { const b = await require("./pdf.js").make(letter, "Test", 60000); out.push(`Letter PDF: ${Math.round(b.length / 1024)} KB, at ${lap()}`); } catch (e) { out.push("Letter PDF FAILED: " + e.message); }
+    if (q) try { const o = await slideMaker.write({ call: x => learn.callClaude(x), ask: q, lang: "auto", model: MODEL, maxTokens: 6000, deadline: Date.now() + 60000 }); out.push(`Slides: ${o.content.slides.length} written at ${lap()}, title "${o.title}"`);
+      const p = await require("./slides.js").pptx(o.content, o.title); out.push(`PowerPoint: ${Math.round(p.length / 1024)} KB at ${lap()}`); const b = await require("./pdf.js").make(o.content, o.title, 60000); out.push(`Slides PDF: ${Math.round(b.length / 1024)} KB at ${lap()}`); out.push(o.say, ...require("./slides.js").lines(o.content)); } catch (e) { out.push("Slides FAILED: " + e.message); }
+    return out.join("\n");
+  },
   flightDrill: q => flights.answer(q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), "auto"),
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
@@ -1257,7 +1295,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       recall: String(body.recall || "").slice(0, 9500),
       soon: String(body.soon || "").slice(0, 1500),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
-      uid: social.who(req),
+      uid: social.who(req), fileWho: files.who(req),
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,
       device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16)
     };
@@ -1291,7 +1329,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
         // nothing could see the photo now (Claude resting, our own model has no eyes): don't open the camera at all
         else if ((!API_KEY || learn.claudeOut()) && !ownBrain.quick().vision) out.actions = (out.actions || []).filter(a => a.type !== "look");
       }
-      out.actions = await makeFileActions(out.actions, req);
+      out.actions = await makeFileActions(out.actions, req, { out, at: t0, lang, q: typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : "" });
       // 📝 the owner's problem reports go to the list Claude fixes from (other people's are not kept)
       if ((out.actions || []).some(a => a.type === "report_problem")) {
         if (ctx.admin || ownerOrTeach(req)) for (const a of out.actions) if (a.type === "report_problem") {
@@ -1650,6 +1688,12 @@ Reply with JSON only: {"text":"the fixed message"}`;
       let b; try { b = await readBody(req, 64 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
       const who = social.who(req) || "";
       if (!owner && !who) return send(res, 401, { error: "Please log in first." }, origin);
+      // 📄 a document of the kit as a PDF, PowerPoint or Word file (the app from 20 Dec on saves it; an older one is told so)
+      if (/^[0-9a-f]{8}:[a-z]+$/.test(String(b.id)) && fileWish.wish(b.ask).only) {
+        if (b.files !== true) return send(res, 400, { error: "PDF / PowerPoint ఇక్కడ ఇవ్వడానికి యాప్ కొత్త వెర్షన్ కావాలి. అప్పటివరకు 💾 Save నొక్కండి. This needs the newer app version; until then tap 💾 Save." }, origin);
+        try { const r = await models.asFile(b.id, b.ask, owner, files); if (r) { r.file.url = baseUrl(req) + r.file.path; return send(res, 200, r, origin); } }
+        catch (e) { console.error("Model box: file: " + String(e.message || e).slice(0, 100)); return send(res, 502, { error: "ఫైల్ ఇప్పుడు తయారు కాలేదు, మళ్ళీ ప్రయత్నించండి. The file couldn't be made just now." }, origin); }
+      }
       try { const r = await models.change(b.id, b.ask, owner, who); return send(res, r.status || 200, r, origin); }
       catch (e) { return send(res, 502, { error: "Habit couldn't make that change just now (" + String(e.message || e).slice(0, 80) + ")." }, origin); }
     }

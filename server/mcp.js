@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, pcLearn }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, pcLearn }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -235,6 +235,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("research:") && shelf) { const r = await shelf.research(id.slice(9), { budgetMs: 60000 }); return `Topics: ${r.topics.join(" | ") || "(none needed)"}\nFrom the shelf: ${r.fromShelf}, pages read now: ${r.read}\nUsed:\n` + (r.used.map(u => `- ${u.title} — ${u.h.slice(0, 80)} (${u.url})`).join("\n") || "(nothing)") + "\n\n" + shelf.report(); }
         if (id.startsWith("shelf-read:") && shelf) { try { const d = await shelf.readUrl(id.slice(11)); return d ? `Kept: ${d.title} — ${d.n} sections (${d.kind})` : "Nothing readable there."; } catch (e) { return "Couldn't read it: " + String(e.message || e).slice(0, 120); } }
         if (id.startsWith("letter-test:")) { const x = letterTest && letterTest(); if (!x) return "The letter part of the server hasn't started yet."; try { return await x(id.slice(12)); } catch (e) { return "Couldn't: " + String(e.message || e).slice(0, 150); } }
+        if (id === "make-drill" || id.startsWith("make-drill:")) return makeDrill ? await makeDrill(id.slice(11)) : "Not here.";
         if (id.startsWith("flights:")) { const t0 = Date.now(), x = flightDrill && await flightDrill(id.slice(8)); return x ? x.reply + "\n(" + (Date.now() - t0) + " ms)" : "Not a flight fare question."; }
         if (id === "story-drill" || id.startsWith("story-drill:")) { const x = storyDrill && storyDrill(); return x ? x(id.slice(12)) : "The story workshop isn't here."; }
         if (id === "word-drill" || id === "word-drill-run") { const x = wordDrill && wordDrill(); if (!x) return "The letter part of the server hasn't started yet: try again in a minute."; if (id === "word-drill-run") { x.run().catch(() => {}); return "Started: ask with id word-drill in 2-4 minutes."; } return x.report(); }

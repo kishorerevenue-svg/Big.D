@@ -125,6 +125,27 @@ Reply with JSON only: {"html":"<!DOCTYPE html>…the whole changed page…","don
   /** 💬 (14 Dec, the owner: "a chat box under the model to keep changing it") one change asked in words → a new version.
    *  The owner changes the design itself (the old version is kept); anyone else gets their own copy to change. */
   /** 💬 A kit document (the plan, the agreement, the launch posts, the pitch) changed by chat, like the screens. */
+  /** 📄 (20 Dec) "PDF చెయ్యి" / "PPT చెయ్యి" in the chat box of a document (or on the plan): the same words as a file, by code. */
+  function docBlocks(title, md) {
+    const b = [{ head: title }]; let list = null;
+    for (const l of mendScript(String(md || "")).split("\n")) {
+      const t = l.trim(); if (!t) { list = null; continue; }
+      if (/^#{1,6}\s+/.test(t)) { b.push({ h: t.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, ""), align: "left" }); list = null; }
+      else if (/^[-*•]\s+/.test(t)) { if (!list) b.push({ list: list = [] }); list.push(t.replace(/^[-*•]\s+/, "")); }
+      else if (/^\|.*\|$/.test(t)) { const r = t.slice(1, -1).split("|").map(x => x.trim()); if (r.every(x => /^:?-+:?$/.test(x))) continue; const p = b[b.length - 1]; if (p.table) p.table.push(r); else b.push({ table: [r] }); list = null; }
+      else { b.push({ p: t, justify: false }); list = null; }
+    }
+    b.push({ p: "Habit రాసిన డ్రాఫ్ట్ · a draft by Habit — check money and legal points with officials / a CA / a lawyer.", justify: false });
+    return { blocks: b };
+  }
+  async function asFile(id, ask, owner, files) {
+    const w = require("./filewish.js").wish(ask); if (!w.only || !files) return null;
+    const [d, key] = String(id).split(":"), it = st.items.find(i => i.id === d); if (!it || !owner) return null;
+    const f = key === "plan" ? planFile(d) : DOCS[key] ? docFile(d, key) : null; if (!f) return null;
+    let j; try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return null; }
+    const name = it.title + " — " + String((STEPS.find(k => k[0] === key) || [])[1] || key).split(" · ").pop(), made = await files.create({ format: w.format === "xlsx" ? "docx" : w.format, title: name, content: docBlocks(name, j.md) }, { ms: 80000 });
+    return { ok: true, id, html: docPage(it.title + " — " + ((STEPS.find(k => k[0] === key) || [])[1] || key), j.md), done: (made.failed ? "⚠️ PDF ఇప్పుడు కాలేదు, Word ఫైల్ ఇచ్చాను: " : "📄 ఫైల్ సిద్ధం, Downloads › Habit AI లో ఉంటుంది: ") + made.name, file: { path: made.path, name: made.name, format: made.format } };
+  }
   async function changeDoc(id, key, ask, owner) {
     const it = st.items.find(i => i.id === String(id)); if (!it || !owner) return { status: 404, error: "Not found." };
     ask = String(ask || "").trim().slice(0, 1500); if (!ask) return { status: 400, error: "Say what to change." };
@@ -465,5 +486,5 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
   setTimeout(() => repairOne().catch(() => { }), 3 * 60000);
   setTimeout(() => tick().catch(() => { }), 10 * 60000);
   setInterval(() => tick().catch(() => { }), 2 * 3600e3).unref();
-  return { make, mark, list, get, tick, plan, kit, kitFile, change, tidyKit };
+  return { make, mark, list, get, tick, plan, kit, kitFile, change, tidyKit, asFile, docBlocks };
 };
