@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T13:20+05:30",
+ "updated": "2026-12-20T09:10+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -289,12 +289,26 @@
    "steps": [
     "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
     "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
-    "3. Make PowerPoint and PDF files (today: Word and Excel only; PowerPoint is only read)",
+    "✅ 3. Make PowerPoint and PDF files — built 20 Dec (server/slides.js, slidemaker.js, pdf.js, filewish.js). Known limit: a person's OWN Word file is not turned into a PDF with its format kept (Habit says how to do it in Word)",
     "4. Charts from a table or an Excel file",
     "5. Posters and banners as pictures",
     "6. Read and write e-mail with the person's own login and permission",
     "7. Do steps on a website for the person, with their yes before anything is sent",
     "After each one: a trial, then tick it here"
+   ]
+  },
+  {
+   "id": "o-pdf-ppt-app",
+   "who": "owner",
+   "prio": "soon",
+   "title": "📄 App part of PDF / PowerPoint: the 'Open' button inside the app (branch ui-pdf-ppt)",
+   "why": "The files are made by the server, so they work in today's app: they come to Downloads › Habit AI and open from the download notification. Only the 'Open' and 'Share' buttons INSIDE the app still think every file is Word or Excel. The fix is ready on the branch ui-pdf-ppt; it goes to everyone only when you say so.",
+   "steps": [
+    "Until then: 1. Pull down the notification bar on the phone. 2. Tap the downloaded file (….pdf or ….pptx): it opens.",
+    "Or: open the phone's 'Files' / 'My Files' app › Downloads › Habit AI › tap the file.",
+    "To give the new buttons to everyone: 1. Open the Claude app on the phone. 2. Open the chat where you talk about Habit (or tap ＋ New chat). 3. Type or say: 'ui-pdf-ppt మార్పును యాప్‌లో విడుదల చెయ్యి'. 4. Tap the send arrow ➤.",
+    "5. After about 20 minutes open Habit: it shows '⬆️ Update'. Tap it › Install.",
+    "Check: say to the pet 'నీటి పొదుపు మీద PPT చెయ్యి', then Habit › పని (Work) › tap the file: it must open in PowerPoint or Google Slides."
    ]
   },
   {
@@ -754,6 +768,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-pdf-pptx",
+   "who": "claude",
+   "title": "🖥📄 PowerPoint and PDF files (20 Dec): say it, and Habit makes real slides or a PDF, in Telugu or English",
+   "why": "Night 1 of the list you said yes to. Pet: 'నీటి పొదుపు మీద 6 స్లైడ్స్ PPT చెయ్యి'. After any file: 'దీన్ని PDF చెయ్యి' (or PPT, Word) gives the same one in the new kind at once, without AI. Letter page and office: ask for PDF or PPT in the request or as a change; photos can become one PDF ('ఈ ఫోటోలను PDF చెయ్యి'). Slides can be edited in PowerPoint and have notes for the speaker. Numbers you did not give are pointed out. If a PDF can't be made, Habit says so. Tested live on the server: letter PDF, Telugu slides, English slides. Model box: a document's chat box gives PDF / PPT after the next app version. Live check: lab id make-drill:<request>. Own tests: node server/makefiles.test.js, node server/filewish.test.js."
+  },
   {
    "id": "d-flight-fares",
    "who": "claude",
