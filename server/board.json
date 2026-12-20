@@ -9,13 +9,13 @@
    "title": "🗑 Press Drop on 7 junior cards. Do NOT press 🚀 on them (5 minutes)",
    "why": "20 Dec: Claude checked the junior's waiting work. None is ready. One of them makes the whole website stop answering, and another wipes our cartoon drawings, even though 'Habit చెక్' says 'release' on them. Your Drop also teaches the junior.",
    "steps": [
-    "1. Phone › open the Habit app › bottom bar › tap 'పని' (Work).",
-    "2. Scroll down › tap '👨‍💻 ప్రోగ్రామర్ గది' (Programmer room) › tap 'పూర్తి గది తెరువు' (Open the full room).",
-    "3. At the top you see the box '🧪 మీ కోసం వేచి ఉన్నవి' (Waiting for you).",
-    "4. On each card read the part '🔍 Claude వెరిఫికేషన్'.",
-    "5. If it ends with '⛔ Claude సలహా: వద్దు (Drop)': tap '🗑 Drop' on that card. Do this for every such card (about 7).",
-    "6. If it says '🔁 జూనియర్ మళ్ళీ సరిగ్గా చేస్తోంది' or '⏳ ఇంకా చూడలేదు': leave it, press nothing.",
-    "7. Never tap '🚀' unless Claude's part says '✅ రిలీజ్ చేయండి'.",
+    "Phone › open the Habit app › bottom bar › tap 'పని' (Work).",
+    "Scroll down › tap '👨‍💻 ప్రోగ్రామర్ గది' (Programmer room) › tap 'పూర్తి గది తెరువు' (Open the full room).",
+    "At the top you see the box '🧪 మీ కోసం వేచి ఉన్నవి' (Waiting for you).",
+    "On each card read the part '🔍 Claude వెరిఫికేషన్'.",
+    "If it ends with '⛔ Claude సలహా: వద్దు (Drop)': tap '🗑 Drop' on that card. Do this for every such card (about 7).",
+    "If it says '🔁 జూనియర్ మళ్ళీ సరిగ్గా చేస్తోంది' or '⏳ ఇంకా చూడలేదు': leave it, press nothing.",
+    "Never tap '🚀' unless Claude's part says '✅ రిలీజ్ చేయండి'.",
     "Check it worked: go back, open the full room again › the dropped cards are gone from the top box."
    ]
   },
