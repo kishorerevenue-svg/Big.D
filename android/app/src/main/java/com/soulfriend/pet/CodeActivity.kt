@@ -117,9 +117,11 @@ class CodeActivity : Activity() {
         fun askChange(ask: String) {
             Thread {
                 val hdr = if (store.teamKey.isNotBlank()) mapOf("X-Admin-Key" to store.teamKey) else emptyMap()
-                val r = try { Net.post(store, "/api/models/change", JSONObject().put("id", modelId).put("ask", ask), hdr, 240_000) } catch (e: Exception) { null }
+                val r = try { Net.post(store, "/api/models/change", JSONObject().put("id", modelId).put("ask", ask).put("files", true), hdr, 240_000) } catch (e: Exception) { null }
                 runOnUiThread {
                     if (r != null && r.ok && r.json.optString("html").isNotBlank()) {
+                        // 📄 (20 Dec) "PDF చెయ్యి" on a document of the kit: the file goes to Downloads › Habit AI
+                        r.json.optJSONObject("file")?.let { f -> Actions(this@CodeActivity) { _, _ -> }.downloadFile(f.optString("url"), f.optString("name", "Habit.pdf")) }
                         code = r.json.optString("html"); modelId = r.json.optString("id", modelId)
                         web.evaluateJavascript("onChanged(" + JSONObject().put("html", code).put("done", r.json.optString("done")).toString() + ")", null)
                     } else web.evaluateJavascript("onChangeFail(" + JSONObject.quote((r?.json?.optString("error")).orEmpty().ifBlank { if (data.optBoolean("te")) "ఇప్పుడు మార్చలేకపోయింది, మళ్ళీ ప్రయత్నించండి" else "Couldn't change it now; try again" }) + ")", null)

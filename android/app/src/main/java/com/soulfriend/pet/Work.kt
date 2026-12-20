@@ -168,9 +168,9 @@ class WorkPage(private val m: MainActivity) {
                     e.optLong("when", e.optLong("at")), open = { L.openMatter(mid) }, more = { savedMenu(e) })
                 continue
             }
-            val xl = e.optString("format") == "xlsx"
-            out += Row("letter", if (xl) "📊" else if (e.optString("mode") == "office") "🏢" else "📄", if (xl) GREEN_BG else BLUE_BG, if (xl) GREEN_INK else BLUE_INK,
-                e.optString("title", t("Letter", "లేఖ")), if (xl) t("Excel · ready", "ఎక్సెల్ · సిద్ధం") else t("Word · ready · tap to change", "వర్డ్ · సిద్ధం · మార్చడానికి నొక్కండి"),
+            val k = FileKind.of("", e.optString("format")); val xl = k.format == "xlsx"; val word = k.format == "docx"
+            out += Row("letter", if (!word) k.sign else if (e.optString("mode") == "office") "🏢" else "📄", if (xl) GREEN_BG else BLUE_BG, if (xl) GREEN_INK else BLUE_INK,
+                e.optString("title", t("Letter", "లేఖ")), if (xl) t("Excel · ready", "ఎక్సెల్ · సిద్ధం") else if (!word) t(k.en + " · ready · tap to change", k.te + " · సిద్ధం · మార్చడానికి నొక్కండి") else t("Word · ready · tap to change", "వర్డ్ · సిద్ధం · మార్చడానికి నొక్కండి"),
                 e.optLong("when", e.optLong("at")),
                 open = { L.changeSaved(e) },
                 more = { savedMenu(e) })
@@ -189,9 +189,9 @@ class WorkPage(private val m: MainActivity) {
         val stem = { n: String -> n.substringBeforeLast('.').lowercase(Locale.ENGLISH).replace(Regex("[\\s_\\-()]+|\\d+$"), "").replace(Regex("\\d+$"), "") }
         val letterStems = (0 until store.letters.length()).mapNotNull { store.letters.optJSONObject(it) }.flatMap { listOf(stem(it.optString("name")), stem(it.optString("title"))) }.filter { it.length > 3 }.toSet()
         store.files().filter { it.id !in mine && stem(it.name) !in letterStems }.forEach { f ->
-            val xl = f.format == "xlsx"
-            out += Row("letter", if (xl) "📊" else "📄", if (xl) GREEN_BG else BLUE_BG, if (xl) GREEN_INK else BLUE_INK, f.name,
-                if (xl) t("Excel file", "ఎక్సెల్ ఫైల్") else t("Word file", "వర్డ్ ఫైల్"), f.at, open = { openFile(f, false) }, more = { fileMenu(f) })
+            val k = FileKind.of(f.name, f.format); val xl = k.format == "xlsx"
+            out += Row("letter", k.sign, if (xl) GREEN_BG else BLUE_BG, if (xl) GREEN_INK else BLUE_INK, f.name,
+                t(k.en, k.te), f.at, open = { openFile(f, false) }, more = { fileMenu(f) })
         }
         return out.sortedByDescending { it.at }
     }
@@ -245,8 +245,7 @@ class WorkPage(private val m: MainActivity) {
         AlertDialog.Builder(m).setTitle(f.name).setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }.show()
     }
     private fun openFile(f: SavedFile, share: Boolean) {
-        val xl = f.format == "xlsx"
-        val mime = if (xl) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        val mime = FileKind.of(f.name, f.format).mime
         val uri = try { m.getSystemService(DownloadManager::class.java).getUriForDownloadedFile(f.id) } catch (e: Exception) { null }
             ?: run { m.toast(t("This file is not on the phone any more.", "ఈ ఫైల్ ఫోన్‌లో లేదు.")); return }
         m.leavingForSystemScreen = true

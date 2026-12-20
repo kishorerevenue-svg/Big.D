@@ -1456,17 +1456,18 @@ class LetterHelper(private val m: MainActivity) {
 
     /** The finished file as a card (like a chat file): tap to open in Word; 📤 to share. */
     private fun fileCard(name: String, xl: Boolean, ver: Int) = LinearLayout(m).apply {
+        val kind = FileKind.of(name, if (xl) "xlsx" else "docx")
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(m.dp(10), m.dp(10), m.dp(6), m.dp(10)); background = ui.round(Ui.FIELD, 14, Ui.LINE)
-        addView(ui.text(if (xl) "📊" else "📝", 22f).apply { gravity = Gravity.CENTER; background = ui.round(if (xl) 0xFF1D6F42.toInt() else 0xFF2B579A.toInt(), 10) },
+        addView(ui.text(kind.sign, 22f).apply { gravity = Gravity.CENTER; background = ui.round(android.graphics.Color.parseColor(kind.color), 10) },
             LinearLayout.LayoutParams(m.dp(46), m.dp(46)))
         addView(LinearLayout(m).apply {
             orientation = LinearLayout.VERTICAL
             addView(ui.text(name, 14f, Ui.INK, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
-            addView(ui.text((if (xl) "Excel · XLSX" else tt("Word document · DOCX", "Word ఫైల్ · DOCX")) + (if (ver > 1) " · v$ver" else "") + " · " + tt("tap to open", "తెరవడానికి నొక్కండి"), 12f, Ui.MUTED))
+            addView(ui.text((tt(kind.en, kind.te) + " · " + kind.format.uppercase()) + (if (ver > 1) " · v$ver" else "") + " · " + tt("tap to open", "తెరవడానికి నొక్కండి"), 12f, Ui.MUTED))
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(12) })
-        addView(ui.text("📤", 19f).apply { gravity = Gravity.CENTER; contentDescription = "Share"; setOnClickListener { share(xl) } }, LinearLayout.LayoutParams(m.dp(42), m.dp(42)))
-        setOnClickListener { open(xl) }
+        addView(ui.text("📤", 19f).apply { gravity = Gravity.CENTER; contentDescription = "Share"; setOnClickListener { share(kind.mime) } }, LinearLayout.LayoutParams(m.dp(42), m.dp(42)))
+        setOnClickListener { open(kind.mime) }
     }
 
     /** A document as a printed page: white, the letter's own lines (numbered only in the rough copy). */
@@ -1543,7 +1544,7 @@ class LetterHelper(private val m: MainActivity) {
         if (r.optBoolean("own")) ownNote(true)
         // Habit's reply: the file (as a card), the letter itself as a page, and what next — the message bar stays below
         m.add(bubble(false, full = true) {
-            addView(ui.text("✅ " + (if (xl) tt("Your Excel file is ready", "మీ ఎక్సెల్ ఫైల్ సిద్ధం") else if (ver > 1) tt("Done — here is the new version", "మార్చాను — ఇదిగో కొత్త వెర్షన్") else tt("Your letter is ready", "మీ లేఖ సిద్ధం")), 15.5f, Ui.INK, bold = true))
+            addView(ui.text("✅ " + (if (xl) tt("Your Excel file is ready", "మీ ఎక్సెల్ ఫైల్ సిద్ధం") else if (name.endsWith(".pptx", true)) tt("Your slides are ready", "మీ స్లైడ్స్ సిద్ధం") else if (ver > 1) tt("Done — here is the new version", "మార్చాను — ఇదిగో కొత్త వెర్షన్") else tt("Your letter is ready", "మీ లేఖ సిద్ధం")), 15.5f, Ui.INK, bold = true))
             addView(fileCard(name, xl, ver), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
             val preview = r.optString("preview")
             // (10 Dec, the owner: "like your chat": the letter stays folded as a card; tap to read the whole page)
@@ -1911,7 +1912,7 @@ class LetterHelper(private val m: MainActivity) {
                 put(LinearLayout(m).apply {
                     orientation = LinearLayout.VERTICAL; setPadding(m.dp(12), m.dp(10), m.dp(12), m.dp(10)); background = ui.round(if (fresh) Ui.TEAL_SOFT else Ui.FIELD, 14, Ui.LINE)
                     if (fresh) addView(ui.text("✅ Just made · ఇప్పుడే తయారైంది", 13f, Ui.TEAL_DARK, bold = true))
-                    addView(ui.text((if (e.optString("format") == "xlsx") "📊 " else "📄 ") + e.optString("title", "Letter"), 15f, Ui.INK, bold = true))
+                    addView(ui.text((FileKind.of(e.optString("name"), e.optString("format")).sign + " ") + e.optString("title", "Letter"), 15f, Ui.INK, bold = true))
                     addView(ui.text(day, 12f, Ui.MUTED))
                     addView(ui.row(ui.button("📖 Open", "soft") { openSaved(e, share = false) }, ui.button("📤 Share", "soft") { openSaved(e, share = true) }, gap = 6),
                         LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
@@ -1946,9 +1947,9 @@ class LetterHelper(private val m: MainActivity) {
 
     /** Opens (or shares) a saved letter; if its file is gone from Downloads, it is made again from its text. */
     internal fun openSaved(e: JSONObject, share: Boolean) {
-        val xl = e.optString("format") == "xlsx"
+        val mime = FileKind.of(e.optString("name"), e.optString("format")).mime
         val u = try { e.optLong("file", -1L).takeIf { it >= 0 }?.let { m.getSystemService(DownloadManager::class.java).getUriForDownloadedFile(it) } } catch (x: Exception) { null }
-        if (u != null) { send(u, xl, share); return }
+        if (u != null) { send(u, mime, share); return }
         m.toast("Getting the file ready…")
         val body = JSONObject().put("content", e.optJSONObject("content")).put("title", e.optString("title")).put("format", e.optString("format", "docx"))
         m.io.execute {
@@ -1964,28 +1965,26 @@ class LetterHelper(private val m: MainActivity) {
         }
     }
 
-    private fun send(u: Uri, xl: Boolean, share: Boolean) {
+    private fun send(u: Uri, mime: String, share: Boolean) {
         m.leavingForSystemScreen = true
         try {
-            if (share) m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime(xl)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share your letter"))
-            else m.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime(xl)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        } catch (x: Exception) { m.toast("Install Microsoft Word or Google Docs to open it.") }
+            if (share) m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share your letter"))
+            else m.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (x: Exception) { m.toast("No app on this phone opens this file. Install Microsoft 365 or Google Drive. ఈ ఫైల్ తెరిచే యాప్ లేదు.") }
     }
-
-    private fun mime(xl: Boolean) = if (xl) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
     private fun uri() = if (fileId < 0) null else try { m.getSystemService(DownloadManager::class.java).getUriForDownloadedFile(fileId) } catch (e: Exception) { null }
 
-    private fun open(xl: Boolean) {
+    private fun open(mime: String) {
         val u = uri() ?: run { m.toast("Still downloading… try again in a moment."); return }
-        try { m.leavingForSystemScreen = true; m.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime(xl)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-        catch (e: Exception) { m.toast("Install Microsoft Word or Google Docs to open it.") }
+        try { m.leavingForSystemScreen = true; m.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+        catch (e: Exception) { m.toast("No app on this phone opens this file. Install Microsoft 365 or Google Drive. ఈ ఫైల్ తెరిచే యాప్ లేదు.") }
     }
 
-    private fun share(xl: Boolean) {
+    private fun share(mime: String) {
         val u = uri() ?: run { m.toast("Still downloading… try again in a moment."); return }
         m.leavingForSystemScreen = true
-        m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime(xl)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share your letter"))
+        m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share your letter"))
     }
 
     private fun reset0() {

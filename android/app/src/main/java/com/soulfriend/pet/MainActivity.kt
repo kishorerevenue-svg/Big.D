@@ -1855,9 +1855,9 @@ class MainActivity : Activity() {
         if (files.isEmpty() && store.letters.length() == 0) add(ui.text("No files yet. Ask above, or tell your pet \"make an Excel list of my monthly expenses\".", 14f, Ui.MUTED), 8)
         val dm = getSystemService(DownloadManager::class.java)
         files.forEach { f ->
-            val xl = f.format == "xlsx"
-            val badge = ui.text(if (xl) "X" else "W", 18f, Color.WHITE, bold = true).apply {
-                gravity = Gravity.CENTER; background = ui.round(Color.parseColor(if (xl) "#1D7A47" else "#2B579A"), 12)
+            val kind = FileKind.of(f.name, f.format)
+            val badge = ui.text(kind.letter, if (kind.letter.length > 1) 13f else 18f, Color.WHITE, bold = true).apply {
+                gravity = Gravity.CENTER; background = ui.round(Color.parseColor(kind.color), 12)
                 layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
             }
             add(ui.card().apply {
@@ -1867,7 +1867,7 @@ class MainActivity : Activity() {
                     addView(ui.stack(ui.text(f.name, 15f, Ui.INK, bold = true), ui.text(fmt.format(Instant.ofEpochMilli(f.at).atZone(ZoneId.systemDefault())), 12.5f, Ui.MUTED)),
                         LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
                 })
-                val mime = if (xl) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                val mime = kind.mime
                 put(ui.row(
                     ui.button("Open", "primary") {
                         val uri = dm.getUriForDownloadedFile(f.id) ?: run { toast("This file is not on the phone any more."); return@button }

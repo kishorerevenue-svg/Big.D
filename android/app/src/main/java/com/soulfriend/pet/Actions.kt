@@ -55,7 +55,7 @@ class Actions(private val ctx: Context, private val onCall: ((String, List<Pair<
         }
     } catch (e: Exception) { "Sorry, I couldn't do that on this phone" }
 
-    /** Saves a Word/Excel file the server made into Downloads › Habit AI. */
+    /** Saves a Word, Excel, PowerPoint or PDF file the server made into Downloads › Habit AI. */
     private fun download(url: String, name: String): String {
         if (!url.startsWith(store.server + "/files/")) return "That file link didn't come from your Habit server"
         downloadFile(url, name) ?: return "Couldn't save the file on this phone"
@@ -73,7 +73,7 @@ class Actions(private val ctx: Context, private val onCall: ((String, List<Pair<
         if (Build.VERSION.SDK_INT >= 29) req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Habit AI/$safe")
         else req.setDestinationInExternalFilesDir(ctx, Environment.DIRECTORY_DOWNLOADS, safe)
         val id = try { ctx.getSystemService(DownloadManager::class.java).enqueue(req) } catch (e: Exception) { return null }
-        store.addFile(SavedFile(id, safe, if (safe.endsWith(".xlsx")) "xlsx" else "docx", System.currentTimeMillis()))
+        store.addFile(SavedFile(id, safe, FileKind.of(safe).format, System.currentTimeMillis()))
         return id
     }
 
