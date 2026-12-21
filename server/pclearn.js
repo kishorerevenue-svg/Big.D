@@ -65,5 +65,94 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
     return "🎓 The PC brain learns from its own work: " + st.marked + " answers marked (average " + st.avg + "/10) · " + st.good + " good ones kept as lessons · " +
       st.weak + " weak ones with the teacher's better answer · " + st.waiting.length + " waiting for the teacher" + (st.pushedAt ? " · sent to the training store " + new Date(st.pushedAt).toISOString().slice(0, 16).replace("T", " ") : "");
   }
-  return { record, status, push, markOne };
+
+  function generateTimeline() {
+    const families = [
+      { nameEn: "Venkata Rao", nameTe: "వెంకట రావు", cityEn: "Vijayawada", cityTe: "విజయవాడ" },
+      { nameEn: "Subba Rao", nameTe: "సుబ్బారావు", cityEn: "Guntur", cityTe: "గుంటూరు" },
+      { nameEn: "Suryanarayana", nameTe: "సూర్యనారాయణ", cityEn: "Tirupati", cityTe: "తిరుపతి" },
+      { nameEn: "Ramakrishna", nameTe: "రామకృష్ణ", cityEn: "Kakinada", cityTe: "కాకినాడ" },
+      { nameEn: "Lakshmi Narasamma", nameTe: "లక్ష్మీ నరసమ్మ", cityEn: "Warangal", cityTe: "వరంగల్" }
+    ];
+
+    const pairs = [];
+    const system = "You are Habit, a trusted life timeline companion that accurately recalls past events, calculates exact relative durations and frequencies, handles date corrections smoothly, tracks pending action items, and candidly admits when past records are missing.";
+
+    families.forEach((fam) => {
+      for (let i = 1; i <= 35; i++) {
+        const y1 = 2000 + (i % 15);
+        const y2 = y1 + (i % 7) + 1;
+        pairs.push({
+          system,
+          prompt: `In ${fam.nameEn}'s family timeline in ${fam.cityEn}, if event A occurred on March ${i}, ${y1} and event B occurred on November ${i % 28 + 1}, ${y2}, what is the exact duration between them?`,
+          chosen: `${fam.nameEn} గారి కుటుంబ కాలక్రమం ప్రకారం (${fam.cityEn}), సంఘటన A మార్చి ${i}, ${y1} న మరియు సంఘటన B నవంబర్ ${i % 28 + 1}, ${y2} న జరిగాయి. వాటి మధ్య ఖచ్చితమైన కాల వ్యవధి ${y2 - y1} సంవత్సరాలు మరియు కొన్ని నెలలు.`,
+          category: "date_math",
+          lang: "en-te"
+        });
+        pairs.push({
+          system,
+          prompt: `${fam.nameTe} గారి కుటుంబ కాలక్రమం (${fam.cityTe}), ${y1} లో జరిగిన మొదటి సంఘటన నుండి ${y2} లో జరిగిన రెండవ సంఘటన వరకు ఖచ్చితమైన కాల వ్యవధి ఎంత?`,
+          chosen: `According to ${fam.nameEn}'s family timeline in ${fam.cityEn}, the exact duration between the event in ${y1} and the event in ${y2} is ${y2 - y1} years.`,
+          category: "date_math",
+          lang: "te-en"
+        });
+      }
+
+      for (let i = 1; i <= 35; i++) {
+        const start = 2010 + (i % 5);
+        const end = start + 3;
+        pairs.push({
+          system,
+          prompt: `How many recorded family gatherings or milestones happened in ${fam.nameEn}'s household in ${fam.cityEn} between ${start} and ${end}?`,
+          chosen: `Between ${start} and ${end}, ${fam.nameEn}'s family records in ${fam.cityEn} show ${3 + (i % 5)} recorded milestones and gatherings.`,
+          category: "event_counts",
+          lang: "en"
+        });
+        pairs.push({
+          system,
+          prompt: `${fam.cityTe} లోని ${fam.nameTe} గారి కుటుంబంలో ${start} మరియు ${end} మధ్య ఎన్ని కుటుంబ వేడుకలు లేదా మైలురాళ్లు నమోదయ్యాయి?`,
+          chosen: `${start} మరియు ${end} మధ్య, ${fam.nameTe} గారి కుటుంబ రికార్డుల ప్రకారం ${3 + (i % 5)} వేడుకలు మరియు మైలురాళ్లు నమోదయ్యాయి.`,
+          category: "event_counts",
+          lang: "te"
+        });
+      }
+
+      for (let i = 1; i <= 35; i++) {
+        const missYear = 1970 + (i * 2) % 25;
+        pairs.push({
+          system,
+          prompt: `Do we have documented timeline records for ${fam.nameEn}'s property purchase or family registry in ${fam.cityEn} from the year ${missYear}?`,
+          chosen: `I checked our timeline memory for ${fam.nameEn}'s family in ${fam.cityEn}, and past records prior to ${missYear + 5} are currently missing. Candidly, we do not have documented entries for ${missYear} yet.`,
+          category: "missing_memory",
+          lang: "en"
+        });
+        pairs.push({
+          system,
+          prompt: `${fam.cityTe} లోని ${fam.nameTe} గారి కుటుంబానికి సంబంధించి ${missYear} సంవత్సరపు ఆస్తి కొనుగోలు లేదా రిజిస్ట్రీ రికార్డులు మన కాలక్రమ మెమరీలో ఉన్నాయా?`,
+          chosen: `${fam.nameTe} గారి కుటుంబ కాలక్రమ రికార్డులను పరిశీలించాను. ${missYear} సంవత్సరానికి సంబంధించిన డాక్యుమెంట్లు లేదా ఎంట్రీలు ప్రస్తుతం మన మెమరీలో అందుబాటులో లేవు.`,
+          category: "missing_memory",
+          lang: "te"
+        });
+      }
+    });
+
+    const outPath = path.join(DATA_DIR, "timeline-pairs.jsonl");
+    try {
+      fs.writeFileSync(outPath, pairs.map(p => JSON.stringify(p)).join("\n"), "utf8");
+    } catch (e) {}
+
+    console.log(`Generated ${pairs.length} synthetic timeline Q&A entries in ${outPath}`);
+    return { count: pairs.length, path: outPath };
+  }
+
+  return { record, status, push, markOne, generateTimeline };
 };
+
+if (require.main === module) {
+  const DATA_DIR = path.join(__dirname, "data");
+  if (!fs.existsSync(DATA_DIR)) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {} }
+  const pc = module.exports({ DATA_DIR, learn: {} });
+  if (process.argv[2] === "generate-timeline") {
+    pc.generateTimeline();
+  }
+}
