@@ -22,6 +22,7 @@ function slideBlocks(content) {
 function kindFor(content, want) {
   const c = content && typeof content === "object" ? content : {}, own = Array.isArray(c.slides) ? "pptx" : Array.isArray(c.sheets) || Array.isArray(c.rows) ? "xlsx" : "docx";
   want = String(want || "").toLowerCase();
+  if (c.poster) return ["pdf", "docx", "pptx"].includes(want) ? want : "png";              // 🖼 (a poster is a picture; in Word and PowerPoint it fills the page)
   if (want === "pdf" || want === "pptx") return want;
   if (want === "png" && charts.has(c)) return "png";                                   // (a chart as a picture)
   if (want === "docx") return own === "xlsx" && !charts.has(c) ? "xlsx" : "docx";
@@ -162,7 +163,23 @@ module.exports = function makeFiles({ DATA_DIR }) {
     return charts.xlsx(Buffer.from(await wb.xlsx.writeBuffer()), jobs);
   }
 
+  // 🖼 (21 Dec) posters, banners and cards. The person's photo for one is kept like a file (24 hours), and found again by its number.
+  const PHOTO = /^[a-f0-9]{24}$/;
+  function keepPhoto(type, b64) {
+    const k = { "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp" }[String(type || "").toLowerCase()], buf = Buffer.from(String(b64 || ""), "base64"); if (!k || buf.length < 500 || buf.length > 12e6) return "";
+    const id = crypto.randomBytes(12).toString("hex"); fs.mkdirSync(path.join(DIR, id), { recursive: true }); fs.writeFileSync(path.join(DIR, id, "photo." + k), buf); return id;
+  }
+  const photoOf = id => { if (!PHOTO.test(String(id || ""))) return ""; for (const [k, t] of [["jpg", "jpeg"], ["png", "png"], ["webp", "webp"]]) try { return `data:image/${t};base64,${fs.readFileSync(path.join(DIR, id, "photo." + k)).toString("base64")}`; } catch (e) { } return ""; };
+  async function buildPoster(format, title, content, ms) {
+    if (format === "pdf") return (await pdf.poster(content, "pdf", ms, photoOf)).buf;
+    const x = await pdf.poster(content, "png", ms, photoOf); if (format === "png") return x.buf;
+    if (format === "pptx") { const P = require("pptxgenjs"), d = new P(), k = 10 / Math.max(x.w, x.h); d.defineLayout({ name: "P", width: x.w * k, height: x.h * k }); d.layout = "P"; d.title = title; d.addSlide().addImage({ data: "image/png;base64," + x.buf.toString("base64"), x: 0, y: 0, w: x.w * k, h: x.h * k, altText: title }); return d.write({ outputType: "nodebuffer" }); }
+    const wide = x.w > x.h, k = Math.min((wide ? 1040 : 710) / x.w, (wide ? 700 : 1030) / x.h);
+    return docx.Packer.toBuffer(new docx.Document({ creator: "Habit AI", title: str(title, 200), sections: [{ properties: { page: { size: { width: 11906, height: 16838, orientation: wide ? docx.PageOrientation.LANDSCAPE : docx.PageOrientation.PORTRAIT }, margin: { top: 567, bottom: 400, left: 567, right: 567 } } }, children: [new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.ImageRun({ type: "png", data: x.buf, transformation: { width: Math.round(x.w * k), height: Math.round(x.h * k) }, altText: { title, description: title, name: "poster" } })] })] }] }));
+  }
+
   async function build(format, title, content, ms) {
+    if (content && content.poster) return buildPoster(format, title, content, ms);
     if (format === "pptx") return slides.pptx(slides.fromAny(content, title), title);
     if (format === "pdf") return pdf.make(content, title, ms);
     if (format === "png") { const k = charts.all(content); if (!k.length) throw new Error("no chart in it"); return (await pdf.picture(k, ms)).png; }
@@ -176,7 +193,7 @@ module.exports = function makeFiles({ DATA_DIR }) {
     let format = kindFor(content, action.format), failed = "", buf;
     try { buf = await build(format, title, content, opt.ms); }
     catch (e) {
-      if (opt.strict || (!["pdf", "pptx", "png"].includes(format) && !(format === "docx" && charts.has(content)))) throw e;
+      if (opt.strict || content.poster || (!["pdf", "pptx", "png"].includes(format) && !(format === "docx" && charts.has(content)))) throw e;
       console.error("File: couldn't make the " + format + " (" + String(e.message || e).slice(0, 160) + "), another kind is given");
       failed = format; format = kindFor(content, ""); if (format === failed) format = "docx";
       // (a Word page with a chart needs the same picture maker: without it, the page is given without the chart)
@@ -223,7 +240,7 @@ module.exports = function makeFiles({ DATA_DIR }) {
   }
   setInterval(cleanup, 3600 * 1000).unref();
 
-  return { create, save, serve, remember, recall, who };
+  return { create, save, serve, remember, recall, who, keepPhoto, photoOf };
 };
 module.exports.kindFor = kindFor;
 module.exports.slideBlocks = slideBlocks;

@@ -146,7 +146,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const FMT = require("./formats.js");
   // 📄 (20 Dec) PDF and PowerPoint: which file their words ask for, the slides' words by a brain, the rest by code
-  const fileWish = require("./filewish.js"), slides = require("./slides.js"), slideMaker = require("./slidemaker.js"), { kindFor } = require("./files.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js");   // 📊 charts (20 Dec)
+  const fileWish = require("./filewish.js"), slides = require("./slides.js"), slideMaker = require("./slidemaker.js"), { kindFor } = require("./files.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js"), poster = require("./poster.js"), posterMaker = require("./postermaker.js");   // 📊 charts (20 Dec)
   function asText(x) {
     const name = str(x && x.name, 120), type = String((x && x.mediaType) || "");
     const data = String((x && x.data) || "").replace(/\s/g, "");
@@ -295,6 +295,11 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     const papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10);
     if (papers.length) lines.push(`Their ${papers.length} paper(s) about the matter are attached above (an earlier letter, an order, a petition): take the references, numbers, dates and facts from them.`);
     const want = fileWish.format(str(body.request, 1500)) || fileWish.format(str(body.note, 1500));
+    if (!isCourt(body) && posterMaker.wish(str(body.request, 1500))) {            // 🖼 a poster or card, with the answers they gave
+      const pics = papers.filter(p => /^image\//.test(p.type)), r = await posterMaker.letter({ draft: true, request: str(body.request, 1500) + "\n" + lines.slice(1).filter(l => /^- |^Anything/.test(l)).map(l => l.replace(/^- (?:\(extra\) )?/, "")).join("\n"), te: lang !== "en", lang, isOffice: office, office: od, papers: papersText(papers), more: [], photo: pics.length === 1 ? files.keepPhoto(pics[0].type, pics[0].data) : "", call: x => learn.callClaude(x), model: MODEL, canCall: true });
+      if (r && r.error) throw userError(r.error);
+      if (r) { const f = await files.create({ format: r.format, title: r.title, content: r.content }, { who: files.who(req), strict: true, ms: 80000 }).catch(e => { throw posterError(e); }); return { url: baseUrl(req) + f.path, name: f.name, format: f.format, preview: roughLines(r.content).join("\n"), say: r.say.split("\n")[0].slice(0, 300) }; }
+    }
     if (want === "pptx") {
       const o = await slideMaker.write({ call: x => learn.callClaude(x), ask: lines.join("\n"), lang, isOffice: office, more: papers.length ? paperBlocks(papers) : [], checkable: papers.every(d => d.type === "text/plain"), given: papersText(papers), model: SMART_MODEL || MODEL });
       const f = await files.create({ format: "pptx", title: o.title, content: o.content }, { who: files.who(req) });
@@ -321,6 +326,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   /** The document's lines as the person sees them on the rough copy (each is numbered there). */
   const chartLine = c => { const te = /[\u0c00-\u0c7f]/.test(c.title + c.labels.join("")); return `📊 [${charts.nameOf(c.type, te)}${c.title ? ": " + c.title : ""}]`; };
   function roughLines(content) {
+    if (content && content.poster) return poster.lines(content);
     if (content && Array.isArray(content.slides)) return slides.lines(content);
     const out = [];
     const add = t => String(t || "").split(/\n/).map(x => x.replace(/\*\*/g, "").trim()).filter(Boolean).forEach(x => out.push(x.slice(0, 1500)));
@@ -355,7 +361,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
     return content;
   }
   const roughOut = o => { oneSignOff(o.content); return { title: str(o.title, 80) || "Letter", format: o.format === "xlsx" ? "xlsx" : "docx", content: o.content, lines: roughLines(o.content), say: str(o.say, 300) }; };
-  const okContent = c => c && typeof c === "object" && (Array.isArray(c.blocks) || Array.isArray(c.sheets) || Array.isArray(c.slides)) && JSON.stringify(c).length < 300000;
+  const okContent = c => c && typeof c === "object" && (Array.isArray(c.blocks) || Array.isArray(c.sheets) || Array.isArray(c.slides) || (c.poster && typeof c.poster === "object")) && JSON.stringify(c).length < 300000;
 
   /** The first rough copy: from everything they wrote (and their papers). */
   // ---------- ⚖️ COURT INSTRUCTIONS (written instructions to the Government Pleader on a writ petition) ----------
@@ -970,6 +976,22 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
     console.log("Letter page: a chart " + (draft ? "made from their numbers" : "put in or changed") + " (no AI)");
     return Object.assign(r, { lines: roughLines(r.content), docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
   }
+  /** 🖼 (21 Dec) A poster, banner or card on the letter / office page: new, or a change in the one on the screen. null: not about one. */
+  async function posterPage(body, draft, claudeOk, req) {
+    if (isCourt(body)) return null;
+    const request = str(body.request, 8000), change = str(body.change, 3000).replace(/^\s*-\s+/gm, "").trim();
+    if (draft ? !posterMaker.wish(request.slice(0, 1500)) : !(body.content && body.content.poster)) return null;
+    if (!draft && change.length < 2) throw userError("Write what to change first. ముందు ఏం మార్చాలో రాయండి.");
+    const lang = langOf(body), office = body.mode === "office", te = lang !== "en" && !(lang === "auto" && !/[\u0c00-\u0c7f]/.test(request + change)), papers = loadPapers(body.docsId).concat(readPapers(body.docs)).slice(0, 10), pics = papers.filter(p => /^image\//.test(p.type)), others = papers.filter(p => p.type !== "text/plain" && !/^image\//.test(p.type));
+    // one photo with it is the person's own picture for the poster, unless they say it holds the details
+    const onIt = pics.length === 1 && !/(?:ఫోటో|పేపర్|కాగితం|ఇందు|దీ(?:ని|న్)|photo|paper|image|picture)\S*(?: \S+){0,2} (?:వివరాలు|details|ఉన్న|చదివి|చూసి|read)/iu.test(draft ? request : change), more = (onIt ? [] : pics).concat(others);
+    let asked = false; const call = x => { if (!asked) { asked = true; const lim = dailyCheck(req, "msg"); if (lim) throw userError(lim); } return learn.callClaude(x); };
+    const r = await posterMaker.letter({ draft, request, change, body, te, lang, isOffice: office, office: office ? officeLine(body.office) : "", papers: papersText(papers), more: more.length ? paperBlocks(more) : [], checkable: !more.length, photo: draft && onIt ? files.keepPhoto(pics[0].type, pics[0].data) : "", call, model: MODEL, canCall: claudeOk });
+    if (!r) return null; if (r.error) throw userError(r.error);
+    r.content.poster = Object.assign({}, r.content.poster); console.log("Letter page: a poster " + (draft ? "made" : "changed") + (asked ? "" : " (no AI)"));
+    return Object.assign(r, { lines: roughLines(r.content), docsId: papers.length ? (/^[a-f0-9]{24}$/.test(String(body.docsId || "")) && !(Array.isArray(body.docs) && body.docs.length) ? body.docsId : keepPapers(papers)) : "" });
+  }
+  const posterError = e => { console.error("Letter: the poster couldn't be made (" + String(e.message || e).slice(0, 140) + ")"); return /too many words/.test(String(e.message)) ? userError("ఈ సైజులో ఇన్ని మాటలు పట్టవు. కొన్ని లైన్లు తీసెయ్యమని చెప్పండి. Too many words for this size: ask to take some lines out.") : userError("పోస్టర్ ఫోటో ఇప్పుడు తయారు కాలేదు. ఒక నిమిషం తర్వాత మళ్ళీ నొక్కండి. The poster's picture couldn't be made just now: please try again in a minute."); };
   const textPapers = papers => papers.filter(d => d.type === "text/plain").map(d => ({ name: d.name, text: Buffer.from(d.data, "base64").toString("utf8") }));
   /** After a brain wrote it: the chart they asked for goes in, the ones they had stay. */
   function withCharts(r, body, draft, papers) {
@@ -1012,7 +1034,7 @@ Reply with only a JSON object: {"problems":["..."]} (an empty list when it is ri
       if (!pics.length) throw userError("The photos were kept here for 6 hours and are now deleted. Please attach them again. ఫోటోలు ఇక్కడ 6 గంటలే ఉంటాయి, ఇప్పుడు తొలగిపోయాయి. దయచేసి మళ్ళీ జత చేయండి.");
       f = await files.create({ format: "pdf", title, content: { pictures: pics.map(p => `data:${p.type};base64,${p.data}`) } }, { strict: true }).catch(e => { throw pdfError(e); });
     } else if (own) f = files.save(own, title);
-    else f = await files.create({ type: "make_file", format: body.format || "docx", title, content: body.content }, { who: files.who(req), strict: body.format === "pdf" || charts.has(body.content), ms: 80000 }).catch(e => { throw body.format === "pdf" ? pdfError(e) : charts.has(body.content) ? chartError(e) : e; });
+    else f = await files.create({ type: "make_file", format: body.format || "docx", title, content: body.content }, { who: files.who(req), strict: body.format === "pdf" || !!body.content.poster || charts.has(body.content), ms: 80000 }).catch(e => { throw body.content.poster ? posterError(e) : body.format === "pdf" ? pdfError(e) : charts.has(body.content) ? chartError(e) : e; });
     // learning by itself: the owner's finished letter becomes an example of its kind (private to the owner, as text)
     if (body._office && offices && Array.isArray(body.content.blocks)) offices.addText(body._office.office, str(body.title, 80), roughLines(body.content).join("\n"), str(body.docType, 60));
     else if (body._owner && formats && Array.isArray(body.content.blocks)) {
@@ -1218,6 +1240,7 @@ Reply with only a JSON object: {"ok":true|false,"reason":"<if rejected: one shor
         let mine = false;
         try {
           if (!draft && !okContent(body.content)) throw userError("The rough copy was lost. Please start again.");
+          const pos = await posterPage(body, draft, claudeOk, req); if (pos) { send(res, 200, pos, origin); return true; }      // 🖼
           const chart = chartOnly(body, draft); if (chart) { send(res, 200, chart, origin); return true; }
           const kind = kindOnly(body, draft); if (kind) { send(res, 200, kind, origin); return true; }
           const done = await inplace.swap(body, draft); if (done) { send(res, 200, done, origin); return true; }

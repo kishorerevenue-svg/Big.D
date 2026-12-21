@@ -41,7 +41,7 @@ ownBrain.setRelay(homeRelay);
 const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
-const fileWish = require("./filewish.js"), slideMaker = require("./slidemaker.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js");   // 📊 charts; 📄 PDF and PowerPoint (20 Dec): which file they want; a brain writes the slides
+const fileWish = require("./filewish.js"), slideMaker = require("./slidemaker.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js"), posterMaker = require("./postermaker.js");   // 📊 charts; 📄 PDF and PowerPoint (20 Dec): which file they want; a brain writes the slides
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
 const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain });
 // Habit's talk skills: a coach's recipes (explaining, comforting, planning…), the ones that fit each message (talkskills.js)
@@ -278,11 +278,12 @@ You can do these actions. Only add an action when the user clearly asked for it:
 - {"type":"make_file","format":"xlsx","title":"<file name>","content":{"sheets":[{"name":"Sheet1","title":"<optional title row>","columns":["Col A","Col B"],"rows":[["a",1],["b",2]]}]}}  (an Excel file: lists, registers, statements, budgets; "format":"pdf" with the same content gives it as a PDF). Cells starting with "=" are formulas, e.g. "=SUM(B2:B10)" (row 1 is the header row unless you give a title, which adds 2 rows above). For a chart of the list add "charts":[{"type":"bar" | "line" | "pie"}] to the sheet: it is drawn from the rows by itself.
 - {"type":"make_file","format":"pdf","title":"<file name>","content":{"blocks":[ ... ]}}  (a PDF file: exactly the same blocks as a Word file. Use it when they say PDF; for a list or statement give "sheets" instead of "blocks".)
 - {"type":"make_file","format":"pptx","title":"<file name>","content":{"slides":[{"title":"<the point>","points":["short point","short point"]}]}}  (PowerPoint slides: 6 to 10 slides, few words on each; the first has "title" and "subtitle", the last says thanks. A slide may have "points", or "steps":["..."], or "stats":[{"n":"<a number they gave>","t":"what it is"}], or "columns":[{"h":"...","points":["..."]}], or "table":[["Head"],["cell"]]. Never invented figures.)
+- {"type":"make_file","format":"png","title":"<file name>","content":{"poster":{"kind":"greet" | "invite" | "notice" | "sale" | "remember","title":"<headline>","sub":"<one line>","points":["short line"],"facts":[{"i":"date" | "time" | "place" | "phone","t":"..."}],"from":"<who>"}}}  (a designed POSTER, banner, greeting or invitation card as a picture; you give only the words, never invented dates, numbers or names.)
 - {"type":"code","lang":"python" | "javascript" | "html" | "java" | "c" | "cpp" | "sql" | "bash" | "kotlin" | "<other>","title":"<short name>","code":"<the COMPLETE code, correct and runnable, with short comments>","explain":"<how it works and how to run it, in simple words, in the user's language>"}  (PROGRAMMING HELP: whenever your answer contains code (write a program, fix this code, explain this error, a formula for a website, a script), put the code ONLY here, never in "reply". The phone shows it on a code page with Copy, Share, Save and, for JavaScript/HTML, a safe Run button. In "reply" say in one short line what the code does (it is spoken aloud). Prefer JavaScript or HTML when the language doesn't matter, so they can run it on the phone. JavaScript runs on the phone like a web page: show results with console.log (or by drawing on the page), ask questions with prompt(); never Node.js (no require, readline, process, fs). For errors, explain the cause simply in "explain", then give the fixed code.)
 - {"type":"report_problem","text":"<the problem in their words, with every detail they gave>"}  (ONLY when someone says the Habit APP ITSELF works wrongly and should be fixed: "Habit, there's a problem", "fix yourself", "this button doesn't work", "when I say stop you keep talking", "యాప్‌లో సమస్య ఉంది", "నువ్వు సరిగ్గా పని చేయట్లేదు". It goes to the owner's problem list and to Habit's junior programmer, who tries a fix at night for the owner to approve. If something is missing (which page, what happened), ask first. NOT for a wrong answer (then just give the right answer) and not for problems with other apps. In "reply" say you've noted it for the Habit team to fix.)
 - {"type":"letter","request":"<what document they want, with every detail they already gave>"}  (opens the letter helper in the app, which asks the person each missing detail step by step and then makes a complete Word file. Use this INSTEAD of make_file when they want a letter, application, petition or similar document but have not given the details it needs, such as names, addresses, dates or reasons.)
 - {"type":"look","camera":"back" | "front" | "screen"}  (YOUR EYES: you can see through the phone's camera. Use it when they want you to see something and no photo came with their message: "look at this", "is this shirt available online?", "what's written on that board?", "read this", "translate this", "what is this plant?", "how do I look?", "what colour is my shirt?". NOT for "చూసి చెప్పు" / "check and tell me" about rates, prices, dates, tickets, timings, weather or news: that means look the information up. "back" = something in front of them (boards, signs, products, clothes in a shop, papers, medicines, plants, places); "front" = the person themselves (their face, the clothes they are wearing, how they look); "screen" = something on their phone screen (a message, a post, an app). Then "reply" is only a very short line such as "Okay, let me see! 👀", with no guesses: the phone takes one photo by itself and asks you again with it.)
-File rules: make a file only when the user asks for a file, Word, Excel, PDF, PowerPoint, slides, document or sheet, and use make_file only when you have the details it needs (otherwise use "letter"). Write the COMPLETE content in the file (not a summary). Government/office letters follow the Indian format: From, To, Lr.No. and Date, Sub:, Ref:, salutation, body paragraphs, signature block; never leave blanks: if details are missing, use the "letter" action instead. Use the user's language (Telugu or English) for the content. Give the kind of file they name; when they name none, Word for letters and Excel for lists. In "reply", just say the file is ready.
+File rules: make a file only when the user asks for a file, Word, Excel, PDF, PowerPoint, slides, poster, banner, card, document or sheet, and use make_file only when you have the details it needs (otherwise use "letter"). Write the COMPLETE content in the file (not a summary). Government/office letters follow the Indian format: From, To, Lr.No. and Date, Sub:, Ref:, salutation, body paragraphs, signature block; never leave blanks: if details are missing, use the "letter" action instead. Use the user's language (Telugu or English) for the content. Give the kind of file they name; when they name none, Word for letters and Excel for lists. In "reply", just say the file is ready.
 How to think (do this silently, never show it):
 1. Read the whole request. Split it into separate tasks if the user asked for several things ("remind me at 5, add milk to my list and open YouTube" = 3 tasks).
 2. For each task, decide the right action and fill in every detail. Add ONE action per task, in the order asked.
@@ -347,6 +348,7 @@ async function makeFileActions(actions, req, o = {}) {
     try {
       // (a brain sometimes makes a Word file when a PDF or PowerPoint was asked: the person's own word decides)
       if (one && (want === "pdf" || want === "pptx")) a.format = want;
+      if (a.content && a.content.poster && !["pdf", "docx", "pptx"].includes(a.format)) a.format = "png";
       if (!a.chartDone && one && charts.wish(o.q || "")) { const k = a.content && typeof a.content === "object" ? a.content : a; if (!charts.has(k) && !Array.isArray(k.slides)) { const r = charts.add(k, charts.wish(o.q)); if (r.n) a.content = r.content; } }      // 📊 ("…Excel చేసి చార్ట్ పెట్టు")
       const f = await files.create(a, { who, ms: Math.max(9000, 56000 - (Date.now() - (o.at || Date.now()))) });       // (the phone gives up at 60 s)
       out.push({ type: "download", url: base + f.path, name: f.name, format: f.format });
@@ -354,6 +356,7 @@ async function makeFileActions(actions, req, o = {}) {
       else if (f.failed && o.out) o.out.reply = String(o.out.reply || "").trim() + (o.lang !== "en" ? ` (${f.failed === "pdf" ? "PDF" : "PowerPoint"} ఇప్పుడు తయారు కాలేదు, అందుకే ${f.format === "xlsx" ? "Excel" : "Word"} ఫైల్ ఇచ్చాను. కాసేపటి తర్వాత "దీన్ని PDF చెయ్యి" అనండి.)` : ` (I couldn't make the ${f.failed === "pdf" ? "PDF" : "PowerPoint"} just now, so this is ${f.format === "xlsx" ? "an Excel" : "a Word"} file. Ask again in a while.)`);
     } catch (e) {
       console.error("File error:", e.message);
+      if (a.content && a.content.poster && o.out) { o.out.reply = o.lang !== "en" ? "క్షమించండి, పోస్టర్ ఫోటో ఇప్పుడు తయారు కాలేదు. ఒక నిమిషం తర్వాత మళ్ళీ అడగండి." : "Sorry, the poster's picture couldn't be made just now. Please ask again in a minute."; o.out.emotion = "sad"; continue; }
       out.push({ type: "show_text", title: String(a.title || "File"), text: "Sorry, I couldn't make that file. Please try again." });
     }
   }
@@ -368,6 +371,18 @@ async function chartOrder(q, messages, lang, ctx, askedAt, ownOnly) {
     if (!r) return null; console.log("Chart: " + (r.file ? "made for the pet (" + r.file.format + ")" : "asked for the numbers"));
     return { emotion: "happy", reply: r.reply, actions: r.file ? [Object.assign({ type: "make_file", chartDone: true }, r.file)] : [], sources: [], brain: "files", own: false };
   } catch (e) { console.error("Chart: " + String(e.message || e).slice(0, 120)); return null; }
+}
+/** 🖼 "దీపావళి పోస్టర్ చెయ్యి", "రవికి పుట్టినరోజు కార్డు", a photo + "పుట్టినరోజు కార్డు చెయ్యి", "ఎరుపు రంగులో చెయ్యి" after one (21 Dec).
+ *  null: not about a poster. */
+async function posterOrder(q, messages, lang, ctx, askedAt, ownOnly, image) {
+  try {
+    const last = files.recall(ctx.fileWho); if (!posterMaker.wish(q) && !(last && last.content && last.content.poster) && !/పోస్టర్ దేని గురించి|What is the poster about|పత్రికలో ఏం రాయాలి|What should the invitation say/.test(String((messages[messages.length - 2] || {}).content || ""))) return null;
+    const te = lang === "te" || (lang !== "en" && (/[\u0c00-\u0c7f]/.test(q) || !/\b(?:make|create|design|give|a|the|for|please|with|about)\b/i.test(q))), src = image && image.source, photo = src && src.type === "base64" ? files.keepPhoto(src.media_type, src.data) : "";
+    const history = messages.slice(-5, -1).map(m => (m.role === "user" ? "Person: " : "Habit: ") + (typeof m.content === "string" ? m.content : "[photo]").slice(0, 600)).join("\n");
+    const r = await posterMaker.pet({ q, messages, te, last, photo, history, lang: lang === "en" ? "en" : te ? "te" : "auto", call: x => learn.callClaude(x), model: MODEL, canCall: !ownOnly && !(learn.claudeOut() && learn.aiStatus().gemini === "off" && !learn.open.on()), deadline: askedAt + 28000 });
+    if (!r) return null; console.log("Poster: " + (r.file ? "made for the pet (" + r.file.format + (photo ? ", with a photo" : "") + ")" : "asked for the matter"));
+    return { emotion: r.file ? "proud" : "happy", reply: r.reply, actions: r.file ? [Object.assign({ type: "make_file", chartDone: true }, r.file)] : [], sources: [], brain: "files", own: false };
+  } catch (e) { console.error("Poster: " + String(e.message || e).slice(0, 120)); return null; }
 }
 /** 📄 "దీన్ని PDF చెయ్యి" → the last file again in that kind, by code; "నీటి మీద PPT చెయ్యి" → a brain writes only the slides.
  *  null: the pet answers as always. */
@@ -597,6 +612,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
   // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
   if (!hasImage) { const c = await chartOrder(q, messages, lang, ctx, askedAt, ownOnly); if (c) return c; }        // 📊 a chart asked for
+  { const p = await posterOrder(q, messages, lang, ctx, askedAt, ownOnly, hasImage ? last.content.find(x => x && x.type === "image") : null); if (p) return p; }      // 🖼 a poster, banner or card
   if (!hasImage && !ownHands.read(q).length) {
     const sum = calc.direct(q, lang);
     if (sum) return { emotion: "happy", reply: sum.reply, actions: [], sources: [], brain: "calc", own: false };
@@ -1013,6 +1029,12 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   makeDrill: async q => {
     const t0 = Date.now(), out = [], lap = () => ((Date.now() - t0) / 1000).toFixed(1) + " s", letter = { blocks: [{ center: "TEST OFFICE" }, { sub: "నమూనా లేఖ" }, { p: "ఇది **పరీక్ష** కోసం మాత్రమే." }, { table: [["గ్రామం", "పేజీలు"], ["కొత్తూరు", "500"]] }] };
     try { const b = await require("./pdf.js").make(letter, "Test", 60000); out.push(`Letter PDF: ${Math.round(b.length / 1024)} KB, at ${lap()}`); } catch (e) { out.push("Letter PDF FAILED: " + e.message); }
+    if (/^poster\b/.test(q)) {                                 // make-drill:poster <what a person would say>, || between turns
+      const said = q.slice(6).trim() || "రక్తదాన శిబిరం పోస్టర్ చెయ్యి: జనవరి 5 ఉదయం 9 గంటలకు, నమూనా కమ్యూనిటీ హాల్", turns = said.split("||").map(s => s.trim()), m = []; let last = null; out.length = 0;
+      for (const t of turns) { m.push({ role: "user", content: t }); const at = Date.now(), r = await posterMaker.pet({ q: t, messages: m, te: /[\u0c00-\u0c7f]/.test(said), last, photo: "", lang: "auto", call: x => learn.callClaude(x), model: MODEL, canCall: true, deadline: Date.now() + 30000 }); out.push(`🗣 ${t}`, `→ (${((Date.now() - at) / 1000).toFixed(1)} s) ` + (r ? r.reply : "(not about a poster)")); m.push({ role: "assistant", content: r ? r.reply : "…" });
+        if (r && r.file) { last = { title: r.file.title, content: r.file.content, at: Date.now() }; out.push(JSON.stringify(r.file.content.poster)); try { const f = await files.create({ title: "Habit drill poster", format: r.file.format, content: r.file.content }, { ms: 60000 }); out.push(`${f.format}: ${(process.env.PUBLIC_BASE_URL || "https://bigdai.tech") + f.path} at ${lap()}`); } catch (e) { out.push("PICTURE FAILED: " + e.message); } } }
+      return out.join("\n");
+    }
     if (/^chart\b/.test(q)) {                                  // make-drill:chart <what a person would say>, || between turns
       const said = q.slice(5).trim() || "అద్దె 5000, కూరగాయలు 3200, కరెంట్ 1450, పాలు 1800 బార్ చార్ట్ చెయ్యి", m = said.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c.trim() }));
       const r = await chartMaker.pet({ q: m[m.length - 1].content, messages: m, te: /[\u0c00-\u0c7f]/.test(said), last: null, call: x => learn.callClaude(x), model: MODEL, canCall: true, deadline: Date.now() + 30000 }); out.push(`Chart at ${lap()}: ` + (r ? r.reply : "(not about a chart)"));
@@ -1719,8 +1741,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
       const who = social.who(req) || "";
       if (!owner && !who) return send(res, 401, { error: "Please log in first." }, origin);
       // 📄 a document of the kit as a PDF, PowerPoint or Word file (the app from 20 Dec on saves it; an older one is told so)
-      if (/^[0-9a-f]{8}:[a-z]+$/.test(String(b.id)) && fileWish.wish(b.ask).only) {
-        if (b.files !== true) return send(res, 400, { error: "PDF / PowerPoint ఇక్కడ ఇవ్వడానికి యాప్ కొత్త వెర్షన్ కావాలి. అప్పటివరకు 💾 Save నొక్కండి. This needs the newer app version; until then tap 💾 Save." }, origin);
+      if (/^[0-9a-f]{8}:[a-z]+$/.test(String(b.id)) && (fileWish.wish(b.ask).only || posterMaker.wish(b.ask))) {
+        if (b.files !== true) return send(res, 400, { error: "PDF / PowerPoint / పోస్టర్ ఇక్కడ ఇవ్వడానికి యాప్ కొత్త వెర్షన్ కావాలి. అప్పటివరకు 💾 Save నొక్కండి. This needs the newer app version; until then tap 💾 Save." }, origin);
         try { const r = await models.asFile(b.id, b.ask, owner, files); if (r) { r.file.url = baseUrl(req) + r.file.path; return send(res, 200, r, origin); } }
         catch (e) { console.error("Model box: file: " + String(e.message || e).slice(0, 100)); return send(res, 502, { error: "ఫైల్ ఇప్పుడు తయారు కాలేదు, మళ్ళీ ప్రయత్నించండి. The file couldn't be made just now." }, origin); }
       }

@@ -111,11 +111,11 @@ function page(content, title) {
 let line = Promise.resolve(), last = { made: 0, failed: 0 };
 function print(html, numbers, ms, size) {             // size: { w, h } → a PNG picture of the page instead of a PDF
   return new Promise((ok, no) => {
-    const id = crypto.randomBytes(6).toString("hex"), a = path.join(os.tmpdir(), `topdf-${id}.html`), z = a.replace(/html$/, size ? "png" : "pdf"), gone = () => { for (const f of [a, z]) try { fs.unlinkSync(f); } catch (e) { } };
+    const id = crypto.randomBytes(6).toString("hex"), a = path.join(os.tmpdir(), `topdf-${id}.html`), z = a.replace(/html$/, size ? size.as || "png" : "pdf"), gone = () => { for (const f of [a, z]) try { fs.unlinkSync(f); } catch (e) { } };
     fs.writeFileSync(a, html, { mode: 0o600 });
-    execFile(PY, [path.join(__dirname, "topdf.py"), a, z, ...(size ? ["png", String(size.w), String(size.h)] : [numbers ? "1" : "0"])], { timeout: ms, killSignal: "SIGKILL", maxBuffer: 1e6 }, (e, out, err) => {
+    execFile(PY, [path.join(__dirname, "topdf.py"), a, z, ...(size ? [size.as ? "poster" : "png", String(size.w), String(size.h)] : [numbers ? "1" : "0"])], { timeout: ms, killSignal: "SIGKILL", maxBuffer: 1e6 }, (e, out, err) => {
       let buf = null; try { buf = fs.readFileSync(z); } catch (x) { } gone();
-      if (e || !buf || buf.slice(0, 4).toString("latin1") !== (size ? "\x89PNG" : "%PDF")) { last.failed++; return no(new Error((size ? "the picture maker: " : "the PDF printer: ") + String(e && e.killed ? "too slow" : err || (e && e.message) || "nothing came out").trim().split("\n").pop().slice(0, 160))); }
+      if (e || !buf || buf.slice(0, 4).toString("latin1") !== (size && size.as !== "pdf" ? "\x89PNG" : "%PDF")) { last.failed++; return no(new Error((size ? "the picture maker: " : "the PDF printer: ") + String(e && e.killed ? "too slow" : err || (e && e.message) || "nothing came out").trim().split("\n").pop().slice(0, 160))); }
       last.made++; ok(buf);
     });
   });
@@ -132,4 +132,6 @@ function picture(list, ms = 45000, o = {}) {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fontCss()}\n*{margin:0;padding:0}body{background:#fff}svg{display:block}</style></head><body>${s.map(x => x.svg).join("")}</body></html>`;
   return turn(left => print(html, false, left, { w, h }), ms).then(png => ({ png, w, h }));
 }
-module.exports = { make, picture, page, workOut, sheetOf, status: () => last };
+/** 🖼 A poster (poster.js) → { buf, w, h }: a PNG picture, or a one-page PDF of the same shape for the printing shop. */
+function poster(content, as, ms = 45000, photos) { const p = require("./poster.js").page(content, photos); return turn(left => print(p.html, false, left, { w: p.w, h: p.h, as }), ms).then(buf => ({ buf, w: p.w, h: p.h })); }
+module.exports = { make, picture, poster, page, workOut, sheetOf, status: () => last };

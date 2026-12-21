@@ -139,10 +139,15 @@ Reply with JSON only: {"html":"<!DOCTYPE html>…the whole changed page…","don
     return { blocks: b };
   }
   async function asFile(id, ask, owner, files) {
-    const w = require("./filewish.js").wish(ask); if (!w.only || !files) return null;
+    const PM = require("./postermaker.js"), post = PM.wish(ask), w = require("./filewish.js").wish(ask); if ((!w.only && !post) || !files) return null;
     const [d, key] = String(id).split(":"), it = st.items.find(i => i.id === d); if (!it || !owner) return null;
     const f = key === "plan" ? planFile(d) : DOCS[key] ? docFile(d, key) : null; if (!f) return null;
     let j; try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return null; }
+    if (post) {                                            // 🖼 "పోస్టర్ చెయ్యి" on a document: a brain picks the few words, poster.js designs it
+      const te = /[\u0c00-\u0c7f]/.test(ask + String(j.md).slice(0, 400)), r = await PM.write({ call: x => learn.callClaude(x), ask, papers: it.title + "\n" + j.md, w: post, lang: te ? "te" : "auto" }); if (post.shape) r.poster.shape = post.shape; if (post.colour) r.poster.colour = post.colour;
+      const f = await files.create({ format: post.format || "png", title: it.title + " poster", content: { poster: r.poster } }, { ms: 80000, strict: true });
+      return { ok: true, id, html: docPage(it.title + " — " + ((STEPS.find(k => k[0] === key) || [])[1] || key), j.md), done: "🖼 పోస్టర్ సిద్ధం, Downloads › Habit AI లో ఉంటుంది: " + f.name, file: { path: f.path, name: f.name, format: f.format } };
+    }
     const name = it.title + " — " + String((STEPS.find(k => k[0] === key) || [])[1] || key).split(" · ").pop(), made = await files.create({ format: w.format === "xlsx" ? "docx" : w.format, title: name, content: docBlocks(name, j.md) }, { ms: 80000 });
     return { ok: true, id, html: docPage(it.title + " — " + ((STEPS.find(k => k[0] === key) || [])[1] || key), j.md), done: (made.failed ? "⚠️ PDF ఇప్పుడు కాలేదు, Word ఫైల్ ఇచ్చాను: " : "📄 ఫైల్ సిద్ధం, Downloads › Habit AI లో ఉంటుంది: ") + made.name, file: { path: made.path, name: made.name, format: made.format } };
   }

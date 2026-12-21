@@ -67,4 +67,4 @@ function wish(text) {
 /** For the pet: a clear order to make a file (not a question about files). */
 const order = text => { const t = bare(text); return !!format(t) && !ASK.test(t); };
 
-module.exports = { wish, format, order, bare };
+module.exports = { wish, format, order, bare, filler: w => FILL.test(w) };
