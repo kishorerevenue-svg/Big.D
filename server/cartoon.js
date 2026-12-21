@@ -203,6 +203,10 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     for (const b of beats) if (CHARS.includes(b.who) && !cast.includes(b.who) && cast.length < 3) cast.push(b.who);
     if (!cast.length) cast.push("bigd");
     beats = beats.filter(b => cast.includes(b.who)).slice(0, 6);
+    if (beats.length > 0) {
+      beats[beats.length - 1].camera = "push-in";
+      beats[beats.length - 1].framing = "push-in";
+    }
     const says = beats.filter(b => b.say.length > 1);
     const tel = x => (x.match(/[ఀ-౿]/g) || []).length;
     if (says.length < 2 || tel(says.map(b => b.say).join("")) < 15) throw new Error("couldn't write it well, please try again");
@@ -360,7 +364,11 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
       const google = voice && voice.enabled;
       const free = !google && freeVoice && (freeVoice.ok() || await freeVoice.ready());
       for (const [i, b] of s.beats.entries()) {
-        const nb = { who: b.who, do: b.do, say: b.say, prop: b.prop || "" };
+        const nb = { who: b.who, do: b.do, say: b.say, prop: b.prop || "", camera: b.camera || "", framing: b.framing || "" };
+        if (i === s.beats.length - 1) {
+          nb.camera = "push-in";
+          nb.framing = "push-in";
+        }
         const f = path.join(tmp, `v${i}.wav`);
         if (b.say && google) {
           try {
