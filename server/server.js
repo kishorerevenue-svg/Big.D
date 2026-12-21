@@ -418,11 +418,22 @@ After any searching, end with only a JSON object: {"text":"<the briefing>","emot
   return { text, emotion: PET_EMOTIONS.includes(obj.emotion) ? obj.emotion : "happy", sources: out.sources };
 }
 
+/** (21 Dec, the brain-switch drill: our own brain's answer reached the person as just "{") A small brain's JSON that was cut
+ *  in the middle (Telugu uses up its room fast) or has loose quotes can't be read as JSON: the words of its "reply" are
+ *  taken out as they stand. A cut answer ends at its last whole sentence. Null when it isn't JSON at all. */
+function brokenPet(text) {
+  const m = /"reply"\s*:\s*"([\s\S]*?)("\s*(?:,\s*(?:"|\d{4}-)|\}|$)|$)/.exec(text);
+  if (!m) return /^\s*(?:```(?:json)?\s*)?\{\s*("|$)/.test(text) ? {} : null;          // only the beginning of the JSON came: no words in it
+  let reply = m[1].replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\n/g, "\n").replace(/\\(["\\/])/g, "$1").replace(/\\\w{0,5}$/, "").trim();
+  if (!m[2]) { const end = Math.max(...[".", "!", "?", "।"].map(c => reply.lastIndexOf(c))); if (end > reply.length * 0.4) reply = reply.slice(0, end + 1); }
+  return { reply, emotion: (/"emotion"\s*:\s*"(\w+)"/.exec(text) || [])[1] };
+}
 function parsePet(text) {
   let obj = null;
   try { obj = JSON.parse(text); } catch (e) {
     const a = text.indexOf("{"), b = text.lastIndexOf("}");
     if (a >= 0 && b > a) { try { obj = JSON.parse(text.slice(a, b + 1)); } catch (e2) { } }
+    if (!obj && a >= 0) obj = brokenPet(text);
   }
   // (a small brain sometimes copies the clock line of its instructions or breaks its JSON: `…కదా!", 2026-11-21T22:45:25+05:30 Asia/Kolkata.`)
   const tidy = t => String(t)
@@ -612,7 +623,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
     try {
       const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
       const p = parsePet(own.text);
-      if (String(p.reply || "").trim()) { ownFirst.n++; return keepPlayPromise(q, ownHands.give(q, Object.assign(p, { actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean })), messages); }
+      if (String(p.reply || "").trim() && p.reply !== "Woof!") { ownFirst.n++; return keepPlayPromise(q, ownHands.give(q, Object.assign(p, { actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean })), messages); }
     } catch (e) { ownFirst.missed++; console.error("Own brain first: " + String(e.message || e).slice(0, 80) + " — a big brain answers"); }
   }
   const geminiOn = learn.aiStatus().gemini !== "off" || learn.open.on();   // (or the big open brains)
