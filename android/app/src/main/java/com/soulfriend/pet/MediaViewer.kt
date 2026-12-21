@@ -51,6 +51,7 @@ class MediaViewer : Activity() {
         var server = "https://bigdai.tech"
         var onLike: ((String) -> Unit)? = null
         var onComments: ((String) -> Unit)? = null
+        var videoCreation = false
     }
 
     private lateinit var ui: Ui
@@ -86,6 +87,105 @@ class MediaViewer : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // the screen stays on while watching or playing
+        if (videoCreation) {
+            videoCreation = false
+            ui = Ui(this)
+            edgeToEdge()
+            root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#121218")) }
+            val mainLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(16), dp(24), dp(16), dp(24))
+            }
+            val titleView = TextView(this).apply {
+                text = "🎬 Reels & Shorts · ప్రెజెంటర్ ఎంపిక (Avatar Selection)"
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                typeface = Fonts.bold(context)
+                gravity = Gravity.CENTER
+            }
+            mainLayout.addView(titleView, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+
+            val subtitleView = TextView(this).apply {
+                text = "గ్రామ చౌరస్తా - వీడియో ప్రెజెంటర్‌ను ఎంచుకోండి\nVillage Square - Choose your character corridor"
+                setTextColor(Color.parseColor("#AAAAAA"))
+                textSize = 13f
+                gravity = Gravity.CENTER
+            }
+            mainLayout.addView(subtitleView, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(24) })
+
+            val hScroll = HorizontalScrollView(this).apply {
+                isFillViewport = true
+                overScrollMode = View.OVER_SCROLL_ALWAYS
+            }
+            val corridorBox = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }
+
+            val avatars = listOf(
+                Triple("raju_tech", "రాజు - టెక్ గురు", "👨‍💻"),
+                Triple("lakshmi_info", "లక్ష్మి - సమాచార మిత్ర", "👩‍💻"),
+                Triple("krishna_farmer", "కృష్ణ - రైతు మిత్ర", "🌾"),
+                Triple("anita_health", "అనిత - వైద్య మిత్ర", "🩺"),
+                Triple("dev_devotional", "దేవ్ - భక్తి మార్గదర్శి", "📿")
+            )
+
+            for ((id, name, emoji) in avatars) {
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    background = ui.round(Color.parseColor("#1E1E28"), 16)
+                    setPadding(dp(20), dp(24), dp(20), dp(24))
+                    isClickable = true
+                    setOnClickListener {
+                        android.widget.Toast.makeText(this@MediaViewer, "Selected: $name", android.widget.Toast.LENGTH_SHORT).show()
+                        Thread {
+                            try {
+                                Net.post(Store(this@MediaViewer), "/api/reels/avatar", org.json.JSONObject().put("avatarId", id), emptyMap(), 20_000)
+                            } catch (e: Exception) {}
+                        }.start()
+                        finish()
+                    }
+                }
+                val emojiView = TextView(this).apply {
+                    text = emoji
+                    textSize = 42f
+                    gravity = Gravity.CENTER
+                }
+                card.addView(emojiView, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(12) })
+
+                val nameView = TextView(this).apply {
+                    text = name
+                    setTextColor(Color.WHITE)
+                    textSize = 15f
+                    typeface = Fonts.bold(context)
+                    gravity = Gravity.CENTER
+                }
+                card.addView(nameView, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(6) })
+
+                val roleView = TextView(this).apply {
+                    text = "Spatial Corridor"
+                    setTextColor(Color.parseColor("#FFD700"))
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                }
+                card.addView(roleView, LinearLayout.LayoutParams(-2, -2))
+
+                corridorBox.addView(card, LinearLayout.LayoutParams(dp(160), dp(220)).apply { marginEnd = dp(16) })
+            }
+
+            hScroll.addView(corridorBox, LinearLayout.LayoutParams(-2, -1))
+            mainLayout.addView(hScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+            val closeBtn = ui.button("✕ మూసివేయు (Close)", "ghost") { finish() }
+            mainLayout.addView(closeBtn, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(24) })
+
+            root.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
+            setContentView(root)
+            return
+        }
         if (items.isEmpty()) { finish(); return }
         // a list of long YouTube videos: the screen made for those (the video at the top, the others under it)
         if (items.all { it.kind == "video" }) {

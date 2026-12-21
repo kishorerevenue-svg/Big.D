@@ -447,8 +447,13 @@ class SocialPage(private val m: MainActivity) {
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#FF7A45"), Color.parseColor("#E8336D"))).apply { cornerRadius = dp(24).toFloat() }
                 contentDescription = "Play the news like a video: each post is read aloud and the next comes by itself"
                 setOnClickListener { openReader(list[0], auto = true) }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(ui.button("⬆  Swipe to read", "soft") { openReader(list[0]) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(8) })
+            }, LinearLayout.LayoutParams(0, dp(48), 1.2f))
+            addView(ui.button("👥 Avatar", "soft") {
+                MediaViewer.videoCreation = true
+                leavingForSystemScreen = true
+                m.startActivity(Intent(m, MediaViewer::class.java))
+            }, LinearLayout.LayoutParams(0, dp(48), 0.9f).apply { marginStart = dp(6) })
+            addView(ui.button("⬆  Swipe", "soft") { openReader(list[0]) }, LinearLayout.LayoutParams(0, dp(48), 0.9f).apply { marginStart = dp(6) })
         }, 12)
         if (tube.isNotEmpty()) {
             // like YouTube: big videos one under the other (a new mix each time), Shorts after the first two, and the

@@ -1154,7 +1154,7 @@ const server = http.createServer(async (req, res) => {
   if (await social.handle(req, res, url, origin)) return;
   if (await tools(req, res, url, origin)) return;
 
-  if (reels.handle(req, res, url)) return;
+  if (await reels.handle(req, res, url, origin, { send, readBody })) return;
   // one-tap updates: the newest Habit AI Lite, and a download link anyone can share
   if (req.method === "GET" && url.pathname === "/app/latest") {
     const l = await appUpdate.latest(url.searchParams.get("fresh") === "1");

@@ -33,7 +33,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice }) {
     farming: "#65A30D", realestate: "#10B981", crypto: "#F59E0B" };
   const STATE = path.join(DIR, "state.json");
   const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-  let st = { day: "", made: 0, tries: {}, px: {}, used: [] };
+  let st = { day: "", made: 0, tries: {}, px: {}, used: [], avatar: "" };
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(STATE, "utf8"))); } catch (e) { }
   const saveSt = () => { try { fs.writeFileSync(STATE, JSON.stringify(st)); } catch (e) { } };
   let ok = null, busy = false, lastError = "";
@@ -347,8 +347,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for (const f of fs.readdirSync(CLIPS)) { const p = path.join(CLIPS, f); try { if (Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.unlinkSync(p); } catch (e) { } }
   }, 6 * 3600e3).unref();
 
-  /** GET /media/reel/<id>.mp4 (with Range support, for players and downloads). */
-  function handle(req, res, url) {
+  /** GET /media/reel/<id>.mp4 or POST /api/reels/avatar. */
+  async function handle(req, res, url, origin, h) {
+    if (url.pathname === "/api/reels/avatar" && req.method === "POST") {
+      const body = h && h.readBody ? await h.readBody(req, 16 * 1024).catch(() => ({})) : {};
+      const avatarId = String(body.avatarId || body.avatar || "").trim();
+      st.avatar = avatarId;
+      saveSt();
+      if (h && h.send) return h.send(res, 200, { ok: true, avatar: st.avatar }, origin);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, avatar: st.avatar }));
+      return true;
+    }
     const m = url.pathname.match(/^\/media\/reel\/(\d+)\.mp4$/);
     if (!m || (req.method !== "GET" && req.method !== "HEAD")) return false;
     const f = file(m[1]);
