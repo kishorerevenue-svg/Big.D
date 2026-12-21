@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-20T23:39+05:30",
+ "updated": "2026-12-21T23:55+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -284,7 +284,8 @@
     "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
     "✅ 3. Make PowerPoint and PDF files — built 20 Dec (server/slides.js, slidemaker.js, pdf.js, filewish.js). Known limit: a person's OWN Word file is not turned into a PDF with its format kept (Habit says how to do it in Word)",
     "✅ 4. Charts from a table or an Excel file — built 20 Dec, night (server/charts.js, chartmaker.js). Known limits: no chart inside the person's OWN Word file yet (it comes as its own file), and none in the Model box's documents (they hold hardly any number tables)",
-    "5. Posters and banners as pictures",
+    "✅ 5. Posters, banners and cards as pictures — built 21 Dec, night (server/poster.js, posterart.js, postermaker.js). Known limits: one photo on a poster; no company logo beside it; Habit's own drawings only (no photo backgrounds); the picture is seen after the download, not inside the chat",
+    "Next night: new faces and voice colours for the pet (card c-new-faces): faces and voice are in the app, so it goes on a branch ui-… as a test app",
     "6. Read and write e-mail with the person's own login and permission",
     "7. Do steps on a website for the person, with their yes before anything is sent",
     "After each one: a trial, then tick it here"
@@ -294,7 +295,7 @@
    "id": "o-pdf-ppt-app",
    "who": "you",
    "prio": "soon",
-   "title": "📄 App part of PDF / PowerPoint / chart pictures: the 'Open' button inside the app (branch ui-pdf-ppt)",
+   "title": "📄 App part of PDF / PowerPoint / chart / poster pictures: the 'Open' button inside the app (branch ui-pdf-ppt)",
    "why": "The files are made by the server, so they work in today's app: they come to Downloads › Habit AI and open from the download notification. Only the 'Open' and 'Share' buttons INSIDE the app still think every file is Word or Excel. The fix is ready on the branch ui-pdf-ppt; it goes to everyone only when you say so.",
    "steps": [
     "Until then: 1. Pull down the notification bar on the phone. 2. Tap the downloaded file (….pdf, ….pptx or a chart ….png): it opens.",
@@ -705,6 +706,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-posters",
+   "who": "claude",
+   "title": "🖼 Posters, banners and cards (21 Dec, night): say it, and Habit makes a designed picture, in Telugu or English",
+   "why": "Night 3 of the list you said yes to. Pet: 'సంక్రాంతి శుభాకాంక్షల పోస్టర్ చెయ్యి', 'రవికి పుట్టినరోజు కార్డు చెయ్యి', 'రక్తదాన శిబిరం పోస్టర్ చెయ్యి: తేదీ, స్థలం, ఫోన్', '6x3 అడుగుల ఫ్లెక్సీ చెయ్యి'. Then 'ఎరుపు రంగులో చెయ్యి', 'వేరే డిజైన్', 'స్టేటస్ సైజులో', 'ఫోన్ నంబర్ కూడా పెట్టు', 'దీన్ని PDF చెయ్యి' (for the printing shop). With a photo given to the pet or attached on the letter page, the photo goes on the card. 35 festival and family wishes need no AI, so they come at once also when all brains rest. Invitations, awareness and shop posters, tributes and visiting cards: an AI writes only the words; the design, drawings and letter sizes are made by code. A number nobody gave is taken out, and a missing date or place is asked for. Letter page and office: the same words; Model box documents: 'పోస్టర్ చెయ్యి' in the chat box after the next app version. Tested live on the server: a wish, a blood camp, a shop offer, an invitation and changes in them. Not tested: on a phone, with a real photo, at a printing shop. Live check: lab id make-drill:poster <words>. Own test: node server/poster.test.js."
+  },
   {
    "id": "d-charts",
    "who": "claude",

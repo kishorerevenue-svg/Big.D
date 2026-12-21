@@ -31,6 +31,7 @@ ok("cleaned", s.title === "రక్తదాన శిబిరం <script>" &&
 ok("no code gets into the page", !/<script/i.test(P.page({ poster: s }).html)); ok("nothing to write: no poster", P.clean({}) === null);
 const o = P.clean({ title: "శిబిరం", points: ["10 మంది వైద్యులు", "అందరూ రండి"], facts: [{ i: "phone", t: "9876543210" }, { i: "phone", t: "108" }, { i: "date", t: "5 జనవరి" }], big: { n: "50%" } }), out = M.onlyGiven(o, "శిబిరం పోస్టర్ జనవరి 5");
 ok("made-up numbers never stay", out.length === 3 && o.facts.length === 2 && o.points.length === 1 && !o.big, [o, out]);
+eq("big words nobody said", [M.plainWords({ title: "మహా రక్తదాన శిబిరం" }, "రక్తదాన శిబిరం").title, M.plainWords({ title: "Mega Sale" }, "sale").title, M.plainWords({ title: "ఉచిత కంటి పరీక్షలు" }, "ఉచిత కంటి పరీక్షలు పోస్టర్").title, M.plainWords({ title: "మహాశివరాత్రి" }, "x").title], ["రక్తదాన శిబిరం", "Sale", "ఉచిత కంటి పరీక్షలు", "మహాశివరాత్రి"]);
 ok("a phone given with spaces stays", !M.onlyGiven(P.clean({ title: "x", facts: [{ i: "phone", t: "98765 43210" }] }), "ఫోన్ 9876543210").length);
 const pl = M.plain("పోస్టర్ చెయ్యి: ఉచిత కంటి పరీక్షలు\nతేదీ: 05-01-2027\nస్థలం: పంచాయతీ ఆఫీసు\nఅందరూ రావాలి", M.wish("పోస్టర్ చెయ్యి"), true); ok("without a brain: their own words", pl && pl.poster.title === "ఉచిత కంటి పరీక్షలు" && pl.poster.facts.length === 2 && pl.poster.points[0] === "అందరూ రావాలి", pl);
 
