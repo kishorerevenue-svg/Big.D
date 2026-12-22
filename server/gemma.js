@@ -48,6 +48,61 @@ function check(item, raw, emotions) {
 
 module.exports = function makeGemma({ DATA_DIR, SERVER_DIR, ownBrain, learn, HF_BASE }) {
   const HF = HF_BASE || process.env.HF_BASE || "https://huggingface.co";
+
+  // Ensure brain/topics.json has structured synthetic timeline topic entries for habit-gemma training
+  try {
+    const topicsPath = path.join(__dirname, "../brain/topics.json");
+    let topicsData = { topics: [] };
+    try { topicsData = JSON.parse(fs.readFileSync(topicsPath, "utf8")); } catch (e) {}
+    const timelineTopics = [
+      {
+        id: "timeline_relative_dates",
+        en: "Calculate exact relative durations and dates between past events on the life timeline.",
+        te: "జీవిత కాలక్రమంలోని గత ఈవెంట్ల మధ్య ఖచ్చితమైన సాపేక్ష కాలవ్యవధులు మరియు తేదీలను లెక్కించడం.",
+        examples: [
+          { q: "How many days ago was our trip to Araku?", te: "అరకు ట్రిప్ ఎన్ని రోజులైంది?", answer: "Your Araku trip was 14 days ago, on December 8th." },
+          { q: "Calculate duration between bank submission and loan approval", te: "బ్యాంకులో దరఖాస్తు చేసిన తేదీకి లోన్ అప్రూవ్ అయిన తేదీకి మధ్య తేడా ఎంత?", answer: "The duration between submission on Nov 10th and approval on Nov 25th is exactly 15 days." }
+        ]
+      },
+      {
+        id: "timeline_counts",
+        en: "Count exact frequencies of past events, visits, payments, or tasks over weeks and months.",
+        te: "గత ఈవెంట్లు, విజిట్లు, చెల్లింపులు లేదా టాస్క్‌ల సంఖ్యను వారాలు మరియు నెలలలో ఖచ్చితంగా లెక్కించడం.",
+        examples: [
+          { q: "How many times did I visit the doctor this month?", te: "ఈ నెలలో నేను డాక్టర్ దగ్గరికి ఎన్నిసార్లు వెళ్ళాను?", answer: "You visited the doctor 3 times this month: on Dec 2, Dec 12, and Dec 20." },
+          { q: "Count electricity bill payments in the last 6 months", te: "గత 6 నెలల్లో కరెంట్ బిల్లు కట్టిన సార్లు ఎన్ని?", answer: "You paid electricity bills 6 times in the last 6 months, once per month." }
+        ]
+      },
+      {
+        id: "timeline_corrections",
+        en: "Handle date, name, or event corrections smoothly when updating past timeline records.",
+        te: "గత కాలక్రమ రికార్డులను సవరించేటప్పుడు తేదీ, పేరు లేదా ఈవెంట్ సవరణలను సజావుగా నిర్వహించడం.",
+        examples: [
+          { q: "Correction: The meeting was on Tuesday, not Monday.", te: "సవరణ: మీటింగ్ సోమవారం కాదు, మంగళవారం జరిగింది.", answer: "Got it, I have corrected the timeline entry: the meeting date is updated to Tuesday." },
+          { q: "Change the amount paid for insurance to 5200", te: "ఇన్సూరెన్స్ కట్టిన అమౌంట్ 5200 అని మార్చు", answer: "Updated. Insurance payment record corrected to 5,200." }
+        ]
+      },
+      {
+        id: "timeline_missing_records",
+        en: "Candidly admit when past timeline records or documents are missing without guessing.",
+        te: "గత కాలక్రమ రికార్డులు లేదా పత్రాలు లేనప్పుడు ఎటువంటి ఊహాగానాలు లేకుండా నిజాయితీగా అంగీకరించడం.",
+        examples: [
+          { q: "When did I buy my bike last year?", te: "గత సంవత్సరం నేను బైక్ ఎప్పుడు కొన్నాను?", answer: "I checked your timeline and past records, but I don't have a record of when you bought your bike last year." },
+          { q: "Find my old rent agreement receipt", te: "నా పాత అద్దె అగ్రిమెంట్ రసీదు చూపించు", answer: "Your past records do not have an entry or document for the old rent agreement. It seems to be missing." }
+        ]
+      }
+    ];
+    if (!Array.isArray(topicsData.topics)) topicsData.topics = [];
+    for (const tt of timelineTopics) {
+      const idx = topicsData.topics.findIndex(t => t.id === tt.id);
+      if (idx >= 0) topicsData.topics[idx] = tt;
+      else topicsData.topics.push(tt);
+    }
+    const brainDir = path.dirname(topicsPath);
+    if (!fs.existsSync(brainDir)) fs.mkdirSync(brainDir, { recursive: true });
+    fs.writeFileSync(topicsPath, JSON.stringify(topicsData, null, 2), "utf8");
+  } catch (e) { console.error("Gemma topics update error:", e); }
+
   const file = n => path.join(DATA_DIR, n);
   const load = (n, d) => { try { return JSON.parse(fs.readFileSync(file(n), "utf8")); } catch (e) { return d; } };
   const save = (n, v) => { try { const t = file(n) + ".tmp"; fs.writeFileSync(t, JSON.stringify(v)); fs.renameSync(t, file(n)); } catch (e) { console.error("Gemma: couldn't save " + n + ": " + e.message); } };
