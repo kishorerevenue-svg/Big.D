@@ -349,6 +349,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
   /** GET /media/reel/<id>.mp4 (with Range support, for players and downloads). */
   function handle(req, res, url) {
+    if (url.pathname === "/reels/avatar" && req.method === "POST") {
+      let body = "";
+      req.on("data", chunk => body += chunk);
+      req.on("end", () => {
+        try {
+          const data = JSON.parse(body || "{}");
+          if (data.avatar) {
+            st.avatar = data.avatar;
+            saveSt();
+          }
+          res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+          res.end(JSON.stringify({ ok: true, avatar: st.avatar || "" }));
+        } catch (e) {
+          res.writeHead(400, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+          res.end(JSON.stringify({ error: "bad request" }));
+        }
+      });
+      return true;
+    }
     const m = url.pathname.match(/^\/media\/reel\/(\d+)\.mp4$/);
     if (!m || (req.method !== "GET" && req.method !== "HEAD")) return false;
     const f = file(m[1]);
