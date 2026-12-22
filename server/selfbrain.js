@@ -137,7 +137,7 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
       no_key: say(te, "నా పెద్ద AI మెదడు ఇంకా సిద్ధం కాలేదు.", "My big AI brain isn't set up yet.")
     };
     let s = lines[info.why] || lines.down;
-    if (admin && info.why === "resting") s += ` (Owner: Claude can't answer: ${info.reason === "limit" ? "this month's usage limit is used up" : info.reason === "credit" ? "the credit is used up" : info.reason === "key" ? "the API key is wrong or expired" : "an account problem"}${info.until ? ", back on " + istDate(info.until) : ""}. To bring it back now, raise the monthly limit or add credit at console.anthropic.com.)`;
+    if (admin && info.why === "resting") s += ` (Owner: Claude can't answer: ${info.reason === "limit" ? "this month's usage limit is used up" : info.reason === "credit" ? "the credit is used up" : info.reason === "key" ? "the API key is wrong or expired" : info.reason === "owner" ? "you keep its credit for the daily check only" : "an account problem"}${info.until ? ", back on " + istDate(info.until) : ""}. To bring it back now, raise the monthly limit or add credit at console.anthropic.com.)`;
     return s;
   }
   const CAN = te => say(te, "వార్తలు, పంచాంగం, పండుగలు, కథలు, జోకులు, పొడుపు కథలు, మీకు తెలుసా విశేషాలు, ఉద్యోగాలు, రైతు ధరలు, వాతావరణం చెప్పగలను; రిమైండర్లు, అలారాలు, కాల్స్ కూడా చేస్తాను.",

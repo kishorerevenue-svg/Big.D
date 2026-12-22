@@ -214,13 +214,25 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     if (first) console.error(`AI: Claude can't answer for a while (${why}${until ? ", back on " + new Date(until).toISOString().slice(0, 10) : ""}): our own brains answer meanwhile`);
   }
   function clearOut() { if (out) { console.log("AI: Claude answers again"); out = null; } }
+  // (22 Dec, the owner: "use Claude's credit only for the once-a-day verification, like a principal; not for the work")
+  // the app's own jobs (chat, feeds, media, Lab, junior, memory) never use Claude's paid credit: the free brains do the
+  // work and Claude (the principal, through the connector) checks it once a day. CLAUDE_USE=all brings the old way back.
+  const ownerKeeps = () => String(process.env.CLAUDE_USE || "verify").toLowerCase() !== "all";
+  const OWNER_MSG = "the owner keeps Claude's credit for the daily check only: the free brains do the work";
+  function ownerOut() {
+    if (!ownerKeeps()) { if (out && out.why === "owner") out = null; return false; }
+    if (!out || out.why !== "owner") out = { why: "owner", since: Date.now(), until: 0, probeAt: Infinity, message: OWNER_MSG };
+    return true;
+  }
   /** null while Claude can answer; else why it can't: { why: "limit" | "credit" | "key", since, until (0 = not known), message }. */
   function claudeOut() {
+    ownerOut();
     if (out && out.until && Date.now() >= out.until && out.probeAt > Date.now()) out.probeAt = Date.now();   // its date has come: ask again
     return out ? { why: out.why, since: out.since, until: out.until, message: out.message } : null;
   }
   /** True when this request shouldn't go to Claude (it's resting); now and then one request goes, to see if it's back. */
   function resting() {
+    if (ownerOut()) return true;
     if (!out) return false;
     claudeOut();
     if (Date.now() >= out.probeAt) { out.probeAt = Date.now() + PROBE(); return false; }
