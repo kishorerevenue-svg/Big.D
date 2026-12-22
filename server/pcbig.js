@@ -6,7 +6,8 @@
 "use strict";
 module.exports = function makePcBig({ homeRelay, onWork = null }) {
   // which model fits the card's memory (an owner's choice wins: PC_BIG_MODEL)
-  const LADDER = [[15, "gpt-oss:20b"], [11, "qwen3:14b"], [7.5, "qwen3:8b"]];
+  // (23 Dec, the owner: "our future plan is a high-configuration system") two more steps for a big card: open licences only
+  const LADDER = [[60, "gpt-oss:120b"], [20, "qwen3:32b"], [15, "gpt-oss:20b"], [11, "qwen3:14b"], [7.5, "qwen3:8b"]];
   let tags = { at: 0, names: [] };
   const vram = () => {
     const g = String((homeRelay.status() || {}).gpu || "");

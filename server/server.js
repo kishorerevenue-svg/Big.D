@@ -674,6 +674,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       if (!hasImage && !p.actions.length) { const a = ownHands.read(q).filter(x => x.type !== "call"); if (a.length) { p.actions = a; console.log("Own hands: the big brain forgot " + a.map(x => x.type).join(", ") + "; added from the words"); } }
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
       if (!hasImage && p.everyone && !ctx.world && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
+      if (p.everyone && !hasImage) p._general = true;     // (🎓 for the teacher: taken off again before the phone gets it)
       delete p.everyone;
       if (out.via === "groq") lastOpenModel = out.model || "";
       return { ...p, sources: out.sources, brain: out.via === "gemini" ? "gemini" : out.via === "groq" ? "open" : model === SMART_MODEL ? "smart" : "fast" };
@@ -1403,6 +1404,16 @@ Reply with JSON only: {"text":"the fixed message"}`;
       }
       if (Array.isArray(out.heardFix)) { for (const f of out.heardFix) shelf.noteFix(f); console.log("Ear: learned " + out.heardFix.map(f => f.heard + " → " + f.meant).join(", ")); delete out.heardFix; }
       if (typeof out.reply === "string") out.reply = learn.noCites(out.reply);   // learned and own-brain answers too
+      // 🎓 (23 Dec, the owner: "learning matters more than replies") a general question answered by a free brain is marked
+      // by an open teacher in the background; the better answer becomes a lesson for habit-gemma (never Claude's words)
+      try {
+        const q0 = messages[messages.length - 1].content;
+        const general = out._general === true || out.everyone === true; delete out._general;
+        if (general && typeof q0 === "string" && !ctx.world && ctx.learn !== false && ["open", "own", "gemini"].includes(out.brain) && !(out.actions || []).length) {
+          const mine = personalWords(messages, ctx, q0), low = String(out.reply || "").toLowerCase();
+          if (!mine.some(w => low.includes(w))) pcLearn.recordReal({ question: q0, answer: out.reply, by: out.brain });   // (nothing of theirs in it)
+        }
+      } catch (e) { }
       // 😌 the face this phone can draw, and a story's face line by line (beats) for an app that changes it
       try { faces.dress(out, body.faces, typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""); } catch (e) { }
       gemma.mark(out, messages);   // an answer from Habit's own brains: 👍 / 👎 under it on the phone

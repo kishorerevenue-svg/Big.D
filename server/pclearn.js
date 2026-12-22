@@ -23,6 +23,28 @@ module.exports = function makePcLearn({ DATA_DIR, learn }) {
     st.waiting = st.waiting.slice(-300); save();
   }
 
+  // 🎓 (23 Dec, the owner: "learning matters more than replies") people's GENERAL questions (the brain marked the answer
+  // right for anyone: no name, place, list or memory in it) answered by a free brain are marked too (the PC on or off),
+  // in the background, so nobody waits. An open brain's or our own brain's answer may be kept as it is (open licences);
+  // Gemini's never is (its terms don't allow training on its words): from those only the teacher's own better answer is kept.
+  // Phone numbers, e-mails and long numbers are taken out first.
+  const scrub = t => String(t == null ? "" : t)
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
+    .replace(/\+?\d[\d -]{6,}\d/g, m => (m.replace(/\D/g, "").length >= 9 ? "[number]" : m))
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "[pan]");
+  const REAL_SYSTEM = "You are Habit, a friendly helper for people in Andhra Pradesh. Answer in the language of the question (Telugu script, Telugu in English letters, or English), briefly, correctly and kindly. If you don't know, say so.";
+  const KEEPS = new Set(["open", "own"]);      // whose words may be a lesson as they are
+  const MAY_MARK = new Set(["open", "own", "gemini"]);
+  /** A person's general question and the free brain's answer ([by]: open, own or gemini; never Claude's). true = kept. */
+  function recordReal({ question, answer, by }) {
+    const q = scrub(question).trim(), a = scrub(answer).trim();
+    if (!MAY_MARK.has(by) || q.length < 8 || q.length > 1500 || a.length < 30) return false;
+    if (st.waiting.some(w => w.prompt === q)) return false;
+    st.waiting.push({ at: Date.now(), system: REAL_SYSTEM, prompt: q, ours: a.slice(0, 4000), by, real: true });
+    st.waiting = st.waiting.slice(-300); st.real = (st.real || 0) + 1; save();
+    return true;
+  }
+
   const TEACH = `You are a strict, fair teacher for a small AI model ("ours"). You get a task (the instructions and the request) and ours's answer.
 Mark the answer 1–10 for correctness, following the instructions (format too), usefulness and clear language (Telugu or English as asked).
 Then write the BEST answer to the same task yourself, following the same instructions and format exactly.
@@ -38,8 +60,14 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
       const t = String(out.text || ""); const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
       const score = Math.max(1, Math.min(10, Number(j.score) || 0)), better = String(j.better || "").trim();
       st.marked++; st.avg = Math.round(((st.avg * (st.marked - 1)) + score) / st.marked * 10) / 10;
-      if (score >= 8) { st.good++; st.pairs.push({ system: w.system, prompt: w.prompt, chosen: w.ours, score, by: out.model }); }
-      else if (better.length > 20) { st.weak++; st.pairs.push({ system: w.system, prompt: w.prompt, chosen: better, rejected: w.ours, score, why: String(j.why || "").slice(0, 200), by: out.model }); }
+      const keep = !w.by || KEEPS.has(w.by);       // (the PC's own work has no "by": it is ours)
+      const from = w.real ? "real" : "pc";
+      if (score >= 8) { if (keep) { st.good++; st.pairs.push({ system: w.system, prompt: w.prompt, chosen: w.ours, score, by: out.model, from }); } }
+      else if (better.length > 20) {
+        st.weak++;
+        st.pairs.push(keep ? { system: w.system, prompt: w.prompt, chosen: better, rejected: w.ours, score, why: String(j.why || "").slice(0, 200), by: out.model, from }
+          : { system: w.system, prompt: w.prompt, chosen: better, score, why: String(j.why || "").slice(0, 200), by: out.model, from });   // (a Gemini answer is never kept)
+      }
       st.pairs = st.pairs.slice(-4000); save();
       return true;
     } catch (e) { st.waiting.unshift(w); save(); return false; }
@@ -62,8 +90,8 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
   setInterval(() => push().catch(() => {}), 6 * 3600e3).unref();
 
   function status() {
-    return "🎓 The PC brain learns from its own work: " + st.marked + " answers marked (average " + st.avg + "/10) · " + st.good + " good ones kept as lessons · " +
+    return "🎓 Habit learns from its work: " + (st.real ? st.real + " of people's general questions taken for the teacher · " : "") + st.marked + " answers marked (average " + st.avg + "/10) · " + st.good + " good ones kept as lessons · " +
       st.weak + " weak ones with the teacher's better answer · " + st.waiting.length + " waiting for the teacher" + (st.pushedAt ? " · sent to the training store " + new Date(st.pushedAt).toISOString().slice(0, 16).replace("T", " ") : "");
   }
-  return { record, status, push, markOne };
+  return { record, recordReal, status, push, markOne };
 };
