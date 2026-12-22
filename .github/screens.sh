@@ -31,6 +31,8 @@ tapui() { # taps the first view whose description or text is $1 (found with uiau
   echo "== tapui $1: $b" >> android/shots/focus.txt
   [ -n "$b" ] && set -- $b && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
+# 😌 the pet's new faces (calm, namaste, sorry, curious, determined, relieved, storyteller) on every pet
+for part in 1 2; do adb shell am start -S -W -n $pkg/com.soulfriend.pet.FacesDemoActivity --ei part $part > /dev/null; sleep 5; adb exec-out screencap -p > "android/shots/faces-$part.png"; done
 for th in dark light; do
   for sc in list chat group settings info contact media starred ai devices; do shot $th $sc "$th-$sc"; done
   # 👍 / 👎 under an answer from Habit's own brain: the first time it asks, then the right answer
