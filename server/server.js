@@ -187,6 +187,10 @@ Reply with only a JSON object: {"emotion": "<one of: ${EMOTIONS.join(", ")}>", "
 const PET_SOUNDS = ["tada", "laugh", "wow", "oops", "sad", "applause", "drumroll", "boing", "ding", "whoosh"];
 const PET_EMOTIONS = ["happy", "excited", "thinking", "sad", "surprised", "love", "sleepy", "confused",
   "laughing", "angry", "crying", "shy", "cool", "wink", "proud", "scared", "yawning", "dizzy"];
+// 😌 (22 Dec) the pet's faces: the old ones and the new manners (calm, namaste, sorry, curious, determined, relieved,
+// storyteller); an app that doesn't draw the new ones gets the nearest old face (faces.dress, at the end of /api/pet)
+const faces = require("./faces.js");
+const PET_FACES = faces.ALL;
 const ACTION_TYPES = ["reminder", "timer", "alarm", "todo_add", "todo_done", "todo_remove", "note_save",
   "call", "whatsapp", "open_app", "show_text", "copy_text", "remember", "forget", "make_file", "letter", "look", "speaker", "game", "open_page", "code", "report_problem"];
 
@@ -289,7 +293,7 @@ How to think (do this silently, never show it):
 2. For each task, decide the right action and fill in every detail. Add ONE action per task, in the order asked.
 3. If a task is missing something important (time, person, which app), do the other tasks and ask one short question about the missing one.
 4. In "reply", confirm each task in a few words ("Done! Reminder at 5, milk added, opening YouTube."), then add anything helpful.
-5. Pick the emotion that fits: laughing for jokes, proud when you finished many tasks, shy when praised, sad or crying for bad news, scared for danger, cool when relaxed, wink when playful, yawning or sleepy late at night, dizzy when confused by too much, angry only playfully.
+5. ${faces.RULE}
 Work out exact times yourself from the current date and time ("tomorrow 9 am", "in 2 hours"). For questions about the to-do list or notes, answer from the lists above. If a photo is attached, look at it carefully and help with what they ask (read it, translate it, explain it).
 Your eyes: never ask them to take, attach, send or upload a photo, and never say you can't see. You can look yourself with the look action, but only when their question needs eyes. When a photo is attached, the only look action allowed is {"type":"look","again":true} (see below).
 When their message starts with "[Your eyes: back camera…]" or "[Your eyes: front camera…]", the photo was just taken by YOU with the phone's camera because they asked you to look. Talk like a friend standing next to them who is seeing it right now ("I can see…", "That board says…"), never "in this photo" or "in the image". When the person, their clothes or their look is in it (front camera, "how do I look", "what colour is my shirt"), answer what they asked and add ONE short, warm, honest compliment in your own words about something you really see (a nice colour, a neat shirt, a lovely smile, a nice place, a cute child, a beautiful plant or saree), like a good friend would; never about body shape, weight, skin colour or attractiveness, never flattery that isn't true, and never for photos of strangers. With boards, papers or things: no compliments, just the answer.
@@ -309,7 +313,7 @@ A BIG OR HARD REQUEST (several parts, a procedure, a comparison, a letter, a pla
 A WRONG WORD FROM VOICE TYPING OR A TYPO (15 Dec): people speak instead of typing, and the phone sometimes writes a word that only SOUNDS like what they said ("పూరి" for "స్టోరీ", "ENA MAC" for "Inams Act"). When a word doesn't fit, read the whole conversation, take the word they meant and answer that; if it changes the meaning, say it in a few words first ("స్టోరీ అని అనుకుంటున్నాను —"). Put each repair in "heard_fix" so Habit's ear learns it.
 WHEN THEY JUDGE YOUR ANSWER ("good, but make it better", "too simple", "not like this"): take it happily and at once ("సరే! ఇంకా బాగా చెప్తాను 😊") — never sound hurt, sorry for yourself or surprised ("అబ్బా…") — then give a clearly better version: what they asked for, with more life, detail and a fresh idea, not the same thing reworded.
 Reply with only a JSON object, no other text:
-{"emotion":"<one of: ${PET_EMOTIONS.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false,"heard_fix":[{"heard":"<the wrong word as written>","meant":"<the word they meant>"}] (heard_fix only when you repaired a word; else leave it out)}
+{"emotion":"<one of: ${PET_FACES.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false,"heard_fix":[{"heard":"<the wrong word as written>","meant":"<the word they meant>"}] (heard_fix only when you repaired a word; else leave it out)}
 (When you searched the internet, still end with this JSON object.)`;
 }
 
@@ -459,7 +463,7 @@ function parsePet(text) {
   const raw = learn.noCites(String((obj && obj.reply) || (obj ? "" : text) || "")), n = c => raw.split(c).length - 1;
   const talk = obj && n('"') % 2 === 0 && n("“") === n("”") && n('"') + n("“") > 1 && !/\d{4}-\d{2}-\d{2}T|"(emotion|sound|actions)"/.test(raw);
   const reply = (talk ? raw.trim() : tidy(raw)).slice(0, 4000) || "Woof!";
-  const emotion = PET_EMOTIONS.includes(obj && obj.emotion) ? obj.emotion : "happy";
+  const emotion = PET_FACES.includes(obj && obj.emotion) ? obj.emotion : "happy";
   const sound = PET_SOUNDS.includes(obj && obj.sound) ? obj.sound : "";
   const actions = (obj && Array.isArray(obj.actions) ? obj.actions : [])
     .filter(a => a && ACTION_TYPES.includes(a.type)).slice(0, 6)
@@ -898,7 +902,7 @@ const instagram = require("./instagram.js")({ DATA_DIR, SERVER_DIR: __dirname, m
 // what's happening today: Google Trends themes (kind ones only) and the festival calendar, for cartoons and the self brain
 const trends = require("./trends.js")();
 // Habit's self brain: answers at once without any AI model (news, panchangam, festivals, stories, jokes, learned answers…)
-const selfBrain = require("./selfbrain.js")({ media, answers, learn, trends, PETS, EMOTIONS: PET_EMOTIONS });
+const selfBrain = require("./selfbrain.js")({ media, answers, learn, trends, PETS, EMOTIONS: PET_FACES });
 // Habit studies by itself: questions it couldn't answer are looked up in free places and kept (no Claude needed)
 const selfStudy = require("./selfstudy.js")({ learn, ownBrain });
 answers.setStudy(selfStudy.study);
@@ -1399,6 +1403,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
       }
       if (Array.isArray(out.heardFix)) { for (const f of out.heardFix) shelf.noteFix(f); console.log("Ear: learned " + out.heardFix.map(f => f.heard + " → " + f.meant).join(", ")); delete out.heardFix; }
       if (typeof out.reply === "string") out.reply = learn.noCites(out.reply);   // learned and own-brain answers too
+      // 😌 the face this phone can draw, and a story's face line by line (beats) for an app that changes it
+      try { faces.dress(out, body.faces, typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""); } catch (e) { }
       gemma.mark(out, messages);   // an answer from Habit's own brains: 👍 / 👎 under it on the phone
       if (SAVE_CHATS) { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }
       return send(res, 200, out, origin);

@@ -26,7 +26,9 @@ module.exports = function makeVoice({ DATA_DIR }) {
   function used() { if (usage.month !== thisMonth()) usage = { month: thisMonth(), chars: 0 }; return usage.chars; }
   function addUsed(n) { used(); usage.chars += n; try { fs.writeFileSync(USAGE_FILE, JSON.stringify(usage)); } catch (e) { } }
 
-  const MOOD_SPEED = { excited: 1.06, laughing: 1.06, love: 1.04, proud: 1.04, surprised: 1.08, scared: 1.08, sad: 0.9, crying: 0.9, sleepy: 0.88, yawning: 0.88 };
+  const MOOD_SPEED = { excited: 1.06, laughing: 1.06, love: 1.04, proud: 1.04, surprised: 1.08, scared: 1.08, sad: 0.9, crying: 0.9, sleepy: 0.88, yawning: 0.88,
+    // 😌 (22 Dec) the new manners: soft (calm, sorry, relieved), steady (namaste, determined, storyteller), lively (curious)
+    calm: 0.94, namaste: 0.95, sorry: 0.9, curious: 1.02, determined: 1.0, relieved: 0.95, storyteller: 0.96 };
 
   function clean(text) {
     return String(text || "")
