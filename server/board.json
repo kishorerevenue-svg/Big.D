@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23T00:40+05:30",
+ "updated": "2026-12-23T07:30+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -693,6 +693,15 @@
   }
  ],
  "done": [
+  {
+   "id": "d-learn-without-pc",
+   "who": "claude",
+   "title": "🎓 Habit keeps learning when the PC is off (23 Dec, your words: 'learning matters more than replies; the others must work, except Claude')",
+   "why": "1. Practice talks no longer stop when the PC is off: the brain on the server is the student (up to 12 a day, only when nobody is talking to it), an open teacher brain marks each answer and writes the right one, and that becomes a lesson for habit-gemma. The PC brain's own progress marks are kept separate, so they stay true. 2. When people ask a general question (nothing personal, and only if they allow learning), the open teacher marks the free brain's answer in the background. Nobody waits for this. The better answer becomes a lesson. Answers from the open brains and our own brain may be kept as they are. Gemini's words are never kept and Claude's are never taken, because their terms don't allow it. Phone numbers and e-mails are taken out first. 3. For a future big computer: with a 24 GB graphics card the PC brain becomes qwen3:32b, with 60 GB gpt-oss:120b (open licences). Today's GT 740 changes nothing. Tested: node server/learnmore.test.js (19 checks), a live trial on a test port, the page check. Claude stays off for the work, as you said on 22 Dec.",
+   "steps": [
+    "Nothing to do. Claude looks at the learning numbers in the daily check and tells you if it stops."
+   ]
+  },
   {
    "id": "d-new-faces",
    "who": "claude",
