@@ -688,6 +688,13 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy); return strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean }); }
       catch (e) { console.error("Our own brain couldn't look:", e.message); }
     }
+    // (22 Dec, the owner's screenshot: a room photo got "I can't look at photos now" while Gemini only rested for a minute
+    // — Google's per-minute limit) a photo waits for Gemini (up to 45 s) and is looked at once more before giving up
+    if (!ctx._photoRetry) { const w = learn.gemSoon(); if (w >= 0 && w <= 45000) {
+      console.log("Photo: Gemini rests " + Math.round(w / 1000) + " s — the photo waits and is looked at again");
+      await new Promise(r => setTimeout(r, w + 1500));
+      return askPetRaw(messages, lang, Object.assign({}, ctx, { _photoRetry: true }), ownOnly);
+    } }
     // no AI can look now: an error with a kind message, so the phone reads the English letters in the photo by itself
     const no = selfBrain.noEyes(lang, sctx, info, q);
     throw Object.assign(new Error("no eyes right now"), { status: 503, userMessage: no.reply });

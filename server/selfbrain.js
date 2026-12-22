@@ -147,7 +147,7 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
   const re = (s) => new RegExp(s, "i");
   const GREET = re("^(hi+|hello+|hey+|hai+|hii+|namaste|namaskaram|namaskar|vanakkam|good ?(morning|afternoon|evening)|gm|bro|bigd|big d|habit(?=\\s*[,!.]|\\s*$))\\b(\\s+(there|everyone|all|friend|buddy|dear|ra|raa|andi|bigd|habit(?=\\s*[,!.]|\\s*$)))?[\\s,!.]*|^(నమస్తే|నమస్కారం|హాయ్|హలో|శుభోదయం|గుడ్ ?మార్నింగ్)[\\s,!.]*");
   const CRISIS = re("suicid|kill myself|end my life|want to die|wanna die|don'?t want to live|self[- ]?harm|cut myself|ఆత్మహత్య|చనిపోవాలని|చనిపోతాను|చావాలని|చచ్చిపోవాలని|బతకాలని లేదు|బ్రతకాలని లేదు|chanipovalani|chachipovalani|chavalani|bathakalani ledu");
-  const SYMPTOM = re("\\b(fever|pain|ache|vomit\\w*|loose motions?|diarrh\\w*|bleed\\w*|breath\\w*|medicine|tablet|dose|dosage|pregnan\\w*|injury|burn|bite|bitten|poison\\w*)\\b|జ్వరం|నొప్పి|వాంతి|విరేచనాలు|రక్తం|ఆయాసం|మందు|మాత్ర|టాబ్లెట్|గర్భ|కాటు|విషం|jwaram|noppi");
+  const SYMPTOM = re("\\b(fever|pain|ache|vomit\\w*|loose motions?|diarrh\\w*|bleed\\w*|breath\\w*|medicine|tablet|dose|dosage|pregnan\\w*|injury|burn|bite|bitten|poison\\w*)\\b|జ్వరం|నొప్పి|వాంతి|విరేచనాలు|రక్తం|ఆయాసం|మందు|మాత్ర(?![ంము])|టాబ్లెట్|గర్భ|కాటు|విషం|jwaram|noppi");
 
   function chat(q, te, ctx, info) {
     const pet = petOf(ctx), snd = te ? "" : (SOUND[(ctx && ctx.pet) || "puppy"] || "");
@@ -390,7 +390,9 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
     try {
       const quick = chat(q, te, ctx, info) || panchangam(q, te) || festivals(q, te);
       if (quick) return quick;
-      if (SYMPTOM.test(q) && re("\\b(i|me|my|mine|i'?ve|i'?m|have|having|got)\\b|నాకు|నా |మా |ఉంది|వచ్చింది|naku").test(q))
+      // (22 Dec, the owner's screenshot: "keep ONLY (మాత్రం) the … change anything (ఏవైనా మార్చు)" for a room design got the
+      // health refusal — "మాత్ర" (tablet) inside "మాత్రం" and "నా " at the end of "ఏవైనా") Telugu words are matched whole
+      if (SYMPTOM.test(q) && /\b(i|me|my|mine|i'?ve|i'?m|have|having|got)\b|నాకు|(?<![\p{L}\p{M}])(నా|మా)\s|ఉంది|వచ్చింది|naku/iu.test(q))
         return R("health", say(te, "ఆరోగ్యం విషయంలో ఇప్పుడు నేను సలహా ఇవ్వలేను. 🙏 ఎక్కువగా ఉంటే దగ్గర్లోని డాక్టర్‌ని కలవండి; అత్యవసరమైతే వెంటనే 108 కి కాల్ చేయండి.",
           "I can't give health advice on my own. 🙏 If it's bad, please see a doctor nearby; in an emergency, call 108 right away."), "sad");
       const sec = await sections(q, te, ctx);

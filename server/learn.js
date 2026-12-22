@@ -697,5 +697,14 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
   /** True when an upload is read without Claude (a text file): fileToText reads it directly. */
   const readsItself = (name, mediaType) => /^text\//.test(mediaType) || /\.(txt|md|csv)$/i.test(name);
 
-  return { setPcBig: x => { pcBig = x; }, geminiPaid: PAID, fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, gemini: o => callGemini(o), geminiOn: () => !!geminiKey(), gemTools, juniorGemOk, juniorGem: () => ({ used: jg.used, daily: JR_DAILY(), model: Date.now() > jg.smartOffUntil ? JR_MODEL() : geminiModel(), restingUntil: jg.offUntil > Date.now() ? jg.offUntil : 0, why: jg.why }), accountProblem, fileToText, urlToText };
+  /** (22 Dec) how long until Gemini can take a PERSON's question again: ms (0 = now), or -1 when not today */
+  function gemSoon() {
+    if (!geminiKey()) return -1;
+    const now = Date.now(); if (gem.used >= GEM_DAILY()) return -1;
+    let w = Math.max(0, gem.pausedUntil - now);
+    const recent = gem.minute.filter(t => now - t < 60e3);
+    if (recent.length >= GEM_RPM()) w = Math.max(w, 60e3 - (now - Math.min(...recent)) + 500);
+    return w;
+  }
+  return { gemSoon, setPcBig: x => { pcBig = x; }, geminiPaid: PAID, fileToTextVia, noCites, addKnowledge, removeKnowledge, listKnowledge, itemOf, updateKnowledge, scopeOf, isPrivate, knowledgeBlock, searchKnowledge, readKnowledge, viaOf, readsItself, callClaude, anthropic, aiStatus, claudeOut, canWrite: () => !claudeOut() || !!geminiKey() || open.on(), open, gemini: o => callGemini(o), geminiOn: () => !!geminiKey(), gemTools, juniorGemOk, juniorGem: () => ({ used: jg.used, daily: JR_DAILY(), model: Date.now() > jg.smartOffUntil ? JR_MODEL() : geminiModel(), restingUntil: jg.offUntil > Date.now() ? jg.offUntil : 0, why: jg.why }), accountProblem, fileToText, urlToText };
 };
