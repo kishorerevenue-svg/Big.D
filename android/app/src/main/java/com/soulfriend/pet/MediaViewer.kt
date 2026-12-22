@@ -41,7 +41,7 @@ import android.widget.VideoView
  * pinch or double-tap a photo to zoom, and YouTube videos play right here.
  */
 class MediaViewer : Activity() {
-    /** kind: "photo" (src = picture), "video" (src = YouTube id) or "file" (src = a video posted from a phone, with its [poster]). */
+    /** kind: "photo" (src = picture), "video" (src = YouTube id), "cartoon" (src = cartoon video url, with [poster]) or "file" (src = a video posted from a phone, with its [poster]). */
     class Item(val kind: String, val src: String, val key: String, val who: String, val words: String, var likes: Int, var liked: Boolean, val poster: String = "", val chId: String = "")
 
     companion object {
@@ -356,7 +356,7 @@ class MediaViewer : Activity() {
         if (yt) Know.watched(prefs, cur.who)                 // (only when they let Habit notice what they watch)
         length = 0.0; seek.progress = 0; clock.text = ""
         if (cur.kind == "video" || cur.kind == "short") play(i)
-        if (cur.kind == "file") playFile(i)
+        if (cur.kind == "file" || cur.kind == "cartoon") playFile(i)
     }
 
     private fun fill(k: Int) {
@@ -368,7 +368,7 @@ class MediaViewer : Activity() {
             z.contentDescription = "Photo"
             pg.addView(z, FrameLayout.LayoutParams(-1, -1))
             Images.load(item.src, z, 1600)
-        } else if (item.kind == "file") {
+        } else if (item.kind == "file" || item.kind == "cartoon") {
             val poster = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; Images.load(item.poster, this, 1080) }
             pg.addView(poster, FrameLayout.LayoutParams(-1, -1))
             val vv = VideoView(this).apply { contentDescription = "Video" }
@@ -473,7 +473,7 @@ class MediaViewer : Activity() {
         webAt = k
     }
 
-    // ---------- videos posted from phones (played here, looping) ----------
+    // ---------- videos posted from phones and server-generated cartoon reels (played here, streaming and looping) ----------
     private var fileAt = -1
 
     @Suppress("UNCHECKED_CAST")
@@ -484,9 +484,26 @@ class MediaViewer : Activity() {
         if (fileAt == k) return   // already started
         fileAt = k
         sign.visibility = View.GONE
-        vv.setOnPreparedListener { mp -> mp.isLooping = true; if (fileAt == k) { vv.start(); poster.visibility = View.INVISIBLE } }
-        vv.setOnErrorListener { _, _, _ -> if (fileAt == k) { sign.text = "⚠"; sign.visibility = View.VISIBLE; poster.visibility = View.VISIBLE }; true }
-        vv.setVideoURI(Uri.parse(items[k].src))
+        vv.setOnPreparedListener { mp -> 
+            mp.isLooping = true
+            if (fileAt == k) { 
+                try { vv.start() } catch (e: Exception) {} 
+                poster.visibility = View.INVISIBLE 
+            } 
+        }
+        vv.setOnErrorListener { _, _, _ -> 
+            if (fileAt == k) { 
+                sign.text = "⚠"; sign.visibility = View.VISIBLE; poster.visibility = View.VISIBLE 
+            }
+            true 
+        }
+        val rawSrc = items[k].src
+        val uriStr = if (rawSrc.startsWith("http")) rawSrc else server.trimEnd('/') + rawSrc
+        try {
+            vv.setVideoURI(Uri.parse(uriStr))
+        } catch (e: Exception) {
+            sign.text = "⚠"; sign.visibility = View.VISIBLE; poster.visibility = View.VISIBLE
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
