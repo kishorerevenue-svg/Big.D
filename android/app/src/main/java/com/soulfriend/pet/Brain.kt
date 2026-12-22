@@ -60,6 +60,7 @@ class Brain(private val store: Store) {
             .put("todos", todos).put("notes", notes)
             .put("memories", JSONArray().also { a -> (store.memories() + store.noticedLines()).forEach { a.put(it) } })   // (and what Habit noticed, when they allowed it)
             .put("learn", store.learnShare && !drafting)
+            .put("faces", PuppyView.FACES)          // 😌 this app draws the new faces (and a story's face line by line)
         heardAlt.filter { it.isNotBlank() && it.trim() != text.trim() }.take(3).takeIf { it.isNotEmpty() }?.let { a -> body.put("heardAlt", JSONArray(a)) }
         if (!drafting) heardAlt = emptyList()
         // who is talking now, only when they said it in this conversation (family members share the phone)

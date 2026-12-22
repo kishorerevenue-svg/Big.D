@@ -28,7 +28,9 @@ class PuppyView(context: Context) : View(context) {
         set(v) { field = v; applyColors(); invalidate() }
 
     enum class Mood { HAPPY, EXCITED, THINKING, SAD, SURPRISED, LOVE, SLEEPY, CONFUSED,
-        LAUGHING, ANGRY, CRYING, SHY, COOL, WINK, PROUD, SCARED, YAWNING, DIZZY }
+        LAUGHING, ANGRY, CRYING, SHY, COOL, WINK, PROUD, SCARED, YAWNING, DIZZY,
+        // 😌 the new manners (22 Dec): calm, respectful namaste, sorry, curious, determined, relieved, storyteller
+        CALM, NAMASTE, SORRY, CURIOUS, DETERMINED, RELIEVED, STORYTELLER }
 
     var mood: Mood = Mood.HAPPY
         set(v) { field = v; moodSince = SystemClock.uptimeMillis(); invalidate() }
@@ -68,6 +70,7 @@ class PuppyView(context: Context) : View(context) {
     private val listen = Color.parseColor("#6E7CF4")
     private val tear = Color.parseColor("#6EC6FF")
     private val angryRed = Color.parseColor("#E5484D")
+    private val calmBlue = Color.parseColor("#7FB8E6")
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -97,6 +100,9 @@ class PuppyView(context: Context) : View(context) {
             Mood.LAUGHING -> abs(sin(t * 9f)) * -3f
             Mood.SLEEPY, Mood.YAWNING -> sin(t * 1.2f) * 0.8f
             Mood.PROUD -> -2f + sin(t * 2f) * 0.6f
+            Mood.CALM, Mood.RELIEVED -> sin(t * 1.3f) * 1.1f                       // slow breathing
+            Mood.NAMASTE -> { val p = (t % 3.2f); if (p < 0.9f) sin(p / 0.9f * 3.1416f) * 3.2f else 0f }   // a small bow now and then
+            Mood.DETERMINED -> -1f + sin(t * 3.2f) * 0.5f
             else -> sin(t * 2.4f) * 1.4f
         }
         val shake = if (mood == Mood.SCARED) sin(t * 45f) * 0.8f else if (mood == Mood.ANGRY) sin(t * 30f) * 0.4f else 0f
@@ -120,7 +126,8 @@ class PuppyView(context: Context) : View(context) {
         // tail (behind body)
         val wagSpeed = when (mood) {
             Mood.EXCITED, Mood.LOVE -> 16f; Mood.LAUGHING -> 14f; Mood.HAPPY, Mood.WINK -> 9f; Mood.PROUD -> 8f; Mood.COOL -> 5f
-            Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING, Mood.ANGRY -> 0f; Mood.SHY, Mood.DIZZY -> 3f; else -> 4f
+            Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING, Mood.ANGRY, Mood.SORRY -> 0f; Mood.SHY, Mood.DIZZY, Mood.CALM, Mood.NAMASTE -> 3f
+            Mood.CURIOUS, Mood.STORYTELLER -> 6f; Mood.RELIEVED, Mood.DETERMINED -> 5f; else -> 4f
         }
         val wag = when {
             mood == Mood.ANGRY -> 12f
@@ -148,9 +155,9 @@ class PuppyView(context: Context) : View(context) {
 
         // ears
         val earTilt = when (mood) {
-            Mood.SAD, Mood.SLEEPY, Mood.CRYING -> 34f; Mood.SCARED -> 40f; Mood.YAWNING -> 30f; Mood.SHY -> 26f
-            Mood.EXCITED, Mood.SURPRISED -> 6f; Mood.ANGRY -> 8f; Mood.LAUGHING, Mood.PROUD -> 10f
-            Mood.THINKING, Mood.CONFUSED, Mood.DIZZY -> 20f; else -> 16f
+            Mood.SAD, Mood.SLEEPY, Mood.CRYING -> 34f; Mood.SCARED -> 40f; Mood.YAWNING -> 30f; Mood.SHY -> 26f; Mood.SORRY -> 30f
+            Mood.EXCITED, Mood.SURPRISED, Mood.CURIOUS -> 6f; Mood.ANGRY, Mood.DETERMINED -> 8f; Mood.LAUGHING, Mood.PROUD -> 10f
+            Mood.THINKING, Mood.CONFUSED, Mood.DIZZY -> 20f; Mood.CALM, Mood.RELIEVED, Mood.NAMASTE -> 22f; else -> 16f
         }
         val earFlap = if (talking) sin(t * 14f) * 3f else 0f
         drawEars(c, earTilt, earFlap)
@@ -158,6 +165,7 @@ class PuppyView(context: Context) : View(context) {
         // head (tilts when thinking or confused)
         val headTilt = when (mood) {
             Mood.THINKING -> -8f; Mood.CONFUSED -> 10f; Mood.SHY -> 7f; Mood.WINK -> -6f
+            Mood.CURIOUS -> -12f; Mood.SORRY -> 6f; Mood.STORYTELLER -> sin(t * 1.6f) * 5f
             Mood.DIZZY -> sin(t * 3f) * 10f; Mood.LAUGHING -> sin(t * 10f) * 3f; else -> 0f
         }
         c.save(); c.rotate(headTilt, 50f, 60f)
@@ -176,7 +184,7 @@ class PuppyView(context: Context) : View(context) {
         }
 
         // cheeks
-        if (mood in setOf(Mood.HAPPY, Mood.LOVE, Mood.EXCITED, Mood.LAUGHING, Mood.WINK, Mood.PROUD, Mood.SHY)) {
+        if (mood in setOf(Mood.HAPPY, Mood.LOVE, Mood.EXCITED, Mood.LAUGHING, Mood.WINK, Mood.PROUD, Mood.SHY, Mood.NAMASTE, Mood.RELIEVED)) {
             val big = mood == Mood.SHY
             fill.color = pink; fill.alpha = if (big) 230 else 150
             c.drawCircle(31f, 55f, if (big) 6f else 4.5f, fill); c.drawCircle(69f, 55f, if (big) 6f else 4.5f, fill); fill.alpha = 255
@@ -257,6 +265,41 @@ class PuppyView(context: Context) : View(context) {
                 line.strokeWidth = 2.2f
                 for (x in floatArrayOf(lx, rx)) { c.drawLine(x - 3.5f, ey - 3.5f, x + 3.5f, ey + 3.5f, line); c.drawLine(x - 3.5f, ey + 3.5f, x + 3.5f, ey - 3.5f, line) }
             }
+            mood == Mood.CALM -> {      // soft, half-closed eyes under relaxed lids
+                for (x in floatArrayOf(lx, rx)) {
+                    normalEye(c, x, ey + 1.2f, 3.4f, inkC, style)
+                    line.color = inkC; line.strokeWidth = 2.2f
+                    path.reset(); path.moveTo(x - 5f, ey - 1.2f); path.quadTo(x, ey - 3f, x + 5f, ey - 1.2f); c.drawPath(path, line)
+                }
+            }
+            mood == Mood.NAMASTE || mood == Mood.RELIEVED -> {      // eyes gently closed (a bow, or a long breath out)
+                for (x in floatArrayOf(lx, rx)) { path.reset(); path.moveTo(x - 4.5f, ey); path.quadTo(x, ey + 3.6f, x + 4.5f, ey); c.drawPath(path, line) }
+                line.strokeWidth = 1.8f
+                if (mood == Mood.RELIEVED) { c.drawLine(lx - 4f, ey - 7f, lx + 4f, ey - 8.5f, line); c.drawLine(rx - 4f, ey - 8.5f, rx + 4f, ey - 7f, line) }
+            }
+            mood == Mood.SORRY -> {     // looking down, brows up in the middle
+                normalEye(c, lx, ey + 2.2f, 3.8f, inkC, style); normalEye(c, rx, ey + 2.2f, 3.8f, inkC, style)
+                line.color = inkC; line.strokeWidth = 2f
+                c.drawLine(lx - 5f, ey - 5f, lx + 4f, ey - 8.5f, line); c.drawLine(rx - 4f, ey - 8.5f, rx + 5f, ey - 5f, line)
+            }
+            mood == Mood.CURIOUS -> {   // one eye big, one brow up, looking up and aside
+                normalEye(c, lx + 1.2f, ey - 1.5f, 4.6f, inkC, style); normalEye(c, rx + 1.2f, ey - 1.5f, 5.8f, inkC, style)
+                line.color = inkC; line.strokeWidth = 2f
+                c.drawLine(lx - 4f, ey - 8f, lx + 4f, ey - 8f, line)
+                path.reset(); path.moveTo(rx - 5f, ey - 9.5f); path.quadTo(rx, ey - 14f, rx + 5f, ey - 10.5f); c.drawPath(path, line)
+            }
+            mood == Mood.DETERMINED -> {    // steady eyes, firm brows pointing in
+                normalEye(c, lx, ey + 0.5f, 4.4f, inkC, style); normalEye(c, rx, ey + 0.5f, 4.4f, inkC, style)
+                line.color = inkC; line.strokeWidth = 2.6f
+                c.drawLine(lx - 5.5f, ey - 8.5f, lx + 4.5f, ey - 6f, line); c.drawLine(rx - 4.5f, ey - 6f, rx + 5.5f, ey - 8.5f, line)
+            }
+            mood == Mood.STORYTELLER -> {   // lively eyes glancing to the side, one brow lifted
+                val g = sin((now - start) / 1000f * 0.9f) * 1.6f
+                normalEye(c, lx + g, ey, 4.6f, inkC, style); normalEye(c, rx + g, ey, 4.6f, inkC, style)
+                line.color = inkC; line.strokeWidth = 2f
+                c.drawLine(lx - 4.5f, ey - 8f, lx + 4f, ey - 8.5f, line)
+                path.reset(); path.moveTo(rx - 4.5f, ey - 9f); path.quadTo(rx, ey - 12.5f, rx + 4.5f, ey - 9.5f); c.drawPath(path, line)
+            }
             else -> {
                 val r = when (mood) { Mood.SURPRISED -> 6f; Mood.SAD -> 4f; Mood.ANGRY -> 4f; Mood.SHY -> 4.2f; else -> 4.8f }
                 val (dx, dy) = when (mood) { Mood.THINKING -> Pair(1.8f, -2f); Mood.SHY -> Pair(-1f, 2.5f); else -> Pair(0f, 0f) }
@@ -302,6 +345,11 @@ class PuppyView(context: Context) : View(context) {
             Mood.SCARED -> { ellipse(c, 50f, 64.5f, 5f, 3.5f, mInk); fill.color = Color.WHITE; oval.set(46f, 61.5f, 54f, 63.5f); c.drawRect(oval, fill) }
             Mood.YAWNING -> { ellipse(c, 50f, 66f, 5.5f, 7.5f, mInk); ellipse(c, 50f, 70.5f, 3.8f, 2.8f, tng) }
             Mood.DIZZY -> { path.reset(); path.moveTo(43f, 63f); path.quadTo(46.5f, 60f, 50f, 63f); path.quadTo(53.5f, 66f, 57f, 63f); c.drawPath(path, line) }
+            Mood.CALM, Mood.NAMASTE -> { path.reset(); path.moveTo(45f, 61.5f); path.quadTo(50f, 65f, 55f, 61.5f); c.drawPath(path, line) }
+            Mood.SORRY -> { line.strokeWidth = 2f; path.reset(); path.moveTo(44.5f, 64f); path.quadTo(47f, 62.5f, 50f, 63.5f); path.quadTo(53f, 64.5f, 55.5f, 63f); c.drawPath(path, line) }
+            Mood.CURIOUS -> ellipse(c, 51.5f, 63.5f, 2.4f, 2.8f, mInk)
+            Mood.DETERMINED -> { line.strokeWidth = 2.6f; path.reset(); path.moveTo(43.5f, 62.5f); path.quadTo(50f, 64.5f, 56.5f, 61.5f); c.drawPath(path, line) }
+            Mood.RELIEVED -> { ellipse(c, 50f, 63.5f, 3.2f, 2.4f, mInk); path.reset(); path.moveTo(42f, 61f); path.quadTo(44f, 63f, 46f, 62.5f); c.drawPath(path, line) }
             else -> {
                 path.reset(); path.moveTo(42f, 60f); path.quadTo(46f, 64.5f, 50f, 59.5f); path.quadTo(54f, 64.5f, 58f, 60f); c.drawPath(path, line)
                 if (kind == Kind.BUNNY) {
@@ -309,7 +357,7 @@ class PuppyView(context: Context) : View(context) {
                     line.strokeWidth = 0.9f; c.drawRoundRect(oval, 1.2f, 1.2f, line); c.drawLine(50f, 60.5f, 50f, 66f, line)
                     return
                 }
-                if (mood == Mood.EXCITED || mood == Mood.HAPPY || mood == Mood.LOVE || mood == Mood.WINK) {
+                if (mood == Mood.EXCITED || mood == Mood.HAPPY || mood == Mood.LOVE || mood == Mood.WINK || mood == Mood.STORYTELLER) {
                     fill.color = tng; oval.set(46.5f, 61f, 53.5f, 70f); c.drawRoundRect(oval, 3.5f, 3.5f, fill)
                     line.strokeWidth = 1f; line.color = Color.parseColor("#C94861"); c.drawLine(50f, 63f, 50f, 68f, line)
                 }
@@ -342,8 +390,57 @@ class PuppyView(context: Context) : View(context) {
                 val a = t * 3f + i * 2.094f
                 star(c, 50f + kotlin.math.cos(a) * 16f, 12f + sin(a) * 4f, 2.8f, accent)
             }
+            Mood.CALM -> {          // a slow ripple, like breathing
+                val k = (t * 0.5f) % 1f
+                line.color = calmBlue; line.strokeWidth = 1.4f
+                for (i in 0..1) { val r = 3f + ((k + i * 0.5f) % 1f) * 7f; line.alpha = (255 * (1f - ((k + i * 0.5f) % 1f))).toInt(); c.drawCircle(84f, 15f, r, line) }
+                line.alpha = 255
+            }
+            Mood.NAMASTE -> folded(c, 50f, 79f)
+            Mood.SORRY -> drop(c, 76f, 26f, 2.6f, tear)
+            Mood.CURIOUS -> {       // a little magnifying glass
+                line.color = accent; line.strokeWidth = 1.8f
+                val y = 14f + sin(t * 2.5f) * 1.2f
+                c.drawCircle(83f, y, 4.6f, line); line.strokeWidth = 2.6f; c.drawLine(86.3f, y + 3.3f, 90.5f, y + 7.5f, line)
+                fill.color = Color.argb(90, 255, 255, 255); c.drawCircle(81.8f, y - 1.2f, 1.6f, fill)
+            }
+            Mood.DETERMINED -> {    // a small flame
+                val fl = 1f + sin(t * 9f) * 0.08f
+                fill.color = Color.parseColor("#FF7A2F"); path.reset()
+                path.moveTo(84f, 6f * fl + 2f); path.quadTo(90f, 13f, 87.5f, 18f); path.quadTo(84f, 21f, 80.5f, 18f); path.quadTo(78f, 13f, 84f, 6f * fl + 2f); path.close(); c.drawPath(path, fill)
+                fill.color = Color.parseColor("#FFD36E"); path.reset()
+                path.moveTo(84f, 11.5f); path.quadTo(87f, 15f, 85.8f, 17.6f); path.quadTo(84f, 19f, 82.2f, 17.6f); path.quadTo(81f, 15f, 84f, 11.5f); path.close(); c.drawPath(path, fill)
+            }
+            Mood.RELIEVED -> {      // a breath out: little puffs drifting away
+                val k = (t * 0.7f) % 1f
+                fill.color = Color.argb((200 * (1f - k)).toInt(), 200, 225, 240)
+                c.drawCircle(70f + k * 12f, 64f - k * 6f, 2.2f + k * 1.6f, fill); c.drawCircle(76f + k * 12f, 60f - k * 6f, 1.6f + k * 1.2f, fill)
+            }
+            Mood.STORYTELLER -> {   // an open book
+                val y = 16f + sin(t * 1.6f) * 1f
+                fill.color = Color.parseColor("#FFF6E0"); line.color = Color.parseColor("#8A5A2B"); line.strokeWidth = 1f
+                for (sg in floatArrayOf(-1f, 1f)) {
+                    path.reset(); path.moveTo(84f, y + 1.5f); path.quadTo(84f + sg * 4f, y - 2f, 84f + sg * 8f, y - 0.5f)
+                    path.lineTo(84f + sg * 8f, y + 6f); path.quadTo(84f + sg * 4f, y + 5f, 84f, y + 7.5f); path.close()
+                    c.drawPath(path, fill); c.drawPath(path, line)
+                    for (d in floatArrayOf(1.5f, 3.3f)) c.drawLine(84f + sg * 2f, y + d, 84f + sg * 6.5f, y + d - 0.6f, line)
+                }
+                c.drawLine(84f, y + 1.5f, 84f, y + 7.5f, line)
+            }
             else -> {}
         }
+    }
+
+    /** Folded hands (namaste) in front of the chest. */
+    private fun folded(c: Canvas, cx: Float, cy: Float) {
+        line.color = Color.parseColor("#B07A4F"); line.strokeWidth = 0.9f
+        for (sg in floatArrayOf(-1f, 1f)) {
+            path.reset(); path.moveTo(cx, cy - 9f); path.quadTo(cx + sg * 4.6f, cy - 6f, cx + sg * 4.4f, cy + 2f)
+            path.quadTo(cx + sg * 3.6f, cy + 6.5f, cx, cy + 7f); path.close()
+            fill.color = Color.parseColor("#FFE1C2"); c.drawPath(path, fill); c.drawPath(path, line)
+        }
+        c.drawLine(cx, cy - 9f, cx, cy + 7f, line)
+        fill.color = Color.parseColor("#F2C9A0"); oval.set(cx - 6f, cy + 5f, cx + 6f, cy + 9f); c.drawRoundRect(oval, 2f, 2f, fill)
     }
 
     /** Ears differ for each animal; [tilt] is bigger when the pet feels low. */
@@ -428,20 +525,22 @@ class PuppyView(context: Context) : View(context) {
     }
 
     private fun drawCharacter(c: Canvas, t: Float, now: Long) {
-        val low = mood in setOf(Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING)
-        val blush = mood in setOf(Mood.HAPPY, Mood.LOVE, Mood.EXCITED, Mood.LAUGHING, Mood.WINK, Mood.PROUD, Mood.SHY)
+        val low = mood in setOf(Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING, Mood.SORRY)
+        val blush = mood in setOf(Mood.HAPPY, Mood.LOVE, Mood.EXCITED, Mood.LAUGHING, Mood.WINK, Mood.PROUD, Mood.SHY, Mood.NAMASTE, Mood.RELIEVED)
         val wagSpeed = when (mood) {
             Mood.EXCITED, Mood.LOVE -> 16f; Mood.LAUGHING -> 14f; Mood.HAPPY, Mood.WINK -> 9f; Mood.PROUD -> 8f; Mood.COOL -> 5f
-            Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING, Mood.ANGRY -> 0f; Mood.SHY, Mood.DIZZY -> 3f; else -> 4f
+            Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING, Mood.ANGRY, Mood.SORRY -> 0f; Mood.SHY, Mood.DIZZY, Mood.CALM, Mood.NAMASTE -> 3f
+            Mood.CURIOUS, Mood.STORYTELLER -> 6f; Mood.RELIEVED, Mood.DETERMINED -> 5f; else -> 4f
         }
         val wag = when { mood == Mood.ANGRY -> 12f; mood == Mood.SCARED -> -40f; wagSpeed == 0f -> -25f; else -> sin(t * wagSpeed) * 28f }
         val tilt = when (mood) {
-            Mood.SAD, Mood.SLEEPY, Mood.CRYING -> 34f; Mood.SCARED -> 40f; Mood.YAWNING -> 30f; Mood.SHY -> 26f
-            Mood.EXCITED, Mood.SURPRISED -> 6f; Mood.ANGRY -> 8f; Mood.LAUGHING, Mood.PROUD -> 10f
-            Mood.THINKING, Mood.CONFUSED, Mood.DIZZY -> 20f; else -> 16f
+            Mood.SAD, Mood.SLEEPY, Mood.CRYING -> 34f; Mood.SCARED -> 40f; Mood.YAWNING -> 30f; Mood.SHY -> 26f; Mood.SORRY -> 30f
+            Mood.EXCITED, Mood.SURPRISED, Mood.CURIOUS -> 6f; Mood.ANGRY, Mood.DETERMINED -> 8f; Mood.LAUGHING, Mood.PROUD -> 10f
+            Mood.THINKING, Mood.CONFUSED, Mood.DIZZY -> 20f; Mood.CALM, Mood.RELIEVED, Mood.NAMASTE -> 22f; else -> 16f
         }
         val ht = when (mood) {
             Mood.THINKING -> -8f; Mood.CONFUSED -> 10f; Mood.SHY -> 7f; Mood.WINK -> -6f
+            Mood.CURIOUS -> -12f; Mood.SORRY -> 6f; Mood.STORYTELLER -> sin(t * 1.6f) * 5f
             Mood.DIZZY -> sin(t * 3f) * 10f; Mood.LAUGHING -> sin(t * 10f) * 3f; else -> 0f
         }
         when (kind) {
@@ -578,7 +677,8 @@ class PuppyView(context: Context) : View(context) {
         Mood.LOVE to "#FF6FAE", Mood.SHY to "#FF9CC2", Mood.SAD to "#5AA2FF", Mood.CRYING to "#4C8BF5",
         Mood.SLEEPY to "#B3A4F5", Mood.YAWNING to "#B3A4F5", Mood.SCARED to "#DCE8EC", Mood.ANGRY to "#FF5A4F",
         Mood.SURPRISED to "#FF9A3D", Mood.THINKING to "#2ED3C0", Mood.CONFUSED to "#B888FF", Mood.COOL to "#28C0F0",
-        Mood.PROUD to "#FFC23A"
+        Mood.PROUD to "#FFC23A", Mood.CALM to "#7FD6B0", Mood.NAMASTE to "#FFB37A", Mood.SORRY to "#8FB3E8",
+        Mood.CURIOUS to "#3FD9E0", Mood.DETERMINED to "#FF7A3D", Mood.RELIEVED to "#9BE08A", Mood.STORYTELLER to "#C59BFF"
     ).mapValues { Color.parseColor(it.value) }
     private val skin = FloatArray(3)
     private var skinReady = false
@@ -638,10 +738,11 @@ class PuppyView(context: Context) : View(context) {
         val dark = mixC(mid, Color.rgb(52, 24, 70), 0.26f)
         val deep = mixC(mid, Color.rgb(20, 10, 30), 0.62f)
         val belly = mixC(mid, Color.rgb(255, 247, 220), 0.62f)
-        val low = mood in setOf(Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING)
-        val blush = mood in setOf(Mood.HAPPY, Mood.LOVE, Mood.EXCITED, Mood.LAUGHING, Mood.WINK, Mood.PROUD, Mood.SHY)
+        val low = mood in setOf(Mood.SAD, Mood.SLEEPY, Mood.CRYING, Mood.SCARED, Mood.YAWNING, Mood.SORRY)
+        val blush = mood in setOf(Mood.HAPPY, Mood.LOVE, Mood.EXCITED, Mood.LAUGHING, Mood.WINK, Mood.PROUD, Mood.SHY, Mood.NAMASTE, Mood.RELIEVED)
         val ht = when (mood) {
             Mood.THINKING -> -8f; Mood.CONFUSED -> 10f; Mood.SHY -> 7f; Mood.WINK -> -6f
+            Mood.CURIOUS -> -12f; Mood.SORRY -> 6f; Mood.STORYTELLER -> sin(t * 1.6f) * 5f
             Mood.DIZZY -> sin(t * 3f) * 10f; Mood.LAUGHING -> sin(t * 10f) * 3f; else -> 0f
         }
 
@@ -672,7 +773,8 @@ class PuppyView(context: Context) : View(context) {
                 Mood.THINKING -> if (y) -0.65f else 0.65f
                 Mood.CONFUSED -> if (side < 0) (if (y) -0.6f else -0.7f) else (if (y) 0.7f else 0.6f)
                 Mood.SHY -> if (y) 0.65f else -0.55f
-                Mood.SAD, Mood.CRYING -> if (y) 0.8f else 0f
+                Mood.SAD, Mood.CRYING, Mood.SORRY -> if (y) 0.8f else 0f
+                Mood.CURIOUS -> if (y) -0.6f else 0.5f
                 Mood.HAPPY, Mood.WINK -> {
                     val p = t % 12f; val w = smooth(5f, 5.5f, p) * (1f - smooth(8f, 8.5f, p))   // now and then he looks right at you
                     if (y) wanderY(side) * (1f - w) + 0.12f * w else wanderX(side) * (1f - w)
@@ -691,7 +793,7 @@ class PuppyView(context: Context) : View(context) {
             c.restore()
             line.color = alpha(dark, 0.5f); line.strokeWidth = 0.8f; c.drawOval(oval, line)
             val blink = ((now / 100) % 45) == 0L && mood !in setOf(Mood.EXCITED, Mood.LAUGHING, Mood.PROUD, Mood.CRYING, Mood.SLEEPY, Mood.YAWNING)
-            val closedSmile = (chewing || mood == Mood.EXCITED || (mood == Mood.WINK && side > 0)) && !tongueOut
+            val closedSmile = (chewing || mood == Mood.EXCITED || mood == Mood.NAMASTE || mood == Mood.RELIEVED || (mood == Mood.WINK && side > 0)) && !tongueOut
             line.color = ink; line.strokeWidth = 2.2f
             if (mood == Mood.SLEEPY || blink) {
                 ellipse(c, ox, oy, 5.6f, 5.6f, alpha(dark, 0.35f)); c.drawLine(ox - 4.2f, oy + 0.5f, ox + 4.2f, oy + 0.5f, line); return
@@ -729,7 +831,7 @@ class PuppyView(context: Context) : View(context) {
                 }
             }
             // eyelids for feelings: a straight lid edge, tilted for sad or angry
-            val (y0, slant) = when (mood) { Mood.SAD -> -2.2f to -1.6f; Mood.ANGRY -> -1.6f to 2.4f; Mood.SHY -> -1.2f to 0f; else -> return }
+            val (y0, slant) = when (mood) { Mood.SAD, Mood.SORRY -> -2.2f to -1.6f; Mood.ANGRY -> -1.6f to 2.4f; Mood.DETERMINED -> -2.6f to 1.4f; Mood.SHY -> -1.2f to 0f; Mood.CALM -> -1.6f to 0f; else -> return }
             val ay = oy + y0 + slant * side; val by = oy + y0 - slant * side
             tmpA.reset(); tmpA.moveTo(ox - 8f, oy - 8f); tmpA.lineTo(ox + 8f, oy - 8f); tmpA.lineTo(ox + 8f, by); tmpA.lineTo(ox - 8f, ay); tmpA.close()
             tmpB.reset(); tmpB.addCircle(ox, oy, 6.1f, Path.Direction.CW)
@@ -764,7 +866,10 @@ class PuppyView(context: Context) : View(context) {
             }
             path.reset()
             when (mood) {
-                Mood.SAD, Mood.CRYING -> { path.moveTo(39f, 59f); path.quadTo(50f, 53.5f, 61f, 59f); c.drawPath(path, line) }
+                Mood.SAD, Mood.CRYING, Mood.SORRY -> { path.moveTo(39f, 59f); path.quadTo(50f, 53.5f, 61f, 59f); c.drawPath(path, line) }
+                Mood.CURIOUS -> ellipse(c, 51f, 57.5f, 2.4f, 2.8f, ink)
+                Mood.DETERMINED -> { path.moveTo(40f, 56f); path.quadTo(50f, 58.5f, 60f, 55f); c.drawPath(path, line) }
+                Mood.CALM, Mood.NAMASTE -> { path.moveTo(42f, 55.5f); path.quadTo(50f, 59.5f, 58f, 55.5f); c.drawPath(path, line) }
                 Mood.SURPRISED -> ellipse(c, 50f, 58f, 3f, 3.6f, ink)
                 Mood.SCARED -> { ellipse(c, 50f, 58f, 5.5f, 2.8f, ink); fill.color = Color.WHITE; c.drawRect(45.5f, 56.2f, 54.5f, 57.6f, fill) }
                 Mood.ANGRY -> { path.moveTo(39f, 57f); path.quadTo(44.5f, 55f, 50f, 57f); path.quadTo(55.5f, 59f, 61f, 57f); c.drawPath(path, line) }
@@ -889,6 +994,8 @@ class PuppyView(context: Context) : View(context) {
         const val EYE_ANIME = 1
         const val EYE_GLOW = 2
         const val EYE_RINGED = 3
+        /** The faces the server may send (it sends the new manners only to an app that says "faces": 2). */
+        const val FACES = 2
         /** The newest pets, newest first, shown with a "New" badge. */
         val NEW_KINDS = listOf(Kind.CHAMELEON, Kind.ROBOT, Kind.PARROT, Kind.MOCHI, Kind.KITTY)
         /** What the pet says when you pick it. */
@@ -900,7 +1007,9 @@ class PuppyView(context: Context) : View(context) {
             "love" -> Mood.LOVE; "sleepy" -> Mood.SLEEPY; "confused" -> Mood.CONFUSED
             "laughing" -> Mood.LAUGHING; "angry" -> Mood.ANGRY; "crying" -> Mood.CRYING; "shy" -> Mood.SHY
             "cool" -> Mood.COOL; "wink" -> Mood.WINK; "proud" -> Mood.PROUD; "scared" -> Mood.SCARED
-            "yawning" -> Mood.YAWNING; "dizzy" -> Mood.DIZZY; else -> Mood.HAPPY
+            "yawning" -> Mood.YAWNING; "dizzy" -> Mood.DIZZY
+            "calm" -> Mood.CALM; "namaste" -> Mood.NAMASTE; "sorry" -> Mood.SORRY; "curious" -> Mood.CURIOUS
+            "determined" -> Mood.DETERMINED; "relieved" -> Mood.RELIEVED; "storyteller" -> Mood.STORYTELLER; else -> Mood.HAPPY
         }
     }
 }

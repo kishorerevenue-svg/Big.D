@@ -292,7 +292,10 @@ object Stickers {
         "SURPRISED" to ("Wow!" to "అవునా?!"), "LOVE" to ("Love you" to "లవ్ యూ"), "SLEEPY" to ("Good night" to "శుభరాత్రి"), "CONFUSED" to ("Huh?" to "ఏంటి?"),
         "LAUGHING" to ("Ha ha!" to "హహహ"), "ANGRY" to ("Grr!" to "కోపం!"), "CRYING" to ("Miss you" to "మిస్ యూ"), "SHY" to ("Thank you" to "థాంక్యూ"),
         "COOL" to ("Cool!" to "కూల్!"), "WINK" to ("Okay 😉" to "సరే 😉"), "PROUD" to ("Super!" to "సూపర్!"), "SCARED" to ("Oh no!" to "అయ్యో!"),
-        "YAWNING" to ("Sleepy" to "నిద్ర వస్తోంది"), "DIZZY" to ("So tired" to "అలసిపోయా"))
+        "YAWNING" to ("Sleepy" to "నిద్ర వస్తోంది"), "DIZZY" to ("So tired" to "అలసిపోయా"),
+        "CALM" to ("All is well" to "అంతా బాగుంది"), "NAMASTE" to ("Namaste" to "నమస్తే"), "SORRY" to ("Sorry" to "క్షమించండి"),
+        "CURIOUS" to ("Really?" to "నిజమా?"), "DETERMINED" to ("You can do it!" to "నువ్వు చేయగలవు!"), "RELIEVED" to ("Phew!" to "హమ్మయ్య!"),
+        "STORYTELLER" to ("Once upon a time…" to "అనగనగా…"))
     private val WORDS_TE = listOf(
         Word("సూపర్!", "⭐", "#FFB300", "#FF6F00"), Word("థాంక్యూ", "🙏", "#00A99D", "#00695C"), Word("శుభోదయం", "🌞", "#FFC107", "#FF7043"),
         Word("శుభరాత్రి", "🌙", "#3949AB", "#1A237E"), Word("హహహ", "😂", "#FDD835", "#F9A825"), Word("సరే", "👍", "#43A047", "#1B5E20"),

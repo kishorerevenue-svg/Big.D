@@ -579,13 +579,16 @@ class PetService : Service(), TextToSpeech.OnInitListener {
                 if (piece != null) showBubble(piece, 0)          // a long answer: the bubble follows the part being read
             } }
             override fun onDone(id: String?) { main.post {
+                id?.let { k -> synchronized(beatNext) { beatNext.remove(k) } }?.let { it(); return@post }      // a story's line: the next line
                 if (id != lastUtter) return@post
                 pet.talking = false
                 if (synchronized(spoken) { spoken.isNotEmpty() }) main.postDelayed(hideBubble, 6000)
                 spokenDone()
             } }
             @Deprecated("Deprecated in Java")
-            override fun onError(id: String?) { main.post { if (id == lastUtter) { pet.talking = false; spokenDone() } } }
+            override fun onError(id: String?) { main.post {
+                id?.let { k -> synchronized(beatNext) { beatNext.remove(k) } }?.let { it(); return@post }
+                if (id == lastUtter) { pet.talking = false; spokenDone() } } }
         })
     }
 
@@ -679,7 +682,79 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         main.postDelayed({ pet.talking = false; if (seq == speakSeq) spokenDone() }, (400 + text.length * 45L).coerceAtMost(6000))
     }
 
-    private fun hush() { speakSeq++; afterSpeech = null; natural.stop(); try { tts?.stop() } catch (e: Exception) { }; pet.talking = false }
+    // ---------------- 😌 a story told line by line (22 Dec): each line with its own face, voice colour and pause ----------------
+    private val beatNext = HashMap<String, () -> Unit>()   // a story line being read -> what comes after it
+
+    /** The server's "beats" (a story's sentences, each with its face) for [reply]: told line by line. false = not a story. */
+    private fun sayBeats(json: JSONObject, reply: String, extra: String, delayMs: Long): Boolean {
+        val arr = json.optJSONArray("beats") ?: return false
+        val beats = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .map { Triple(Talk.plain(it.optString("t")).trim(), PuppyView.moodOf(it.optString("emotion")), it.optLong("pause", -1L)) }
+            .filter { it.first.isNotBlank() }
+        // only when the lines are the answer itself (nothing added or taken away on the way)
+        val joined = beats.joinToString(" ") { it.first }.replace(Regex("\\s+"), "")
+        if (beats.size < 2 || joined != Talk.plain(reply).replace(Regex("\\s+"), "")) return false
+        if (quietEar != null) quietStop()
+        pet.mood = beats[0].second
+        showBubble(reply + extra, keepMs = (6000 + reply.length * 80L).coerceAtMost(30_000))
+        val seq = ++speakSeq
+        fun line(i: Int) {
+            if (seq != speakSeq) return
+            if (i >= beats.size) { pet.talking = false; spokenDone(); return }
+            val (text, mood, p) = beats[i]
+            pet.mood = mood
+            val pause = if (p in 0..1500) p else PetVoice.pause(mood)
+            beatLine(text, mood, seq) { pet.talking = false; main.postDelayed({ line(i + 1) }, pause) }
+        }
+        if (tucked && !barLive) untuck()
+        awake(); stopWaking(); hushBeeps(false)
+        if (delayMs > 0) main.postDelayed({ line(0) }, delayMs) else line(0)
+        return true
+    }
+
+    /** One line of a story in its own voice colour; [then] when it has been said. */
+    private fun beatLine(said: String, mood: PuppyView.Mood, seq: Int, then: () -> Unit) {
+        val text = Talk.speakable(said)
+        if (onPhone() || !store.voiceOn || text.isBlank()) { quietLine(text, seq, then); return }
+        if (store.naturalVoice && !naturalNotSetUp && text.length <= 700) {
+            val kind = pet.kind
+            voicePool.execute {
+                val f = brain.ttsBlocking(text, kind.key, mood.name.lowercase(), cacheDir) { naturalNotSetUp = true }
+                main.post {
+                    if (seq != speakSeq) { f?.delete(); return@post }
+                    if (f == null) { phoneLine(text, mood, seq, then); return@post }
+                    try { tts?.stop() } catch (e: Exception) { }
+                    natural.play(f, PetVoice.naturalPitch(kind, mood, store.cuteVoice),
+                        onStart = { pet.talking = true },
+                        onDone = { if (seq == speakSeq) then() },
+                        onFail = { if (seq == speakSeq) phoneLine(text, mood, seq, then) })
+                }
+            }
+            return
+        }
+        phoneLine(text, mood, seq, then)
+    }
+
+    private fun phoneLine(said: String, mood: PuppyView.Mood, seq: Int, then: () -> Unit) {
+        val text = emoji.replace(said) { if (it.value == "°") it.value else "" }.trim()
+        val t = tts
+        if (t == null || !ttsReady || text.isBlank()) { quietLine(text, seq, then); return }
+        val r = t.setLanguage(if (isTelugu(text)) Locale.forLanguageTag("te-IN") else Locale.forLanguageTag("en-IN"))
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { quietLine(text, seq, then); return }
+        val (pitch, rate) = PetVoice.phone(pet.kind, mood, store.cuteVoice)
+        t.setPitch(pitch); t.setSpeechRate(rate)
+        val id = "b" + (++utter)
+        synchronized(beatNext) { beatNext[id] = { if (seq == speakSeq) then() } }
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+    }
+
+    /** No voice now: the mouth moves for about as long as the line would take. */
+    private fun quietLine(text: String, seq: Int, then: () -> Unit) {
+        pet.talking = !onPhone()
+        main.postDelayed({ if (seq == speakSeq) { pet.talking = false; then() } }, (400 + text.length * 45L).coerceAtMost(6000))
+    }
+
+    private fun hush() { speakSeq++; synchronized(beatNext) { beatNext.clear() }; afterSpeech = null; natural.stop(); try { tts?.stop() } catch (e: Exception) { }; pet.talking = false }
 
     // ---------------- conversation mode: after a spoken answer it listens again, so they don't tap for every question ----------------
     // It asks once if they want it. Silence: it relaxes. "bye", "చాలు", "ok ok", or a tap: it stops. "stay with me", "ఉండు": it
@@ -1897,7 +1972,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         if (failed.isNotEmpty()) say(failed.joinToString(" "), PuppyView.Mood.CONFUSED, extra, delayMs = wait)
         else if (ask != null) say(ask, PuppyView.Mood.HAPPY, delayMs = wait)
         else if (reply.isBlank() && did.isNotEmpty()) say(did.joinToString(" "), PuppyView.moodOf(json.optString("emotion")), delayMs = wait)
-        else say(reply, PuppyView.moodOf(json.optString("emotion")), extra, delayMs = wait)
+        else if (!sayBeats(json, reply, extra, wait)) say(reply, PuppyView.moodOf(json.optString("emotion")), extra, delayMs = wait)
         lookAt?.let { l ->
             val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
             if (store.autoLookDay != today) { store.autoLookDay = today; main.postDelayed({ look(l, announce = false) }, 300) }

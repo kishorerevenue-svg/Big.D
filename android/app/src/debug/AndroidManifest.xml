@@ -7,5 +7,10 @@
             android:name=".DemoActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- the pet's new faces, all pets side by side (screenshots only) -->
+        <activity
+            android:name=".FacesDemoActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>
