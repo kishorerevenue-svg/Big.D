@@ -1,7 +1,21 @@
 {
- "updated": "2026-12-21T23:55+05:30",
+ "updated": "2026-12-22T23:55+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-new-faces-app",
+   "who": "you",
+   "prio": "soon",
+   "title": "😌 The pet's 7 new faces and voice colours: try them, then give them to everyone (branch ui-faces)",
+   "why": "Built on 22 Dec night. Faces are drawn inside the app, so they need a new app version. Until you release it nothing changes for anyone: the server sends the nearest old face (sorry → sad, curious → thinking).",
+   "steps": [
+    "To give the new faces to everyone: 1. Open the Claude app on the phone. 2. Open the chat where you talk about Habit (or tap ＋ New chat). 3. Type or say: 'ui-faces మార్పును యాప్‌లో విడుదల చెయ్యి'. 4. Tap the send arrow ➤.",
+    "5. After about 20 minutes open Habit: it shows '⬆️ Update'. Tap it › Install.",
+    "Check 1: tap the pet and say 'ఒక చిన్న కథ చెప్పు'. While it tells the story, its face changes line by line (fear, relief, a laugh) and the voice slows at the moral.",
+    "Check 2: say 'నమస్కారం, ధన్యవాదాలు'. The pet should fold its hands (namaste).",
+    "Not good? Do nothing: the old app stays for everyone. Tell Claude in the chat what looked wrong."
+   ]
+  },
   {
    "id": "o-drop-cards",
    "who": "you",
@@ -285,9 +299,9 @@
     "✅ 3. Make PowerPoint and PDF files — built 20 Dec (server/slides.js, slidemaker.js, pdf.js, filewish.js). Known limit: a person's OWN Word file is not turned into a PDF with its format kept (Habit says how to do it in Word)",
     "✅ 4. Charts from a table or an Excel file — built 20 Dec, night (server/charts.js, chartmaker.js). Known limits: no chart inside the person's OWN Word file yet (it comes as its own file), and none in the Model box's documents (they hold hardly any number tables)",
     "✅ 5. Posters, banners and cards as pictures — built 21 Dec, night (server/poster.js, posterart.js, postermaker.js). Known limits: one photo on a poster; no company logo beside it; Habit's own drawings only (no photo backgrounds); the picture is seen after the download, not inside the chat",
-    "Next night: new faces and voice colours for the pet (card c-new-faces): faces and voice are in the app, so it goes on a branch ui-… as a test app",
-    "6. Read and write e-mail with the person's own login and permission",
-    "7. Do steps on a website for the person, with their yes before anything is sent",
+    "✅ 6. New faces and voice colours for the pet (card c-new-faces) — built 22 Dec, night (server/faces.js; the app part on the branch ui-faces, a test app). Known limits: the faces are seen only after the app is released (until then the server sends the nearest old face); the line-by-line story is tried only in the code checks, not yet on a phone",
+    "Next night: 7. Read and write e-mail with the person's own login and permission: first write down on the card what login, permission or key is needed",
+    "8. Do steps on a website for the person, with their yes before anything is sent",
     "After each one: a trial, then tick it here"
    ]
   },
@@ -312,10 +326,10 @@
    "title": "😌 New faces and voice colours for the pet (needs a new app version)",
    "why": "The pet has 18 faces. The new manners need a few more: calm, respectful (namaste), sorry, curious, determined, relieved, storyteller. The voice changes only its speed with the mood today, not its tone.",
    "steps": [
-    "1. Draw the new faces in PuppyView.kt and add their names on the server",
-    "2. Voice: pitch and pauses for each manner (soft, steady, lullaby)",
-    "3. In a story, the face and voice change line by line (fear, laugh, relief), not only once",
-    "4. Goes out with the next app version"
+    "✅ 1. Seven new faces drawn on every pet in PuppyView.kt (calm, namaste, sorry, curious, determined, relieved, storyteller) and their names on the server (server/faces.js) — 22 Dec",
+    "✅ 2. Voice: tone, speed and pauses for each manner (soft, steady, lullaby, lively), the phone's voice and the natural voice — 22 Dec",
+    "✅ 3. In a story, the face and voice change line by line (fear, laugh, relief, the moral): the server sends 'beats', the app tells them one by one — 22 Dec",
+    "4. Goes out with the next app version: branch ui-faces, released only when the owner says so (item o-new-faces-app)"
    ]
   },
   {
@@ -706,6 +720,12 @@
   }
  ],
  "done": [
+  {
+   "id": "d-new-faces",
+   "who": "claude",
+   "title": "😌 New faces and voice colours for the pet (22 Dec, night): calm, namaste, sorry, curious, determined, relieved, storyteller",
+   "why": "Night 4 of the list you said yes to. Every pet (and Rangu, in his own colours) gets 7 new faces: calm (soft eyes, a slow ripple), namaste (eyes closed, folded hands, a small bow), sorry (looking down, a drop), curious (one big eye, a magnifying glass), determined (firm brows, a small flame), relieved (a breath out), storyteller (glancing eyes, an open book). The voice now changes its tone too, not only its speed: soft, steady, lullaby, lively. A story is told line by line, each line with its own face, voice and pause, found by code from the Telugu, Tenglish or English words (no AI). The new faces are also chat stickers. Server part is live: an app that doesn't draw them gets the nearest old face. App part: branch ui-faces (test app built; release item o-new-faces-app). Tested: node server/faces.test.js (44 checks), a story and an apology through the server on a test port, the app built by GitHub, a screenshot of every pet. Not tested: on a real phone, the voice by ear."
+  },
   {
    "id": "d-posters",
    "who": "claude",
