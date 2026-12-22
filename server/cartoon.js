@@ -112,7 +112,8 @@ module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, own
     .map(m => [m, score(m)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m]) => m.title);
 
   // ---------- the screenplay, by our own brain ----------
-  const SYSTEM = (type) => `You write a very short cartoon for Habit AI, a Telugu app used by families in Andhra Pradesh and Telangana, with children watching too.
+  const BEAT_TYPES = ["start", "build", "change", "journey", "turn", "quiet", "connection", "title"];
+  const SYSTEM = (type) => `You write a 30-60 second many-scene cartoon for Habit AI, a Telugu app used by families in Andhra Pradesh and Telangana, with children watching too.
 Kind: ${TYPES[type].en} (${TYPES[type].te}).${type === "riddle" ? ' A riddle: one character asks it, another thinks, and the last line gives the answer, starting with "జవాబు:".' : ""}${type === "fact" ? " Only true, well-known facts; nothing doubtful. The teacher or Ammamma tells it to a child." : ""}${type === "story" ? " A tiny story with a happy ending and a clear moral in the last line." : ""}${type === "joke" ? " A clean, gentle joke from everyday Telugu life, with a funny action (a slip, a surprise, a dance...) when it fits." : ""}${type === "thought" ? " A good thought for the day, said kindly." : ""}
 The characters (use 1 to 3; write their key). They are cute cartoon characters:
 - chai: Chai (చాయ్), a jolly fellow with a glass of tea for a head
@@ -128,14 +129,15 @@ The characters (use 1 to 3; write their key). They are cute cartoon characters:
 Each beat is one character doing one thing and (usually) saying one short line. "do" is one of: talk, enter (walks in), exit (walks out), run, jump, slip (slips on a banana peel and falls; what they hold flies up and lands on their head), fall, laugh, surprised, think, dance, sleep, cry, wave, give (gives their prop to another character), eat (eats their prop), balance (balances the prop on their head), point (points at someone), clap, shrug, facepalm (hand on the face), crossarms (arms crossed), cheer (both arms up), kneel, angry (stamps the feet), shy.
 "prop" (or "none") is one of: ${PROPS.join(", ")} (tray = a tray of tea glasses).
 Like the cartoons trending on Reels: the first line is a hook that grabs attention at once, then a quick story, then a funny or sweet twist at the end (the punchline or the moral).
-The story grammar of short viral animations (server/storykit/STORY.md): one small hero from the first beat to the last; every beat is one true step that follows from the one before, so nothing needs explaining; there is a turn, a moment where it could go wrong; the turn builds, then changes all at once; the last beat comes back to the first image or line, changed by the story (a callback). ${storyTip ? storyTip() + " " : ""}3 to 5 beats, 8 to 20 seconds. Every line in simple, everyday Telugu (Telugu script), at most 10 words.
+The story grammar of short viral animations (server/storykit/STORY.md): 15 to 30 scene objects (beats) using a compact 2-stage structure and STORY.md beat types: start, build, change, journey, turn, quiet, connection, title. One small hero from start to finish; every beat is one true step that follows from the one before; includes a turn, build-up, change, quiet moment, connection, and callback title. ${storyTip ? storyTip() + " " : ""}30-60 second many-scene animation. Every line in simple, everyday Telugu (Telugu script), at most 10 words.
 Be kind: never make fun of women or men, any caste, religion, region, colour, body or disability, or any real person; no politics, no violence, nothing scary or adult. Slapstick stays gentle: nobody gets hurt.
 If the idea you are given is unkind, unsafe, about real or famous people, or not something to show children, set "skip" to true.
-Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "cast": ["..."], "beats": [{"who": "...", "do": "...", "say": "...", "prop": "..."}], "mood": one of funny, happy, inspiring, calm, useful, "skip": false}`;
+Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "cast": ["..."], "beats": [{"who": "...", "do": "...", "say": "...", "prop": "...", "beat": "start|build|change|journey|turn|quiet|connection|title"}], "mood": one of funny, happy, inspiring, calm, useful, "skip": false}`;
   const SCHEMA = { type: "object", required: ["title", "place", "cast", "beats", "mood", "skip"], properties: { title: { type: "string" },
     place: { type: "string", enum: PLACES }, cast: { type: "array", items: { type: "string", enum: CHARS } },
     beats: { type: "array", items: { type: "object", required: ["who", "do", "say"], properties: { who: { type: "string", enum: CHARS },
-      do: { type: "string", enum: ACTIONS }, say: { type: "string" }, prop: { type: "string", enum: [...PROPS, "none"] } } } },
+      do: { type: "string", enum: ACTIONS }, say: { type: "string" }, prop: { type: "string", enum: [...PROPS, "none"] },
+      beat: { type: "string", enum: BEAT_TYPES } } } },
     mood: { type: "string", enum: ["happy", "funny", "inspiring", "calm", "useful"] }, skip: { type: "boolean" } } };
   const clean = t => String(t || "").replace(/[{}\\]/g, "").replace(/\s+/g, " ").trim();
   /** It learns from the internet every day: light topics from today's Media posts (festivals, weather, farming, facts,
@@ -199,10 +201,11 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     const key = c => ALIAS[String(c || "")] || String(c || "");
     const cast = [...new Set((Array.isArray(j.cast) ? j.cast : []).map(key).filter(c => CHARS.includes(c)))].slice(0, 3);
     let beats = (Array.isArray(j.beats) ? j.beats : []).map(b => ({ who: key(b && b.who), do: ACTIONS.includes(b && b.do) ? b.do : "talk",
-      say: clean(b && b.say).slice(0, 110), prop: PROPS.includes(b && b.prop) ? b.prop : "" }));
+      say: clean(b && b.say).slice(0, 110), prop: PROPS.includes(b && b.prop) ? b.prop : "",
+      beat: BEAT_TYPES.includes(b && b.beat) ? b.beat : "build" }));
     for (const b of beats) if (CHARS.includes(b.who) && !cast.includes(b.who) && cast.length < 3) cast.push(b.who);
     if (!cast.length) cast.push("bigd");
-    beats = beats.filter(b => cast.includes(b.who)).slice(0, 6);
+    beats = beats.filter(b => cast.includes(b.who)).slice(0, 30);
     const says = beats.filter(b => b.say.length > 1);
     const tel = x => (x.match(/[ఀ-౿]/g) || []).length;
     if (says.length < 2 || tel(says.map(b => b.say).join("")) < 15) throw new Error("couldn't write it well, please try again");
@@ -575,5 +578,5 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
     if (o && o.daily !== undefined && o.daily !== "" && isFinite(Number(o.daily))) db.settings.daily = Math.max(0, Math.min(24, Math.round(Number(o.daily))));
     save(); return status();
   }
-  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, db: () => db } };
+  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, BEAT_TYPES, db: () => db } };
 };
