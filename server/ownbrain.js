@@ -472,5 +472,51 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     if (!r.ok) throw Object.assign(new Error(String(j.error || r.status)), { status: r.status });
     return String((j.message || {}).content || "").trim();
   }
-  return { setRelay, askPlain, todayFacts, setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model };
+
+  /** Parse timeline events, extract pending follow-up steps, and format them into a clear summary bullet list. */
+  function getPendingTimelineTasks(events) {
+    let list = [];
+    try {
+      if (typeof events === "string") {
+        try { list = JSON.parse(events); } catch (e) { list = []; }
+      } else if (Array.isArray(events)) {
+        list = events;
+      }
+    } catch (e) {
+      list = [];
+    }
+    if (!Array.isArray(list)) list = [];
+
+    const pending = [];
+    for (const e of list) {
+      if (!e || typeof e !== "object") continue;
+      if (e.remove || e.done || e.completed || e.resolved) continue;
+      const nextStep = String(e.next || e.todo || e.task || e.followup || "").trim();
+      const title = String(e.title || e.what || e.name || "").trim();
+      const date = String(e.date || e.at || "").trim();
+      if (!nextStep && !title) continue;
+
+      pending.push({
+        id: e.id || "",
+        date: date,
+        title: title,
+        next: nextStep || title
+      });
+    }
+
+    if (pending.length === 0) {
+      return "- No pending timeline tasks found.";
+    }
+
+    const bullets = pending.map(p => {
+      const d = p.date ? `[${p.date}] ` : "";
+      const t = p.title ? `**${p.title}**` : "";
+      const n = p.next && p.next !== p.title ? `: ${p.next}` : "";
+      return `- ${d}${t}${n}`;
+    });
+
+    return bullets.join("\n");
+  }
+
+  return { setRelay, askPlain, todayFacts, setExtraFacts, ready, homeReady, homeWhy, localReady, homeModel, pet, writeJson, canWrite, facts, ownerLesson, status, quick, install, warm, claudeFailed, claudeWorked, skipClaude, stats, prompt, SCHEMA, busyNow, BASE, model, getPendingTimelineTasks };
 };
