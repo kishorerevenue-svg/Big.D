@@ -1053,6 +1053,15 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   makeDrill: async q => {
     const t0 = Date.now(), out = [], lap = () => ((Date.now() - t0) / 1000).toFixed(1) + " s", letter = { blocks: [{ center: "TEST OFFICE" }, { sub: "నమూనా లేఖ" }, { p: "ఇది **పరీక్ష** కోసం మాత్రమే." }, { table: [["గ్రామం", "పేజీలు"], ["కొత్తూరు", "500"]] }] };
     try { const b = await require("./pdf.js").make(letter, "Test", 60000); out.push(`Letter PDF: ${Math.round(b.length / 1024)} KB, at ${lap()}`); } catch (e) { out.push("Letter PDF FAILED: " + e.message); }
+    if (/^mail\b/.test(q)) {                                   // make-drill:mail — are the mail parts here, can the server reach Gmail (no login, nobody's data)
+      out.length = 0;
+      for (const n of ["imapflow", "nodemailer"]) { try { out.push(n + ": " + require(n + "/package.json").version); } catch (e) { out.push(n + ": NOT INSTALLED"); } }
+      const tls = require("tls"), greet = (host, port) => new Promise(ok => { const t0 = Date.now(), so = tls.connect({ host, port, servername: host, timeout: 12000 }, () => { }); let done = false; const end = m => { if (!done) { done = true; ok(`${host}:${port} ${m} (${Date.now() - t0} ms)`); so.destroy(); } };
+        so.once("data", d => end("answers: " + String(d).trim().slice(0, 40))); so.once("timeout", () => end("NO ANSWER (timeout)")); so.once("error", e => end("NOT REACHED: " + e.code)); });
+      out.push(await greet("imap.gmail.com", 993), await greet("smtp.gmail.com", 465));
+      for (const w of ["కొత్త మెయిల్స్ ఏమైనా వచ్చాయా?", "నా మెయిల్ కలుపు", "ravi@example.com కి సెలవు కోసం మెయిల్ రాయి", "కలెక్టర్ గారికి లేఖ రాయి"]) out.push(w + " → " + JSON.stringify(mail.wish(w)));
+      return out.join("\n");
+    }
     if (/^poster\b/.test(q)) {                                 // make-drill:poster <what a person would say>, || between turns
       const said = q.slice(6).trim() || "రక్తదాన శిబిరం పోస్టర్ చెయ్యి: జనవరి 5 ఉదయం 9 గంటలకు, నమూనా కమ్యూనిటీ హాల్", turns = said.split("||").map(s => s.trim()), m = []; let last = null; out.length = 0;
       for (const t of turns) { m.push({ role: "user", content: t }); const at = Date.now(), r = await posterMaker.pet({ q: t, messages: m, te: /[\u0c00-\u0c7f]/.test(said), last, photo: "", lang: /[\u0c00-\u0c7f]/.test(said) ? "te" : "en", call: x => learn.callClaude(x), model: MODEL, canCall: true, deadline: Date.now() + 30000 }); out.push(`🗣 ${t}`, `→ (${((Date.now() - at) / 1000).toFixed(1)} s) ` + (r ? r.reply : "(not about a poster)")); m.push({ role: "assistant", content: r ? r.reply : "…" });

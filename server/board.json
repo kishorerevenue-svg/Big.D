@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23T07:30+05:30",
+ "updated": "2026-12-24T00:10+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -278,7 +278,7 @@
    "who": "claude",
    "prio": "soon",
    "title": "🧰 Claude's abilities Habit still does NOT have: each needs a feature, not only a lesson (17 Dec)",
-   "why": "One is built every night at 11:17 pm by Claude's scheduled task (owner's yes, 17 Dec) until all are done; then the task stops itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail, website steps. Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
+   "why": "One is built every night at 11:17 pm by Claude's scheduled task (owner's yes, 17 Dec) until all are done; then the task stops itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail (2 nights), website steps. Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
    "steps": [
     "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
     "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
@@ -286,7 +286,8 @@
     "✅ 4. Charts from a table or an Excel file — built 20 Dec, night (server/charts.js, chartmaker.js). Known limits: no chart inside the person's OWN Word file yet (it comes as its own file), and none in the Model box's documents (they hold hardly any number tables)",
     "✅ 5. Posters, banners and cards as pictures — built 21 Dec, night (server/poster.js, posterart.js, postermaker.js). Known limits: one photo on a poster; no company logo beside it; Habit's own drawings only (no photo backgrounds); the picture is seen after the download, not inside the chat",
     "✅ 6. New faces and voice colours for the pet (card c-new-faces) — built 22 Dec, night (server/faces.js; the app part on the branch ui-faces, a test app). Known limits: the faces are seen only after the app is released (until then the server sends the nearest old face); the line-by-line story is tried only in the code checks, not yet on a phone",
-    "Next night: 7. Read and write e-mail with the person's own login and permission: first write down on the card what login, permission or key is needed",
+    "✅ 7. Read and write e-mail with the person's own login and permission — part 1 built 23 Dec, night (server/mail.js, the page bigdai.tech/mail): connect with a code, list / read (stays unread, fraud warning), reply, write, attach the last file, send only after their yes, disconnect. WHAT IT NEEDS: (a) each person: their own e-mail and an 'app password' made in their own mail account (Gmail: 2-Step Verification must be on); nothing from you, no key, no money. (b) Outlook / Hotmail: Microsoft's own sign-in — a free 'app registration' in your Microsoft account would be needed; NOT built, not needed now. (c) A 'Sign in with Google' button (no app password): a Google Cloud sign-in key, and Google's check of the app for Gmail access, which costs money for a public app; NOT built, not needed now. Known limits: tried with a pretend mailbox on a test computer, not yet with a real Gmail (the server must be able to reach Gmail's ports 993 and 465)",
+    "Next night: 7b. E-mail part 2: a '📧 Send by e-mail' on the letter page and the office page (the made letter attached, the same yes before sending), and a 'Connect e-mail' screen in the app (a test app on a ui- branch)",
     "8. Do steps on a website for the person, with their yes before anything is sent",
     "After each one: a trial, then tick it here"
    ]
@@ -693,6 +694,15 @@
   }
  ],
  "done": [
+  {
+   "id": "d-email",
+   "who": "claude",
+   "title": "✉️ E-mail with each person's own login and permission (23 Dec, night): read, reply, write, send only after their 'yes'",
+   "why": "Night 5 of the list you said yes to. Say to the pet: 'నా మెయిల్ కలుపు' → Habit gives a code and copies a link to bigdai.tech/mail. There the person gives their e-mail and an 'app password' (never the real password; the page shows how to make one, click by click) and ticks what Habit may do: read, send. Then: 'కొత్త మెయిల్స్ ఏమైనా వచ్చాయా?', 'రవి నుండి మెయిల్ వచ్చిందా?', 'మొదటిది చదువు' (read out; it stays unread; a fraud warning for OTP / KYC / prize mails; a short summary when it is long), 'దీనికి జవాబు రాయి: తప్పకుండా వస్తాను', 'ravi@… కి సెలవు కోసం మెయిల్ రాయి', 'ఈ లెటర్ని … కి మెయిల్ చెయ్యి' (the last file goes with it). Habit always shows the mail first and sends it only when they say 'అవును పంపు' right after it; one yes sends one mail; 20 a day at most. The address comes only from their words, the mail they opened, or their own inbox (and is shown to check). A number they never gave is pointed out in the draft. Without a connected mail, the draft comes with 'Share' to send it from Gmail themselves. 'నా మెయిల్ తీసెయ్యి' deletes the login. The login is kept locked; mails are never kept, logged or learned from (the privacy page says so). Gmail, Yahoo, Zoho, iCloud and others; Outlook not yet. Tested: node server/mail.test.js (130 checks), a pretend mailbox and sender on a test computer (connect, list, read, reply, send with the Telugu subject, file attached, disconnect), the server on a test port with the page. Not yet tried with a real Gmail.",
+   "steps": [
+    "Nothing to do. If you want to try it with your own Gmail: open Habit › talk to the pet › say 'నా మెయిల్ కలుపు' › Habit shows a code and copies a link › open Chrome, long-press the address bar › Paste and go › follow the steps on that page (it shows how to make the Gmail app password) › tick 📥 read (and 📤 send if you want) › tap ✅ Connect › go back to Habit and say 'కొత్త మెయిల్స్ ఏమైనా వచ్చాయా?'. To remove it: say 'నా మెయిల్ తీసెయ్యి'."
+   ]
+  },
   {
    "id": "d-learn-without-pc",
    "who": "claude",
