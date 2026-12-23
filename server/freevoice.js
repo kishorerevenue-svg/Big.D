@@ -26,6 +26,8 @@ module.exports = function makeFreeVoice({ DATA_DIR, FFMPEG = "ffmpeg" }) {
     chai: [1.0, 0.8], idli: [0.95, 1.12], mango: [0.95, 1.22], tatayya: [1.1, 0.72] };
   let state = ON ? "not ready yet" : "off (TOON_VOICE=false)";
   let ok = false, busy = null, failedAt = 0;
+  let lastWords = [];
+  let lastDur = 0;
 
   const run = (cmd, args, opt = {}) => new Promise((res, rej) => execFile(cmd, args, { timeout: 120000, maxBuffer: 32e6, ...opt }, (e, out, err) => e ? rej(Object.assign(e, { stderr: err })) : res(out)));
   const have = () => fs.existsSync(BIN) && fs.existsSync(MODEL) && fs.existsSync(MODEL + ".json");
@@ -62,6 +64,22 @@ module.exports = function makeFreeVoice({ DATA_DIR, FFMPEG = "ffmpeg" }) {
       // a different pitch for each character, keeping the same speed
       const f = pitch === 1 ? "aresample=24000" : `asetrate=${Math.round(rate * pitch)},aresample=24000,atempo=${(1 / pitch).toFixed(4)}`;
       await run(FFMPEG, ["-y", "-v", "error", "-i", raw, "-af", f + ",volume=1.3", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out]);
+      const stats = fs.statSync(out);
+      const dur = Math.max(0.2, (stats.size - 44) / 48000);
+      lastDur = dur;
+      const rawWords = String(text || "").trim().split(/\s+/).filter(Boolean);
+      const words = [];
+      let curTime = 0;
+      const totalChars = rawWords.reduce((acc, w) => acc + Math.max(1, w.length), 0) || 1;
+      for (const w of rawWords) {
+        const wDur = Math.max(0.12, dur * (Math.max(1, w.length) / totalChars));
+        words.push({ word: w, start: Number(curTime.toFixed(3)), end: Number((curTime + wDur).toFixed(3)) });
+        curTime += wDur;
+      }
+      if (words.length > 0) {
+        words[words.length - 1].end = Number(dur.toFixed(3));
+      }
+      lastWords = words;
     } finally { fs.rmSync(raw, { force: true }); }
     return out;
   }
@@ -107,5 +125,5 @@ module.exports = function makeFreeVoice({ DATA_DIR, FFMPEG = "ffmpeg" }) {
     return busy;
   }
 
-  return { ready, speak, ok: () => ok, state: () => state };
+  return { ready, speak, ok: () => ok, state: () => state, lastWords: () => lastWords, lastDur: () => lastDur };
 };

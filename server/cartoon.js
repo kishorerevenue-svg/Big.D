@@ -372,7 +372,10 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
           try {
             await freeVoice.speak(b.say, b.who, f);
             const secs = (fs.statSync(f).size - 44) / 48000, letters = (b.say.match(/[ఀ-౿a-z0-9]/gi) || []).length;
-            if (secs > 0.3 && secs < Math.max(8, letters * 0.25)) nb.voice = f;     // (a voice gone wrong: talk sounds instead)
+            if (secs > 0.3 && secs < Math.max(8, letters * 0.25)) {
+              nb.voice = f;
+              if (freeVoice.lastWords) nb.words = freeVoice.lastWords();
+            }     // (a voice gone wrong: talk sounds instead)
           } catch (e) { console.error("Cartoon voice:", e.message); }
         }
         beats.push(nb);
