@@ -242,6 +242,61 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     return Object.assign(tidy(j, type), { by });
   }
 
+  /** Extract timed gesture events from script text or beats aligned with audio playback. */
+  function extractGestures(input) {
+    const beats = Array.isArray(input) ? input : (input && Array.isArray(input.beats) ? input.beats : (typeof input === "string" ? [{ say: input, who: "bigd" }] : (input && input.says ? input.says.map(s => ({ say: s, who: "bigd" })) : [])));
+    const TRIGGERS = [
+      { words: ["చూడు", "చూడండి", "ఇగో", "ఇక్కడ", "look", "see", "point"], gesture: "point" },
+      { words: ["ఆలోచించు", "ఎందుకు", "ఏమిటి", "ఎలా", "ఆలోచన", "think", "why", "how"], gesture: "think" },
+      { words: ["బాగుంది", "సంతోషం", "అవును", "కరెక్ట్", "నిజం", "ఆహా", "good", "yes", "great"], gesture: "cheer" },
+      { words: ["అబ్బా", "ఓహో", "ఆశ్చర్యం", "నిజమా", "wow", "surprise"], gesture: "surprised" },
+      { words: ["నవ్వు", "హా", "హహ", "జోక్", "laugh", "haha"], gesture: "laugh" },
+      { words: ["శభాష్", "భలే", "అభినందనలు", "clap"], gesture: "clap" },
+      { words: ["తెలియదు", "ఏమో", "shrug"], gesture: "shrug" },
+      { words: ["వద్దు", "కాదు", "no", "stop"], gesture: "crossarms" },
+      { words: ["నమస్కారం", "హలో", "బై", "hello", "hi", "bye", "wave"], gesture: "wave" }
+    ];
+    const events = [];
+    let currentTime = 0.8;
+    for (const b of beats) {
+      const sayText = typeof b === "string" ? b : (b.say || b.line || "");
+      const text = String(sayText).trim();
+      const who = b.who || "bigd";
+      const dur = Math.max(2.2, text.length * 0.075);
+      const words = text.split(/\s+/);
+      let wordTime = currentTime;
+      const wordStep = dur / Math.max(1, words.length);
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i].replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+        for (const trig of TRIGGERS) {
+          if (trig.words.some(tw => w.includes(tw.toLowerCase()) || tw.toLowerCase() === w)) {
+            events.push({
+              time: Math.round(wordTime * 100) / 100,
+              gesture: trig.gesture,
+              who,
+              keyword: words[i]
+            });
+            break;
+          }
+        }
+        wordTime += wordStep;
+      }
+      if (!events.some(e => e.time >= currentTime && e.time < currentTime + dur)) {
+        const defaultGesture = ACTIONS.includes(b.do) ? b.do : "talk";
+        if (defaultGesture !== "talk") {
+          events.push({
+            time: Math.round((currentTime + dur * 0.3) * 100) / 100,
+            gesture: defaultGesture,
+            who,
+            keyword: "(action)"
+          });
+        }
+      }
+      currentTime += dur + 0.45;
+    }
+    return events;
+  }
+
   // ---------- making the video ----------
   const RATE = 24000;
   async function pcm(file) { return await run(FFMPEG, ["-v", "error", "-i", file, "-f", "s16le", "-ac", "1", "-ar", String(RATE), "-"], { encoding: "buffer" }); }
@@ -575,5 +630,5 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
     if (o && o.daily !== undefined && o.daily !== "" && isFinite(Number(o.daily))) db.settings.daily = Math.max(0, Math.min(24, Math.round(Number(o.daily))));
     save(); return status();
   }
-  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, db: () => db } };
+  return { handle, status, settings, add, tick, TYPES, _test: { parseLoose, tidy, script, render, learned, pickType, extractGestures, db: () => db } };
 };
