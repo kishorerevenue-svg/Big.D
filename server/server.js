@@ -41,6 +41,8 @@ ownBrain.setRelay(homeRelay);
 const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
+// ✉️ e-mail with the person's own login and permission (23 Dec, night 5): read, write, send only after their yes
+const mail = require("./mail.js")({ DATA_DIR, call: x => learn.callClaude(x), model: MODEL, files, test: process.env.MAIL_TEST === "1" });     // (MAIL_TEST=1: a pretend mailbox on this machine, for trials only)
 const fileWish = require("./filewish.js"), slideMaker = require("./slidemaker.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js"), posterMaker = require("./postermaker.js");   // 📊 charts; 📄 PDF and PowerPoint (20 Dec): which file they want; a brain writes the slides
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
 const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain });
@@ -376,6 +378,15 @@ async function chartOrder(q, messages, lang, ctx, askedAt, ownOnly) {
     return { emotion: "happy", reply: r.reply, actions: r.file ? [Object.assign({ type: "make_file", chartDone: true }, r.file)] : [], sources: [], brain: "files", own: false };
   } catch (e) { console.error("Chart: " + String(e.message || e).slice(0, 120)); return null; }
 }
+/** ✉️ "నా మెయిల్ కలుపు", "కొత్త మెయిల్స్ వచ్చాయా?", "మొదటిది చదువు", "ravi@… కి మెయిల్ రాయి", "అవును పంపు" (23 Dec).
+ *  null: not about e-mail. A mail goes only after the person saw the draft and said yes (mail.js). */
+async function mailOrder(q, messages, lang, ctx, askedAt, ownOnly) {
+  try {
+    const te = lang === "te" || (lang !== "en" && (/[\u0c00-\u0c7f]/.test(q) || !/\b(?:check|my|mails?|e-?mails?|send|write|read|connect|the|to|from|any|new|is|are|please|reply|yes|no|first|second|open)\b/i.test(q) || /\b(?:chudu|choodu|pampu|rayi|kalupu|vachaya|vachinda|cheyyi|chey|nundi|nunchi|avunu|vaddu)\b/i.test(q)));
+    const r = await mail.pet({ q, messages, uid: ctx.uid, te, base: ctx.base, lastFile: files.recall(ctx.fileWho), canCall: !ownOnly && !(learn.claudeOut() && learn.aiStatus().gemini === "off" && !learn.open.on()), deadline: askedAt + 30000 });
+    return r;
+  } catch (e) { console.error("Mail: " + String(e.message || e).slice(0, 120)); return null; }
+}
 /** 🖼 "దీపావళి పోస్టర్ చెయ్యి", "రవికి పుట్టినరోజు కార్డు", a photo + "పుట్టినరోజు కార్డు చెయ్యి", "ఎరుపు రంగులో చెయ్యి" after one (21 Dec).
  *  null: not about a poster. */
 async function posterOrder(q, messages, lang, ctx, askedAt, ownOnly, image) {
@@ -615,6 +626,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const q = hasImage ? String((last.content[1] && last.content[1].text) || "") : String(last.content || "");
   // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
   // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
+  if (!hasImage) { const m = await mailOrder(q, messages, lang, ctx, askedAt, ownOnly); if (m) return m; }         // ✉️ their e-mail
   if (!hasImage) { const c = await chartOrder(q, messages, lang, ctx, askedAt, ownOnly); if (c) return c; }        // 📊 a chart asked for
   { const p = await posterOrder(q, messages, lang, ctx, askedAt, ownOnly, hasImage ? last.content.find(x => x && x.type === "image") : null); if (p) return p; }      // 🖼 a poster, banner or card
   if (!hasImage && !ownHands.read(q).length) {
@@ -1359,7 +1371,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       recall: String(body.recall || "").slice(0, 9500),
       soon: String(body.soon || "").slice(0, 1500),
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
-      uid: social.who(req), fileWho: files.who(req),
+      uid: social.who(req), fileWho: files.who(req), base: process.env.PUBLIC_BASE_URL || baseUrl(req),
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,
       device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16)
     };
@@ -1379,8 +1391,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
     if (img && typeof img.data === "string" && ["image/jpeg", "image/png", "image/webp"].includes(img.mediaType) && img.data.length < 7_000_000) {
       const last = messages[messages.length - 1];
       last.content = [{ type: "image", source: { type: "base64", media_type: img.mediaType, data: img.data } }, { type: "text", text: last.content }];
-    } else if (body.learn !== false) {
-      // a general question many people ask gets a prepared answer (only the question is counted, never who asked)
+    } else if (body.learn !== false && !(typeof messages[messages.length - 1].content === "string" && (/@/.test(messages[messages.length - 1].content) || mail.wish(messages[messages.length - 1].content)))) {
+      // (✉️ nothing about anyone's mail is counted) a general question many people ask gets a prepared answer (only the question is counted, never who asked)
       answers.note(messages[messages.length - 1].content, String(req.headers["x-device"] || "") || clientIp(req));
     }
     try {
@@ -1417,7 +1429,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       // 😌 the face this phone can draw, and a story's face line by line (beats) for an app that changes it
       try { faces.dress(out, body.faces, typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""); } catch (e) { }
       gemma.mark(out, messages);   // an answer from Habit's own brains: 👍 / 👎 under it on the phone
-      if (SAVE_CHATS) { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }
+      if (SAVE_CHATS && out.brain !== "mail") { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }      // (✉️ mails are never kept)
       return send(res, 200, out, origin);
     } catch (e) {
       if (e.userMessage) return send(res, 503, { error: e.userMessage }, origin);
@@ -1859,6 +1871,14 @@ Reply with JSON only: {"text":"the fixed message"}`;
     return send(res, 200, { ok: true }, origin);
   }
 
+  // ✉️ the page bigdai.tech/mail: a person connects their own e-mail with the code the pet gave them (mail.js)
+  if (req.method === "POST" && url.pathname === "/api/mail/connect") {
+    if (!allowed(clientIp(req))) return send(res, 429, { error: "Too many requests." }, origin);
+    let b; try { b = await readBody(req, 8 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    try { const r = await mail.connect(b, clientIp(req)); const st = r.status; delete r.status; return send(res, st, r, origin); }
+    catch (e) { console.error("Mail: connect failed (" + String(e.code || e.message || e).slice(0, 60) + ")"); return send(res, 500, { error: "ఇప్పుడు కలపలేకపోయాను, మళ్ళీ ప్రయత్నించండి. Couldn't connect now; try again." }, origin); }
+  }
+
   if (req.method === "GET" && files.serve(url, res)) return;
 
   // public pages: privacy policy, delete-data page, web version of the app
@@ -1867,6 +1887,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
     if (p === "/privacy") p = "/privacy.html";
     if (p === "/teach") p = "/teach.html";
     if (p === "/board") p = "/board.html";
+    if (p === "/mail" || p === "/email") p = "/mail.html";
     if (p === "/mywork" || p === "/work") p = "/mywork.html";
     if (p === "/workshop" || p === "/how") p = "/workshop.html";
     // one page with the two boxes: 🌐 public and 🏛 office (bigdai.tech/office opens it on the office side)

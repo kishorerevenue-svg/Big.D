@@ -199,8 +199,8 @@ module.exports = function makeFiles({ DATA_DIR }) {
       // (a Word page with a chart needs the same picture maker: without it, the page is given without the chart)
       buf = await build(format, title, format === "docx" && charts.has(content) ? charts.add(content, { remove: true }).content : content, opt.ms); if (failed === "docx") failed = "chart";
     }
-    if (opt.who) remember(opt.who, { title, content });
     const f = save(Buffer.from(buf), action.title, format); console.log(`File: ${format} made (${Math.round(buf.length / 1024)} KB)`);
+    if (opt.who) remember(opt.who, { title, content, path: f.path, name: f.name, format });     // (✉️ the path: "ఈ లెటర్ని … కి మెయిల్ చెయ్యి")
     return failed ? Object.assign(f, { failed }) : f;
   }
   // the last file of each phone, for "దీన్ని PDF చెయ్యి" (in memory only, and no longer than the file itself is kept)
@@ -218,6 +218,12 @@ module.exports = function makeFiles({ DATA_DIR }) {
     return { path: `/files/${id}/${encodeURIComponent(name)}`, name, format };
   }
 
+  /** The bytes of a file this server made ("/files/<id>/<name>"), for a mail's attachment; null when it is gone. */
+  function bytes(p) {
+    const m = String(p || "").match(/^\/files\/([a-f0-9]{24})\/([^/]+)$/); if (!m) return null;
+    const file = path.join(DIR, m[1], path.basename(decodeURIComponent(m[2])));
+    try { return file.startsWith(DIR) && fs.statSync(file).size < 20 * 1024 * 1024 ? fs.readFileSync(file) : null; } catch (e) { return null; }
+  }
   /** Serves /files/<id>/<name>. Returns true if handled. */
   function serve(url, res) {
     const m = url.pathname.match(/^\/files\/([a-f0-9]{24})\/([^/]+)$/);
@@ -240,7 +246,7 @@ module.exports = function makeFiles({ DATA_DIR }) {
   }
   setInterval(cleanup, 3600 * 1000).unref();
 
-  return { create, save, serve, remember, recall, who, keepPhoto, photoOf };
+  return { create, save, serve, remember, recall, who, keepPhoto, photoOf, bytes };
 };
 module.exports.kindFor = kindFor;
 module.exports.slideBlocks = slideBlocks;

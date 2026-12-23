@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Connect your e-mail · మీ ఇమెయిల్ కలపండి · Habit AI</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{--bg:#fff;--ink:#1C2140;--muted:#5F6688;--box:#F7F8FD;--line:#D8DDF0;--accent:#0E6B6B;--danger:#C63B3F;--ok:#1D8A5B}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1226;--ink:#ECEEFB;--muted:#A3A9CC;--box:#171B36;--line:#2B3157;--accent:#5CC8C0;--danger:#FF7B7F;--ok:#5FD39A}}
+body{font-family:system-ui,"Noto Sans Telugu",sans-serif;max-width:640px;margin:0 auto;padding:22px 16px 40px;line-height:1.6;color:var(--ink);background:var(--bg)}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 6px}
+.muted{color:var(--muted);font-size:14px}
+.box{border:1px solid var(--line);border-radius:14px;padding:10px 16px;background:var(--box)}
+ol,ul{padding-left:22px;margin:6px 0}li{margin:3px 0}
+label{display:block;font-weight:600;margin:14px 0 4px}
+input,select{box-sizing:border-box;width:100%;font-size:17px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:10px 0}.check input{width:22px;height:22px;flex:none;margin-top:2px}
+#code{letter-spacing:3px;font-size:20px}
+button{margin-top:18px;width:100%;font-size:17px;font-weight:700;padding:14px 20px;border:0;border-radius:26px;background:var(--accent);color:#fff;cursor:pointer}
+button:disabled{opacity:.6}
+#out{margin-top:14px;font-weight:600;white-space:pre-line}#out.bad{color:var(--danger)}#out.good{color:var(--ok)}
+details{margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:8px 14px}summary{font-weight:600;cursor:pointer}
+a{color:var(--accent)}.hide{display:none}
+</style>
+</head>
+<body>
+<h1>✉️ మీ ఇమెయిల్‌ని Habit తో కలపండి</h1>
+<p class="muted">Connect your e-mail to Habit AI · మీ సొంత లాగిన్, మీ అనుమతితో మాత్రమే</p>
+
+<div class="box">
+<ul>
+<li>మీరు అడిగినప్పుడే Habit మీ మెయిల్స్ చూస్తుంది. అవి "చదవనివి"గానే ఉంటాయి. <span class="muted">Habit looks only when you ask; mails stay unread.</span></li>
+<li>మెయిల్ పంపే ముందు ప్రతిసారీ మీకు చూపించి, మీ "అవును" తర్వాతే పంపుతుంది. <span class="muted">Every mail is shown to you first and sent only after your "yes".</span></li>
+<li>మీ మెయిల్స్‌ని Habit దాచుకోదు, నేర్చుకోదు. లాగిన్ తాళం వేసి (encrypted) ఉంచుతుంది. <span class="muted">Mails are never kept or learned from; the login is kept encrypted.</span></li>
+<li>ఎప్పుడైనా Habit తో "నా మెయిల్ తీసెయ్యి" అంటే లాగిన్ పూర్తిగా తొలగిస్తుంది. <span class="muted">Say "disconnect my email" any time.</span></li>
+</ul>
+</div>
+
+<form id="f" autocomplete="off">
+<label for="code">1. Habit ఇచ్చిన కోడ్ · The code from Habit</label>
+<input id="code" inputmode="numeric" placeholder="1234-5678" maxlength="9" required>
+<div class="muted">లేదా? Habit ని "నా మెయిల్ కలుపు" అని అడగండి. No code? Ask Habit "connect my email".</div>
+
+<label for="email">2. మీ ఇమెయిల్ అడ్రస్ · Your e-mail address</label>
+<input id="email" type="email" inputmode="email" placeholder="name@gmail.com" required autocapitalize="off">
+
+<label for="provider">ఏ మెయిల్? · Which mail?</label>
+<select id="provider">
+<option value="auto">అడ్రస్ చూసి · From the address (auto)</option>
+<option value="gmail">Gmail / Google Workspace (కంపెనీ Gmail)</option>
+<option value="yahoo">Yahoo</option>
+<option value="zohoin">Zoho Mail (India, .in)</option>
+<option value="zoho">Zoho Mail (.com)</option>
+<option value="icloud">iCloud</option>
+<option value="other">వేరేది (సర్వర్ పేర్లు ఇస్తాను) · Other (I give the servers)</option>
+</select>
+<div id="otherBox" class="hide">
+<label for="imapHost">IMAP సర్వర్ · IMAP server (port 993)</label><input id="imapHost" placeholder="imap.example.com" autocapitalize="off">
+<label for="smtpHost">SMTP సర్వర్ · SMTP server</label><input id="smtpHost" placeholder="smtp.example.com" autocapitalize="off">
+<label for="smtpPort">SMTP పోర్ట్ · SMTP port</label><select id="smtpPort"><option>465</option><option>587</option></select>
+<label for="user">లాగిన్ పేరు (అడ్రస్ కాకపోతే) · Login name, if not the address</label><input id="user" autocapitalize="off">
+</div>
+<div id="ms" class="hide box" style="margin-top:10px">Outlook / Hotmail / Live కి Microsoft సొంత సైన్-ఇన్ కావాలి. అది Habit లో ఇంకా రాలేదు. ఇప్పటికి Gmail లేదా Yahoo వాడండి. <span class="muted">Outlook / Hotmail need Microsoft's own sign-in, not in Habit yet.</span></div>
+
+<label for="pass">3. యాప్ పాస్‌వర్డ్ · App password</label>
+<input id="pass" type="password" placeholder="abcd efgh ijkl mnop" required autocapitalize="off" spellcheck="false">
+<div class="muted">మీ అసలు పాస్‌వర్డ్ కాదు! కింద చూపిన విధంగా "యాప్ పాస్‌వర్డ్" తీసుకోండి. Not your real password: an app password (see below).</div>
+
+<details id="howGmail" open><summary>Gmail యాప్ పాస్‌వర్డ్ ఎలా తీసుకోవాలి? · How to get it (Gmail)</summary>
+<ol>
+<li>ఇదే ఫోన్‌లో ఈ లింక్ నొక్కండి: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a></li>
+<li>మీ Gmail తో లాగిన్ అవ్వమంటే అవ్వండి (అది Google పేజీ, Habit కాదు).</li>
+<li>"2-Step Verification" ఆన్ చేయమంటే: <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener">ఈ లింక్</a> తెరిచి <b>Get started / Turn on</b> నొక్కి, మీ ఫోన్ నంబర్ ఇచ్చి, వచ్చిన కోడ్ టైప్ చేయండి. తర్వాత మళ్ళీ 1వ అడుగు.</li>
+<li><b>App name</b> దగ్గర <b>Habit</b> అని టైప్ చేసి <b>Create</b> నొక్కండి.</li>
+<li>16 అక్షరాల పాస్‌వర్డ్ వస్తుంది (ఉదా: abcd efgh ijkl mnop). దాన్ని నొక్కి పట్టి <b>Copy</b> చేసి, పైన 3వ పెట్టెలో పేస్ట్ చేయండి. తర్వాత <b>Done</b>.</li>
+</ol>
+</details>
+<details id="howYahoo"><summary>Yahoo యాప్ పాస్‌వర్డ్ · How to get it (Yahoo)</summary>
+<ol><li><a href="https://login.yahoo.com/account/security" target="_blank" rel="noopener">login.yahoo.com/account/security</a> తెరవండి.</li><li><b>Generate app password</b> (లేదా Manage app passwords) నొక్కండి.</li><li><b>Habit</b> అని పేరు టైప్ చేసి <b>Generate password</b> నొక్కండి.</li><li>వచ్చిన పాస్‌వర్డ్ కాపీ చేసి 3వ పెట్టెలో పేస్ట్ చేయండి.</li></ol>
+</details>
+<details id="howZoho"><summary>Zoho యాప్ పాస్‌వర్డ్ · How to get it (Zoho)</summary>
+<ol><li><a href="https://accounts.zoho.in/home#security/app_password" target="_blank" rel="noopener">accounts.zoho.in › Security › App Passwords</a> తెరవండి.</li><li><b>Generate New Password</b> నొక్కి, పేరు <b>Habit</b> ఇచ్చి <b>Generate</b>.</li><li>Zoho Mail సెట్టింగ్స్‌లో <b>IMAP Access</b> ఆన్‌లో ఉండాలి. పాస్‌వర్డ్ కాపీ చేసి ఇక్కడ పేస్ట్ చేయండి.</li></ol>
+</details>
+
+<label for="name">4. మెయిల్‌లో కనిపించే మీ పేరు · Your name in the mails</label>
+<input id="name" placeholder="ఉదా: K. Ravi Kumar" maxlength="60">
+
+<label>5. Habit ఏం చేయవచ్చు? · What may Habit do?</label>
+<label class="check"><input type="checkbox" id="read" checked> <span>📥 నేను అడిగినప్పుడు నా మెయిల్స్ చదవడం <span class="muted">· read my mails when I ask</span></span></label>
+<label class="check"><input type="checkbox" id="send"> <span>📤 నా పేరు మీద మెయిల్ పంపడం — ప్రతిసారీ నా "అవును" తర్వాతే <span class="muted">· send mails in my name, each only after my "yes"</span></span></label>
+
+<button id="go" type="submit">✅ కలపండి · Connect</button>
+<div id="out" role="status"></div>
+</form>
+
+<p class="muted" style="margin-top:28px">తర్వాత ఆ యాప్ పాస్‌వర్డ్ ఎప్పుడైనా మీ Google ఖాతాలో (Security › App passwords) తీసేయవచ్చు: అప్పుడు Habit కి మీ మెయిల్ కనిపించదు. · You can delete that app password in your account at any time. <a href="/privacy">Privacy</a></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const c = new URLSearchParams(location.search).get("c"); if (c) $("code").value = c.replace(/\D/g, "").replace(/^(\d{4})(\d{4})$/, "$1-$2");
+try { history.replaceState(null, "", "/mail"); } catch (e) { }
+const KNOWN = { "gmail.com": "gmail", "googlemail.com": "gmail", "yahoo.com": "yahoo", "yahoo.co.in": "yahoo", "yahoo.in": "yahoo", "ymail.com": "yahoo", "zoho.in": "zohoin", "zohomail.in": "zohoin", "zoho.com": "zoho", "zohomail.com": "zoho", "icloud.com": "icloud", "me.com": "icloud" };
+function look() {
+  const e = $("email").value.trim().toLowerCase(), d = e.split("@")[1] || "", pick = $("provider").value;
+  const ms = /^(outlook|hotmail|live|msn)\./.test(d) && pick === "auto";
+  const kind = pick !== "auto" ? pick : KNOWN[d] || (d.includes(".") && !ms ? "other" : "");
+  $("ms").classList.toggle("hide", !ms); $("otherBox").classList.toggle("hide", kind !== "other");
+  $("howGmail").open = kind === "gmail" || kind === ""; $("howYahoo").open = kind === "yahoo"; $("howZoho").open = kind === "zohoin" || kind === "zoho";
+  return kind;
+}
+$("email").addEventListener("input", look); $("provider").addEventListener("change", look);
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault(); const out = $("out"), kind = look();
+  out.className = ""; out.textContent = "కలుపుతున్నాను… మీ మెయిల్ సర్వర్‌తో మాట్లాడుతున్నాను (20 సెకన్ల వరకు). Connecting…"; $("go").disabled = true;
+  const body = { code: $("code").value, email: $("email").value.trim(), password: $("pass").value, name: $("name").value.trim(), read: $("read").checked, send: $("send").checked,
+    provider: kind === "other" ? "other" : $("provider").value, imapHost: $("imapHost").value.trim(), smtpHost: $("smtpHost").value.trim(), smtpPort: Number($("smtpPort").value), user: $("user").value.trim() };
+  try {
+    const r = await fetch("/api/mail/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) { out.className = "good"; out.textContent = "✅ కలిసింది! " + j.email + "\nఇప్పుడు Habit యాప్‌కి వెళ్ళి \"కొత్త మెయిల్స్ ఏమైనా వచ్చాయా?\" అని అడగండి." + (j.send ? "\nమెయిల్ పంపాలంటే: \"ravi@gmail.com కి … అని మెయిల్ రాయి\"." : "") + "\nConnected! Now ask Habit: \"any new mails?\""; $("pass").value = ""; $("code").value = ""; }
+    else { out.className = "bad"; out.textContent = "❌ " + (j.error || "కలపలేకపోయాను. Couldn't connect."); if (j.other) { $("provider").value = "other"; look(); } }
+  } catch (e) { out.className = "bad"; out.textContent = "❌ ఇంటర్నెట్ సరిగా లేదు, మళ్ళీ ప్రయత్నించండి. No connection; try again."; }
+  $("go").disabled = false;
+});
+look();
+</script>
+</body>
+</html>
