@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24T00:10+05:30",
+ "updated": "2026-12-24T23:55+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -287,9 +287,23 @@
     "✅ 5. Posters, banners and cards as pictures — built 21 Dec, night (server/poster.js, posterart.js, postermaker.js). Known limits: one photo on a poster; no company logo beside it; Habit's own drawings only (no photo backgrounds); the picture is seen after the download, not inside the chat",
     "✅ 6. New faces and voice colours for the pet (card c-new-faces) — built 22 Dec, night (server/faces.js; the app part on the branch ui-faces, a test app). Known limits: the faces are seen only after the app is released (until then the server sends the nearest old face); the line-by-line story is tried only in the code checks, not yet on a phone",
     "✅ 7. Read and write e-mail with the person's own login and permission — part 1 built 23 Dec, night (server/mail.js, the page bigdai.tech/mail): connect with a code, list / read (stays unread, fraud warning), reply, write, attach the last file, send only after their yes, disconnect. WHAT IT NEEDS: (a) each person: their own e-mail and an 'app password' made in their own mail account (Gmail: 2-Step Verification must be on); nothing from you, no key, no money. (b) Outlook / Hotmail: Microsoft's own sign-in — a free 'app registration' in your Microsoft account would be needed; NOT built, not needed now. (c) A 'Sign in with Google' button (no app password): a Google Cloud sign-in key, and Google's check of the app for Gmail access, which costs money for a public app; NOT built, not needed now. Known limits: tried with a pretend mailbox on a test computer, not yet with a real Gmail (the server must be able to reach Gmail's ports 993 and 465)",
-    "Next night: 7b. E-mail part 2: a '📧 Send by e-mail' on the letter page and the office page (the made letter attached, the same yes before sending), and a 'Connect e-mail' screen in the app (a test app on a ui- branch)",
-    "8. Do steps on a website for the person, with their yes before anything is sent",
+    "✅ 7b. E-mail part 2 — built 24 Dec, night: the server part is live (server/mail.js: /api/mail/me, code, disconnect, draft, send); the app part is a test app on the branch ui-mail (release item o-mail-app): '📧' on the made letter (letter page and office page) and '📧 E-mail' on every saved letter, and Settings › '✉️ Your e-mail' (connect, remove). Known limits: tried with a pretend mail sender on a test computer, not yet with a real Gmail and not yet on a phone; Outlook still needs Microsoft's sign-in (not built, not needed now)",
+    "Next night: 8. Do steps on a website for the person, with their yes before anything is sent (first write here what login, permission or key it needs)",
     "After each one: a trial, then tick it here"
+   ]
+  },
+  {
+   "id": "o-mail-app",
+   "who": "you",
+   "prio": "soon",
+   "title": "📧 E-mail a letter from the letter page, and a 'Connect e-mail' screen: try the test app, then give it to everyone (branch ui-mail)",
+   "why": "Built on 24 Dec night. The buttons are inside the app, so they need a new app version. Until you release it nothing changes for anyone; the pet's e-mail ('నా మెయిల్ కలుపు', 'ఈ లెటర్ని … కి మెయిల్ చెయ్యి') already works today without it.",
+   "steps": [
+    "To give it to everyone: 1. Open the Claude app on the phone. 2. Open the chat where you talk about Habit (or tap ＋ New chat). 3. Type or say: 'ui-mail మార్పును యాప్‌లో విడుదల చెయ్యి'. 4. Tap the send arrow ➤.",
+    "5. After about 20 minutes open Habit: it shows '⬆️ Update'. Tap it › Install.",
+    "Check 1 (connect once): open Habit › Settings › '✉️ మీ ఇమెయిల్' › tap '✉️ మెయిల్ కలపండి' › tap '🌐 పేజీ తెరవండి' › on that page give your Gmail and the app password (the page shows how to make it) › tick 📥 and 📤 › tap ✅ Connect › go back to Habit: Settings shows ✅ and your e-mail.",
+    "Check 2 (send a letter): make any letter on the letter page › on the file card tap 📧 › type YOUR OWN e-mail address in 'ఎవరికి' › tap '✍️ మెయిల్ రాయి' › read the mail › tap '✅ అవును, పంపు' › open Gmail: the mail with the letter attached is there.",
+    "Not good? Do nothing: the old app stays for everyone. Tell Claude in the chat what looked wrong (a screenshot helps)."
    ]
   },
   {
@@ -694,6 +708,15 @@
   }
  ],
  "done": [
+  {
+   "id": "d-email-2",
+   "who": "claude",
+   "title": "📧 E-mail part 2 (24 Dec, night): send a made letter by e-mail from the letter page and the office page; a 'Connect e-mail' screen",
+   "why": "Night 5, part 2 of the list you said yes to. On a finished letter tap 📧 (also '📧 E-mail' on any saved letter): type the address and, if you want, what to say. Habit writes the mail and shows it: you can change the address, the subject and the words there. It goes only when you tap '✅ అవును, పంపు'; one tap sends one mail; 20 a day together with the pet's. Without a connected mail it offers '📤 Share' and '✉️ మెయిల్ కలపండి'. An old letter is made again from its text if the server's copy is gone. Settings › '✉️ మీ ఇమెయిల్' shows whether it is connected and what Habit may do, with Connect and Remove. Server part is live now; the app part is a test app (release item o-mail-app). Tested: node server/mail.test.js (154 checks), the server on a test port with a pretend mail sender: a Telugu letter and a PDF were mailed with their files, a second tap sent nothing, a send without the yes sent nothing. Not tested: a real Gmail, a real phone.",
+   "steps": [
+    "Nothing to do now. When you want it in the app, see the item '📧 E-mail a letter…' in To do."
+   ]
+  },
   {
    "id": "d-email",
    "who": "claude",
