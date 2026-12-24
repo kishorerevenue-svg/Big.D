@@ -95,8 +95,40 @@ module.exports = function makeCodeBook({ dataDir, repoDir }) {
   const stats = () => ({ head: book.head, at: book.at, files: Object.keys(book.files).length, changes: (book.changes || []).length,
     words: Object.values(book.files).reduce((a, f) => a + f.words.length, 0), functions: Object.values(book.files).reduce((a, f) => a + f.fns.length, 0) });
 
+  /** 🎯 High-contrast component styling templates & bleeding prevention for generated models */
+  const modelContrastCSS = `
+/* High-Contrast WCAG Compliant Model Component Rules & Bleeding Prevention */
+.banner, [class*="banner"], header {
+  background: var(--brand, #1e293b);
+  color: #ffffff;
+  border-bottom: 2px solid rgba(255,255,255,0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  isolation: isolate;
+}
+.card, [class*="card"], .item, .box {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  isolation: isolate;
+  background-clip: padding-box;
+}
+.btn-primary, button.primary, .btn.primary, [class*="btn-primary"], button:not(.ghost):not(.secondary) {
+  background: var(--brand, #2563eb);
+  color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  font-weight: 600;
+  isolation: isolate;
+}
+.btn-primary:hover, button.primary:hover, .btn.primary:hover {
+  filter: brightness(1.1);
+}
+`;
+
   // read at start (after every update the server restarts, so a new commit is read at once), and every 6 hours
   setTimeout(() => { try { refresh(); } catch (e) { console.error("Code book:", e.message); } }, 20000);
   setInterval(() => { try { refresh(); } catch (e) { } }, 6 * 3600e3).unref();
-  return { refresh, summary, find, stats, changes: () => book.changes || [] };
+  return { refresh, summary, find, stats, changes: () => book.changes || [], modelContrastCSS };
 };
