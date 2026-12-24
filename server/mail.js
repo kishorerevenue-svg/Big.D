@@ -351,6 +351,7 @@ module.exports = function makeMail({ DATA_DIR, call, model, files, test = false,
         body = body.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, m => given.toLowerCase().includes(m.toLowerCase()) ? m : "").replace(/\[[^\]\n]{1,40}\]/g, "").trim();
       } catch (e) { console.error("Mail: the brain couldn't write the mail (" + String(e.message || e).slice(0, 80) + "); their own words are used"); }
     }
+    const byBrain = !!body;
     if (!body) {         // no brain free: their own words, politely framed
       if (o.change) return Object.assign({}, o.prev);
       // (only the matter: "ravi@… కి రేపు సెలవు కావాలని మెయిల్ రాయి" → "రేపు సెలవు కావాలి")
@@ -362,7 +363,7 @@ module.exports = function makeMail({ DATA_DIR, call, model, files, test = false,
       body = say(te, `నమస్కారం,\n\n${said}\n\nధన్యవాదాలు,\n${o.name || ""}`, `Dear Sir/Madam,\n\n${said}\n\nThank you,\n${o.name || ""}`).trim();
     }
     if (o.reply) subject = "Re: " + String(o.reply.subject || subject).replace(/^(?:re:\s*)+/i, "");
-    return { subject: subject || say(te, "సమాచారం", "Information"), body, check: newNumbers(subject + "\n" + body, given) };
+    return { subject: subject || say(te, "సమాచారం", "Information"), body, check: newNumbers(subject + "\n" + body, given), byBrain };
   }
   function listReply(uid, items, te, o) {
     const s = st(uid); s.list = { items, at: Date.now() }; delete s.opened;
@@ -410,7 +411,7 @@ module.exports = function makeMail({ DATA_DIR, call, model, files, test = false,
         if (!a || !a.send) return out({ emotion: "thinking", reply: say(te, "నేను పంపడానికి మీ మెయిల్ అనుమతి లేదు: కింద \"Share\" నొక్కి Gmail తో మీరే పంపండి. నేనే పంపాలంటే \"నా మెయిల్ కలుపు\" అని, 'పంపడానికి' గుర్తు పెట్టి కలపండి.", "I'm not allowed to send from your mail: tap \"Share\" below and send it with Gmail yourself. For me to send, say \"connect my email\" and tick 'send'."), actions: [{ type: "show_text", title: "✉️", text: draftView(d, te) }] });
         // (a yes counts only right after the draft was asked about: never an old or a stray yes)
         if (!/పంపమంటారా|Shall I send it/.test(prevSaid)) return out({ emotion: "thinking", reply: say(te, "ఏ మెయిల్ పంపాలో స్పష్టంగా లేదు. మెయిల్ మళ్ళీ చూపిస్తున్నాను. ", "It isn't clear which mail to send. Here it is again. ") + ASK_SEND(te), actions: [{ type: "show_text", title: "✉️", text: draftView(d, te) }] });
-        const day = new Date().toISOString().slice(0, 10), sent = db.sent[uid] && db.sent[uid].day === day ? db.sent[uid] : (db.sent[uid] = { day, n: 0 });
+        const sent = sentToday(uid);      // (one count for the pet and the letter page together)
         if (sent.n >= SENDS_A_DAY) return out({ emotion: "sad", reply: say(te, `ఈరోజు ${SENDS_A_DAY} మెయిల్స్ పంపాను, అదే రోజు పరిమితి. రేపు పంపుతాను, లేదా "Share" తో మీరే పంపండి.`, `I've sent ${SENDS_A_DAY} mails today, the day's limit. Tomorrow, or send it yourself with "Share".`), actions: [] });
         delete s.draft;      // (one yes, one mail: a second yes never sends it twice)
         await send(uid, d); sent.n++; save();
@@ -456,6 +457,65 @@ module.exports = function makeMail({ DATA_DIR, call, model, files, test = false,
     return null;
   }
 
-  return { pet, wish: q => wish(q, {}), connect, disconnect, code, account, list, open, send, _state: st, _codes: codes };
+  // ---------- part 2 (24 Dec): the letter page's and the office page's "📧 E-mail" button, and the app's "Connect e-mail" screen ----------
+  // The same rules as the pet: the address only from what the person typed, the mail shown to them first, sent only when they
+  // tap "Yes, send" on THAT draft (one tap = one mail; the draft is gone after it), 20 a day together with the pet's.
+  const fileDrafts = new Map();        // id → { uid, at, to, subject, body, file } (in memory only, 20 minutes)
+  const sentToday = uid => { const day = new Date().toISOString().slice(0, 10); return db.sent[uid] && db.sent[uid].day === day ? db.sent[uid] : (db.sent[uid] = { day, n: 0 }); };
+  /** The "Connect e-mail" screen: is their mail connected, and what may Habit do. */
+  function status(uid) {
+    const a = uid && db.accounts[uid];
+    return a ? { connected: true, email: a.email, read: !!a.read, send: !!a.send, provider: (P[a.provider] || {}).name || a.provider, sentToday: sentToday(uid).n, limit: SENDS_A_DAY } : { connected: false, limit: SENDS_A_DAY };
+  }
+  /** A code and the link for the page bigdai.tech/mail (the screen opens it in the browser). */
+  function connectLink(uid, base, te) { const r = connectReply(te, uid, base); return { link: r.actions[0].text, code: r.actions[0].text.split("c=")[1], steps: r.actions[1].text }; }
+  /** The path of a file this server made, from its full link ("https://bigdai.tech/files/<id>/<name>"); "" if it isn't one. */
+  const filePath = u => { let p = String(u || "").trim(); try { if (/^https?:\/\//i.test(p)) p = new URL(p).pathname; } catch (e) { return ""; } return /^\/files\/[a-f0-9]{24}\/[^/?#]+$/.test(p) ? p : ""; };
+  /** b: { url, name, title, to (what they typed), note (what to say, may be empty) } → a draft to show, nothing sent. */
+  async function fileDraft(uid, b, o = {}) {
+    const te = o.te !== false;
+    if (!uid) return { status: 403, needProfile: true, error: say(te, "ముందు Habit లో మీ ప్రొఫైల్ చేయండి (మీడియా › 👤).", "Make your Habit profile first (Media › 👤).") };
+    const p = filePath(b.url); if (!p) return { status: 400, error: say(te, "ఈ ఫైల్ Habit చేసింది కాదు.", "This isn't a file Habit made.") };
+    if (!files || !files.bytes || !files.bytes(p)) return { status: 410, gone: true, error: say(te, "ఫైల్ సమయం అయిపోయింది, మళ్ళీ తయారు చేస్తున్నాను.", "The file has expired; it is made again.") };
+    const to = addresses(String(b.to || "").slice(0, 600)).slice(0, MAX_TO);
+    if (!to.length) return { status: 400, error: say(te, "ఎవరికి పంపాలి? వారి ఇమెయిల్ అడ్రస్ సరిగా రాయండి (ఉదా: ravi@gmail.com).", "Who is it for? Write their e-mail address (e.g. ravi@gmail.com).") };
+    const real = decodeURIComponent(p.split("/").pop()), ext = (real.match(/\.[a-z0-9]{2,5}$/i) || [""])[0];
+    const name = clip(bare(b.name || real).replace(/[\\/:*?"<>|]/g, "").replace(/\.[a-z0-9]{2,5}$/i, ""), 75) + ext, title = clip(bare(b.title || name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ")), 120);
+    const note = bare(b.note).slice(0, 1000), a = db.accounts[uid];
+    let d;
+    if (note) d = await compose({ te, how: note, attach: title + " (" + name + ")", name: a && a.name, canCall: o.canCall, deadline: o.deadline });
+    if (d && !d.byBrain) d.subject = title;          // (no brain free: the file's own name is the subject)
+    if (!note) d = { subject: title, body: say(te, `నమస్కారం,\n\n"${title}" ఈ మెయిల్‌తో జత చేసి పంపుతున్నాను. దయచేసి చూడగలరు.\n\nధన్యవాదాలు,\n${(a && a.name) || ""}`, `Dear Sir/Madam,\n\nPlease find attached "${title}".\n\nThank you,\n${(a && a.name) || ""}`).trim(), check: [] };   // (no note: no brain at all, nothing made up)
+    for (const [k, v] of fileDrafts) if (Date.now() - v.at > DRAFT_MS || v.uid === uid) fileDrafts.delete(k);
+    const id = crypto.randomBytes(9).toString("hex");
+    fileDrafts.set(id, { uid, at: Date.now(), to, subject: d.subject, body: d.body, file: { path: p, name } });
+    if (fileDrafts.size > 3000) fileDrafts.delete(fileDrafts.keys().next().value);
+    return { status: 200, id, to, subject: d.subject, body: d.body, file: name, check: d.check || [], connected: !!a, canSend: !!(a && a.send), email: a ? a.email : "",
+      ask: a && a.send ? say(te, "పంపే ముందు చూడండి. మార్చాలంటే ఇక్కడే మార్చండి. \"అవును, పంపు\" నొక్కితేనే పంపుతాను.", "Check it before sending. Change it here if you want. I send it only when you tap \"Yes, send\".")
+        : a ? say(te, "పంపడానికి మీరు అనుమతి ఇవ్వలేదు: \"Share\" తో మీరే పంపండి, లేదా మెయిల్‌ని మళ్ళీ కలిపి 'పంపడం' ఎంచుకోండి.", "You haven't allowed sending: send it yourself with \"Share\", or connect the mail again and tick 'send'.")
+        : say(te, "మీ మెయిల్ ఇంకా Habit తో కలపలేదు: \"మెయిల్ కలపండి\" నొక్కండి (ఒక్కసారే), లేదా \"Share\" తో మీరే పంపండి.", "Your mail isn't connected to Habit yet: tap \"Connect e-mail\" (once), or send it yourself with \"Share\".") };
+  }
+  /** b: { id, yes: true, to?, subject?, body? } (what they see on the screen, also their own changes) → sent, once. */
+  async function fileSend(uid, b, o = {}) {
+    const te = o.te !== false, d = fileDrafts.get(String(b.id || ""));
+    if (!uid || !d || d.uid !== uid || Date.now() - d.at > DRAFT_MS) return { status: 400, error: say(te, "ఈ మెయిల్ చిత్తు పాతది అయిపోయింది. మళ్ళీ \"📧 ఇమెయిల్\" నొక్కండి.", "This draft is old. Tap \"📧 E-mail\" again.") };
+    if (b.yes !== true) return { status: 400, error: say(te, "\"అవును, పంపు\" నొక్కితేనే పంపుతాను.", "I send only when you tap \"Yes, send\".") };
+    const a = db.accounts[uid]; if (!a || !a.send) return { status: 403, needConnect: true, error: say(te, "నేను పంపడానికి మీ మెయిల్ అనుమతి లేదు. \"మెయిల్ కలపండి\" నొక్కి 'పంపడం' ఎంచుకోండి.", "I'm not allowed to send from your mail. Tap \"Connect e-mail\" and tick 'send'.") };
+    const to = b.to !== undefined ? addresses(String(b.to).slice(0, 600)).slice(0, MAX_TO) : d.to;
+    if (!to.length) return { status: 400, error: say(te, "ఇమెయిల్ అడ్రస్ సరిగా లేదు.", "The e-mail address doesn't look right.") };
+    const subject = b.subject !== undefined ? bare(b.subject).slice(0, 160) : d.subject, body = b.body !== undefined ? String(b.body).replace(/\r/g, "").slice(0, 8000).trim() : d.body;
+    if (!subject || !body) return { status: 400, error: say(te, "విషయం, మెయిల్ మాటలు ఖాళీగా ఉండకూడదు.", "The subject and the mail can't be empty.") };
+    const sent = sentToday(uid);
+    if (sent.n >= SENDS_A_DAY) return { status: 429, error: say(te, `ఈరోజు ${SENDS_A_DAY} మెయిల్స్ పంపాను, అదే రోజు పరిమితి. రేపు, లేదా "Share" తో మీరే పంపండి.`, `I've sent ${SENDS_A_DAY} mails today, the day's limit. Tomorrow, or send it yourself with "Share".`) };
+    if (!files.bytes(d.file.path)) return { status: 410, gone: true, error: say(te, "ఫైల్ సమయం అయిపోయింది. మళ్ళీ \"📧 ఇమెయిల్\" నొక్కండి.", "The file has expired. Tap \"📧 E-mail\" again.") };
+    fileDrafts.delete(String(b.id));        // (one yes, one mail: a second tap never sends it twice)
+    try { await send(uid, { to, subject, body, file: d.file }); }
+    catch (e) { fileDrafts.set(String(b.id), d); const t = trouble(te, e); return { status: 502, error: t.reply }; }
+    sent.n++; save();
+    console.log("Mail: a file was mailed after the person's yes (" + to.length + " to)");
+    return { status: 200, ok: true, reply: say(te, `పంపాను ✅ ${to.join(", ")} కి: "${subject}" (📎 ${d.file.name}).`, `Sent ✅ to ${to.join(", ")}: "${subject}" (📎 ${d.file.name}).`) + (a.sentSaved ? "" : say(te, " (దాని కాపీ మీ Sent లో కనిపించకపోవచ్చు.)", " (Its copy may not show in your Sent folder.)")) };
+  }
+
+  return { pet, wish: q => wish(q, {}), connect, disconnect, code, account, list, open, send, status, connectLink, fileDraft, fileSend, _state: st, _codes: codes };
 };
 Object.assign(module.exports, { wish, addresses, provider, ordinal, newPart, htmlToText, latin, newNumbers, hostOk, SCAM });

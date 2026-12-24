@@ -133,6 +133,42 @@ ok("outlook is not yet", M.provider("a@hotmail.com").microsoft === true); ok("ow
   // a login that stopped working
   const m3 = M({ DATA_DIR: dir, call, files: F, imap: async () => { throw Object.assign(new Error("Invalid credentials"), { authenticationFailed: true }); }, smtp });
   ok("a login that stopped working: connect again", /మళ్ళీ కలపండి/.test((await m3.pet({ q: "నా మెయిల్స్ చూడు", messages: [], uid: u, te: true })).reply));
+  // ---- part 2: the letter / office page's "📧 E-mail" button and the "Connect e-mail" screen
+  let s0 = mail.status(u); ok("status: connected, what it may do", s0.connected && s0.email === "me@gmail.com" && s0.read && s0.send && s0.provider === "Gmail" && s0.limit === 20, s0);
+  ok("status never shows the password", !JSON.stringify(s0).includes("apppass") && !("pass" in s0));
+  ok("status: not connected", mail.status("u-nobody").connected === false);
+  const cl = mail.connectLink("u-new", "https://bigdai.tech", true); ok("the screen's link and code", /^https:\/\/bigdai\.tech\/mail\?c=\d{8}$/.test(cl.link) && cl.code.length === 8 && /యాప్ పాస్‌వర్డ్/.test(cl.steps), cl);
+  const lf = await F.create({ title: "Sample office letter", format: "docx", content: { blocks: [{ p: "నమూనా లేఖ" }] } }), url = "https://bigdai.tech" + lf.path;
+  let d = await mail.fileDraft(u, { url, name: lf.name, title: "Sample office letter", to: "" }); ok("no address: asked", d.status === 400 && /ఇమెయిల్ అడ్రస్/.test(d.error), d);
+  d = await mail.fileDraft(u, { url: "https://evil.example/etc/passwd", to: "a@example.com" }); ok("only Habit's own files", d.status === 400, d);
+  d = await mail.fileDraft(u, { url: "/files/" + "0".repeat(24) + "/gone.docx", to: "a@example.com" }); ok("an expired file: made again", d.status === 410 && d.gone, d);
+  d = await mail.fileDraft("", { url, to: "a@example.com" }); ok("no Habit profile", d.status === 403);
+  const b0 = brainCalls;
+  d = await mail.fileDraft(u, { url, name: lf.name, title: "Sample office letter", to: "tahsildar.test@example.gov.in" });
+  ok("no note: a plain covering mail, no brain", d.status === 200 && d.to[0] === "tahsildar.test@example.gov.in" && d.subject === "Sample office letter" && /జత చేసి/.test(d.body) && /Kishore/.test(d.body) && brainCalls === b0 && d.canSend && /అవును, పంపు/.test(d.ask), d);
+  ok("nothing sent at the draft", sent.length === 3);
+  let x = await mail.fileSend(u, { id: d.id }); ok("no yes: not sent", x.status === 400 && sent.length === 3, x);
+  x = await mail.fileSend("u-other", { id: d.id, yes: true }); ok("someone else's draft: never", x.status === 400 && sent.length === 3, x);
+  x = await mail.fileSend(u, { id: d.id, yes: true, subject: "Office letter (sample)", body: "Sir,\nThe letter is attached.\nKishore" });
+  ok("sent after the yes, with their own changes and the file", x.status === 200 && sent.length === 4 && sent[3].to === "tahsildar.test@example.gov.in" && sent[3].subject === "Office letter (sample)" && /attached/.test(sent[3].text) && sent[3].attachments[0].filename === lf.name && sent[3].attachments[0].content.length > 1000, sent[3]);
+  x = await mail.fileSend(u, { id: d.id, yes: true }); ok("one tap, one mail", x.status === 400 && sent.length === 4, x);
+  d = await mail.fileDraft(u, { url, title: "Sample office letter", to: "ravi kumar at gmail dot com, x", note: "రేపటి సమావేశం కోసం ఈ లేఖ పంపుతున్నాను" }, { te: true });
+  ok("a note: a brain writes the words, the address only from what they typed", d.status === 200 && d.to.length === 1 && d.to[0] === "kumar@gmail.com" && !/fake@made\.up/.test(d.body) && brainCalls === b0 + 1, d);
+  x = await mail.fileSend(u, { id: d.id, yes: true, to: "not an address" }); ok("a wrong address typed: not sent", x.status === 400 && sent.length === 4, x);
+  const ro = await mail.fileDraft(v, { url, to: "a.test@example.com" }, { te: false }); ok("read-only login: Share", ro.status === 200 && ro.canSend === false && /Share/.test(ro.ask), ro);
+  x = await mail.fileSend(v, { id: ro.id, yes: true }); ok("and the yes can't send", x.status === 403 && x.needConnect && sent.length === 4, x);
+  const nc = await mail.fileDraft("u-notconnected", { url, to: "a.test@example.com" }, { te: false }); ok("not connected: Connect e-mail", nc.status === 200 && !nc.connected && /Connect e-mail/.test(nc.ask), nc);
+  // the day's limit counts the pet's mails and the button's together
+  mail._state(u); const st0 = JSON.parse(fs.readFileSync(path.join(dir, "mail", "accounts.json"), "utf8")).sent[u]; ok("the day's count is kept", st0 && st0.n === 4, st0);
+  // sending fails: the draft stays, so trying again works
+  const m4 = M({ DATA_DIR: dir, call, files: F, imap, smtp: () => ({ verify: async () => true, sendMail: async () => { throw Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT" }); } }) });
+  const d4 = await m4.fileDraft(u, { url, to: "a.test@example.com" }); x = await m4.fileSend(u, { id: d4.id, yes: true });
+  ok("the mail server didn't answer: said, and the draft is kept", x.status === 502 && /జవాబు ఇవ్వలేదు/.test(x.error) && /నొక్కితేనే/.test((await m4.fileSend(u, { id: d4.id, yes: false })).error), x);
+
+  const d5 = await m2.fileDraft(u, { url, title: "Sample office letter", to: "a.test@example.com", note: "రేపు 11 గంటలకు వస్తాను" });
+  ok("no brain free, with a note: their words, the file's name as the subject", d5.status === 200 && d5.subject === "Sample office letter" && /రేపు 11 గంటలకు వస్తాను/.test(d5.body) && !/\)/.test(d5.body), d5);
+  const d6 = await mail.fileDraft(u, { url, name: "evil.exe", to: "a.test@example.com" }); ok("the file keeps its real type", d6.file === "evil.docx", d6.file);
+
   // disconnect deletes it
   r = await say("నా మెయిల్ తీసెయ్యి"); ok("disconnected", /తొలగించాను/.test(r.reply) && !JSON.parse(fs.readFileSync(path.join(dir, "mail", "accounts.json"), "utf8")).accounts[u]);
   r = await say("నా మెయిల్స్ చూడు"); ok("after that: connect first", /కలపాలి/.test(r.reply));

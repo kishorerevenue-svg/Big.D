@@ -1887,6 +1887,22 @@ Reply with JSON only: {"text":"the fixed message"}`;
     try { const r = await mail.connect(b, clientIp(req)); const st = r.status; delete r.status; return send(res, st, r, origin); }
     catch (e) { console.error("Mail: connect failed (" + String(e.code || e.message || e).slice(0, 60) + ")"); return send(res, 500, { error: "ఇప్పుడు కలపలేకపోయాను, మళ్ళీ ప్రయత్నించండి. Couldn't connect now; try again." }, origin); }
   }
+  // ✉️ part 2 (24 Dec): the app's "Connect e-mail" screen and the letter / office page's "📧 E-mail" button (mail.js)
+  if (req.method === "POST" && /^\/api\/mail\/(?:me|code|disconnect|draft|send)$/.test(url.pathname)) {
+    const uid = social.who(req), what = url.pathname.slice(10);
+    if (!allowed("mail:" + (uid || clientIp(req)), undefined, what === "me" ? 120 : 40)) return send(res, 429, { error: "Too many requests. Please wait a few minutes." }, origin);
+    let b; try { b = await readBody(req, 16 * 1024); } catch (e) { return send(res, 400, { error: "Bad request." }, origin); }
+    const te = b.lang !== "en";
+    if (!uid) return send(res, 403, { needProfile: true, error: te ? "ముందు Habit లో మీ ప్రొఫైల్ చేయండి (మీడియా › 👤), తర్వాత మెయిల్ కలపండి." : "Make your Habit profile first (Media › 👤), then connect your mail." }, origin);
+    try {
+      if (what === "me") return send(res, 200, mail.status(uid), origin);
+      if (what === "code") return send(res, 200, Object.assign(mail.status(uid), mail.connectLink(uid, process.env.PUBLIC_BASE_URL || baseUrl(req), te)), origin);
+      if (what === "disconnect") return send(res, 200, { ok: mail.disconnect(uid), ...mail.status(uid) }, origin);
+      const canCall = !(learn.claudeOut() && learn.aiStatus().gemini === "off" && !learn.open.on());
+      const r = what === "draft" ? await mail.fileDraft(uid, b, { te, canCall, deadline: Date.now() + 40000 }) : await mail.fileSend(uid, b, { te });
+      const st = r.status; delete r.status; return send(res, st, r, origin);
+    } catch (e) { console.error("Mail: " + what + " failed (" + String(e.code || e.message || e).slice(0, 60) + ")"); return send(res, 500, { error: te ? "ఇప్పుడు కుదరలేదు, మళ్ళీ ప్రయత్నించండి." : "Couldn't do it now; try again." }, origin); }
+  }
 
   if (req.method === "GET" && files.serve(url, res)) return;
 
