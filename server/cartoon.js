@@ -128,7 +128,7 @@ The characters (use 1 to 3; write their key). They are cute cartoon characters:
 Each beat is one character doing one thing and (usually) saying one short line. "do" is one of: talk, enter (walks in), exit (walks out), run, jump, slip (slips on a banana peel and falls; what they hold flies up and lands on their head), fall, laugh, surprised, think, dance, sleep, cry, wave, give (gives their prop to another character), eat (eats their prop), balance (balances the prop on their head), point (points at someone), clap, shrug, facepalm (hand on the face), crossarms (arms crossed), cheer (both arms up), kneel, angry (stamps the feet), shy.
 "prop" (or "none") is one of: ${PROPS.join(", ")} (tray = a tray of tea glasses).
 Like the cartoons trending on Reels: the first line is a hook that grabs attention at once, then a quick story, then a funny or sweet twist at the end (the punchline or the moral).
-The story grammar of short viral animations (server/storykit/STORY.md): one small hero from the first beat to the last; every beat is one true step that follows from the one before, so nothing needs explaining; there is a turn, a moment where it could go wrong; the turn builds, then changes all at once; the last beat comes back to the first image or line, changed by the story (a callback). ${storyTip ? storyTip() + " " : ""}3 to 5 beats, 8 to 20 seconds. Every line in simple, everyday Telugu (Telugu script), at most 10 words.
+The story grammar of short viral animations (server/storykit/STORY.md): one small hero from the first beat to the last; every beat is one true step that follows from the one before, so nothing needs explaining; there is a turn, a moment where it could go wrong; the turn builds, then changes all at once; the last beat comes back to the first image or line, changed by the story (a callback). ${storyTip ? storyTip() + " " : ""}15 to 30 beats, 30 to 60 seconds. Every line in simple, everyday Telugu (Telugu script), at most 10 words.
 Be kind: never make fun of women or men, any caste, religion, region, colour, body or disability, or any real person; no politics, no violence, nothing scary or adult. Slapstick stays gentle: nobody gets hurt.
 If the idea you are given is unkind, unsafe, about real or famous people, or not something to show children, set "skip" to true.
 Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "cast": ["..."], "beats": [{"who": "...", "do": "...", "say": "...", "prop": "..."}], "mood": one of funny, happy, inspiring, calm, useful, "skip": false}`;
@@ -192,7 +192,7 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
     const castM = text.match(/"cast"\s*:\s*\[([^\]]*)\]/);
     const skipM = text.match(/"skip"\s*:\s*(true|false)/);
     return { title: str("title"), place: str("place"), mood: str("mood"), cast: castM ? [...castM[1].matchAll(/"([a-z]+)"/g)].map(x => x[1]) : [],
-      beats, skip: !!skipM && skipM[1] === "true" };
+      beats: beats.slice(0, 30), skip: !!skipM && skipM[1] === "true" };
   }
   /** Checks and tidies a screenplay; throws when it isn't good enough to make. */
   function tidy(j, type) {
@@ -202,7 +202,7 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
       say: clean(b && b.say).slice(0, 110), prop: PROPS.includes(b && b.prop) ? b.prop : "" }));
     for (const b of beats) if (CHARS.includes(b.who) && !cast.includes(b.who) && cast.length < 3) cast.push(b.who);
     if (!cast.length) cast.push("bigd");
-    beats = beats.filter(b => cast.includes(b.who)).slice(0, 6);
+    beats = beats.filter(b => cast.includes(b.who)).slice(0, 30);
     const says = beats.filter(b => b.say.length > 1);
     const tel = x => (x.match(/[ఀ-౿]/g) || []).length;
     if (says.length < 2 || tel(says.map(b => b.say).join("")) < 15) throw new Error("couldn't write it well, please try again");
@@ -227,7 +227,7 @@ Reply only with JSON: {"title": "<Telugu, at most 6 words>", "place": "...", "ca
       if (!API_KEY) throw new Error(e.reason === "busy" ? "our brain is busy, try again in a little while" : "our brain isn't ready yet");
       by = "claude";
       for (let k = 0; k < 2 && !j; k++) {     // once more (shorter) if the first answer can't be read
-        const ask = k ? prompt + "\n(Reply with the JSON only: 4 beats, short lines.)" : prompt;
+        const ask = k ? prompt + "\n(Reply with the JSON only: 15-30 beats, short lines.)" : prompt;
         let data;
         try { data = await ai({ model: MODEL, max_tokens: 4000, system: SYSTEM(type), messages: [{ role: "user", content: ask }] }, { tries: 1, backup: true, gemini: true }); }
         catch (x) { if (x.resting || x.why || (claudeOut && claudeOut())) throw new Error(restingError()); throw x; }
