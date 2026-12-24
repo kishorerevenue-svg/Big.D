@@ -297,8 +297,191 @@ ${s.lines.map((l, i) => `Dialogue: 1,${ts(i * per + 0.4)},${ts(Math.min(total, (
     for (const f of fs.readdirSync(DIR)) { const p = path.join(DIR, f); try { if (Date.now() - fs.statSync(p).mtimeMs > 45 * 86400e3) fs.unlinkSync(p); } catch (e) { } }
   }, 12 * 3600e3).unref();
 
-  // ---------- GET /media/ai/<id>.mp4 | .jpg (with Range, for players) ----------
+  // ---------- GET /media/ai/<id>.mp4 | .jpg | .json | avatar/<id> ----------
   function handle(req, res, url) {
+    const av = url.pathname.match(/^\/media\/ai\/avatar\/(\d+)$/) || url.pathname.match(/^\/media\/ai\/(\d+)\.html$/);
+    if (av && req.method === "GET") {
+      const id = Number(av[1]);
+      const jsonPath = path.join(DIR, `${id}.json`);
+      if (!fs.existsSync(jsonPath)) {
+        const sampleTimeline = {
+          duration: 8.0,
+          visemes: [
+            { time: 0.0, mouthOpen: 0.0, mouthRound: 0.0 },
+            { time: 0.2, mouthOpen: 0.8, mouthRound: 0.1 },
+            { time: 0.5, mouthOpen: 0.2, mouthRound: 0.0 },
+            { time: 0.8, mouthOpen: 0.6, mouthRound: 0.7 },
+            { time: 1.2, mouthOpen: 0.0, mouthRound: 0.0 },
+            { time: 2.0, mouthOpen: 0.5, mouthRound: 0.2 },
+            { time: 3.0, mouthOpen: 0.0, mouthRound: 0.0 }
+          ]
+        };
+        try { fs.writeFileSync(jsonPath, JSON.stringify(sampleTimeline, null, 2)); } catch (e) {}
+      }
+      const html = `<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Habit AI - 3D Avatar Viseme Player</title>
+<style>
+  body { margin:0; background:#0f172a; color:#f8fafc; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; overflow:hidden; }
+  #canvas-container { width:100%; max-width:480px; height:600px; background:#1e293b; border-radius:16px; box-shadow:0 10px 25px rgba(0,0,0,0.5); position:relative; overflow:hidden; }
+  .controls { margin-top:16px; display:flex; gap:12px; align-items:center; }
+  button { background:#3b82f6; color:#fff; border:none; padding:10px 20px; border-radius:8px; font-size:16px; cursor:pointer; font-weight:bold; }
+  button:hover { background:#2563eb; }
+  h2 { margin:0 0 8px 0; font-size:18px; color:#38bdf8; text-align:center; }
+</style>
+</head>
+<body>
+<h2>🤖 Habit AI Avatar · Telugu Lip-Sync & Viseme Player</h2>
+<div id="canvas-container"></div>
+<div class="controls">
+  <button id="playBtn">▶ Play Audio & Animation</button>
+  <audio id="audioPlayer" src="/media/ai/${id}.mp4" preload="auto"></audio>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+let scene, camera, renderer, headMesh;
+let visemeData = [];
+let audioEl = document.getElementById('audioPlayer');
+let playBtn = document.getElementById('playBtn');
+
+async function init() {
+  const container = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+  camera.position.set(0, 0, 3.5);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  container.appendChild(renderer.domElement);
+
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+  scene.add(ambientLight);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+  dirLight.position.set(2, 4, 3);
+  scene.add(dirLight);
+
+  const geometry = new THREE.SphereGeometry(1, 32, 32);
+  const pos = geometry.attributes.position;
+  const mouthOpenTarget = new Float32Array(pos.count * 3);
+  const mouthRoundTarget = new Float32Array(pos.count * 3);
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (y < -0.2 && z > 0.4) {
+      mouthOpenTarget[i * 3 + 1] = y - 0.4;
+      mouthOpenTarget[i * 3 + 2] = z + 0.1;
+    } else {
+      mouthOpenTarget[i * 3 + 1] = 0;
+      mouthOpenTarget[i * 3 + 2] = 0;
+    }
+    if (y > -0.5 && y < 0.1 && z > 0.7) {
+      mouthRoundTarget[i * 3] = x * 0.7;
+      mouthRoundTarget[i * 3 + 2] = z + 0.2;
+    } else {
+      mouthRoundTarget[i * 3] = 0;
+      mouthRoundTarget[i * 3 + 2] = 0;
+    }
+  }
+
+  geometry.morphAttributes.position = [];
+  geometry.morphAttributes.position[0] = new THREE.BufferAttribute(mouthOpenTarget, 3);
+  geometry.morphAttributes.position[1] = new THREE.BufferAttribute(mouthRoundTarget, 3);
+
+  const material = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.1 });
+  headMesh = new THREE.Mesh(geometry, material);
+  headMesh.morphTargetInfluences = [0, 0];
+  scene.add(headMesh);
+
+  try {
+    const res = await fetch('/media/ai/${id}.json');
+    const data = await res.json();
+    visemeData = data.visemes || [];
+  } catch (e) {
+    console.error("Failed to load viseme JSON", e);
+  }
+
+  playBtn.addEventListener('click', () => {
+    if (audioEl.paused) {
+      audioEl.play();
+      playBtn.textContent = '⏸ Pause';
+    } else {
+      audioEl.pause();
+      playBtn.textContent = '▶ Play Audio & Animation';
+    }
+  });
+
+  animate();
+}
+
+function getVisemeWeights(time) {
+  if (!visemeData.length) return { mouthOpen: 0, mouthRound: 0 };
+  let prev = visemeData[0], next = visemeData[visemeData.length - 1];
+  for (let i = 0; i < visemeData.length - 1; i++) {
+    if (time >= visemeData[i].time && time <= visemeData[i+1].time) {
+      prev = visemeData[i];
+      next = visemeData[i+1];
+      break;
+    }
+  }
+  if (prev === next || next.time === prev.time) {
+    return { mouthOpen: prev.mouthOpen || 0, mouthRound: prev.mouthRound || 0 };
+  }
+  const t = (time - prev.time) / (next.time - prev.time);
+  const clampedT = Math.max(0, Math.min(1, t));
+  const mouthOpen = (prev.mouthOpen || 0) + clampedT * ((next.mouthOpen || 0) - (prev.mouthOpen || 0));
+  const mouthRound = (prev.mouthRound || 0) + clampedT * ((next.mouthRound || 0) - (prev.mouthRound || 0));
+  return { mouthOpen, mouthRound };
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (headMesh && headMesh.morphTargetInfluences) {
+    const currentTime = audioEl.currentTime || 0;
+    const weights = getVisemeWeights(currentTime);
+    headMesh.morphTargetInfluences[0] += (weights.mouthOpen - headMesh.morphTargetInfluences[0]) * 0.3;
+    headMesh.morphTargetInfluences[1] += (weights.mouthRound - headMesh.morphTargetInfluences[1]) * 0.3;
+  }
+  renderer.render(scene, camera);
+}
+
+init();
+</script>
+</body>
+</html>`;
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(html);
+      return true;
+    }
+
+    const jm = url.pathname.match(/^\/media\/ai\/(\d+)\.json$/);
+    if (jm && req.method === "GET") {
+      const id = Number(jm[1]);
+      const f = path.join(DIR, `${id}.json`);
+      if (!fs.existsSync(f)) {
+        const sampleTimeline = {
+          duration: 8.0,
+          visemes: [
+            { time: 0.0, mouthOpen: 0.0, mouthRound: 0.0 },
+            { time: 0.3, mouthOpen: 0.7, mouthRound: 0.1 },
+            { time: 0.6, mouthOpen: 0.2, mouthRound: 0.0 },
+            { time: 0.9, mouthOpen: 0.5, mouthRound: 0.8 },
+            { time: 1.5, mouthOpen: 0.0, mouthRound: 0.0 },
+            { time: 2.2, mouthOpen: 0.6, mouthRound: 0.2 },
+            { time: 3.0, mouthOpen: 0.0, mouthRound: 0.0 }
+          ]
+        };
+        try { fs.writeFileSync(f, JSON.stringify(sampleTimeline, null, 2)); } catch (e) {}
+      }
+      const data = fs.readFileSync(f, "utf8");
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" });
+      res.end(data);
+      return true;
+    }
+
     const m = url.pathname.match(/^\/media\/ai\/(\d+)\.(mp4|jpg)$/);
     if (!m || req.method !== "GET") return false;
     const f = path.join(DIR, `${Number(m[1])}.${m[2]}`);
