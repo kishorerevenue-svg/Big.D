@@ -1465,6 +1465,8 @@ class LetterHelper(private val m: MainActivity) {
             addView(ui.text(name, 14f, Ui.INK, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
             addView(ui.text((if (xl) "Excel · XLSX" else tt("Word document · DOCX", "Word ఫైల్ · DOCX")) + (if (ver > 1) " · v$ver" else "") + " · " + tt("tap to open", "తెరవడానికి నొక్కండి"), 12f, Ui.MUTED))
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = m.dp(12) })
+        // ✉️ (24 Dec) the made letter by e-mail: Habit writes the mail, sends it only after "Yes, send"
+        addView(ui.text("📧", 19f).apply { gravity = Gravity.CENTER; contentDescription = "E-mail"; setOnClickListener { mailIt(name, xl) } }, LinearLayout.LayoutParams(m.dp(42), m.dp(42)))
         addView(ui.text("📤", 19f).apply { gravity = Gravity.CENTER; contentDescription = "Share"; setOnClickListener { share(xl) } }, LinearLayout.LayoutParams(m.dp(42), m.dp(42)))
         setOnClickListener { open(xl) }
     }
@@ -1913,7 +1915,8 @@ class LetterHelper(private val m: MainActivity) {
                     if (fresh) addView(ui.text("✅ Just made · ఇప్పుడే తయారైంది", 13f, Ui.TEAL_DARK, bold = true))
                     addView(ui.text((if (e.optString("format") == "xlsx") "📊 " else "📄 ") + e.optString("title", "Letter"), 15f, Ui.INK, bold = true))
                     addView(ui.text(day, 12f, Ui.MUTED))
-                    addView(ui.row(ui.button("📖 Open", "soft") { openSaved(e, share = false) }, ui.button("📤 Share", "soft") { openSaved(e, share = true) }, gap = 6),
+                    addView(ui.row(ui.button("📖 Open", "soft") { openSaved(e, share = false) }, ui.button("📤 Share", "soft") { openSaved(e, share = true) },
+                        ui.button("📧 " + tt("E-mail", "ఇమెయిల్"), "soft") { mailSaved(e) }, gap = 6),
                         LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
                     addView(ui.row(ui.button("✏️ Change", "primary") { changeSaved(e) }, ui.button("🗑 Remove", "ghost") { removeSaved(e) }, gap = 6),
                         LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(6) })
@@ -1942,6 +1945,29 @@ class LetterHelper(private val m: MainActivity) {
                 e.optLong("file", -1L).takeIf { it >= 0 }?.let { id -> try { m.getSystemService(DownloadManager::class.java).remove(id) } catch (x: Exception) { }; store.removeFile(id) }
                 m.render()
             }.setNegativeButton("Cancel", null).show()
+    }
+
+    /** ✉️ The letter just made, by e-mail (the server has its file for 24 hours). */
+    private fun mailIt(name: String, xl: Boolean) {
+        val r = result ?: return
+        val url = r.optString("url"); if (!url.startsWith(store.server + "/files/")) { m.toast(tt("Make the file first.", "ముందు ఫైల్ తయారు చేయండి.")); return }
+        val c = rough?.optJSONObject("content"); val title = rough?.optString("title")?.takeIf { it.isNotBlank() } ?: name.substringBeforeLast('.')
+        MailBox.sendFile(m, url, name, title, remake = if (c == null) null else { ok -> remakeFor(c, title, rough?.optString("format", "docx") ?: "docx", ok) }, share = { share(xl) })
+    }
+
+    /** ✉️ A saved letter by e-mail; if the server no longer has its file, it is made again from its text. */
+    internal fun mailSaved(e: JSONObject) {
+        val title = e.optString("title", "Letter"); val c = e.optJSONObject("content")
+        MailBox.sendFile(m, e.optString("url"), e.optString("name", "$title.docx"), title,
+            remake = if (c == null) null else { ok -> remakeFor(c, title, e.optString("format", "docx"), ok) }, share = { openSaved(e, share = true) })
+    }
+
+    private fun remakeFor(content: JSONObject, title: String, format: String, ok: (String?) -> Unit) {
+        val body = JSONObject().put("content", content).put("title", title).put("format", format)
+        Thread {
+            val x = Net.post(store, "/api/letter/final", body, owner(), 90_000)
+            m.runOnUiThread { ok(if (x.ok && x.json.optString("url").startsWith(store.server + "/files/")) x.json.optString("url") else null) }
+        }.start()
     }
 
     /** Opens (or shares) a saved letter; if its file is gone from Downloads, it is made again from its text. */

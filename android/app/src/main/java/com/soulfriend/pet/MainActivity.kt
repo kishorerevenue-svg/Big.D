@@ -1282,6 +1282,8 @@ class MainActivity : Activity() {
             put(ui.check("Help Habit learn: general questions like \"What is PM Kisan?\" are counted (never who asked, never questions about you), and you can rate answers from Habit's own brain with 👍 / 👎", store.learnShare) { store.learnShare = it }, 8)
         }, 12)
 
+        add(MailBox.settingsSection(this), 12)        // ✉️ (24 Dec) connect / remove their e-mail
+
         add(ui.section("Your Media profile", "Your public profile, posts, photos and comments in the Media tab.").apply {
             put(ui.row(ui.button("🗑 Delete my Media profile", "danger") { social.deleteProfile() }), 10)
             put(ui.text("Deletes your profile and everything in it, for ever. Also possible on the web: ${store.server}/delete-account", 12f, Ui.MUTED), 8)
