@@ -527,7 +527,11 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     stats.calls++;
     let first;
     try { return await claudeOnce(o); } catch (e) { first = e; }
-    stats.lastProblem = new Date().toISOString() + " " + (first.status || "") + " " + String(first.message || "").slice(0, 120);
+    // (25 Dec, the principal's nightly check: Claude kept aside by the owner's choice is not a problem; the log said
+    // "Claude couldn't answer (400)" ~100 times a day and hid the real problems in the nightly count)
+    const kept = first && first.why === "owner";
+    if (!kept) stats.lastProblem = new Date().toISOString() + " " + (first.status || "") + " " + String(first.message || "").slice(0, 120);
+    const why1 = kept ? "AI: Claude is kept for the daily check" : "AI: Claude couldn't answer (" + (first.status || "no connection") + ")";
     if (isBusy(first)) {
       const b = backupFor(o.model);
       if (b) {
@@ -548,7 +552,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         if (!open.on() || late()) return null;
         // the open brains read text only: papers (pictures, PDFs) go to Gemini, never to a brain that can't see them
         if ((o.messages || []).some(m => Array.isArray(m.content) && m.content.some(b => b && b.type && b.type !== "text"))) return null;
-        try { const out = await open.call(Object.assign({}, o, { deep: hard })); stats.open = (stats.open || 0) + 1; console.log("AI: Claude couldn't answer, the open brain " + out.model + " answered"); return out; }
+        try { const out = await open.call(Object.assign({}, o, { deep: hard })); stats.open = (stats.open || 0) + 1; console.log((kept ? "AI: Claude is kept for the daily check" : "AI: Claude couldn't answer") + ", the open brain " + out.model + " answered"); return out; }
         catch (e) { console.error("AI: open brain backup failed:", e.status || "", e.message); return null; }
       };
       // background work (o.bulk): the open brains first, and only the background share of Gemini, so people's own
@@ -580,7 +584,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       for (let t = 0; t < (o.patient ? 3 : long ? 2 : 1) && geminiKey() && !late(); t++) {
         // (o.patient, a story: 18 Dec Gemini kept one request hanging for the whole 34 s; a hanging try is dropped after 14 s and asked again)
         const og = o.patient && o.deadline && t < 2 ? Object.assign({}, o, { deadline: Math.min(o.deadline, Date.now() + 14000) }) : o;
-        try { const out = await callGemini(og, !!o.bulk); stats.gemini++; console.log("AI: Claude couldn't answer (" + (first.status || "no connection") + "), Gemini answered"); return out; }
+        try { const out = await callGemini(og, !!o.bulk); stats.gemini++; console.log(why1 + ", Gemini answered"); return out; }
         catch (e) {
           console.error("AI: Gemini backup failed:", e.status || "", e.message);
           if (!(e.status === 503 || /high demand|overloaded|timeout/i.test(String(e.message)))) break;
