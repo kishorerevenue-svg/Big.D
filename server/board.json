@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24T23:55+05:30",
+ "updated": "2026-12-25T23:58+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -278,7 +278,7 @@
    "who": "claude",
    "prio": "soon",
    "title": "🧰 Claude's abilities Habit still does NOT have: each needs a feature, not only a lesson (17 Dec)",
-   "why": "One is built every night at 11:17 pm by Claude's scheduled task (owner's yes, 17 Dec) until all are done; then the task stops itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail (2 nights), website steps. Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
+   "why": "One is built every night at 11:17 pm by Claude's scheduled task (owner's yes, 17 Dec) until all are done; then the task stops itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail (2 nights), website steps (2 nights). Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
    "steps": [
     "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
     "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
@@ -288,7 +288,8 @@
     "✅ 6. New faces and voice colours for the pet (card c-new-faces) — built 22 Dec, night (server/faces.js; the app part on the branch ui-faces, a test app). Known limits: the faces are seen only after the app is released (until then the server sends the nearest old face); the line-by-line story is tried only in the code checks, not yet on a phone",
     "✅ 7. Read and write e-mail with the person's own login and permission — part 1 built 23 Dec, night (server/mail.js, the page bigdai.tech/mail): connect with a code, list / read (stays unread, fraud warning), reply, write, attach the last file, send only after their yes, disconnect. WHAT IT NEEDS: (a) each person: their own e-mail and an 'app password' made in their own mail account (Gmail: 2-Step Verification must be on); nothing from you, no key, no money. (b) Outlook / Hotmail: Microsoft's own sign-in — a free 'app registration' in your Microsoft account would be needed; NOT built, not needed now. (c) A 'Sign in with Google' button (no app password): a Google Cloud sign-in key, and Google's check of the app for Gmail access, which costs money for a public app; NOT built, not needed now. Known limits: tried with a pretend mailbox on a test computer, not yet with a real Gmail (the server must be able to reach Gmail's ports 993 and 465)",
     "✅ 7b. E-mail part 2 — built 24 Dec, night: the server part is live (server/mail.js: /api/mail/me, code, disconnect, draft, send); the app part is a test app on the branch ui-mail (release item o-mail-app): '📧' on the made letter (letter page and office page) and '📧 E-mail' on every saved letter, and Settings › '✉️ Your e-mail' (connect, remove). Known limits: tried with a pretend mail sender on a test computer, not yet with a real Gmail and not yet on a phone; Outlook still needs Microsoft's sign-in (not built, not needed now)",
-    "Next night: 8. Do steps on a website for the person, with their yes before anything is sent (first write here what login, permission or key it needs)",
+    "✅ 8. Do steps on a website for the person, with their yes before anything is sent — part 1 built 25 Dec, night (server/webhands.js, webhands.py; live on the server, no new app needed): 'మీభూమి సైట్ ఓపెన్ చెయ్యి' or 'open https://…' → the page's title, a few lines, its boxes and buttons with numbers and a picture with the same numbers; '1 లో … అని రాయి', '2 లో … ఎంచుకో', '… అని నింపు', '5 నొక్కు'; anything that sends is shown first and pressed only after 'అవును'. WHAT IT NEEDS: (a) public pages (status checks, searches, forms without a login): nothing — no key, no login, no money; (b) a picture code (captcha): the person reads the letters in Habit's picture and says them ('4 లో AB12 అని రాయి'); (c) sites with a login (MeeSeva citizen login, IRCTC, a bank): the person's OWN password and OTP — Habit never types, asks for or keeps them, so today it says 'log in on your own phone'. Letting a person type their own password into the page through the app would pass it through our server for that moment: NOT built, it needs YOUR decision first (not needed now); (d) payments: never, by design. Known limits: tried on made-up sites on a test computer (this computer can't reach real sites), not yet on a real government site or a phone; the picture is seen after the download tap, not inside the chat; only the top of a long page is in the picture; Telugu letters in the picture need the server's Telugu font (already there for posters)",
+    "Next night: 8b. Website steps part 2 — 'కిందికి' (the rest of a long page in the picture), the page's picture inside the chat and tapping on it (app part on a branch ui-web, a test app), then try it on a real public site from the server; then the list is finished",
     "After each one: a trial, then tick it here"
    ]
   },
@@ -708,6 +709,16 @@
   }
  ],
  "done": [
+  {
+   "id": "d-web-1",
+   "who": "claude",
+   "title": "🌐 Website steps part 1 (25 Dec, night): Habit opens a website, reads it, fills its boxes, and sends only after your yes",
+   "why": "Night 6 of the list you said yes to. Say to the pet: 'మీభూమి సైట్ ఓపెన్ చెయ్యి' (or any address: 'open https://…'). Habit opens the page on its server and tells you the title, a few lines, and every box and button with a number; '📸' gives a picture of the page with the same yellow numbers. Then: '1 లో సీత అని రాయి', '2 లో తెనాలి ఎంచుకో', '3 నొక్కు'. A plain link opens at once. Anything that would SEND something is first shown to you — what goes where, with the picture — and is pressed only when you say 'అవును' right after 'నొక్కమంటారా?'. The browser itself blocks every send at any other time. Never: passwords, OTPs, PINs, card numbers, payments, downloads, private network addresses. What you typed is kept only in memory for 10 minutes; the picture 30 minutes. Live on the server now; no new app is needed. Tested: node server/webhands.test.js (85 checks on a made-up village office site) and the whole server on a test port with a made-up Telugu pension site (written, chosen, asked, sent only after the yes). Not tested: a real government site, a real phone.",
+   "steps": [
+    "Nothing to do now.",
+    "To try it (when you like): 1) open the Habit app 2) tap the pet 3) say or type: 'వికీపీడియా సైట్ ఓపెన్ చెయ్యి' 4) Habit lists the boxes and buttons with numbers 5) tap the '📸' file below the reply to see the page's picture 6) say 'సైట్ మూసెయ్యి' when done."
+   ]
+  },
   {
    "id": "d-email-2",
    "who": "claude",
