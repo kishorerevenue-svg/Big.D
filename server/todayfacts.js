@@ -70,7 +70,7 @@ module.exports = function makeTodayFacts({ fetchImpl } = {}) {
   }
 
   // ---------- 💰 prices, scores, results, exams, jobs (latest headlines for exactly what was asked) ----------
-  const TIMELY_Q = /\b(price|prices|rate|rates|cost|gold|silver|petrol|diesel|lpg|gas cylinder|score|match|won|wins|result|results|exam|hall ticket|notification|recruitment|vacancy|holiday|release date|box office|collection|sensex|nifty|stock|share price|dollar|rupee)\b|ధర|ధరలు|రేటు|బంగారం|వెండి|పెట్రోల్|డీజిల్|గ్యాస్|స్కోర్|మ్యాచ్|గెలిచ|ఫలితం|ఫలితాలు|రిజల్ట్|పరీక్ష|హాల్ టికెట్|నోటిఫికేషన్|ఉద్యోగాలు|ఖాళీలు|సెలవు|కలెక్షన్|విడుదల/i;
+  const TIMELY_Q = /\b(price|prices|rate|rates|cost|gold|silver|petrol|diesel|lpg|gas cylinder|score|match|won|wins|result|results|exam|hall ticket|notification|recruitment|vacancy|holiday|release date|box office|collection|sensex|nifty|stock|share price|dollar|rupee|movie|movies|film|films|cinema|theatre|theater|show ?times?|shows)\b|సినిమా|సినిమాలు|థియేటర్|షో|షోలు|షోస్|ధర|ధరలు|రేటు|బంగారం|వెండి|పెట్రోల్|డీజిల్|గ్యాస్|స్కోర్|మ్యాచ్|గెలిచ|ఫలితం|ఫలితాలు|రిజల్ట్|పరీక్ష|హాల్ టికెట్|నోటిఫికేషన్|ఉద్యోగాలు|ఖాళీలు|సెలవు|కలెక్షన్|విడుదల/i;
   const FILLER = /\b(what|whats|what's|is|are|the|a|an|of|in|on|for|today|todays|today's|now|current|latest|tell|me|please|bro|habit|hey|how|much|any|about|give|show|can|you|will|did|does|do)\b|ఈరోజు|ఈ రోజు|ఇవాళ|ఇప్పుడు|ఎంత|ఎంతో|చెప్పు|చెప్పండి|ఏమిటి|ఏంటి|గురించి|తాజా|నాకు|హ్యాబిట్|హాబిట్|బ్రో|ఎప్పుడు|వచ్చిందా|వచ్చాయా/g;
   async function timely(q, te) { return TIMELY_Q.test(q) ? headlines(q, te) : ""; }
   async function headlines(q, te) {
