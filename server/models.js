@@ -491,5 +491,85 @@ Be specific to the app and to Andhra Pradesh. Never name or copy a real company'
   setTimeout(() => repairOne().catch(() => { }), 3 * 60000);
   setTimeout(() => tick().catch(() => { }), 10 * 60000);
   setInterval(() => tick().catch(() => { }), 2 * 3600e3).unref();
-  return { make, mark, list, get, tick, plan, kit, kitFile, change, tidyKit, asFile, docBlocks };
+  function compileSketchToHtml(layoutJson) {
+    let j = layoutJson;
+    if (typeof j === "string") {
+      try { j = JSON.parse(j); } catch (e) { j = { title: "Sketch Model", description: String(layoutJson), forms: [], buttons: [], tables: [] }; }
+    }
+    if (!j || typeof j !== "object") j = { title: "App Model", description: "", forms: [], buttons: [], tables: [] };
+    const title = esc(j.title || j.name || "Model App");
+    const desc = esc(j.description || j.summary || "");
+    const forms = Array.isArray(j.forms) ? j.forms : (j.form ? [j.form] : []);
+    const buttons = Array.isArray(j.buttons) ? j.buttons : (j.button ? [j.button] : [{ label: "Tap / నొక్కు", action: "alert('Tapped successfully!')" }]);
+    const tables = Array.isArray(j.tables) ? j.tables : (j.table ? [j.table] : []);
+    let formsHtml = "";
+    forms.forEach((f, idx) => {
+      const fName = esc(f.title || f.name || ("Form " + (idx + 1)));
+      const fields = Array.isArray(f.fields) ? f.fields : [{ label: "Input / ఇన్‌పుట్", name: "val" + idx, type: "text" }];
+      let fieldsHtml = "";
+      fields.forEach(fd => {
+        const lbl = esc(fd.label || fd.name || "Field");
+        const name = esc(fd.name || "field_" + Math.random().toString(36).slice(2, 6));
+        const type = esc(fd.type || "text");
+        const val = esc(fd.value || "");
+        fieldsHtml += `<div style="margin-bottom:14px"><label style="display:block;font-size:14px;font-weight:600;margin-bottom:6px;color:#1e293b">${lbl}</label><input type="${type}" name="${name}" id="input_${name}" value="${val}" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px;background:#fff;color:#0f172a;box-sizing:border-box" oninput="localStorage.setItem('sketch_${name}', this.value)"></div>`;
+      });
+      formsHtml += `<div class="card" style="margin-bottom:20px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05)"><h2 style="font-size:18px;font-weight:700;margin-bottom:14px;color:#0f172a">${fName}</h2><form onsubmit="event.preventDefault(); alert('Saved successfully! / సేవ్ చేయబడింది!');">${fieldsHtml}<button type="submit" class="btn" style="width:100%;margin-top:12px;padding:12px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:600;font-size:15px;cursor:pointer">Save / సేవ్ చేయి</button></form></div>`;
+    });
+    let buttonsHtml = "";
+    if (buttons.length) {
+      let bHtml = "";
+      buttons.forEach((b, idx) => {
+        const bLbl = esc(b.label || b.text || ("Button " + (idx + 1)));
+        const action = esc(b.action || b.onclick || "alert('Tapped!');");
+        bHtml += `<button class="btn" onclick="${action}" style="flex:1;min-width:120px;padding:12px 18px;background:#0ea5e9;color:#fff;border:none;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer">${bLbl}</button>`;
+      });
+      buttonsHtml += `<div class="card" style="margin-bottom:20px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05)"><div style="display:flex;flex-wrap:wrap;gap:10px">${bHtml}</div></div>`;
+    }
+    let tablesHtml = "";
+    tables.forEach((t, idx) => {
+      const tName = esc(t.title || t.name || ("Table " + (idx + 1)));
+      const cols = Array.isArray(t.columns) ? t.columns : ["Item / అంశం", "Value / విలువ"];
+      const rows = Array.isArray(t.rows) ? t.rows : [["Sample 1", "100"], ["Sample 2", "200"]];
+      let ths = "";
+      cols.forEach(c => ths += `<th style="padding:10px;border-bottom:2px solid #e2e8f0;text-align:left;color:#475569;font-weight:600">${esc(c)}</th>`);
+      let trs = "";
+      rows.forEach(r => {
+        let tds = "";
+        (Array.isArray(r) ? r : [r]).forEach(val => tds += `<td style="padding:10px;border-bottom:1px solid #f1f5f9;color:#334155">${esc(val)}</td>`);
+        trs += `<tr>${tds}</tr>`;
+      });
+      tablesHtml += `<div class="card" style="margin-bottom:20px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05)"><h2 style="font-size:18px;font-weight:700;margin-bottom:14px;color:#0f172a">${tName}</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div></div>`;
+    });
+    const bodyContent = `
+      <div class="topbar" style="display:flex;align-items:center;padding:16px;background:#1e293b;color:#fff;border-bottom:1px solid #334155">
+        <div class="logo" style="font-size:20px;margin-right:10px">⚡</div>
+        <div class="name" style="font-size:18px;font-weight:700">${title}</div>
+      </div>
+      <div class="app" style="max-width:360px;margin:0 auto;padding:16px;box-sizing:border-box">
+        <div class="hero" style="background:linear-gradient(135deg, #2563eb, #1d4ed8);color:#fff;padding:24px;border-radius:20px;margin-bottom:20px;box-shadow:0 10px 15px -3px rgba(37,99,235,0.2)">
+          <h1 style="font-size:22px;font-weight:800;margin:0 0 8px 0">${title}</h1>
+          <p style="font-size:14px;margin:0;opacity:0.9">${desc || "Interactive model generated from sketch / స్కెచ్ నుండి తయారైన మోడల్"}</p>
+        </div>
+        ${formsHtml}
+        ${buttonsHtml}
+        ${tablesHtml}
+      </div>
+      <script>
+        document.addEventListener('DOMContentLoaded', () => {
+          document.querySelectorAll('input').forEach(inp => {
+            const saved = localStorage.getItem('sketch_' + inp.name);
+            if (saved !== null) inp.value = saved;
+          });
+        });
+      </script>
+    `;
+    return withKit(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f8fafc;color:#0f172a">${bodyContent}</body></html>`, j.look || "clean minimal cards with lots of white space");
+  }
+  const res = { make, mark, list, get, tick, plan, kit, kitFile, change, tidyKit, asFile, docBlocks, compileSketchToHtml };
+  return res;
+};
+module.exports.compileSketchToHtml = function(layoutJson) {
+  const m = makeModels({ dataDir: ".", learn: {}, study: {}, lists: null, skillsFor: null });
+  return m.compileSketchToHtml(layoutJson);
 };
