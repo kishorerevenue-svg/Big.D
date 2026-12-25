@@ -42,7 +42,9 @@ const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
 // ✉️ e-mail with the person's own login and permission (23 Dec, night 5): read, write, send only after their yes
-const mail = require("./mail.js")({ DATA_DIR, call: x => learn.callClaude(x), model: MODEL, files, test: process.env.MAIL_TEST === "1" });     // (MAIL_TEST=1: a pretend mailbox on this machine, for trials only)
+const mail = require("./mail.js")({ DATA_DIR, call: x => learn.callClaude(x), model: MODEL, files, test: process.env.MAIL_TEST === "1" });
+// 🌐 steps on a website for the person (25 Dec, night 6): open, read, write in its boxes; anything sent only after their yes
+const web = require("./webhands.js")({ DATA_DIR, call: x => learn.callClaude(x), model: MODEL, test: process.env.WEB_TEST === "1" });     // (WEB_TEST=1: a made-up site on this machine may be opened, for trials only)     // (MAIL_TEST=1: a pretend mailbox on this machine, for trials only)
 const fileWish = require("./filewish.js"), slideMaker = require("./slidemaker.js"), charts = require("./charts.js"), chartMaker = require("./chartmaker.js"), posterMaker = require("./postermaker.js");   // 📊 charts; 📄 PDF and PowerPoint (20 Dec): which file they want; a brain writes the slides
 // Habit's own file skills: learned from the files Claude makes, used when Claude can't (skills.js)
 const skills = require("./skills.js")({ DATA_DIR, learn, files, MODEL, ownBrain });
@@ -389,6 +391,15 @@ async function mailOrder(q, messages, lang, ctx, askedAt, ownOnly) {
     return r;
   } catch (e) { console.error("Mail: " + String(e.message || e).slice(0, 120)); return null; }
 }
+/** 🌐 "మీభూమి సైట్ ఓపెన్ చెయ్యి", "1 లో Ravi అని రాయి", "Search నొక్కు", "అవును" (25 Dec). null: not about a website.
+ *  Nothing is sent from a page until the person saw what goes and said yes (webhands.js). */
+async function webOrder(q, messages, lang, ctx, askedAt, ownOnly) {
+  try {
+    const who = ctx.uid || ctx.fileWho; if (!web.wish(q, who)) return null;
+    const te = lang === "te" || (lang !== "en" && (/[\u0c00-\u0c7f]/.test(q) || /\b(?:chey|cheyyi|chesi|nokku|rayi|ani|lo|teruvu|chudu|choodu|vethuku|nimpu|avunu|vaddu|sare)\b/i.test(q)));
+    return await web.pet({ q, messages, who, te, base: ctx.base, canCall: !ownOnly && !(learn.claudeOut() && learn.aiStatus().gemini === "off" && !learn.open.on()), deadline: askedAt + 30000 });
+  } catch (e) { console.error("Web: " + String(e.message || e).slice(0, 120)); return null; }
+}
 /** 🖼 "దీపావళి పోస్టర్ చెయ్యి", "రవికి పుట్టినరోజు కార్డు", a photo + "పుట్టినరోజు కార్డు చెయ్యి", "ఎరుపు రంగులో చెయ్యి" after one (21 Dec).
  *  null: not about a poster. */
 async function posterOrder(q, messages, lang, ctx, askedAt, ownOnly, image) {
@@ -636,6 +647,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const q = hasImage ? String((last.content[1] && last.content[1].text) || "") : String(last.content || "");
   // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
   // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
+  if (!hasImage) { const w = await webOrder(q, messages, lang, ctx, askedAt, ownOnly); if (w) return w; }          // 🌐 a website, step by step
   if (!hasImage) { const m = await mailOrder(q, messages, lang, ctx, askedAt, ownOnly); if (m) return m; }         // ✉️ their e-mail
   if (!hasImage) { const c = await chartOrder(q, messages, lang, ctx, askedAt, ownOnly); if (c) return c; }        // 📊 a chart asked for
   { const p = await posterOrder(q, messages, lang, ctx, askedAt, ownOnly, hasImage ? last.content.find(x => x && x.type === "image") : null); if (p) return p; }      // 🖼 a poster, banner or card
@@ -1410,7 +1422,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
     if (img && typeof img.data === "string" && ["image/jpeg", "image/png", "image/webp"].includes(img.mediaType) && img.data.length < 7_000_000) {
       const last = messages[messages.length - 1];
       last.content = [{ type: "image", source: { type: "base64", media_type: img.mediaType, data: img.data } }, { type: "text", text: last.content }];
-    } else if (body.learn !== false && !(typeof messages[messages.length - 1].content === "string" && (/@/.test(messages[messages.length - 1].content) || mail.wish(messages[messages.length - 1].content)))) {
+    } else if (body.learn !== false && !(typeof messages[messages.length - 1].content === "string" && (/@/.test(messages[messages.length - 1].content) || mail.wish(messages[messages.length - 1].content) || web.active(social.who(req) || files.who(req)) || web.wish(messages[messages.length - 1].content)))) {
       // (✉️ nothing about anyone's mail is counted) a general question many people ask gets a prepared answer (only the question is counted, never who asked)
       answers.note(messages[messages.length - 1].content, String(req.headers["x-device"] || "") || clientIp(req));
     }
@@ -1448,7 +1460,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       // 😌 the face this phone can draw, and a story's face line by line (beats) for an app that changes it
       try { faces.dress(out, body.faces, typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""); } catch (e) { }
       gemma.mark(out, messages);   // an answer from Habit's own brains: 👍 / 👎 under it on the phone
-      if (SAVE_CHATS && out.brain !== "mail") { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }      // (✉️ mails are never kept)
+      if (SAVE_CHATS && out.brain !== "mail" && out.brain !== "web") { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }      // (✉️ mails are never kept)
       return send(res, 200, out, origin);
     } catch (e) {
       if (e.userMessage) return send(res, 503, { error: e.userMessage }, origin);
@@ -1915,6 +1927,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
   }
 
   if (req.method === "GET" && files.serve(url, res)) return;
+  if (req.method === "GET" && web.serve(url, res)) return;          // 🌐 a website's picture for its person (30 minutes)
 
   // public pages: privacy policy, delete-data page, web version of the app
   if (req.method === "GET") {
