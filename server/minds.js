@@ -84,4 +84,62 @@ module.exports = [
   ["sources", "Questions that open things up (మంచి ప్రశ్నలు అడగడం)", "To learn from a person or an office: one thing in each question, open words (how, what happened next), then one exact one (date, name, number). Don't put the answer in the question. Last one always: 'ఇంకెవరిని అడగాలి?'", /ఏం (అడగాలి|ప్రశ్నలు)|ప్రశ్నలు (తయారు|రాయి)|what (should|to) (i )?ask|questions to ask|em adagali/i],
   ["review", "Reading between the lines of a paper (కాగితం లోతుగా చదవడం)", "For an agreement, loan or notice: who must do what, by when, what it costs if not, how to get out, and what is left vague. Show the 3 lines that can hurt them, in plain words. Say what to ask before signing, and that a lawyer should confirm anything big.", /అగ్రిమెంట్|ఒప్పంద|సంతకం (పెట్ట|చేయ)|షరతులు|agreement|contract|terms|before signing|santakam/i],
 ];
+// ---- Character Expressive State & Mood Dynamics · Sentiment-Based Character Mood Evaluator ----
+const MOOD_PROFILES = [
+  {
+    mood: "authoritative",
+    re: /కలెక్టర్|ఆర్డీవో|తహసీల్దార్|కమిషనర్|అధికారి|ఆదేశం|హెచ్చరిక|నిబంధన|కఠిన|collector|\brdo\b|tahsildar|commissioner|officer|order|warning|strict|mandatory/i,
+    morphs: { browLowerer: 0.7, jawFirm: 0.6, mouthTight: 0.5, eyeWide: 0.3, cheekPuff: 0.0, browInnerUp: 0.1, mouthSmile: 0.0 }
+  },
+  {
+    mood: "enthusiastic",
+    re: /పండగ|ఉత్సాహం|గెలుపు|శుభాకాంక్షలు|అభినందనలు|ఘనంగా|festival|excitement|win|congratulations|celebrat|hurray|joy/i,
+    morphs: { browLowerer: 0.1, jawFirm: 0.2, mouthTight: 0.0, eyeWide: 0.8, cheekPuff: 0.4, browInnerUp: 0.6, mouthSmile: 0.9 }
+  },
+  {
+    mood: "friendly",
+    re: /నమస్కారం|హాయ్|ప్రియమైన|స్నేహితులు|ఆప్యాయంగా|welcome|hello|dear|friends|warm|smile/i,
+    morphs: { browLowerer: 0.0, jawFirm: 0.1, mouthTight: 0.0, eyeWide: 0.4, cheekPuff: 0.3, browInnerUp: 0.4, mouthSmile: 0.8 }
+  },
+  {
+    mood: "serious",
+    re: /ప్రమాదం|మరణం|నష్టం|బాధాకరమైన|హెచ్చరిక|accident|danger|loss|serious|critical|emergency/i,
+    morphs: { browLowerer: 0.8, jawFirm: 0.5, mouthTight: 0.6, eyeWide: 0.5, cheekPuff: 0.0, browInnerUp: 0.7, mouthSmile: 0.0 }
+  },
+  {
+    mood: "calm",
+    re: /శాంతి|ప్రశాంత|ధ్యానం|గమనిక|నెమ్మదిగా|calm|peace|meditation|gentle|quiet/i,
+    morphs: { browLowerer: 0.1, jawFirm: 0.2, mouthTight: 0.1, eyeWide: 0.2, cheekPuff: 0.1, browInnerUp: 0.2, mouthSmile: 0.4 }
+  },
+  {
+    mood: "sad",
+    re: /కన్నీటి|విచారకర|కష్టకాలం|బాధ|sad|sorrow|tears|grief|pain/i,
+    morphs: { browLowerer: 0.5, jawFirm: 0.1, mouthTight: 0.3, eyeWide: 0.2, cheekPuff: 0.0, browInnerUp: 0.8, mouthSmile: 0.0 }
+  }
+];
+
+function evaluateScript(script) {
+  const text = String(script || "").trim();
+  let matched = MOOD_PROFILES[2]; // default friendly
+  let score = 0.5;
+  for (const p of MOOD_PROFILES) {
+    if (p.re.test(text)) {
+      matched = p;
+      score = 0.9;
+      break;
+    }
+  }
+  return {
+    mood: matched.mood,
+    confidence: score,
+    vector: Object.values(matched.morphs),
+    morphs: matched.morphs,
+    baselineMorphTargets: matched.morphs,
+    scriptLength: text.length
+  };
+}
+
 module.exports.T = T; module.exports.M = M;
+module.exports.evaluateScript = evaluateScript;
+module.exports.evaluate = evaluateScript;
+module.exports.moodVector = evaluateScript;
