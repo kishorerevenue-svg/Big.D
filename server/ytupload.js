@@ -97,9 +97,9 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
   }
   /** (26 Dec) the status, after asking Google which channel the sign-in reached (the name was missing after connecting) */
   async function check() {
-    if (st.refresh && !st.title) {
+    if (st.refresh && (!st.title || /channel check|has not been used|disabled/.test(st.lastErr || ""))) {
       try { const ch = await api("GET", "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true"); const c = (ch.items || [])[0];
-        if (c) { st.channel = c.id; st.title = c.snippet.title; save(); } else st.lastErr = "Google says this sign-in has no YouTube channel"; }
+        if (c) { st.channel = c.id; st.title = c.snippet.title; st.lastErr = ""; save(); } else st.lastErr = "Google says this sign-in has no YouTube channel"; }
       catch (e) { st.lastErr = "channel check: " + e.message; }
     }
     return status();
