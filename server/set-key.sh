@@ -54,6 +54,17 @@ if [[ "$value" =~ ^(your|YOUR|Your|\<|\.\.\.) ]] || [[ "$value" == *key-here* ]]
   exit 1
 fi
 
+# (26 Dec: the Google secret was pasted as YT_CLIENT_ID and shown on the screen) the two Google parts are checked by
+# their shape, and a wrong one is NOT saved and NOT shown
+case "$name" in
+  YT_CLIENT_ID)
+    if [[ "$value" == GOCSPX-* ]]; then echo "NOT SAVED: that is the Client SECRET (it starts with GOCSPX-), not the Client ID. The Client ID ends with .apps.googleusercontent.com"; exit 1; fi
+    if [[ "$value" != *.apps.googleusercontent.com ]]; then echo "NOT SAVED: a Client ID ends with .apps.googleusercontent.com — copy it again from Google Cloud › Clients › Habit server"; exit 1; fi ;;
+  YT_CLIENT_SECRET)
+    if [[ "$value" == *.apps.googleusercontent.com ]]; then echo "NOT SAVED: that is the Client ID, not the secret. The Client secret starts with GOCSPX-"; exit 1; fi
+    if [[ "$value" != GOCSPX-* ]]; then echo "NOT SAVED: a Client secret starts with GOCSPX- (this is ${#value} letters long) — copy it again with the copy button"; exit 1; fi ;;
+esac
+
 # test a Claude or Gemini key with the company before saving it
 code=skip
 case "$name" in
@@ -78,6 +89,6 @@ esac
 { grep -v "^$name=" .env || true; printf '%s=%s\n' "$name" "$value"; } > .env.new && mv .env.new .env && chmod 600 .env
 # passwords are never shown; keys only by their last 4 letters; other settings (a model name, on/off) in full
 if [[ "$name" =~ (PASSWORD|PASS|SECRET) ]] || { [[ "$name" =~ (KEY|TOKEN) ]] && [ ${#value} -le 12 ]; }; then echo "SAVED $name (${#value} letters)"
-elif [[ "$name" =~ (KEY|TOKEN) ]] || [ ${#value} -gt 40 ]; then echo "SAVED $name (ends with ...${value: -4})"
+elif [[ "$name" =~ (KEY|TOKEN|ID) ]] || [ ${#value} -gt 20 ] || [[ "$value" =~ ^(GOCSPX-|sk-|AIza|hf_|ghp_|github_pat_|EAA) ]]; then echo "SAVED $name (ends with ...${value: -4})"
 else echo "SAVED $name = $value"; fi
 restart
