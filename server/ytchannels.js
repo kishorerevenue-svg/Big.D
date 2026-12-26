@@ -13,7 +13,7 @@ const { execFile } = require("child_process");
 const DEFAULTS = [
   { key: "news", name: "Vennela News", kind: "feed", cats: ["news"], slots: [8, 13, 19], on: true, tags: ["TeluguNews", "తెలుగువార్తలు", "Shorts"],
     about: "తెలుగు ట్రెండింగ్ వార్తలు, తటస్థంగా, మూలంతో" },
-  { key: "facts", name: "నిజాలు", kind: "script", slots: [9, 18], on: true, about: "కొత్త నిజాలు, అరుదైన నిజాలు, ఎవరూ చెప్పని నిజాలు — ప్రతిదానికీ మూలం" },
+  { key: "facts", name: "నిజాలు", kind: "script", maker: "facts", slots: [9, 18], on: true, tags: ["TeluguFacts", "నిజాలు", "మీకుతెలుసా", "Shorts"], about: "కొత్త నిజాలు, అరుదైన నిజాలు, ఎవరూ చెప్పని నిజాలు — ప్రతిదానికీ మూలం" },
   { key: "gita", name: "గీతా సారం", kind: "script", slots: [6], on: true, about: "రోజుకో భగవద్గీత శ్లోకం, సులభ అర్థం, నేటి జీవితంలో ఉదాహరణ" },
   { key: "beware", name: "జాగ్రత్త!", kind: "script", slots: [11, 20], on: true, about: "స్కామ్ హెచ్చరికలు, 30 సెకన్లలో ప్రభుత్వ పథకాలు" },
   { key: "stories", name: "కథల లోకం", kind: "script", slots: [17], on: true, about: "మహాభారతం, రామాయణం, పంచతంత్రం, నీతి కథలు — సిరీస్‌లుగా" },
@@ -21,7 +21,7 @@ const DEFAULTS = [
   { key: "bujji", name: "బుజ్జి బొమ్మలు", kind: "serial", slots: [], on: false, about: "మన పెద్ద కథ, భాగాలుగా (owner + Claude write it)" },
 ];
 
-module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain }) {
+module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain, learn }) {
   const FFPROBE = process.env.FFPROBE_PATH || "ffprobe";
   const F = path.join(DATA_DIR, "ytchannels.json");
   let st = { extra: [], used: [], done: {}, fails: {}, rest: {}, log: [], own: { tried: 0, used: 0, failed: 0 } };
@@ -61,6 +61,60 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain 
     st.own.failed++; save(); return "";
   }
 
+  // ---------------- 🔍 the Facts maker: a true fact from Wikipedia's page of the day, told in Telugu ----------------
+  // (the brain may use ONLY the Wikipedia text it is given, so nothing is made up; the page is the source)
+  const SAD = /\b(kill|killed|dies|died|death|murder|massacre|bomb|attack|terror|war|shooting|suicide|rape|crash|disaster)\b/i;
+  const NOPOL = /\b(election|party|minister|president|parliament|politic|protest)\b/i;
+  async function wikiTopics() {
+    const d = new Date(), y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, "0"), dd = String(d.getUTCDate()).padStart(2, "0");
+    const r = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/featured/${y}/${m}/${dd}`, { headers: { "User-Agent": "HabitAI/1.0 (bigdai.tech)" }, signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error("Wikipedia said " + r.status);
+    const j = await r.json(), out = [];
+    for (const e of j.onthisday || []) for (const p of e.pages || []) out.push({ kind: "onthisday", year: e.year, event: e.text, p });
+    for (const p of ((j.mostread || {}).articles || [])) out.push({ kind: "mostread", p });
+    if (j.tfa) out.push({ kind: "featured", p: j.tfa });
+    const used = new Set(st.factsUsed || []);
+    return out.filter(t => t.p && t.p.extract && t.p.extract.length > 250 && (t.p.originalimage || t.p.thumbnail) && !used.has(t.p.title)
+      && !SAD.test(t.p.extract + " " + (t.event || "")) && !NOPOL.test(t.p.extract + " " + (t.event || "")) && !/\b(person|people|singer|actor|actress|footballer|cricketer)\b/i.test(t.p.description || ""));
+  }
+  const FACTS_SYS = "You write Telugu YouTube Shorts for the channel \"నిజాలు\" (true, surprising facts). Use ONLY the facts in the Wikipedia text given — never add a number, date or claim that is not in it. Simple spoken Telugu (English names may stay). Answer JSON: {\"title\": \"a hook title in Telugu, under 60 characters, true, no clickbait lies\", \"script\": \"what the voice says, in Telugu, 140-220 characters: start with a surprising line, then the fact, end with a short wow line\", \"ok\": true}. If the text has nothing surprising, answer {\"ok\": false}.";
+  const parse = t => { try { const a = String(t || ""), i = a.indexOf("{"), k = a.lastIndexOf("}"); return JSON.parse(a.slice(i, k + 1)); } catch (e) { return null; } };
+  const goodScript = (j) => j && j.ok !== false && /[\u0C00-\u0C7F]/.test(j.script || "") && String(j.script).length >= 100 && String(j.script).length <= 240 && String(j.title || "").length >= 8;
+  async function makeFacts(ch) {
+    if (!learn) return { wait: "no brain connected" };
+    const topics = await wikiTopics();
+    if (!topics.length) return { wait: "no fresh, pleasant fact page today" };
+    const t = topics[Math.floor(Math.random() * Math.min(6, topics.length))], p = t.p;
+    const text = (t.kind === "onthisday" ? "On this day in " + t.year + ": " + t.event + "\n\n" : "") + p.title + ": " + p.extract.slice(0, 1800);
+    const out = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 700, system: FACTS_SYS, messages: [{ role: "user", content: text }] });
+    const big = parse(out && out.text);
+    // 🧠 the small brain writes the same Short too (its own try, compared and counted; used when the big one fails)
+    let small = null;
+    if (ownBrain && ownBrain.writeJson) {
+      st.own.scriptsTried = (st.own.scriptsTried || 0) + 1;
+      try { small = await ownBrain.writeJson({ system: FACTS_SYS, prompt: text, schema: { type: "object", properties: { title: { type: "string" }, script: { type: "string" }, ok: { type: "boolean" } }, required: ["title", "script"] }, maxTokens: 500, timeoutMs: 150000 }); } catch (e) { small = null; }
+      if (goodScript(small)) st.own.scriptsGood = (st.own.scriptsGood || 0) + 1;
+      st.shadow = [{ at: new Date().toISOString(), ch: ch.key, topic: p.title, big: goodScript(big) ? big.script.slice(0, 300) : "", small: small && small.script ? String(small.script).slice(0, 300) : "", smallOk: goodScript(small) }].concat(st.shadow || []).slice(0, 30);
+    }
+    const use = goodScript(big) ? big : goodScript(small) ? (st.own.scriptsUsed = (st.own.scriptsUsed || 0) + 1, small) : null;
+    st.factsUsed = (st.factsUsed || []).concat(p.title).slice(-1500); save();
+    if (!use) return { fail: "no good script for “" + p.title + "”" };
+    const src = (p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) || ("https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title));
+    const item = { id: 900000000 + Math.floor(Math.random() * 99999999), title: String(use.title).slice(0, 90), body: String(use.script).trim(), cat: "facts",
+      img: (p.originalimage || p.thumbnail).source, url: src, at: Date.now() };
+    await reels.make(item);
+    const meta = { title: item.title, source: src, needSource: true,
+      description: item.body + "\n\nమూలం (Source): " + src + "\nWikipedia text and image under their own free licences.\n\nAI సహాయంతో తయారైన వీడియో · " + ch.name + "\n" + (ch.tags || []).map(x => "#" + x).join(" "),
+      tags: (ch.tags || []).concat(["Telugu", "Shorts", "Facts"]) };
+    const c = await check(reels.file(item.id), meta, item);
+    if (!c.ok) { try { fs.unlinkSync(reels.file(item.id)); } catch (e) { } return { fail: "Habit's check stopped “" + item.title.slice(0, 60) + "”: " + c.why }; }
+    if (!yt.ready(ch.key)) return { test: reels.file(item.id), title: item.title, sec: Math.round(c.sec) };
+    const y = await yt.upload(reels.file(item.id), meta, ch.key);
+    try { fs.unlinkSync(reels.file(item.id)); } catch (e) { }
+    return { ok: true, link: y.link, title: meta.title, sec: Math.round(c.sec) };
+  }
+  const MAKERS = { facts: makeFacts };
+
   async function postFeed(ch) {
     const since = Date.now() - 36 * 3600e3, used = new Set(st.used || []);
     const items = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && !used.has(String(i.id)) && reels.has(i.id))
@@ -94,9 +148,10 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain 
         if (slot === undefined) continue;
         const k = ch.key + "|" + day + "|" + slot;
         if (st.done[k]) continue;
-        if (ch.kind !== "feed") { if (!st.done[k + "|w"]) { st.done[k + "|w"] = 1; save(); note(ch.key, "connected, but its Short maker is still being built"); } continue; }
+        const maker = ch.kind === "feed" ? postFeed : MAKERS[ch.maker || ""];
+        if (!maker) { if (!st.done[k + "|w"]) { st.done[k + "|w"] = 1; save(); note(ch.key, "connected, but its Short maker is still being built"); } continue; }
         let r;
-        try { r = await postFeed(ch); } catch (e) { r = { fail: String(e.message || e) }; }
+        try { r = await maker(ch); } catch (e) { r = { fail: String(e.message || e) }; }
         if (r.wait) { if (!st.done[k + "|w"]) { st.done[k + "|w"] = 1; save(); note(ch.key, "waiting: " + r.wait); } continue; }
         if (r.ok) { st.done[k] = r.link; st.fails[ch.key] = 0; save(); note(ch.key, "✅ " + r.title + " (" + r.sec + " s) " + r.link); break; }
         st.fails[ch.key] = (st.fails[ch.key] || 0) + 1; note(ch.key, "❌ " + r.fail);
@@ -110,8 +165,17 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain 
   setInterval(() => tick().catch(e => console.error("YouTube channels:", e.message)), 10 * 60e3).unref();
   setTimeout(() => tick().catch(() => {}), 120e3).unref();
 
+  /** make one Short of a channel now (a test when the channel isn't connected: the video stays on the server) */
+  async function makeNow(key) {
+    const ch = channels().find(c => c.key === key); if (!ch) return "no channel " + key;
+    const maker = ch.kind === "feed" ? postFeed : MAKERS[ch.maker || ""]; if (!maker) return "no maker yet for " + key;
+    if (ch.kind === "feed" && !yt.ready(key)) return "not connected";
+    const r = await maker(ch).catch(e => ({ fail: e.message }));
+    note(key, r.ok ? "✅ (asked) " + r.title + " " + r.link : r.test ? "🧪 test video made: " + r.title + " (" + r.sec + " s) — not connected, so not uploaded" : "❌/⏳ " + (r.fail || r.wait));
+    return JSON.stringify(r);
+  }
   function status() {
-    const out = ["📺 Habit's YouTube channels (India time slots) · small brain titles: " + st.own.used + " used / " + st.own.tried + " tried"];
+    const out = ["📺 Habit's YouTube channels (India time slots) · small brain: titles " + st.own.used + "/" + st.own.tried + " used · scripts good " + (st.own.scriptsGood || 0) + "/" + (st.own.scriptsTried || 0) + ", used " + (st.own.scriptsUsed || 0)];
     for (const ch of channels()) {
       const ups = ((yt && yt.uploadsFor) ? yt.uploadsFor(ch.key) : []).slice(0, 3);
       out.push("• " + ch.name + " [" + ch.key + "] — " + (yt && yt.ready(ch.key) ? "connected ✓" : "not connected") + (ch.on ? "" : " · off") + " · " + ch.kind +
@@ -121,5 +185,5 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain 
     out.push("Recent:"); for (const l of (st.log || []).slice(0, 10)) out.push("  " + l.at.slice(5, 16).replace("T", " ") + " " + l.key + ": " + l.t);
     return out.join("\n");
   }
-  return { tick, status, channels };
+  return { tick, status, channels, makeNow, shadow: () => st.shadow || [] };
 };

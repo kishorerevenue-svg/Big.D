@@ -219,6 +219,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("yt-connect-link") && ytUpload) return ytUpload.connectLink(id.split(":")[1] || "news");
         if (id === "ytch" && ytChannels) return ytChannels.status();
         if (id === "ytch-tick" && ytChannels) { await ytChannels.tick(); return ytChannels.status(); }
+        if (id.startsWith("ytch-make:") && ytChannels) return await ytChannels.makeNow(id.split(":")[1]);
+        if (id === "ytch-shadow" && ytChannels) return JSON.stringify(ytChannels.shadow().slice(0, 5), null, 1);
         if (id === "yt" && ytUpload) return await ytUpload.check();
         if (id === "ig-install-log" && instagram) return instagram.installLog();
         if (id.startsWith("ig-preview") && instagram) { const r = await instagram.run(false, id.split(":")[1]); return JSON.stringify(r, null, 1).slice(0, 3000); }
