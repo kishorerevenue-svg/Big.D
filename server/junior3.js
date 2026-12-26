@@ -38,7 +38,11 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
   async function work(task, opts = {}) {
     const big = open.room() > 30000;                       // the paid plan: whole files, more steps
     // (+10 steps per career level: senior, super senior, professor, pro)
-    const MAX_STEPS = (big ? 55 : 35) + Math.max(0, Math.min(40, Number(opts.extraSteps) || 0)), READ_MAX = big ? 700 : 70, CALL_ROOM = Math.floor(open.room() * (big ? 0.5 : 0.92));
+    const MAX_STEPS = (big ? 55 : 35) + Math.max(0, Math.min(40, Number(opts.extraSteps) || 0)), READ_MAX = big ? 300 : 70, CALL_ROOM = big ? Math.min(30000, Math.floor(open.room() * 0.5)) : Math.floor(open.room() * 0.92);
+    // (26 Dec, the owner: "2 to 16 lakh tokens for one job is far too much — use less, get more") every step sent the whole
+    // history again: in Gemini's big room a step grew to ~35,000 tokens and one job used 16.7 lakh. Now one call holds at most
+    // 30,000 tokens, and a whole job has a budget: past 60% it must change the code, past 85% check and finish, at 100% it stops.
+    const TOKEN_MAX = Number(process.env.JUNIOR_TOKENS) || (big ? 300000 : 150000);
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
@@ -252,7 +256,9 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       if (badWhy) msgs.push({ role: "user", content: "Your last tool call was refused: " + badWhy + "\nCall the tool again with the right arguments: line numbers are whole numbers without quotes, and every required argument is given." });
       let r;
       const left = MAX_STEPS - n + 1;
-      const hurry = left <= 10 && !staged.size ? " Only " + left + " steps left and nothing is changed yet: stop looking, make the change NOW, then check and finish." : left <= 5 ? " Only " + left + " steps left: check and finish now." : "";
+      if (tokens >= TOKEN_MAX) return { ok: false, why: "token budget used (" + tokens + " of " + TOKEN_MAX + ")" + (staged.size ? " — the change wasn't checked and finished in time" : " before any change: the task was too big or unclear"), steps, tokens };
+      const spent = tokens / TOKEN_MAX;
+      const hurry = spent >= 0.85 ? " Your token budget is almost used (" + Math.round(spent * 100) + "%): check and finish now." : spent >= 0.6 && !staged.size ? " You have used " + Math.round(spent * 100) + "% of your token budget and nothing is changed yet: stop reading, make the smallest change that does the task NOW." : left <= 10 && !staged.size ? " Only " + left + " steps left and nothing is changed yet: stop looking, make the change NOW, then check and finish." : left <= 5 ? " Only " + left + " steps left: check and finish now." : "";
       try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ". Searches used " + Math.min(searches, SEARCH_MAX) + " of " + SEARCH_MAX + ".)" + hurry, messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); badWhy = ""; fails = 0; }
       catch (e) {
         // a job begun in Gemini's big room can't go on in the small one: it waits for the next turn (at most 4 times)

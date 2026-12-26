@@ -389,6 +389,15 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
       const o = observe();
       entry.observed = { troubleCount: (o.troubleTotal || 0), trouble: (o.trouble || []).length, errors: (o.errors || []).length, reports: (o.ownerReports || []).length, failed: (o.juniorFailed || []).length, lowRatings: (o.lowRatings || []).length, examWrong: (o.examWrong || []).length };
       const ids = o._reportIds || []; delete o._reportIds;
+      // (26 Dec, the owner: "use less, get more") 24 goals were planned in a day and none started: the junior's line was
+      // full. While 4 or more jobs wait and no owner report is new, the round doesn't think (no brain call): missions still move.
+      const line = busyJunior();
+      if (line >= 4 && !ids.length) {
+        entry.noticed = "the junior has " + line + " jobs waiting: no new goals this round (the free brains are saved for that work)";
+        entry.skipped = "junior busy";
+        console.log("Lab: skipped thinking — the junior has " + line + " jobs waiting");
+        throw Object.assign(new Error("skip"), { skip: true });
+      }
       const t = await think(o);
       st.reportRounds = st.reportRounds || {}; for (const id of ids) st.reportRounds[id] = (st.reportRounds[id] || 0) + 1;
       // 🆕 how fresh this round was: goals on new ground vs. goals continuing a recent theme (shown in the journal)
@@ -399,7 +408,7 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
       act(entry);
       if (t.mission && (st.missions || []).filter(m => m.status === "active" || m.status === "to plan").length < 4) { const a = addMission(t.mission.title, t.mission.theme, "habit"); if (a.ok && !a.already) entry.newMission = t.mission.title; }
       console.log("Lab: " + entry.goals.length + " goal(s) of its own (" + entry.goals.map(g => g.type + ": " + g.title).join(" · ").slice(0, 200) + ")");
-    } catch (e) { entry.error = s(e.message || e, 200); console.error("Lab:", entry.error); }
+    } catch (e) { if (!e.skip) { entry.error = s(e.message || e, 200); console.error("Lab:", entry.error); } }
     // missions move forward even when today's ideas failed
     if (!entry.missions) try { entry.missions = await advanceMissions(entry); } catch (e) { entry.missions = ["missions: " + s(e.message || e, 120)]; }
     st.journal.push(entry); st.journal = st.journal.slice(-60); st.lastRun = entry.at; save();
