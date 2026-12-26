@@ -536,14 +536,29 @@ object ChatSync {
      *  An answer from Habit's own brain keeps its id, the question and its exact words, for 👍 / 👎 under it. */
     private fun aiReply(ctx: Context, json: JSONObject, q: String) {
         val lines = ArrayList<String>()
+        val st = Store(ctx); val pages = ArrayList<JSONObject>()
         json.optJSONArray("actions")?.let { a ->
             val run = Actions(ctx) { title, text -> lines.add(if (title.isBlank()) text else "$title\n$text") }
-            for (i in 0 until a.length()) a.optJSONObject(i)?.let { x -> if (x.optString("type") != "look") run.run(x)?.let { lines.add("✅ $it") } }
+            for (i in 0 until a.length()) a.optJSONObject(i)?.let { x -> if (WebShot.isPage(st, x)) pages.add(x) else if (x.optString("type") != "look") run.run(x)?.let { lines.add("✅ $it") } }
         }
+        // 🌐 a website's page: its picture comes into this chat after the answer; a tap on it opens it big with its numbers
+        for (p in pages) filePool.execute { aiPage(ctx, st, p) }
         val rate = if (json.optString("rid").isNotEmpty()) JSONObject().put("rid", json.optString("rid")).put("q", q.take(600))
             .put("r", json.optString("reply")).put("b", json.optString("brain")) else null
         aiSay(ctx, (Talk.plain(json.optString("reply", "")).ifBlank { "🐾" } + if (lines.isEmpty()) "" else "\n\n" + lines.joinToString("\n")).trim(), rate, json.optJSONArray("sources"))
         try { Diary.add(Store(ctx), "", q, json.optString("reply", "")); Diary.tidy(ctx) } catch (e: Exception) { }   // (the AI chat goes into the memory too)
+    }
+    private fun aiPage(ctx: Context, store: Store, a: JSONObject) {
+        val url = a.optString("url")
+        val f = ShareFiles.download(ctx, url, "web-" + url.substringAfterLast('/').filter { it.isLetterOrDigit() || it == '.' }.take(40), 4L * 1024 * 1024) ?: return
+        val keep = File(File(ctx.filesDir, "web").apply { mkdirs() }, f.name)
+        try { f.copyTo(keep, overwrite = true) } catch (e: Exception) { return }
+        File(ctx.filesDir, "web").listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.delete() }   // (a day, then gone)
+        val web = a.optJSONObject("web") ?: JSONObject()
+        val body = JSONObject().put("t", "photo").put("local", keep.path).put("w", web.optInt("w", 412)).put("h", web.optInt("h", 860)).put("_web", a.toString())
+            .put("text", "🌐 " + web.optString("title").take(60))
+        val m = ChatMsg(ChatDb.AI, newId(), 0, "ai", System.currentTimeMillis(), "photo", body, 1)
+        val db = ChatDb.get(ctx); db.putMsg(m); db.touch(ChatDb.AI, m.at, "🌐 " + web.optString("title").take(60), openCid != ChatDb.AI); changed()
     }
     private fun aiSay(ctx: Context, text: String, rate: JSONObject? = null, sources: JSONArray? = null) {
         val db = ChatDb.get(ctx)

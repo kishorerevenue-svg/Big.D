@@ -44,7 +44,9 @@ class Actions(private val ctx: Context, private val onCall: ((String, List<Pair<
             "copy_text" -> { copy(a.optString("text")); "Copied" }
             "remember" -> { store.remember(a.optString("text")); "I'll remember that" }
             "forget" -> if (store.forget(a.optString("text"))) "Forgotten" else "I didn't have that saved"
-            "download" -> download(a.optString("url"), a.optString("name", "Habit-file"))
+            // 🌐 a website's page from the website helper: shown big, with its numbers to tap (not saved in Downloads)
+            "download" -> if (WebShot.isPage(store, a) && WebShot.open(ctx, a)) (if (store.lang != "en") "📸 పేజీ ఫోటో తెరిచాను: నంబర్ ఉన్న బాక్స్ / బటన్ మీద నొక్కండి" else "📸 Opened the page's picture: tap a numbered box or button")
+                else download(a.optString("url"), a.optString("name", "Habit-file"))
             "letter" -> openLetterHelper(a.optString("request"))
             "open_page" -> openPage(a.optString("page"))
             "game" -> if (GamesActivity.open(ctx, a.optString("name"))) null else "Open the Habit AI app to play"

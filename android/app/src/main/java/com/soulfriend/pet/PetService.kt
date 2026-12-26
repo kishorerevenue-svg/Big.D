@@ -1921,6 +1921,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         endFix()
         val done = mutableListOf<String>()
         val arr = json.optJSONArray("actions")
+        // 🌐 a website's picture: a tap on it says its words to this pet ("5 నొక్కు"), as if they were said
+        if (arr != null && (0 until arr.length()).any { arr.optJSONObject(it)?.let { a -> WebShot.isPage(store, a) } == true })
+            WebShot.onSay = { w -> main.post { askBrain(w, false) } }
         var replyTo: Pair<Incoming, String>? = null
         var lookAt: Eyes.Look? = null
         var screenAsk: String? = null

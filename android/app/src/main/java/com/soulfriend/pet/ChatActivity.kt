@@ -1057,7 +1057,13 @@ class ChatActivity : Activity() {
         iv.layoutParams = LinearLayout.LayoutParams(wPx, (wPx * ratio.coerceIn(0.4f, 1.6f)).toInt())
         val local = m.body.optString("local")
         val bmp = if (local.isNotEmpty() && File(local).exists()) decodeScaled(File(local), wPx) else null
-        if (bmp != null) { iv.setImageBitmap(bmp); iv.setOnClickListener { showPhoto(File(local)) } }
+        val webPage = m.body.optString("_web").takeIf { it.isNotEmpty() && m.sender == "ai" }?.let { try { JSONObject(it) } catch (e: Exception) { null } }
+        if (bmp != null && webPage != null) iv.setOnClickListener {
+            // 🌐 a website's page from Habit AI: opened big; a tap on a number in it says its words in this chat ("5 నొక్కు")
+            WebShot.onSay = { w -> runOnUiThread { ChatSync.send(this, store, ChatDb.AI, JSONObject().put("t", "text").put("text", w)) { } } }
+            WebShot.open(this, webPage, local)
+        }
+        if (bmp != null) { iv.setImageBitmap(bmp); if (webPage == null) iv.setOnClickListener { showPhoto(File(local)) } }
         else {
             m.body.optString("thumb").takeIf { it.isNotEmpty() }?.let { try { val b = ChatCrypto.unb64(it); iv.setImageBitmap(BitmapFactory.decodeByteArray(b, 0, b.size)) } catch (e: Exception) { } }
             if (m.body.optString("file").isNotEmpty()) ChatSync.fetchFile(this, store, m)

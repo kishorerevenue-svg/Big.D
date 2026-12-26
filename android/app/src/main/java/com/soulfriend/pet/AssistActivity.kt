@@ -315,6 +315,7 @@ class AssistActivity : Activity() {
                 // unlocked: the phone actions happen right here (call, alarm, reminder, open an app…)
                 if (!locked) j.optJSONArray("actions")?.let { arr ->
                     val acts = Actions(this, null) { title, body -> answer.post { answer.append("\n\n" + title + "\n" + body) } }
+                    WebShot.onSay = { w -> runOnUiThread { ask(w) } }       // (🌐 a tap on a website's picture says its words here)
                     val done = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.filter { it.optString("type") !in setOf("look", "speaker") }
                         .mapNotNull { try { acts.run(it) } catch (e: Exception) { null } }
                     if (done.isNotEmpty()) text += "\n\n" + done.joinToString("\n") { if (it.startsWith("⚠")) it else "✓ $it" }

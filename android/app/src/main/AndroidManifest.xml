@@ -188,6 +188,12 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:theme="@style/Habit.Float" />
 
+        <!-- 🌐 A website's page as the Habit server sees it: a tap on a numbered box or button says its words to the pet -->
+        <activity
+            android:name=".WebShotActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
         <!-- The pet's eyes: a see-through screen with a small note at the top (the app you were in stays behind it) -->
         <activity
             android:name=".LookActivity"
