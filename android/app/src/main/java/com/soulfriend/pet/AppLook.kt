@@ -136,4 +136,35 @@ object AppLook {
         fun ch(x: Int, y: Int) = (x + (y - x) * t).toInt().coerceIn(0, 255)
         return Color.rgb(ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
     }
+
+    /** Model Theme Accent Auditor: ensures accent colors in WebView containers and model preview action buttons remain sharp and clear against card canvas across themes. */
+    fun auditContrast(color: Int, canvas: Int, minRatio: Float = 3.5f): Int {
+        var c = color
+        val l1 = luminance(c)
+        val l2 = luminance(canvas)
+        val ratio = (Math.max(l1, l2) + 0.05f) / (Math.min(l1, l2) + 0.05f)
+        if (ratio < minRatio) {
+            val canvasIsDark = l2 < 0.5f
+            val target = if (canvasIsDark) Color.WHITE else Color.BLACK
+            for (i in 1..5) {
+                c = mix(c, target, 0.2f * i)
+                val nl1 = luminance(c)
+                val nratio = (Math.max(nl1, l2) + 0.05f) / (Math.min(nl1, l2) + 0.05f)
+                if (nratio >= minRatio) break
+            }
+        }
+        return c
+    }
+
+    fun luminance(color: Int): Float {
+        val r = Color.red(color) / 255f
+        val g = Color.green(color) / 255f
+        val b = Color.blue(color) / 255f
+        val rs = if (r <= 0.03928f) r / 12.92f else Math.pow(((r + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+        val gs = if (g <= 0.03928f) g / 12.92f else Math.pow(((g + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+        val bs = if (b <= 0.03928f) b / 12.92f else Math.pow(((b + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+        return 0.2126f * rs + 0.7152f * gs + 0.0722f * bs
+    }
+
+    val WEBVIEW_ACCENT get() = auditContrast(ACCENT, CARD)
 }
