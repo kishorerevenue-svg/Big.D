@@ -30,6 +30,25 @@ class LifePage(private val m: MainActivity) {
     private fun t(en: String, te: String) = if (store.lang == "en") en else te
     private fun dp(v: Int) = m.dp(v)
     private fun kindName(k: String) = if (store.lang == "en") LifeBook.KINDS_EN[k] ?: k else LifeBook.KINDS.firstOrNull { it.first == k }?.second ?: k
+    private fun relativeDate(dateStr: String): String {
+        if (dateStr.isBlank()) return "—"
+        try {
+            val d = java.time.LocalDate.parse(dateStr)
+            val today = java.time.LocalDate.now()
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, d)
+            val isTe = store.lang != "en"
+            return when (days) {
+                0L -> if (isTe) "ఈరోజు" else "Today"
+                1L -> if (isTe) "రేపు" else "Tomorrow"
+                -1L -> if (isTe) "నిన్న" else "Yesterday"
+                in 2..30 -> if (isTe) "$days రోజుల తరువాత" else "In $days days"
+                in -30..-2 -> if (isTe) "${-days} రోజుల క్రితం" else "${-days} days ago"
+                else -> dateStr
+            }
+        } catch (e: Exception) {
+            return dateStr
+        }
+    }
     private fun secure() = m.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true && Build.VERSION.SDK_INT >= 28
 
     fun view(): View {
@@ -60,11 +79,95 @@ class LifePage(private val m: MainActivity) {
                 .reversed().take(if (f.isBlank()) 40 else 150)
             if (pick.isEmpty()) list.addView(ui.text(t("Nothing here yet. Talk with Habit about your trips, work and plans — they come here by themselves.", "ఇంకా ఏమీ లేవు. మీ ప్రయాణాలు, పనులు, ప్లాన్‌ల గురించి Habit తో మాట్లాడండి — అవే ఇక్కడికి వస్తాయి."), 13f, Ui.MUTED))
             pick.forEach { e ->
-                val n = LifeBook.photos(m, e.optString("id")).size
-                val txt = "📅 " + e.optString("date").ifBlank { "—" } + "  " + e.optString("title") + (if (n > 0) "  🖼 $n" else "") +
-                    (e.optString("kind").takeIf { it.isNotBlank() }?.let { "\n" + kindName(it) } ?: "") +
-                    listOf("where" to "📍 ", "who" to "👥 ", "what" to "", "next" to t("next: ", "తర్వాత: ")).mapNotNull { (k, l) -> e.optString(k).takeIf { it.isNotBlank() }?.let { "\n$l$it" } }.joinToString("")
-                list.addView(ui.text(txt, 14f).apply { setOnClickListener { edit(e) }; setPadding(0, dp(4), 0, dp(4)) }, lp(6))
+                val card = ui.card()
+                val k = e.optString("kind").ifBlank { "other" }
+                val icon = when (k) {
+                    "work" -> "🏛️"
+                    "health" -> "🏥"
+                    "travel" -> "🏖️"
+                    "family" -> "👪"
+                    "money" -> "💰"
+                    "study" -> "📚"
+                    "home" -> "🏠"
+                    "social" -> "🎉"
+                    else -> "📌"
+                }
+                val dateStr = e.optString("date")
+                val relDate = relativeDate(dateStr)
+                val title = e.optString("title").ifBlank { "—" }
+                val photosCount = LifeBook.photos(m, e.optString("id")).size
+
+                val topRow = LinearLayout(m).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    addView(ui.text("$icon ", 16f), LinearLayout.LayoutParams(-2, -2))
+                    addView(ui.text(title, 15f, Ui.INK, bold = true).apply {
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    if (photosCount > 0) {
+                        addView(ui.text("🖼 $photosCount", 12f, Ui.MUTED).apply {
+                            setPadding(dp(6), dp(2), dp(6), dp(2))
+                            background = ui.round(Ui.SURFACE_ALT, 8, Ui.LINE)
+                        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+                    }
+                }
+                card.addView(topRow)
+
+                val metaRow = LinearLayout(m).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(4))
+                    addView(ui.text("📅 $dateStr ($relDate)", 12.5f, Ui.MUTED), LinearLayout.LayoutParams(0, -2, 1f))
+                    val kName = kindName(k)
+                    if (kName.isNotBlank()) {
+                        addView(ui.text(kName, 12f, Ui.TEAL_DARK).apply {
+                            setPadding(dp(8), dp(2), dp(8), dp(2))
+                            background = ui.round(Ui.TEAL_SOFT, 10, null)
+                        }, LinearLayout.LayoutParams(-2, -2))
+                    }
+                }
+                card.addView(metaRow)
+
+                listOf("where" to "📍 ", "who" to "👥 ", "what" to "").forEach { (field, prefix) ->
+                    val valStr = e.optString(field)
+                    if (valStr.isNotBlank()) {
+                        card.addView(ui.text("$prefix$valStr", 13.5f, Ui.INK).apply {
+                            setPadding(0, dp(2), 0, dp(2))
+                        })
+                    }
+                }
+
+                val whyStr = e.optString("why")
+                val nextStr = e.optString("next")
+                if (whyStr.isNotBlank() || nextStr.isNotBlank()) {
+                    val drawerContainer = LinearLayout(m).apply {
+                        orientation = LinearLayout.VERTICAL
+                        visibility = View.GONE
+                        setPadding(0, dp(6), 0, dp(2))
+                        if (whyStr.isNotBlank()) {
+                            addView(ui.text(t("💡 Why: ", "💡 ఎందుకు: ") + whyStr, 13f, Ui.MUTED).apply {
+                                setPadding(0, dp(2), 0, dp(2))
+                            })
+                        }
+                        if (nextStr.isNotBlank()) {
+                            addView(ui.text(t("➡️ Next: ", "➡️ తర్వాత: ") + nextStr, 13f, Ui.TEAL_DARK).apply {
+                                setPadding(0, dp(2), 0, dp(2))
+                            })
+                        }
+                    }
+
+                    val toggleBtn = ui.button(t("▼ View Why & Next", "▼ ఎందుకు & తదుపరి చూడండి"), "ghost") {
+                        val expanded = drawerContainer.visibility == View.VISIBLE
+                        drawerContainer.visibility = if (expanded) View.GONE else View.VISIBLE
+                        (it as? android.widget.Button)?.text = if (expanded) t("▼ View Why & Next", "▼ ఎందుకు & తదుపరి చూడండి") else t("▲ Hide Why & Next", "▲ దాచు")
+                    }
+                    card.addView(toggleBtn, lp(6))
+                    card.addView(drawerContainer)
+                }
+
+                card.setOnClickListener { edit(e) }
+                list.addView(card, lp(8))
             }
         }
         search.addTextChangedListener(object : android.text.TextWatcher {
