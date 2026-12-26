@@ -728,6 +728,21 @@
     "Step 3 (owner): watch 3 sample videos and say which style is good",
     "Step 4 (together): YouTube channel plan and posting by hand first; Habit's own promotion only when the app is launch-ready"
    ]
+  },
+  {
+   "id": "o-yt-handover",
+   "who": "you",
+   "prio": "later",
+   "title": "🎁 తర్వాత: ఛానెల్స్ నడుస్తున్నాక పూర్తిగా వేరేవాళ్ళకి అప్పగించడం (మీకు ఆదాయం వద్దు)",
+   "why": "26 Dec, the owner: channels are made only for the joy of building them; once running they go 100% to another person, who owns them, decides monetization with their own PAN/AdSense; the owner takes no money.",
+   "steps": [
+    "ఆ వ్యక్తికి ఒక Gmail ఉండాలి",
+    "ఛానెల్ తెరిచి studio.youtube.com → ఎడమ కింద Settings → Permissions → Invite → వాళ్ళ Gmail → Access: Owner → Save",
+    "వాళ్ళు ఆ ఆహ్వానం Accept చేయాలి",
+    "7 రోజుల తర్వాత: myaccount.google.com/brandaccounts → ఆ ఛానెల్ → Manage permissions → వాళ్ళ పేరు దగ్గర Role → Primary owner (Transfer primary ownership)",
+    "తర్వాత మీ పేరు తీసేయవచ్చు; Monetization, AdSense (వాళ్ళ PAN, బ్యాంక్) పూర్తిగా వాళ్ళ నిర్ణయం",
+    "Habit వీడియోలు పంపడం కొనసాగాలంటే Claude కి చెప్పండి: కొత్త ఓనర్ ఒక్కసారి సైన్-ఇన్ లింక్ తెరవాలి"
+   ]
   }
  ],
  "done": [
