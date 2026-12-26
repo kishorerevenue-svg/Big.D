@@ -63,7 +63,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
 
   // ---------------- 🔍 the Facts maker: a true fact from Wikipedia's page of the day, told in Telugu ----------------
   // (the brain may use ONLY the Wikipedia text it is given, so nothing is made up; the page is the source)
-  const SAD = /\b(kill|killed|dies|died|death|murder|massacre|bomb|attack|terror|war|shooting|suicide|rape|crash|disaster)\b/i;
+  const SAD = /\b(kill|killed|dies|died|death|murder|massacre|bomb|attack|terror|war|shooting|suicide|rape|crash|disaster|earthquake|tsunami|flood|cyclone|hurricane|explosion|riot)\b/i;
   const NOPOL = /\b(election|party|minister|president|parliament|politic|protest)\b/i;
   async function wikiTopics() {
     const d = new Date(), y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, "0"), dd = String(d.getUTCDate()).padStart(2, "0");
