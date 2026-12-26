@@ -1013,7 +1013,8 @@ const cartoon = require("./cartoon.js")({ storyTip: () => stories.short(), DATA_
 const youtube = require("./youtube.js")({ DATA_DIR, media, ownBrain, h: { send, readBody, allowed, clientIp } });
 // profiles, posts with photos and links, comments, likes, follows (the Media tab works like X)
 // short news videos to share (WhatsApp status…), made in the background with ffmpeg
-const reels = require("./reels.js")({ DATA_DIR, media, voice });
+const reels = require("./reels.js")({ DATA_DIR, media, voice, freeVoice });
+const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain });   // 📺 Habit's YouTube channels
 const social = require("./social.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, media, reels, ai: learn.anthropic,
   forgetOldFeed: req => (extras && extras.forgetDevice ? extras.forgetDevice(req) : ""),
   adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, clientIp } });
@@ -1110,7 +1111,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, pcLearn });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

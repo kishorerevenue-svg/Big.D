@@ -15,55 +15,61 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
   const save = () => { try { fs.writeFileSync(F, JSON.stringify(st, null, 1)); } catch (e) { } };
   const id = () => process.env.YT_CLIENT_ID || "", secret = () => process.env.YT_CLIENT_SECRET || "";
   const redirect = () => (baseUrl || "https://bigdai.tech") + "/api/yt/callback";
+  // (26 Dec, the owner: "a separate channel for each — news, facts, Gita…") one sign-in per channel; "news" (Vennela
+  // News, the first one) keeps living in st itself, the others in st.accounts[key]
+  const A = k => (!k || k === "news") ? st : ((st.accounts = st.accounts || {})[k] = st.accounts[k] || { refresh: "", channel: "", title: "", lastErr: "" });
   const SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly";
 
   /** A one-time sign-in link (good for 30 minutes). */
-  function connectLink() {
+  const stT = v => typeof v === "number" ? v : (v && v.t) || 0;
+  function connectLink(key = "news") {
     if (!id() || !secret()) return "YT_CLIENT_ID / YT_CLIENT_SECRET aren't set yet (the owner's steps are on the Team Board).";
     const s = crypto.randomBytes(16).toString("hex");
-    st.states = Object.fromEntries(Object.entries(st.states || {}).filter(([, t]) => Date.now() - t < 30 * 60e3)); st.states[s] = Date.now(); save();
+    st.states = Object.fromEntries(Object.entries(st.states || {}).filter(([, v]) => Date.now() - stT(v) < 30 * 60e3)); st.states[s] = { t: Date.now(), key: String(key || "news") }; save();
     return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: id(), redirect_uri: redirect(), response_type: "code",
       scope: SCOPES, access_type: "offline", prompt: "consent select_account", state: s, include_granted_scopes: "true" });
   }
   /** Google sends the person back here after "Allow". */
   async function callback(q) {
     const s = q.get("state") || "", code = q.get("code") || "";
-    if (!st.states || !st.states[s] || Date.now() - st.states[s] > 30 * 60e3) return { ok: false, msg: "This link is old. Ask Claude for a new one." };
+    if (!st.states || !st.states[s] || Date.now() - stT(st.states[s]) > 30 * 60e3) return { ok: false, msg: "This link is old. Ask Claude for a new one." };
+    const key = (typeof st.states[s] === "object" && st.states[s].key) || "news", a = A(key);
     delete st.states[s]; save();
     if (!code) return { ok: false, msg: "Google didn't give permission (" + (q.get("error") || "cancelled") + ")." };
     const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ code, client_id: id(), client_secret: secret(), redirect_uri: redirect(), grant_type: "authorization_code" }), signal: AbortSignal.timeout(30e3) });
     const j = await r.json().catch(() => ({}));
     if (!j.refresh_token) return { ok: false, msg: "Google didn't give a long-term key (" + (j.error_description || j.error || r.status) + "). Try the link again." };
-    st.refresh = j.refresh_token; st.lastErr = ""; save();
-    try { const ch = await api("GET", "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true"); const c = (ch.items || [])[0]; if (c) { st.channel = c.id; st.title = c.snippet.title; save(); } } catch (e) { }
-    return { ok: true, msg: "✅ Habit's YouTube is connected" + (st.title ? ": " + st.title : "") + ". Shorts will go up every evening with the Instagram Reel." };
+    a.refresh = j.refresh_token; a.lastErr = ""; a.title = ""; delete access[key]; save();
+    try { const ch = await api("GET", "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", null, key); const c = (ch.items || [])[0]; if (c) { a.channel = c.id; a.title = c.snippet.title; save(); } } catch (e) { }
+    return { ok: true, msg: "✅ Habit's YouTube is connected" + (a.title ? ": " + a.title : "") + " (" + key + "). Habit's Shorts for this channel start by themselves." };
   }
-  let access = { token: "", until: 0 };
-  async function token() {
-    if (access.token && Date.now() < access.until - 60e3) return access.token;
-    if (!st.refresh) throw new Error("YouTube isn't connected yet");
-    const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ refresh_token: st.refresh, client_id: id(), client_secret: secret(), grant_type: "refresh_token" }), signal: AbortSignal.timeout(30e3) });
+  const access = {};
+  async function token(key = "news") {
+    const a = A(key), c = access[key];
+    if (c && c.token && Date.now() < c.until - 60e3) return c.token;
+    if (!a.refresh) throw new Error("YouTube channel '" + key + "' isn't connected yet");
+    const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ refresh_token: a.refresh, client_id: id(), client_secret: secret(), grant_type: "refresh_token" }), signal: AbortSignal.timeout(30e3) });
     const j = await r.json().catch(() => ({}));
     if (!j.access_token) {
-      if (j.error === "invalid_grant") { st.refresh = ""; save(); throw new Error("Google's key expired or was removed — the owner needs to sign in again (id yt-connect-link)"); }
+      if (j.error === "invalid_grant") { a.refresh = ""; save(); throw new Error("Google's key for '" + key + "' expired or was removed — the owner needs to sign in again"); }
       throw new Error("Google sign-in: " + (j.error_description || j.error || r.status));
     }
-    access = { token: j.access_token, until: Date.now() + (j.expires_in || 3600) * 1000 };
-    return access.token;
+    access[key] = { token: j.access_token, until: Date.now() + (j.expires_in || 3600) * 1000 };
+    return j.access_token;
   }
-  async function api(method, url, body) {
-    const r = await fetch(url, { method, headers: { Authorization: "Bearer " + await token(), "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60e3) });
+  async function api(method, url, body, key = "news") {
+    const r = await fetch(url, { method, headers: { Authorization: "Bearer " + await token(key), "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60e3) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || ("HTTP " + r.status));
     return j;
   }
   /** Uploads one Short (public). */
-  async function upload(file, { title, description, tags }) {
+  async function upload(file, { title, description, tags }, key = "news") {
     const size = fs.statSync(file).size;
     const meta = { snippet: { title: String(title || "Habit AI").slice(0, 95), description: String(description || "").slice(0, 4900), tags: (tags || []).slice(0, 25), categoryId: "28", defaultLanguage: "te", defaultAudioLanguage: "te" },
       status: { privacyStatus: "public", selfDeclaredMadeForKids: false, containsSyntheticMedia: true, embeddable: true } };
     const start = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", { method: "POST",
-      headers: { Authorization: "Bearer " + await token(), "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(size) },
+      headers: { Authorization: "Bearer " + await token(key), "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(size) },
       body: JSON.stringify(meta), signal: AbortSignal.timeout(60e3) });
     if (!start.ok) { const j = await start.json().catch(() => ({})); throw new Error((j.error && j.error.message) || ("upload start HTTP " + start.status)); }
     const loc = start.headers.get("location"); if (!loc) throw new Error("YouTube gave no upload address");
@@ -71,23 +77,28 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
     const v = await put.json().catch(() => ({}));
     if (!put.ok || !v.id) throw new Error((v.error && v.error.message) || ("upload HTTP " + put.status));
     const link = "https://youtube.com/shorts/" + v.id;
-    st.uploads.unshift({ at: new Date().toISOString(), id: v.id, title: meta.snippet.title, link, privacy: (v.status && v.status.privacyStatus) || "public" });
+    st.uploads.unshift({ at: new Date().toISOString(), id: v.id, title: meta.snippet.title, link, key, privacy: (v.status && v.status.privacyStatus) || "public" });
     st.uploads = st.uploads.slice(0, 300); st.lastErr = ""; save();
-    console.log("YouTube: uploaded a Short “" + meta.snippet.title + "” " + link);
+    console.log("YouTube (" + key + "): uploaded a Short “" + meta.snippet.title + "” " + link);
     return { id: v.id, link, privacy: (v.status && v.status.privacyStatus) || "" };
   }
   /** 📈 views / likes / comments of the recent Shorts (shown in the status, fed into what works). */
   async function stats() {
     if (!st.refresh || !st.uploads.length) return;
-    const ids = st.uploads.slice(0, 40).map(u => u.id).join(",");
-    try {
-      const j = await api("GET", "https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=" + ids);
-      for (const it of j.items || []) { const u = st.uploads.find(x => x.id === it.id); if (u) { u.stats = it.statistics; u.privacy = it.status && it.status.privacyStatus; } }
-      save();
-    } catch (e) { }
+    const keys = [...new Set(st.uploads.slice(0, 120).map(u => u.key || "news"))];
+    for (const key of keys) {
+      if (!A(key).refresh) continue;
+      const ids = st.uploads.filter(u => (u.key || "news") === key).slice(0, 40).map(u => u.id).join(",");
+      try {
+        const j = await api("GET", "https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=" + ids, null, key);
+        for (const it of j.items || []) { const u = st.uploads.find(x => x.id === it.id); if (u) { u.stats = it.statistics; u.privacy = it.status && it.status.privacyStatus; } }
+        save();
+      } catch (e) { }
+    }
   }
   setInterval(() => stats().catch(() => {}), 6 * 3600e3).unref();
-  const ready = () => !!(st.refresh && id() && secret());
+  const ready = (key = "news") => !!(A(key).refresh && id() && secret());
+  const accounts = () => ["news", ...Object.keys(st.accounts || {})].map(k => ({ key: k, title: A(k).title || "", connected: !!A(k).refresh }));
   function status() {
     const out = ["▶️ Habit's YouTube — " + (ready() ? "connected ✓" + (st.title ? " (" + st.title + ")" : "") : (!id() ? "no Google keys yet (YT_CLIENT_ID / YT_CLIENT_SECRET)" : "keys ✓ — waiting for the owner to sign in (id yt-connect-link)"))];
     if (st.lastErr) out.push("⚠️ last problem: " + st.lastErr);
@@ -97,12 +108,16 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
   }
   /** (26 Dec) the status, after asking Google which channel the sign-in reached (the name was missing after connecting) */
   async function check() {
-    if (st.refresh && (!st.title || /channel check|has not been used|disabled/.test(st.lastErr || ""))) {
-      try { const ch = await api("GET", "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true"); const c = (ch.items || [])[0];
-        if (c) { st.channel = c.id; st.title = c.snippet.title; st.lastErr = ""; save(); } else st.lastErr = "Google says this sign-in has no YouTube channel"; }
-      catch (e) { st.lastErr = "channel check: " + e.message; }
+    for (const { key } of accounts()) {
+      const a = A(key);
+      if (a.refresh && (!a.title || /channel check|has not been used|disabled/.test(a.lastErr || ""))) {
+        try { const ch = await api("GET", "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", null, key); const c = (ch.items || [])[0];
+          if (c) { a.channel = c.id; a.title = c.snippet.title; a.lastErr = ""; save(); } else a.lastErr = "Google says this sign-in has no YouTube channel"; }
+        catch (e) { a.lastErr = "channel check: " + e.message; }
+      }
     }
-    return status();
+    return status() + "\n" + accounts().map(a => "• " + a.key + ": " + (a.connected ? "connected ✓ " + a.title : "not connected")).join("\n");
   }
-  return { connectLink, callback, upload, ready, status, check, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
+  const uploadsFor = k => st.uploads.filter(u => (u.key || "news") === k);
+  return { connectLink, callback, upload, ready, status, check, accounts, api, uploadsFor, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
 };

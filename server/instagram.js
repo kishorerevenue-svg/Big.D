@@ -237,7 +237,9 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
         try {
           const f = await makeReel(it, cap, folder);
           if (!post) return { ok: true, preview: true, model: it.title, reel: base + f, caption: cap.caption, hook: cap.hook, voice: cap.voice, formula: cap.formula, score: cap.score };
-          const ytOn = !!(yt && yt.ready());
+          // (26 Dec, the owner: "Habit's promotion on YouTube only after Habit is complete") the app demos stay on Instagram;
+          // YouTube gets them again only with YT_DEMOS=1 (then on the "demos" channel)
+          const ytOn = !!(yt && process.env.YT_DEMOS === "1" && yt.ready("demos"));
           if (!token() && !ytOn) return { ok: false, error: "No Instagram key (IG_TOKEN) and YouTube isn't connected yet (the owner's steps are on the Team Board)", reel: base + f };
           let r = { media: "", link: "" }, y = null, igErr = "", ytErr = "";
           if (token()) { try { r = await publishReel(base + f, cap.caption); } catch (e) { igErr = String(e.message || e); } }
@@ -246,7 +248,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
             try {
               const tags = (cap.caption.match(/#[\p{L}\p{N}_]+/gu) || []).map(x => x.slice(1)).slice(0, 15);
               const title = (cap.hook || it.title).replace(/[\[\]]/g, "").trim() + " | " + it.title + " #Shorts";
-              y = await yt.upload(path.join(DIR, folder, f), { title, description: cap.caption + "\n\nHabit AI — తెలుగు AI సహాయకుడు · bigdai.tech", tags: tags.concat(["HabitAI", "Shorts", "Telugu"]) });
+              y = await yt.upload(path.join(DIR, folder, f), { title, description: cap.caption + "\n\nHabit AI — తెలుగు AI సహాయకుడు · bigdai.tech", tags: tags.concat(["HabitAI", "Shorts", "Telugu"]) }, "demos");
             } catch (e) { ytErr = String(e.message || e); yt.note(ytErr); }
           }
           if (!r.media && !y) throw new Error([igErr && "Instagram: " + igErr, ytErr && "YouTube: " + ytErr].filter(Boolean).join(" · ") || "nothing posted");
@@ -273,7 +275,7 @@ module.exports = function makeInstagram({ DATA_DIR, SERVER_DIR, models, learn, b
 
   // every evening (India time 6–9 pm) one post, at most one a day
   function tick() {
-    if ((!token() && !(yt && yt.ready())) || st.paused) return;
+    if ((!token() && !(yt && process.env.YT_DEMOS === "1" && yt.ready("demos"))) || st.paused) return;
     refresh().catch(() => {});
     insights().catch(() => {});
     const h = (new Date().getUTCHours() + 5.5 + 24) % 24;

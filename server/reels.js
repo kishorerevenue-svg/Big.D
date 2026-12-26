@@ -12,7 +12,7 @@ const dns = require("dns").promises;
 const { execFile } = require("child_process");
 const { privateIp } = require("./preview.js");
 
-module.exports = function makeReels({ DATA_DIR, media, voice }) {
+module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }) {
   const DIR = path.join(DATA_DIR, "reels");
   const TMP = path.join(DIR, "tmp");
   fs.mkdirSync(TMP, { recursive: true });
@@ -256,6 +256,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (voice && voice.enabled) {
       try { voiceFile = (await voice.speak(item.title + ". " + item.body, "panda", "calm")).file; voiceSec = await seconds(voiceFile); } catch (e) { voiceFile = ""; }
     }
+    // (26 Dec, the owner: Habit's own YouTube channels) without the Google voice, our own free Telugu voice reads it
+    if (!voiceFile && freeVoice && freeVoice.ok()) {
+      try {
+        const say = (item.title + ". " + String(item.body || "")).replace(/\s+/g, " ").trim();
+        let t = ""; for (const part of say.split(/(?<=[.!?।])\s+/)) { if ((t + " " + part).length > 290) break; t = (t + " " + part).trim(); }
+        const wav = base + ".voice.wav";
+        await freeVoice.speak(t || say.slice(0, 290), "teacher", wav);
+        if (fs.existsSync(wav)) { voiceFile = wav; voiceSec = await seconds(wav); }
+      } catch (e) { voiceFile = ""; }
+    }
+    item.reelVoice = !!voiceFile;
     // scenes: [the picture] + clips; with none, a moving colour background
     const go = async (withPic, withClips) => {
       const sc = [...(withPic ? [{ kind: "pic", file: pic, credit: "" }] : []), ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
@@ -307,7 +318,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       fs.renameSync(part, out);
       return true;
     } finally {
-      for (const f of [pic, ass, part]) { try { fs.unlinkSync(f); } catch (e) { } }
+      for (const f of [pic, ass, part, base + ".voice.wav"]) { try { fs.unlinkSync(f); } catch (e) { } }
     }
   }
 
@@ -369,7 +380,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     fs.createReadStream(f).pipe(res); return true;
   }
 
-  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled), scenes: PEXELS() ? "pexels" : "picture", lastError }; }
+  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), scenes: PEXELS() ? "pexels" : "picture", lastError }; }
 
-  return { handle, stats, has, make, tick };
+  return { handle, stats, has, make, tick, file };
 };
