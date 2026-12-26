@@ -109,7 +109,8 @@ function read(text) {
   // 🎮 game
   if (/^(let'?s play( a game)?|play a game|ఆట ఆడదాం|ఆడుకుందాం|గేమ్ ఆడదాం|quiz ఆడదాం|క్విజ్ ఆడదాం)(?=$|[\s!.,])/i.test(q)) return [{ type: "game", name: /quiz|క్విజ్/i.test(q) ? "quiz" : "any" }];
   // 📝 to-do and notes
-  m = q.match(/^add (.+?) to (?:my )?(?:to-?do|list|tasks)$/i) || q.match(/^(.+?)\s*(?:ని|ను)?\s*(?:లిస్ట్‌లో|లిస్టులో|పనుల్లో|టుడూలో)\s*(?:పెట్టు|చేర్చు|రాయి|యాడ్ చెయ్యి)$/);
+  // ("add clean the balcony to my todo list", "కరెంట్ బిల్ కట్టాలని లిస్ట్‌లో యాడ్ చేయి": drill misses, 24-26 Dec)
+  m = q.match(/^add (.+?) to (?:my |the )?(?:to-?do(?: list)?|list|tasks?(?: list)?)$/i) || q.match(/^(.+?)\s*(?:ని|ను)?\s*(?:లిస్ట్‌లో|లిస్టులో|పనుల్లో|టుడూలో)\s*(?:పెట్టు|చేర్చు|రాయి|జోడించు|యాడ్ (?:చెయ్యి|చేయి|చెయ్|చేయండి|చెయ్యండి))$/);
   if (m) return [{ type: "todo_add", text: clean(m[1]) }];
   m = q.match(/^(?:note|note down|save a note)[: ]+(.+)$/i) || q.match(/^(.+?)\s*(?:అని)?\s*(?:నోట్ చేసుకో|నోట్ చెయ్యి|రాసుకో|రాసి పెట్టు)$/);
   if (m) return [{ type: "note_save", text: clean(m[1]) }];
