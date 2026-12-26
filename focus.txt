@@ -1,0 +1,105 @@
+== dark-list:   mCurrentFocus=Window{18a0889 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-chat:   mCurrentFocus=Window{3eede64 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== dark-group:   mCurrentFocus=Window{9573393 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== dark-settings:   mCurrentFocus=Window{6a5fb5a u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatSettingsActivity}
+== dark-info:   mCurrentFocus=Window{77a62e7 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== dark-contact:   mCurrentFocus=Window{47bd6b2 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== dark-media:   mCurrentFocus=Window{f7be256 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== dark-starred:   mCurrentFocus=Window{db22b3d u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== dark-ai:   mCurrentFocus=Window{b89f80 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== dark-devices:   mCurrentFocus=Window{36a8419 u0 com.kishore.bigd.lite/com.soulfriend.pet.LinkedDevicesActivity}
+== dark-ai:   mCurrentFocus=Window{c7721ca u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== tapui Wrong answer: 
+== tapui OK, send: 
+== dark-list:   mCurrentFocus=Window{1d1aef8 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-group:   mCurrentFocus=Window{d14b1fd u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== dark-chat:   mCurrentFocus=Window{b091d3b u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== dark-list:   mCurrentFocus=Window{65206d2 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== light-list:   mCurrentFocus=Window{c4ed457 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== light-chat:   mCurrentFocus=Window{3ab87ad u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== light-group:   mCurrentFocus=Window{ba94d6 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== light-settings:   mCurrentFocus=Window{364fa1f u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatSettingsActivity}
+== light-info:   mCurrentFocus=Window{347ced3 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== light-contact:   mCurrentFocus=Window{f647c8d u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== light-media:   mCurrentFocus=Window{f11820e u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== light-starred:   mCurrentFocus=Window{1674b89 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatInfoActivity}
+== light-ai:   mCurrentFocus=Window{4618e5d u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== light-devices:   mCurrentFocus=Window{827520 u0 com.kishore.bigd.lite/com.soulfriend.pet.LinkedDevicesActivity}
+== light-ai:   mCurrentFocus=Window{3a4d315 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== tapui Wrong answer: 
+== tapui OK, send: 
+== light-list:   mCurrentFocus=Window{ec38293 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== light-group:   mCurrentFocus=Window{f52c603 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== light-chat:   mCurrentFocus=Window{741b218 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== light-list:   mCurrentFocus=Window{c50c72a u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== login-light:   mCurrentFocus=Window{ac2840e u0 com.kishore.bigd.lite/com.soulfriend.pet.LoginActivity}
+== login-dark:   mCurrentFocus=Window{80505bd u0 com.kishore.bigd.lite/com.soulfriend.pet.LoginActivity}
+== home-teal:   mCurrentFocus=Window{66ea4af u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-purple:   mCurrentFocus=Window{35300a0 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-orange:   mCurrentFocus=Window{f874d38 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-green:   mCurrentFocus=Window{7fa2c91 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-blue:   mCurrentFocus=Window{eef6c13 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-maroon:   mCurrentFocus=Window{a89ffcf u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-top:   mCurrentFocus=Window{e64bedc u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-office0:   mCurrentFocus=Window{34309bf u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-office0:   mCurrentFocus=Window{aa1e636 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-office:   mCurrentFocus=Window{e1f57ab u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== letter-rough:   mCurrentFocus=Window{4d10015 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== letter-done:   mCurrentFocus=Window{618a698 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-letter-done:   mCurrentFocus=Window{b53bcf u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== letter-file:   mCurrentFocus=Window{620be72 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-office:   mCurrentFocus=Window{b9d774a u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== home-sheet0:   mCurrentFocus=Window{36de396 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-tasks:   mCurrentFocus=Window{3704d67 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-files:   mCurrentFocus=Window{365119 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-vault:   mCurrentFocus=Window{6abec99 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-pet:   mCurrentFocus=Window{5b88cd5 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-translate:   mCurrentFocus=Window{1482509 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-family:   mCurrentFocus=Window{64727b4 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-govt:   mCurrentFocus=Window{80939a3 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-feed:   mCurrentFocus=Window{ef4e9aa u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== page-pet-v:   mCurrentFocus=Window{600f12e u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== te-page-pet-v:   mCurrentFocus=Window{4ec0a09 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== games:   mCurrentFocus=Window{2bc82cf u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== dark-games:   mCurrentFocus=Window{904b646 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== games-quiz:   mCurrentFocus=Window{bb57fd4 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== dark-games-quiz:   mCurrentFocus=Window{d28c557 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== games-riddles:   mCurrentFocus=Window{15a51c6 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== dark-games-riddles:   mCurrentFocus=Window{bd9805c u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== games-memory:   mCurrentFocus=Window{315e9e7 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== dark-games-memory:   mCurrentFocus=Window{1214528 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== games-tictactoe:   mCurrentFocus=Window{b7acc26 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== dark-games-tictactoe:   mCurrentFocus=Window{1b27dc6 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== games-maths:   mCurrentFocus=Window{c8c5cb6 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== dark-games-maths:   mCurrentFocus=Window{6c3a02a u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== quiz-answered:   mCurrentFocus=Window{ea1ad5b u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== ttt-play:   mCurrentFocus=Window{43ac1c2 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== tapui Box 5: 
+== tapui Box 1: 122 966 387 1231
+== mem-play:   mCurrentFocus=Window{aa5a3d5 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== tapui Card 1: 
+== tapui Card 2: 337 900 528 1092
+== te-riddle:   mCurrentFocus=Window{59621b2 u0 com.kishore.bigd.lite/com.soulfriend.pet.GamesActivity}
+== tapui జవాబు చూపించు: 
+== dark-home-teal:   mCurrentFocus=Window{3210b84 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-purple:   mCurrentFocus=Window{812ec82 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-orange:   mCurrentFocus=Window{ca0644e u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-green:   mCurrentFocus=Window{7e97e8 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-blue:   mCurrentFocus=Window{95d2cbd u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-maroon:   mCurrentFocus=Window{904d933 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-top:   mCurrentFocus=Window{490693a u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-home-sheet0:   mCurrentFocus=Window{6bc41a9 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-tasks:   mCurrentFocus=Window{3de1e19 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-files:   mCurrentFocus=Window{3071136 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-pet:   mCurrentFocus=Window{50b4324 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-translate:   mCurrentFocus=Window{99da846 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-family:   mCurrentFocus=Window{7fcec20 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-govt:   mCurrentFocus=Window{a9f505d u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== dark-page-feed:   mCurrentFocus=Window{5c57bb4 u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== te-dark-home:   mCurrentFocus=Window{9c9d42b u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== te-home:   mCurrentFocus=Window{207aafe u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== te-dark-list:   mCurrentFocus=Window{c1869df u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== te-light-chat:   mCurrentFocus=Window{ca213e3 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== te-dark-group:   mCurrentFocus=Window{a37e0c1 u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
+== auto-night-list:   mCurrentFocus=Window{b010efd u0 com.kishore.bigd.lite/com.soulfriend.pet.MainActivity}
+== auto-night-chat:   mCurrentFocus=Window{34846be u0 com.kishore.bigd.lite/com.soulfriend.pet.ChatActivity}
