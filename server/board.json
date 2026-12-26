@@ -51,6 +51,7 @@
     "3. Open console.cloud.google.com › sign in › top bar 'Select a project' › 'New project' › Name: Habit AI › Create › select it.",
     "4. Top search box: type 'YouTube Data API v3' › open it › 'Enable'.",
     "5. Left menu ☰ › 'APIs & Services' › 'OAuth consent screen' (or 'Google Auth Platform') › 'Get started' › App name: Habit AI · Support email: bigdai.new@gmail.com › Audience: External › Contact email: bigdai.new@gmail.com › Agree › Create.",
+    "6a. If 'Publish app' is grey ('complete your configuration on the Branding page'): left menu 'Branding' › App home page: https://bigdai.tech › Application privacy policy link: https://bigdai.tech/privacy › Terms of service: leave empty › Authorised domains: 'Add domain' › bigdai.tech › Developer contact email: your email › Save.",
     "6. Same place › 'Audience' › 'Publish app' › Confirm (so the sign-in doesn't expire every 7 days; Google may show 'unverified app' — that is fine for your own channel).",
     "7. 'Clients' (or 'Credentials' › 'Create credentials' › 'OAuth client ID') › Application type: Web application › Name: Habit server › under 'Authorised redirect URIs' tap 'Add URI' and type exactly:  https://bigdai.tech/api/yt/callback  › Create.",
     "8. A box shows 'Client ID' and 'Client secret'. Don't screenshot them.",
