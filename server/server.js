@@ -806,7 +806,8 @@ function loadEnv(file) {
     for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
       const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
       // keys and tokens: the .env file (where set-key.sh saves them) wins over an old copy the process manager kept
-      if (m && (!(m[1] in process.env) || /(_KEY|_TOKEN|_SECRET)$/.test(m[1]))) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+      // (26 Dec: YT_CLIENT_ID was fixed in .env but the server kept the old wrong one) ids count as keys too
+      if (m && (!(m[1] in process.env) || /(_KEY|_TOKEN|_SECRET|_ID|_PASSWORD)$/.test(m[1]))) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
     }
   } catch (e) { /* no .env file: use real environment variables */ }
 }
