@@ -11,6 +11,10 @@
 //                                         something (a form, or anything after Habit wrote on the page), Habit first shows
 //                                         what goes where and asks "నొక్కమంటారా?": only "అవును" right then presses it
 //   "పేజీ చూపించు" · "ఇంకా లింకులు" · "వెనక్కి" · "సైట్ మూసెయ్యి"
+//   "కిందికి" / "scroll down" · "పైకి" · "పైకి వెళ్ళు" / "top"             → the next (or the last) part of a long page, in the picture,
+//                                         with the boxes and buttons of that part (part 2, 26 Dec)
+//   (the app: the picture inside the chat; a tap on a box or a button in it says the same words as above, "5 నొక్కు",
+//    "2 లో … అని రాయి", so every safety step stays here — part 2, the app on the branch ui-web)
 //   "meebhoomi open chesi survey number 45 ani nimpu"                    → opened, filled, and the send button asked about
 //
 // Safety (the owner's rules): nothing is sent without the person's yes on that one press: the browser itself stops every
@@ -76,6 +80,9 @@ const W = {
   close: rx("(?:మూసెయ్యి|మూసేయి|మూసేయ్|మూసివేయి|మూసెయ్|క్లోజ్|close|ఆపెయ్యి|ఆపేయ్|stop|done|అయిపోయింది|mooseyyi|moosey|band karo|exit)"),
   back: rx("^(?:back|go back|వెనక్కి|వెనక్కు|వెనుకకు|venakki|previous page|ముందు పేజీ)(?:\\s+(?:వెళ్ళు|వెళ్లు|వెళ్ళండి|po|vellu|velli|page|పేజీ))?[\\s!.]*$"),
   look: rx("(?:చూపించు|చూపు|ఏముంది|ఏం ఉంది|ఏమి ఉంది|show(?: me)?(?: the)? page|what'?s on (?:it|the page)|read (?:it|the page)|screenshot|స్క్రీన్‌?షాట్|ఫోటో|picture|పేజీ ఎలా ఉంది|refresh)"),
+  down: rx("^(?:(?:ఇంకా\\s+)?(?:కిందికి|కిందకి|కిందకు|కిందికు|క్రిందికి|క్రిందకు)(?:\\s+(?:వెళ్ళు|వెళ్లు|వెళ్ళండి|జరుపు|స్క్రోల్ చెయ్యి|స్క్రోల్ చేయి|చూపించు|po|vellu))?|కింద(?:\\s+ఇంకా)?\\s+(?:ఏముంది|ఏం ఉంది|ఏమున్నాయి|చూపించు|చూడు)|ఇంకా కింద|మిగతా పేజీ(?:\\s+చూపించు)?|స్క్రోల్(?:\\s+(?:చెయ్యి|చేయి|డౌన్))?|scroll(?:\\s+down)?(?:\\s+(?:please|chey|cheyyi))?|(?:go\\s+)?down|next part|rest of the page|kindiki|kindaki|kindhaki|kinda emundi)[\\s!.]*$"),
+  up: rx("^(?:(?:ఇంకా\\s+)?(?:పైకి|పైకు|మీదికి)(?:\\s+(?:వెళ్ళు|వెళ్లు|వెళ్ళండి|జరుపు|స్క్రోల్ చెయ్యి|చూపించు|po|vellu))?|scroll\\s+up|(?:go\\s+)?up|paiki|paiki vellu)[\\s!.]*$"),
+  top: rx("^(?:పేజీ\\s+)?(?:మొదటికి|మొదలుకి|పైకి పూర్తిగా|పై భాగం|top|go to (?:the )?top|back to top|page top|modatiki)(?:\\s+(?:వెళ్ళు|వెళ్లు|చూపించు|po))?[\\s!.]*$"),
   more: rx("^(?:ఇంకా|more|మిగతా|rest of(?: the)?|మరిన్ని)\\s*(?:లింకులు|లింక్స్|links|బటన్లు|buttons|చదువు|text|read|చూపించు)?[\\s!.]*$"),
   fill: "(?:రాయి|రాయండి|వ్రాయి|టైప్ చెయ్యి|టైప్ చేయి|టైప్ చేయండి|టైప్|నింపు|నింపండి|పెట్టు|పెట్టండి|ఇవ్వు|ఎంటర్ చెయ్యి|ఎంటర్|rayi|raayi|rasi|type cheyyi|type chey|type|fill|nimpu|pettu|enter|write|put)",
   pick: "(?:ఎంచుకో|ఎంచుకోండి|ఎంచుకొను|సెలెక్ట్ చెయ్యి|సెలెక్ట్|select|choose|pick|enchuko)",
@@ -105,6 +112,9 @@ function wish(q, s = {}) {
     if (s.pending && t.length <= 80 && W.no.test(t)) return { kind: "no" };
     if (W.close.test(t) && (W.site.test(t) || t.length <= 24)) return { kind: "close" };
     if (W.back.test(t)) return { kind: "back" };
+    if (W.down.test(t)) return { kind: "scroll", dir: "down" };
+    if (W.top.test(t)) return { kind: "scroll", dir: "top" };
+    if (W.up.test(t)) return { kind: "scroll", dir: "up" };
     if (W.more.test(t)) return { kind: "more" };
     let m;
     if ((m = t.match(PICK_TE))) return { kind: "pick", n: +m[1], value: m[2] };
@@ -186,16 +196,24 @@ module.exports = function makeWeb({ DATA_DIR, call, model, test = false, python 
     if (proc && ![...sessions.values()].some(live) && Date.now() - lastUse > 3 * 60e3) { cmd({ op: "quit" }, 10000).catch(() => { }); }
   }, 60e3); tidy.unref && tidy.unref();
 
-  function keepShot(s, b64, base) {
-    if (!b64) return null;
+  /** The page's picture, kept 30 minutes. Its link is under /files/ (the app saves only links from there), and it says
+   *  what is where in it (web): a newer app shows the picture inside the chat and lets the person tap a box or a button,
+   *  which only says the words "5 నొక్కు" / "2 లో … అని రాయి" for them (every safety step stays on the server). */
+  function keepShot(s, look, base) {
+    const b64 = look && look.shot; if (!b64) return null;
     const id = crypto.randomBytes(12).toString("hex") + ".png";
     try { fs.writeFileSync(path.join(SHOTS, id), Buffer.from(b64, "base64")); } catch (e) { return null; }
     s.shots.push(id); while (s.shots.length > 12) fs.unlink(path.join(SHOTS, s.shots.shift()), () => { });
-    return { type: "download", url: (base || "") + "/web/shot/" + id, name: "website-page.png", format: "png" };
+    const size = Array.isArray(look.size) ? look.size : [412, 860];
+    const boxes = (look.items || []).filter(i => i.seen && Array.isArray(i.box)).slice(0, 60).map(i => ({
+      n: i.n, kind: i.kind, label: clip(i.label, 40), box: i.box, secret: !!i.secret || undefined, options: i.kind === "choice" ? (i.options || []).slice(0, 40) : undefined }));
+    let host = ""; try { host = new URL(look.url).hostname; } catch (e) { }
+    return { type: "download", url: (base || "") + "/files/web/" + id, name: "website-page.png", format: "png",
+      web: { w: size[0], h: size[1], boxes, part: look.part || null, title: clip(look.title, 80), host } };
   }
-  /** Serves /web/shot/<id>.png (the page's picture, 30 minutes). Returns true if handled. */
+  /** Serves /files/web/<id>.png (and the old /web/shot/<id>.png): the page's picture, 30 minutes. Returns true if handled. */
   function serve(url, res) {
-    const m = url.pathname.match(/^\/web\/shot\/([a-f0-9]{24}\.png)$/); if (!m) return false;
+    const m = url.pathname.match(/^\/(?:files\/web|web\/shot)\/([a-f0-9]{24}\.png)$/); if (!m) return false;
     const p = path.join(SHOTS, m[1]);
     if (!fs.existsSync(p)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("This picture has expired. Ask Habit: 'పేజీ చూపించు'."); return true; }
     res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "private, max-age=600", "X-Robots-Tag": "noindex" }); fs.createReadStream(p).pipe(res); return true;
@@ -216,8 +234,9 @@ module.exports = function makeWeb({ DATA_DIR, call, model, test = false, python 
     return x;
   }
   function pageText(s, look, te, o = {}) {
-    const out = [], items = look.items || [];
+    const out = [], items = o.view ? (look.items || []).filter(i => i.seen) : (look.items || []);
     if (o.intro) out.push(o.intro);
+    if (o.view && look.seenText) out.push((te ? "ఈ భాగంలో రాసి ఉన్నది: " : "Written in this part: ") + "\"" + clip(look.seenText, 400) + "\"");
     if (!o.noText && look.text) out.push((te ? "పేజీలో: " : "On the page: ") + "\"" + clip(look.text, o.more ? 1400 : 260) + "\"");
     const from = o.more ? 10 : 0;
     for (const k of ["field", "choice", "tick", "button", "link"]) {
@@ -226,7 +245,7 @@ module.exports = function makeWeb({ DATA_DIR, call, model, test = false, python 
       if (!cut.length) continue;
       out.push((k === "field" ? "✍️ " : k === "choice" ? "📋 " : k === "tick" ? "☑️ " : k === "button" ? "🔘 " : "🔗 ") + (te ? KIND_TE[k] : KIND_EN[k]) + ": " + cut.map(i => itemLine(i, te)).join(" · ") + (k === "link" && list.length > from + cut.length ? (te ? " · (ఇంకా ఉన్నాయి: \"ఇంకా లింకులు\")" : " · (more: say \"more links\")") : ""));
     }
-    if (!items.length) out.push(te ? "ఈ పేజీలో నొక్కేవి, రాసేవి ఏమీ కనిపించలేదు." : "I see nothing to tap or write on this page.");
+    if (!items.length) out.push(o.view ? (te ? "ఈ భాగంలో నొక్కేవి, రాసేవి లేవు." : "Nothing to tap or write in this part.") : te ? "ఈ పేజీలో నొక్కేవి, రాసేవి ఏమీ కనిపించలేదు." : "I see nothing to tap or write on this page.");
     if (look.pay) out.push(te ? "💳 ఇది డబ్బు కట్టే పేజీ. డబ్బు పని నేను చేయను: కావాలంటే ఈ పేజీని మీ ఫోన్‌లో మీరే తెరిచి చేయండి." : "💳 This is a payment page. I never do payments: open it on your own phone if you want to pay.");
     else if (loginPage(look)) out.push(te ? "🔒 ఈ పేజీ పాస్‌వర్డ్ అడుగుతోంది. పాస్‌వర్డ్, OTP నేను టైప్ చేయను, అడగను కూడా: లాగిన్ కావాలంటే ఈ పేజీని మీ ఫోన్‌లో మీరే తెరవండి: " + look.url : "🔒 This page asks for a password. I never type or ask for passwords or OTPs: to log in, open the page on your own phone: " + look.url);
     if (look.dialog) out.push((te ? "పేజీ చూపిన సందేశం: " : "The page said: ") + "\"" + clip(look.dialog, 160) + "\"");
@@ -239,9 +258,12 @@ module.exports = function makeWeb({ DATA_DIR, call, model, test = false, python 
     return out.join("\n");
   }
   const reply = (emotion, text, extra = {}) => Object.assign({ emotion, reply: text, actions: [], sources: [], brain: "web", own: false, private: true }, extra);
+  const partLine = (look, te) => { const p = look.part; if (!p || p.of <= 1) return ""; return te ? ` (పేజీ భాగం ${p.at}/${p.of}${p.end ? "" : "; మిగతాది: \"కిందికి\""})` : ` (part ${p.at} of ${p.of}${p.end ? "" : "; for the rest: \"scroll down\""})`; };
+  // (a picture only when it helps: a page just opened, "పేజీ చూపించు" / "కిందికి", before a send, after a send; not after
+  //  every link, so an older app does not save a picture for every step)
   function pageReply(s, look, te, o = {}) {
-    const shot = look.shot ? keepShot(s, look.shot, o.base) : null;
-    const r = reply(o.emotion || "happy", pageText(s, look, te, o) + (shot ? (te ? "\n📸 పేజీ ఫోటో కింద ఉంది." : "\n📸 The page's picture is below.") : ""), { actions: shot ? [shot] : [] });
+    const shot = look.shot && o.pic !== false ? keepShot(s, look, o.base) : null;
+    const r = reply(o.emotion || "happy", pageText(s, look, te, o) + (o.view ? "" : partLine(look, te)) + (shot ? (te ? "\n📸 పేజీ ఫోటో కింద ఉంది." : "\n📸 The page's picture is below.") : (look.shot && o.pic === false ? (te ? "\n📸 ఫోటో కావాలంటే: \"పేజీ చూపించు\"" : "\n📸 For the picture: \"show the page\"") : "")), { actions: shot ? [shot] : [] });
     return r;
   }
   function trouble(te, e) {
@@ -329,14 +351,14 @@ Rules: every value must be copied word for word from the PERSON'S WORDS (never f
     if (r.url !== s.look.url) s.filled = [];
     s.look = r; delete s.pending;
     if (send) { day.sends.set(who, sendsToday(who) + 1); console.log("Web: a form was sent after the person's yes"); }
-    return pageReply(s, r, te, { base: o.base, stopped: !send && r.stopped > 0, emotion: send ? "proud" : "happy", intro: send ? say(te, `✅ "${clip(i.label, 40)}" నొక్కాను. ఇప్పుడు పేజీ: ${clip(r.title || r.url, 80)}`, `✅ Pressed "${clip(i.label, 40)}". Now the page is: ${clip(r.title || r.url, 80)}`) : say(te, `"${clip(i.label, 40)}" నొక్కాను. ఇప్పుడు: ${clip(r.title || r.url, 80)}`, `Pressed "${clip(i.label, 40)}". Now: ${clip(r.title || r.url, 80)}`) });
+    return pageReply(s, r, te, { base: o.base, pic: !!send, stopped: !send && r.stopped > 0, emotion: send ? "proud" : "happy", intro: send ? say(te, `✅ "${clip(i.label, 40)}" నొక్కాను. ఇప్పుడు పేజీ: ${clip(r.title || r.url, 80)}`, `✅ Pressed "${clip(i.label, 40)}". Now the page is: ${clip(r.title || r.url, 80)}`) : say(te, `"${clip(i.label, 40)}" నొక్కాను. ఇప్పుడు: ${clip(r.title || r.url, 80)}`, `Pressed "${clip(i.label, 40)}". Now: ${clip(r.title || r.url, 80)}`) });
   }
   async function askToPress(s, i, te, o) {
-    const r = ok(await cmd({ op: "look", sid: s.sid }));       // (the picture shows what Habit wrote, before it is sent)
+    const r = ok(await cmd({ op: "look", sid: s.sid, at: i.n }));       // (the picture shows what Habit wrote, around that button, before it is sent)
     s.look = r; const same = r.items.find(k => k.n === i.n && k.label === i.label) || r.items.find(k => k.label === i.label && k.kind === i.kind);
     if (!same) return trouble(te, "gone");
     s.pending = { n: same.n, label: same.label, url: r.url, at: Date.now() };
-    const shot = keepShot(s, r.shot, o.base);
+    const shot = keepShot(s, r, o.base);
     return reply("thinking", preview(s, r, same, te), { actions: shot ? [shot] : [] });
   }
   function refuse(need, look, te) {
@@ -397,7 +419,15 @@ Rules: every value must be copied word for word from the PERSON'S WORDS (never f
         return await press(s, who, i, te, o, true);
       }
       if (w.kind === "look" || w.kind === "more") { const r = ok(await cmd({ op: "look", sid: s.sid })); s.look = r; return pageReply(s, r, te, { base: o.base, more: w.kind === "more", intro: clip(r.title || r.url, 100) }); }
-      if (w.kind === "back") { const r = ok(await cmd({ op: "back", sid: s.sid })); if (r.closed) return shut(s, te); s.look = r; s.filled = []; delete s.pending; return pageReply(s, r, te, { base: o.base, intro: say(te, "వెనక్కి వచ్చాను: ", "Went back: ") + clip(r.title || r.url, 80) }); }
+      if (w.kind === "scroll") {
+        const r = ok(await cmd({ op: "scroll", sid: s.sid, dir: w.dir })); if (r.closed) return shut(s, te); s.look = r; s.steps++;
+        const p = r.part || {}, top = (p.at || 1) <= 1;
+        const head = w.dir === "down" && p.end && (p.of || 1) <= 1 ? say(te, "ఈ పేజీ ఇంతే: కింద ఇంకేమీ లేదు.", "This page is all here: there's nothing further down.")
+          : say(te, `${w.dir === "down" ? "⬇️ కిందికి జరిపాను" : w.dir === "top" ? "⬆️ పేజీ మొదటికి వచ్చాను" : "⬆️ పైకి జరిపాను"}: పేజీ భాగం ${p.at || 1}/${p.of || 1}${p.end ? " (ఇదే చివరి భాగం)" : ""}${top && w.dir === "up" ? " (ఇదే పై భాగం)" : ""}`,
+            `${w.dir === "down" ? "⬇️ Scrolled down" : w.dir === "top" ? "⬆️ Back at the top" : "⬆️ Scrolled up"}: part ${p.at || 1} of ${p.of || 1}${p.end ? " (the last part)" : ""}${top && w.dir === "up" ? " (the top)" : ""}`);
+        return pageReply(s, r, te, { base: o.base, view: true, hint: false, intro: head + "\n" + say(te, "ఈ భాగంలో:", "In this part:"), noText: true });
+      }
+      if (w.kind === "back") { const r = ok(await cmd({ op: "back", sid: s.sid })); if (r.closed) return shut(s, te); s.look = r; s.filled = []; delete s.pending; return pageReply(s, r, te, { base: o.base, pic: false, intro: say(te, "వెనక్కి వచ్చాను: ", "Went back: ") + clip(r.title || r.url, 80) }); }
       if (w.kind === "goal") { delete s.pending; return await doPlan(s, who, w.how, te, o, ""); }
       // one box or one button by its number (or a button by its name)
       let i = w.n ? s.look.items.find(k => k.n === w.n) : null;
@@ -427,8 +457,21 @@ Rules: every value must be copied word for word from the PERSON'S WORDS (never f
     } catch (e) { return trouble(te, e); }
     return null;
   }
+  /** 🧪 The self-test's look at a real public site from the server (Wikipedia, from Habit's own list): opened, read,
+   *  scrolled once and closed; nobody's data, nothing typed, nothing pressed (the browser stops any sending anyway). */
+  async function check(url = "https://en.m.wikipedia.org/wiki/Andhra_Pradesh") {
+    const sid = "selfcheck-" + crypto.randomBytes(4).toString("hex");
+    try {
+      const r = await cmd({ op: "open", sid, url }, 60000);
+      if (!r.ok) return { ok: false, note: (r.error || "step") + " " + (r.why || "") };
+      const d = await cmd({ op: "scroll", sid, dir: "down" }, 30000);
+      const n = (r.items || []).length, seen = d.ok ? (d.items || []).filter(i => i.seen).length : 0, shot = (r.shot || "").length > 4000;
+      return { ok: !!r.title && n > 3 && shot && d.ok && (d.part || {}).at > 1, note: `${clip(r.title, 40)} · ${n} items · ${(d.part || {}).of || "?"} parts · picture ${shot ? "ok" : "missing"}${r.blocked ? " · " + r.blocked + " sends stopped" : ""}` };
+    } catch (e) { return { ok: false, note: String(e.message || e).slice(0, 100) }; }
+    finally { await cmd({ op: "close", sid }, 15000).catch(() => { }); }
+  }
   const active = who => live(sessions.get(who));
   const stop = () => { clearInterval(tidy); if (proc) { try { proc.kill("SIGKILL"); } catch (e) { } } };
-  return { pet, serve, active, wish: (q, who) => wish(q, (who && sessions.get(who)) || {}), stop, status: () => ({ running: !!proc, people: [...sessions.values()].filter(live).length }) };
+  return { pet, serve, active, check, wish: (q, who) => wish(q, (who && sessions.get(who)) || {}), stop, status: () => ({ running: !!proc, people: [...sessions.values()].filter(live).length }) };
 };
 Object.assign(module.exports, { wish, siteIn, SITES });

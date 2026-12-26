@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 
-module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts }) {
+module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts, web }) {
   const FILE = path.join(dataDir, "trouble.json");
   let diary = {};
   try { diary = JSON.parse(fs.readFileSync(FILE, "utf8")) || {}; } catch (e) { diary = {}; }
@@ -56,6 +56,8 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
       part("Weather (Open-Meteo)", async () => { const w = await tf.weather("weather today"); return { ok: /°C/.test(w), note: w.slice(0, 60) }; }),
       part("Panchangam", async () => { const p = tf.today("ఈరోజు తిథి"); return { ok: p.length > 20, note: p.split("\n")[1] || "" }; }),
       part("News (Google News)", async () => { const n = await tf.timely("gold rate today", false); return { ok: n.length > 20, note: (n.split("\n")[1] || "").slice(0, 60) }; }),
+      // 🌐 the website helper on a real public site (26 Dec): opened, read, scrolled once, closed; nothing typed or sent
+      part("Website helper (a real site)", async () => { const w = typeof web === "function" ? web() : web; if (!w || !w.check) return { ok: false, note: "not loaded" }; return w.check(); }),
     ]);
     lastTest = { at: new Date().toISOString(), ok: parts.every(p => p.ok || p.name === "Home PC brain"), parts };
     try { fs.writeFileSync(path.join(dataDir, "selftest.json"), JSON.stringify(lastTest)); } catch (e) { }

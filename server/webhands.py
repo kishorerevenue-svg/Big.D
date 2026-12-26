@@ -10,6 +10,10 @@ It talks with webhands.js in JSON lines (stdin → stdout), one command at a tim
   {"id": 5, "op": "tick",  "sid": "a1", "n": 4, "on": true}
   {"id": 6, "op": "press", "sid": "a1", "n": 5, "send": false}   → presses button / link 5
   {"id": 7, "op": "back",  "sid": "a1"}   {"op": "close", "sid": "a1"}   {"op": "quit"}
+  {"id": 8, "op": "scroll", "sid": "a1", "dir": "down"}           → the next part of a long page (down | up | top), looked at
+  {"op": "look", "sid": "a1", "at": 5}                           → the page with item 5 in the middle of the picture
+(part 2, 26 Dec: every item also has "box" [x, y, w, h] in the picture's pixels and "seen" (in the picture now), and the
+page has "part" {at, of}: which screenful of the page the picture is, so the app can let a person tap on the picture)
 A page looked at: {url, title, text, items: [{n, kind: field|choice|tick|button|link, label, …}], shot (PNG, base64),
 blocked (how many times the page tried to send something and was stopped), dialog (a message box it showed)}.
 
@@ -206,10 +210,28 @@ LOOK_JS = r"""
     } else label = labelOf(el);
     if (kind === 'link') { if (links >= 30) continue; links++; } else { if (others >= 45) continue; others++; }
     const n = items.length + 1; el.setAttribute('data-habit-n', String(n));
+    const r = el.getBoundingClientRect();
+    o.box = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    o.seen = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
     items.push(Object.assign({ n, kind, label }, o));
   }
   const text = clean(document.body ? document.body.innerText : '').slice(0, 3000);
-  return { title: clean(document.title).slice(0, 120), items, text,
+  // the words in the picture now (the part of a long page that is on the screen)
+  let seenText = '';
+  try {
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let nd; const rg = document.createRange(), got = [];
+    while ((nd = tw.nextNode()) && got.join(' ').length < 900) {
+      const w = clean(nd.nodeValue); if (!w || !nd.parentElement || !vis(nd.parentElement)) continue;
+      const tag = nd.parentElement.tagName; if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
+      rg.selectNodeContents(nd); const r = rg.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > 0 && r.top < innerHeight) got.push(w);
+    }
+    seenText = clean(got.join(' ')).slice(0, 900);
+  } catch (e) {}
+  const full = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, innerHeight);
+  const of = Math.max(1, Math.ceil((full - 4) / innerHeight)), end = scrollY + innerHeight >= full - 4;
+  const at = scrollY <= 2 ? 1 : end ? of : Math.max(2, Math.min(of - 1, 1 + Math.ceil(scrollY / innerHeight - 0.05)));
+  return { title: clean(document.title).slice(0, 120), items, text, seenText, part: { at, of, end }, size: [innerWidth, innerHeight],
     pay: /razorpay|paytm|billdesk|payu|ccavenue|cashfree|stripe|phonepe|upi:\/\//i.test(location.href) || !!document.querySelector('input[autocomplete^="cc-"]') };
 }
 """
@@ -343,7 +365,21 @@ class Hands:
         if not x:
             return {"ok": False, "error": "nosession"}
         if op == "look":
+            if c.get("at"):
+                try:          # (the button about to be pressed in the middle of the picture, with the boxes near it)
+                    self.el(x, c.get("at")).evaluate("e => e.scrollIntoView({block: 'center', inline: 'nearest'})")
+                except Exception:
+                    pass
             return dict(ok=True, **self.look(x, c.get("shot", True)))
+        if op == "scroll":
+            d = str(c.get("dir") or "down")
+            js = {"down": "window.scrollBy(0, Math.round(innerHeight * 0.85))", "up": "window.scrollBy(0, -Math.round(innerHeight * 0.85))",
+                  "top": "window.scrollTo(0, 0)"}.get(d)
+            if not js:
+                return {"ok": False, "error": "op"}
+            x["page"].evaluate("() => { " + js + " }")
+            time.sleep(0.3)
+            return dict(ok=True, **self.look(x))
         if op == "back":
             try:
                 x["page"].go_back(timeout=15000)

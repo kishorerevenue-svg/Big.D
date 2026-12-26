@@ -39,7 +39,7 @@ const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, lea
 const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
 const homeRelay = require("./homerelay.js")({ dataDir: DATA_DIR, port: Number(process.env.PORT || 3000) });   // 🏠 the PC helper
 ownBrain.setRelay(homeRelay);
-const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts });   // 🩺 problem diary + 🧪 daily self-test
+const health = require("./health-check.js")({ dataDir: DATA_DIR, learn, ownBrain, localFacts, web: () => web });   // 🩺 problem diary + 🧪 daily self-test
 const appUpdate = require("./appupdate.js")({ REPO_DIR: path.join(__dirname, "..") });
 const files = require("./files.js")({ DATA_DIR });
 // ✉️ e-mail with the person's own login and permission (23 Dec, night 5): read, write, send only after their yes
@@ -1933,8 +1933,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
     } catch (e) { console.error("Mail: " + what + " failed (" + String(e.code || e.message || e).slice(0, 60) + ")"); return send(res, 500, { error: te ? "ఇప్పుడు కుదరలేదు, మళ్ళీ ప్రయత్నించండి." : "Couldn't do it now; try again." }, origin); }
   }
 
+  if (req.method === "GET" && web.serve(url, res)) return;          // 🌐 a website's picture for its person (30 minutes; /files/web/…, before the files)
   if (req.method === "GET" && files.serve(url, res)) return;
-  if (req.method === "GET" && web.serve(url, res)) return;          // 🌐 a website's picture for its person (30 minutes)
 
   // public pages: privacy policy, delete-data page, web version of the app
   if (req.method === "GET") {
