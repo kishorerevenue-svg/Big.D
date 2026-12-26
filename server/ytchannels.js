@@ -65,7 +65,10 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain 
     const since = Date.now() - 36 * 3600e3, used = new Set(st.used || []);
     const items = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && !used.has(String(i.id)) && reels.has(i.id))
       .sort((a, b) => (b.reelVoice === true) - (a.reelVoice === true) || b.at - a.at);
-    const item = items.find(i => i.reelVoice === true);
+    // (26 Dec: the owner is a government employee — the conduct rules ask for neutrality) no party politics, elections or
+    // criticism of the government on our channels; such news is simply skipped
+    const POL = ch.noPolitics === false ? null : /వైసీపీ|వైఎస్సార్సీపీ|టీడీపీ|తెలుగుదేశం|జనసేన|బీజేపీ|కాంగ్రెస్|బీఆర్ఎస్|ఎన్నిక|ఓట్ల|ప్రతిపక్ష|విమర్శ|ఆరోపణ|నిరసన|ధర్నా|\b(ysrcp|ycp|tdp|janasena|bjp|congress|brs|election|opposition|protest|alleg)/i;
+    const item = items.find(i => i.reelVoice === true && !(POL && POL.test(i.title + " " + (i.body || ""))));
     if (!item) return { wait: items.length ? "the newest videos have no voice yet (new ones get our free voice)" : "no new video yet" };
     const title = (await ownTitle(item, ch)) || String(item.title || "").slice(0, 90);
     const meta = { title: title.slice(0, 95), source: item.url || "", needSource: ch.key === "news",
