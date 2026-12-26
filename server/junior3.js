@@ -42,7 +42,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     // (26 Dec, the owner: "2 to 16 lakh tokens for one job is far too much — use less, get more") every step sent the whole
     // history again: in Gemini's big room a step grew to ~35,000 tokens and one job used 16.7 lakh. Now one call holds at most
     // 30,000 tokens, and a whole job has a budget: past 60% it must change the code, past 85% check and finish, at 100% it stops.
-    const TOKEN_MAX = Number(process.env.JUNIOR_TOKENS) || (big ? 300000 : 150000);
+    const TOKEN_MAX = Number(opts.tokenMax) || Number(process.env.JUNIOR_TOKENS) || (big ? 300000 : 150000);   // (the planner gives it by the task's size)
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)

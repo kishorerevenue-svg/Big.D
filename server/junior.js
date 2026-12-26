@@ -173,12 +173,19 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
     const o = await askBrain({ system: "You read a problem report about the Habit AI app (an Android pet app with a Node.js server) from its owner, maybe in Telugu. " +
       "Reply with JSON only: {\"kind\": \"code\" if the app or server behaves wrongly, \"answer\" if only an answer's content was wrong, \"idea\" if it's a new feature wish, " +
       "\"summary\": \"the problem in one clear English sentence\", \"keywords\": [4 to 8 English words likely to appear in the code, e.g. function or variable names like stopListening, tts, reminder, alarm], " +
-      "\"file\": \"the most likely file from the map below\", \"function\": \"the most likely function from the map, or empty\"}. " +
+      "\"file\": \"the most likely file from the map below\", \"function\": \"the most likely function from the map, or empty\", " +
+      // 🧭 the planner (27 Dec, the owner: "rather than only limits, let it decide by itself: which box — big or small — and
+      // how to do a big task without spending much"): the same one call also sizes the work and splits a big one
+      "\"size\": \"small\" (one place, a few lines), \"medium\" (one or two files) or \"big\" (a new feature, many files, or both app and server), " +
+      "\"brain\": \"small\" when a plain, clear change a small free brain can do, else \"big\", " +
+      "\"parts\": [only when big: 2 to 4 small parts in order, each ONE sentence, each doable in one file and useful by itself; the first part is the one that helps people most]}. " +
       "Anything about what a screen shows (a button, pills, labels, an icon missing or in the wrong place, layout, words on the screen) is \"code\". " + APP_MAP,
-      messages: [{ role: "user", content: text }], maxTokens: 600 });
+      messages: [{ role: "user", content: text }], maxTokens: 900 });
     const j = JSON.parse((String(o.text || "").match(/\{[\s\S]*\}/) || ["{}"])[0]);
     return { kind: String(j.kind || "code"), summary: String(j.summary || text).slice(0, 300), keywords: Array.isArray(j.keywords) ? j.keywords.map(String).slice(0, 8) : [],
-      file: String(j.file || "").replace(/[^\w.\/-]/g, "").slice(0, 80), func: String(j.function || "").replace(/[^\w]/g, "").slice(0, 40) };
+      file: String(j.file || "").replace(/[^\w.\/-]/g, "").slice(0, 80), func: String(j.function || "").replace(/[^\w]/g, "").slice(0, 40),
+      size: ["small", "medium", "big"].includes(j.size) ? j.size : "medium", brain: j.brain === "small" ? "small" : "big",
+      parts: Array.isArray(j.parts) ? j.parts.map(x => String(x || "").trim().slice(0, 300)).filter(x => x.length > 10).slice(0, 4) : [] };
   }
 
   // ---------- 2. the open brain writes a fix ----------
@@ -259,9 +266,24 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
           if (process.env.JUNIOR_V2 !== "1") {
             jb = jb || brainForJunior(); j3 = j3 || require("./junior3.js")({ repo: REPO, open: jb, lessonsFor, appMap: APP_MAP, review: seniorReview });
             r.status = "working"; r.steps = []; save();
+            // 🧭 the planner's word: a big task is not done in one go — part 1 is this job, the other parts wait as their own
+            // small jobs (each sized again when its turn comes); the token budget and the brain's box follow the size
+            if (u.size === "big" && u.parts.length >= 2 && !r.part) {
+              const headLine = String(r.text).split("\n")[0].slice(0, 300), of = u.parts.length;
+              r.part = 1; r.parts = of; r.whole = r.text;
+              r.text = headLine + "\nPART 1 of " + of + ": " + u.parts[0] + "\n(Do ONLY this part; the other parts come as their own jobs.)\n\nThe whole task, for context:\n" + String(r.whole).slice(0, 2500);
+              const later = u.parts.slice(1).map((t, i) => ({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), status: "new", change: true, part: i + 2, parts: of, of: r.id,
+                text: headLine + "\nPART " + (i + 2) + " of " + of + ": " + t + "\n(Earlier parts were separate jobs; do ONLY this part.)\n\nThe whole task, for context:\n" + String(r.whole).slice(0, 2000) }));
+              st.requests = (st.requests || []).concat(later).slice(-60);
+              r.steps.push("🧭 planner: a big task — split into " + of + " parts; this job is part 1"); save();
+            }
+            const tokenMax = u.size === "small" ? 80000 : 150000;
+            jb = jb || brainForJunior();
+            jb.preferSmall = u.brain === "small" && u.size !== "big";
             const hint = candidates(u, r.text, 3).map(w => w.file.split("/").pop() + ":" + w.line).join(", ");
             const book = skillsFor ? skillsFor("junior", r.text + " " + u.summary, 5) : "";
-            const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : "") + (book ? "\n\n" + book : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); }, extraSteps: career ? career.extraSteps() : 0, codeBook, waits: r.waits || 0 });
+            const res = await j3.work(r.text + "\n\n(In simple words: " + u.summary + ")" + (hint ? "\n(Places that may matter, from the app map and a keyword search: " + hint + ". Check them, but search for yourself.)" : "") + (book ? "\n\n" + book : ""), { onStep: x => { r.steps.push(x); r.steps = r.steps.slice(-40); save(); }, extraSteps: career ? career.extraSteps() : 0, codeBook, waits: r.waits || 0, tokenMax });
+            jb.preferSmall = false;
             // the free brains were resting for a long time: not the junior's failure — the job waits and is tried again later
             if (!res.ok && res.retryLater) { r.status = "new"; r.waits = (r.waits || 0) + 1; save(); console.log("Junior: the free brains are resting; job " + r.id + " waits (" + r.waits + ")"); break; }
             st.items.push({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), sig: "request " + r.id, error: "Owner's request: " + u.summary, file: res.file || "", line: 0, times: 1, request: r.text,
@@ -380,7 +402,9 @@ async function seniorReview({ task, diff, summary, notes }) {
 function brainForJunior() {
   const open = learn.open, b = { mode: "open", est: open.est, cut: open.cut };
   b.room = () => {
-    if (!open.paid() && learn.juniorGemOk && learn.juniorGemOk()) { b.mode = "gemini"; return Number(process.env.JUNIOR_GEM_ROOM || 120000); }
+    // (the planner) a plain small change goes to the small free room when it has day left: Gemini's big room is kept for big work
+    const smallOk = b.preferSmall && open.on() && (!open.dayLeft || open.dayLeft() >= 0.4);
+    if (!smallOk && !open.paid() && learn.juniorGemOk && learn.juniorGemOk()) { b.mode = "gemini"; return Number(process.env.JUNIOR_GEM_ROOM || 120000); }
     b.mode = "open"; return open.room();
   };
   b.chatTools = async o => {
