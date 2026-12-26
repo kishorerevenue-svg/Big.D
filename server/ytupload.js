@@ -95,5 +95,14 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
       (u.stats ? " · ▶ " + (u.stats.viewCount || 0) + " · 👍 " + (u.stats.likeCount || 0) + " · 💬 " + (u.stats.commentCount || 0) : "") + " " + u.link);
     return out.join("\n");
   }
-  return { connectLink, callback, upload, ready, status, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
+  /** (26 Dec) the status, after asking Google which channel the sign-in reached (the name was missing after connecting) */
+  async function check() {
+    if (st.refresh && !st.title) {
+      try { const ch = await api("GET", "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true"); const c = (ch.items || [])[0];
+        if (c) { st.channel = c.id; st.title = c.snippet.title; save(); } else st.lastErr = "Google says this sign-in has no YouTube channel"; }
+      catch (e) { st.lastErr = "channel check: " + e.message; }
+    }
+    return status();
+  }
+  return { connectLink, callback, upload, ready, status, check, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
 };

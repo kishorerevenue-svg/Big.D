@@ -217,6 +217,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id === "ig" && instagram) return instagram.status();
         if (id === "pc-learn" && pcLearn) return pcLearn.status();
         if (id === "yt-connect-link" && ytUpload) return ytUpload.connectLink();
+        if (id === "yt" && ytUpload) return await ytUpload.check();
         if (id === "ig-install-log" && instagram) return instagram.installLog();
         if (id.startsWith("ig-preview") && instagram) { const r = await instagram.run(false, id.split(":")[1]); return JSON.stringify(r, null, 1).slice(0, 3000); }
         if (id.startsWith("ig-post-now") && instagram) { const r = await instagram.run(true, id.split(":")[1]); return JSON.stringify(r, null, 1).slice(0, 2000); }
