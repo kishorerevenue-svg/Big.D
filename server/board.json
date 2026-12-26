@@ -1,7 +1,20 @@
 {
- "updated": "2026-12-25T23:58+05:30",
+ "updated": "2026-12-26T23:59+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "id": "o-web-app",
+   "who": "you",
+   "prio": "later",
+   "title": "🌐 Tap on a website's picture in Habit: try the test app, then give it to everyone (branch ui-web)",
+   "why": "Built on 26 Dec night. Website steps already work today without it (by voice or typing: '5 నొక్కు', '2 లో … అని రాయి'). With this app the page's picture opens big and you can tap a number on it instead of saying it. Until you release it nothing changes for anyone.",
+   "steps": [
+    "To give it to everyone: 1. Open the Claude app on the phone. 2. Open the chat where you talk about Habit (or tap ＋ New chat). 3. Type or say: 'ui-web మార్పును యాప్‌లో విడుదల చెయ్యి'. 4. Tap the send arrow ➤.",
+    "5. After about 20 minutes open Habit: it shows '⬆️ Update'. Tap it › Install.",
+    "Check: 1) open Habit 2) tap the pet 3) say or type: 'వికీపీడియా సైట్ ఓపెన్ చెయ్యి' 4) the page's picture opens by itself, with yellow numbers 5) tap the search box (it has a number) 6) type 'Tenali' › tap 'రాయి' 7) Habit says it wrote it 8) say 'పేజీ చూపించు': the picture shows Tenali in the box 9) tap '💬 చాట్‌కి' to go back.",
+    "Not good? Do nothing: the old app stays for everyone. Tell Claude in the chat what looked wrong (a screenshot helps)."
+   ]
+  },
   {
    "id": "o-yt-channels",
    "who": "you",
@@ -293,26 +306,6 @@
     "Every night: the principal checks the skills Habit / Lab / junior wrote (in the nightly report)",
     "Next: land-unit calculator and Telugu proofreading as features — owner says which first",
     "Each own-brain run: the approved skills go in as lessons; exam marks per subject show here"
-   ]
-  },
-  {
-   "id": "c-skills-need-features",
-   "who": "claude",
-   "prio": "soon",
-   "title": "🧰 Claude's abilities Habit still does NOT have: each needs a feature, not only a lesson (17 Dec)",
-   "why": "One is built every night at 11:17 pm by Claude's scheduled task (owner's yes, 17 Dec) until all are done; then the task stops itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail (2 nights), website steps (2 nights). Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
-   "steps": [
-    "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
-    "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
-    "✅ 3. Make PowerPoint and PDF files — built 20 Dec (server/slides.js, slidemaker.js, pdf.js, filewish.js). Known limit: a person's OWN Word file is not turned into a PDF with its format kept (Habit says how to do it in Word)",
-    "✅ 4. Charts from a table or an Excel file — built 20 Dec, night (server/charts.js, chartmaker.js). Known limits: no chart inside the person's OWN Word file yet (it comes as its own file), and none in the Model box's documents (they hold hardly any number tables)",
-    "✅ 5. Posters, banners and cards as pictures — built 21 Dec, night (server/poster.js, posterart.js, postermaker.js). Known limits: one photo on a poster; no company logo beside it; Habit's own drawings only (no photo backgrounds); the picture is seen after the download, not inside the chat",
-    "✅ 6. New faces and voice colours for the pet (card c-new-faces) — built 22 Dec, night (server/faces.js; the app part on the branch ui-faces, a test app). Known limits: the faces are seen only after the app is released (until then the server sends the nearest old face); the line-by-line story is tried only in the code checks, not yet on a phone",
-    "✅ 7. Read and write e-mail with the person's own login and permission — part 1 built 23 Dec, night (server/mail.js, the page bigdai.tech/mail): connect with a code, list / read (stays unread, fraud warning), reply, write, attach the last file, send only after their yes, disconnect. WHAT IT NEEDS: (a) each person: their own e-mail and an 'app password' made in their own mail account (Gmail: 2-Step Verification must be on); nothing from you, no key, no money. (b) Outlook / Hotmail: Microsoft's own sign-in — a free 'app registration' in your Microsoft account would be needed; NOT built, not needed now. (c) A 'Sign in with Google' button (no app password): a Google Cloud sign-in key, and Google's check of the app for Gmail access, which costs money for a public app; NOT built, not needed now. Known limits: tried with a pretend mailbox on a test computer, not yet with a real Gmail (the server must be able to reach Gmail's ports 993 and 465)",
-    "✅ 7b. E-mail part 2 — built 24 Dec, night: the server part is live (server/mail.js: /api/mail/me, code, disconnect, draft, send); the app part is a test app on the branch ui-mail (release item o-mail-app): '📧' on the made letter (letter page and office page) and '📧 E-mail' on every saved letter, and Settings › '✉️ Your e-mail' (connect, remove). Known limits: tried with a pretend mail sender on a test computer, not yet with a real Gmail and not yet on a phone; Outlook still needs Microsoft's sign-in (not built, not needed now)",
-    "✅ 8. Do steps on a website for the person, with their yes before anything is sent — part 1 built 25 Dec, night (server/webhands.js, webhands.py; live on the server, no new app needed): 'మీభూమి సైట్ ఓపెన్ చెయ్యి' or 'open https://…' → the page's title, a few lines, its boxes and buttons with numbers and a picture with the same numbers; '1 లో … అని రాయి', '2 లో … ఎంచుకో', '… అని నింపు', '5 నొక్కు'; anything that sends is shown first and pressed only after 'అవును'. WHAT IT NEEDS: (a) public pages (status checks, searches, forms without a login): nothing — no key, no login, no money; (b) a picture code (captcha): the person reads the letters in Habit's picture and says them ('4 లో AB12 అని రాయి'); (c) sites with a login (MeeSeva citizen login, IRCTC, a bank): the person's OWN password and OTP — Habit never types, asks for or keeps them, so today it says 'log in on your own phone'. Letting a person type their own password into the page through the app would pass it through our server for that moment: NOT built, it needs YOUR decision first (not needed now); (d) payments: never, by design. Known limits: tried on made-up sites on a test computer (this computer can't reach real sites), not yet on a real government site or a phone; the picture is seen after the download tap, not inside the chat; only the top of a long page is in the picture; Telugu letters in the picture need the server's Telugu font (already there for posters)",
-    "Next night: 8b. Website steps part 2 — 'కిందికి' (the rest of a long page in the picture), the page's picture inside the chat and tapping on it (app part on a branch ui-web, a test app), then try it on a real public site from the server; then the list is finished",
-    "After each one: a trial, then tick it here"
    ]
   },
   {
@@ -746,6 +739,34 @@
   }
  ],
  "done": [
+  {
+   "id": "d-web-2",
+   "who": "claude",
+   "title": "🌐 Website steps part 2 (26 Dec, night): a long page part by part, the picture works on today's app, a test app where you tap on the page — and the list of abilities is finished",
+   "why": "Night 6b, the last one of the list you said yes to on 17 Dec. After opening a site ('వికీపీడియా సైట్ ఓపెన్ చెయ్యి'), say 'కిందికి' for the next part of a long page, 'పైకి' to go back up, 'మొదటికి' for the top: Habit tells that part's words, boxes and buttons and sends its picture. Before anything is sent, the picture now shows that very button. The picture now works with the app everyone has (before, the phone said 'That file link didn't come from your Habit server'), and it comes only when it helps (a page opened, 'పేజీ చూపించు', scrolling, before and after a send), so the phone does not fill up with pictures. In the test app (branch ui-web, release item o-web-app) the picture opens big; tap a numbered box and type what to write, or tap a button: Habit says the same words for you, so the yes-before-sending stays exactly the same. Tested: node server/webhands.test.js (111 checks on a made-up long village office page); the whole server on a test port with a made-up Telugu pension page (opened, scrolled to the end and back, written, chosen, asked, sent once only after the yes); on the real server the self-test opened Wikipedia, scrolled and closed it (34 boxes and links, 9 parts, the picture; 3 sends the page tried were stopped); the test app was built. Not tested: a real phone, a real government site.",
+   "steps": [
+    "Nothing to do now. The test app waits for you: see 'o-web-app' in To do."
+   ]
+  },
+  {
+   "id": "c-skills-need-features",
+   "who": "claude",
+   "prio": "soon",
+   "title": "✅ 🧰 Claude's abilities Habit did not have: each needs a feature, not only a lesson (17 Dec)",
+   "why": "ALL DONE on 26 Dec, night: the nightly scheduled task built one every night from 17 Dec and has now stopped itself. Order: PowerPoint + PDF, charts, posters, new faces and voice colours (card c-new-faces), e-mail (2 nights), website steps (2 nights). Owner asked: 'are there skills you kept back?' The ways of working are in the skill book (53). These need new parts built; checked in the code on 17 Dec.",
+   "steps": [
+    "✅ 1. Exact calculator on the server — built 17 Dec (server/calc.js)",
+    "✅ 2. Changes inside the person's OWN Word file, format kept — built 17 Dec (server/docxedit.js, inplace.js)",
+    "✅ 3. Make PowerPoint and PDF files — built 20 Dec (server/slides.js, slidemaker.js, pdf.js, filewish.js). Known limit: a person's OWN Word file is not turned into a PDF with its format kept (Habit says how to do it in Word)",
+    "✅ 4. Charts from a table or an Excel file — built 20 Dec, night (server/charts.js, chartmaker.js). Known limits: no chart inside the person's OWN Word file yet (it comes as its own file), and none in the Model box's documents (they hold hardly any number tables)",
+    "✅ 5. Posters, banners and cards as pictures — built 21 Dec, night (server/poster.js, posterart.js, postermaker.js). Known limits: one photo on a poster; no company logo beside it; Habit's own drawings only (no photo backgrounds); the picture is seen after the download, not inside the chat",
+    "✅ 6. New faces and voice colours for the pet (card c-new-faces) — built 22 Dec, night (server/faces.js; the app part on the branch ui-faces, a test app). Known limits: the faces are seen only after the app is released (until then the server sends the nearest old face); the line-by-line story is tried only in the code checks, not yet on a phone",
+    "✅ 7. Read and write e-mail with the person's own login and permission — part 1 built 23 Dec, night (server/mail.js, the page bigdai.tech/mail): connect with a code, list / read (stays unread, fraud warning), reply, write, attach the last file, send only after their yes, disconnect. WHAT IT NEEDS: (a) each person: their own e-mail and an 'app password' made in their own mail account (Gmail: 2-Step Verification must be on); nothing from you, no key, no money. (b) Outlook / Hotmail: Microsoft's own sign-in — a free 'app registration' in your Microsoft account would be needed; NOT built, not needed now. (c) A 'Sign in with Google' button (no app password): a Google Cloud sign-in key, and Google's check of the app for Gmail access, which costs money for a public app; NOT built, not needed now. Known limits: tried with a pretend mailbox on a test computer, not yet with a real Gmail (the server must be able to reach Gmail's ports 993 and 465)",
+    "✅ 7b. E-mail part 2 — built 24 Dec, night: the server part is live (server/mail.js: /api/mail/me, code, disconnect, draft, send); the app part is a test app on the branch ui-mail (release item o-mail-app): '📧' on the made letter (letter page and office page) and '📧 E-mail' on every saved letter, and Settings › '✉️ Your e-mail' (connect, remove). Known limits: tried with a pretend mail sender on a test computer, not yet with a real Gmail and not yet on a phone; Outlook still needs Microsoft's sign-in (not built, not needed now)",
+    "✅ 8. Do steps on a website for the person, with their yes before anything is sent — part 1 built 25 Dec, night (server/webhands.js, webhands.py; live on the server, no new app needed): 'మీభూమి సైట్ ఓపెన్ చెయ్యి' or 'open https://…' → the page's title, a few lines, its boxes and buttons with numbers and a picture with the same numbers; '1 లో … అని రాయి', '2 లో … ఎంచుకో', '… అని నింపు', '5 నొక్కు'; anything that sends is shown first and pressed only after 'అవును'. WHAT IT NEEDS: (a) public pages (status checks, searches, forms without a login): nothing — no key, no login, no money; (b) a picture code (captcha): the person reads the letters in Habit's picture and says them ('4 లో AB12 అని రాయి'); (c) sites with a login (MeeSeva citizen login, IRCTC, a bank): the person's OWN password and OTP — Habit never types, asks for or keeps them, so today it says 'log in on your own phone'. Letting a person type their own password into the page through the app would pass it through our server for that moment: NOT built, it needs YOUR decision first (not needed now); (d) payments: never, by design. Known limits: tried on made-up sites on a test computer (this computer can't reach real sites), not yet on a real government site or a phone; the picture is seen after the download tap, not inside the chat; only the top of a long page is in the picture; Telugu letters in the picture need the server's Telugu font (already there for posters)",
+    "✅ 8b. Website steps part 2 — built 26 Dec, night (server/webhands.js, webhands.py live on the server; the app part on the branch ui-web, a test app, release item o-web-app): 'కిందికి' / 'పైకి' / 'మొదటికి' show the next, the earlier or the first part of a long page, with that part's words, boxes and buttons ('పేజీ భాగం 2/3'); the picture before a send has that button in the middle; the picture's link now works with today's app (before, the phone said 'That file link didn't come from your Habit server') and comes only when it helps; in the test app the picture opens big (and in the Habit AI chat it comes as a picture): tap a numbered box or button and Habit says the same words for you, so every safety step stays on the server. Tried on a REAL public site from the server: the daily self-test opens Wikipedia, scrolls and closes it (26 Dec: 34 boxes and links, 9 parts, the picture, 3 sends the page tried were stopped). Known limits: not yet tried on a real phone; a site with a login is still the person's own to do on their phone (that needs YOUR decision first, step 8 (c)); payments never. THE LIST IS FINISHED."
+   ]
+  },
   {
    "id": "d-web-1",
    "who": "claude",
