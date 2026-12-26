@@ -3,6 +3,26 @@
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
+   "id": "o-yt-channels",
+   "who": "you",
+   "prio": "now",
+   "title": "📺 5 కొత్త YouTube ఛానెల్స్ తయారుచేయండి (ఒక్కొక్కటి 2 నిమిషాలు)",
+   "why": "26 Dec ప్లాన్: ఒక్కో విషయానికి ఒక్కో ఛానెల్. Vennela News ఇప్పటికే ఉంది. ఇవి అదే Google అకౌంట్ (habitai7479) కింద 'brand' ఛానెల్స్‌గా వస్తాయి; ప్రతిదానికీ Claude ఒక సైన్-ఇన్ లింక్ పంపుతాడు.",
+   "steps": [
+    "కంప్యూటర్‌లో Chrome తెరిచి youtube.com/channel_switcher టైప్ చేసి Enter (habitai7479 అకౌంట్‌తో లాగిన్ అయి ఉండాలి)",
+    "'Create a channel' (ఛానెల్‌ను సృష్టించండి) నొక్కండి",
+    "Channel name లో ఈ పేర్లలో ఒకటి టైప్ చేయండి → 'I understand…' టిక్ → Create",
+    "1) నిజాలు — Facts (కొత్త / అరుదైన నిజాలు)",
+    "2) గీతా సారం (రోజుకో శ్లోకం)",
+    "3) హాస్య పాత్రలు (కోతి స్వామి, చిలక జ్యోతిష్యుడు…)",
+    "4) జాగ్రత్త! (స్కామ్ హెచ్చరికలు, ప్రభుత్వ పథకాలు)",
+    "5) కథల లోకం (మహాభారతం, పంచతంత్రం…)",
+    "పేర్లు మీకు నచ్చినట్టు మార్చుకోవచ్చు. ప్రతి ఛానెల్‌కి మళ్ళీ channel_switcher → Create a channel",
+    "అయిదూ అయ్యాక Claude కి 'channels ready' అని చెప్పండి — ఒక్కో ఛానెల్‌కి ఒక్కో సైన్-ఇన్ లింక్ వస్తుంది; ప్రతిసారి ఆ ఛానెల్ పేరునే ఎంచుకోండి",
+    "(ఆరోది 'బుజ్జి బొమ్మలు' కథ డాక్‌లో మీ నిర్ణయాల తర్వాత)"
+   ]
+  },
+  {
    "id": "o-drop-cards",
    "who": "you",
    "prio": "now",
