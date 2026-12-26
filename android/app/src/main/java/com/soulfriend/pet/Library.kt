@@ -26,6 +26,14 @@ class LibraryHelper(private val m: MainActivity) {
     private val store get() = m.store
     private fun LinearLayout.put(v: View, top: Int = 10) = addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(top) })
     private fun te() = store.lang == "te"
+    private fun docKindName(k: String) = when (k) {
+        "petition" -> t("✍️ Petition / application", "✍️ అర్జీ / దరఖాస్తు"); "court_order" -> t("⚖️ Court order / judgment", "⚖️ కోర్టు ఉత్తర్వు / తీర్పు")
+        "notice" -> t("📢 Notice", "📢 నోటీసు"); "govt_order" -> t("🏛 G.O. / circular / proceedings", "🏛 జీఓ / సర్క్యులర్ / ప్రొసీడింగ్స్")
+        "certificate" -> t("📜 Certificate", "📜 ధృవీకరణ పత్రం"); "land_record" -> t("🌾 Land record (Adangal, 1B, passbook…)", "🌾 భూమి రికార్డు (అడంగల్, 1B, పాస్ పుస్తకం…)")
+        "letter" -> t("✉️ Office letter", "✉️ కార్యాలయ లేఖ"); "report" -> t("📝 Report / panchanama", "📝 నివేదిక / పంచనామా")
+        "id_card" -> t("🪪 ID card", "🪪 గుర్తింపు కార్డు"); "bill_receipt" -> t("🧾 Bill / receipt / challan", "🧾 బిల్లు / రసీదు / చలానా")
+        "complaint" -> t("🚨 Complaint / FIR", "🚨 ఫిర్యాదు / FIR"); else -> k
+    }
     private fun t(en: String, tel: String) = if (te()) tel else en
 
     private val dir by lazy { File(m.filesDir, "myfiles").apply { mkdirs() } }
@@ -144,6 +152,8 @@ class LibraryHelper(private val m: MainActivity) {
         addView(LinearLayout(m).apply {
             orientation = LinearLayout.VERTICAL
             addView(ui.text((if (my) "📄 " else "📘 ") + o.optString("title"), 14f, Ui.INK, bold = true))
+            // 📂 (26 Dec) what kind of paper Habit's paper reader thinks it is
+            o.optString("kind").takeIf { it.isNotBlank() }?.let { k -> addView(ui.text(docKindName(k), 12f, Ui.MUTED)) }
             val sn = o.optString("snippet")
             val info = listOfNotNull(o.optString("added").take(10).ifBlank { null }, o.optString("by").ifBlank { null }?.let { t("by $it", "$it చేర్చారు") }).joinToString(" · ")
             addView(ui.text(sn.ifBlank { info }, 12f, Ui.MUTED).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })

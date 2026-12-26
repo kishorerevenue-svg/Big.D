@@ -1,0 +1,30 @@
+{"text":"call my sister in Hyderabad","label":"call"}
+{"text":"call the local grocery delivery","label":"call"}
+{"text":"సాయంత్రం 8 గంటలకు అమ్మను కాల్ చెయ్యి","label":"call"}
+{"text":"అన్నయ్యకు ఫోన్ కనెక్ట్ చెయ్యి","label":"call"}
+{"text":"set an alarm for 6:45 am every weekday","label":"alarm"}
+{"text":"set a quick alarm for 30 minutes from now","label":"alarm"}
+{"text":"set an alarm for 4:20 pm on Sundays","label":"alarm"}
+{"text":"open my contacts page","label":"open_page"}
+{"text":"open my billing history page","label":"open_page"}
+{"text":"open my favorite recipes page","label":"open_page"}
+{"text":"open Netflix","label":"open_app"}
+{"text":"open Google Chrome app","label":"open_app"}
+{"text":"add pay electricity bill to my todo list","label":"todo_add"}
+{"text":"add clean the balcony to my to do list","label":"todo_add"}
+{"text":"how do I back up my chat messages","label":"none"}
+{"text":"3 నిమిషాల తర్వాత గుర్తు చెయ్యి","label":"reminder"}
+{"text":"రాత్రి 9 గంటలకు మందులు వేసుకోమని గుర్తు చెయ్యి","label":"reminder"}
+{"text":"5 నిమిషాలు టైమర్ పెట్టు","label":"timer"}
+{"text":"వెంకటేశ్వర స్వామి పాటలు పెట్టు","label":"play"}
+{"text":"play Rathinamo song","label":"play"}
+{"text":"అలారం ఎలా పెట్టాలి?","label":"none"}
+{"text":"ఈ రూమ్ ని మంచి డిజైన్ కింద మార్చు","label":"none"}
+{"text":"జెమిని వస్తుందా ఇప్పుడు చైనా వాళ్ళు కీటకాలు ఎందుకు తింటారు వివరంగా చెప్పు","label":"none"}
+{"text":"రవికి వాట్సాప్ లో రేపు రాలేనని మెసేజ్ పంపు","label":"whatsapp"}
+{"text":"లోకేష్ కి కాల్ చెయ్","label":"call"}
+{"text":"ఉదయం 5 కి లేపు","label":"alarm"}
+{"text":"gas book cheyyali ani list lo pettu","label":"todo_add"}
+{"text":"ఆట ఆడదాం రా","label":"game"}
+{"text":"కలెక్టర్ కి లెటర్ రాయి భూమి సర్వే కోసం","label":"letter"}
+{"text":"what time is it now","label":"none"}

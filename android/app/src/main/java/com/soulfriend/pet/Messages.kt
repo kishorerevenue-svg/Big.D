@@ -167,7 +167,7 @@ class MessageListener : NotificationListenerService() {
         if (!MessageHub.isNew(m)) return
         MessageHub.latest = m
         MessageHub.keep(m)
-        val (score, _) = ScamCheck.quick(m.text, m.sender)
+        val (score, _) = ScamCheck.quick(m.text, m.sender, this)
         if (score == 0 || !store.scamAlerts) {
             // nothing suspicious: list it as safe and carry on as before
             ScamCheck.log(store, m.id, m.app, m.sender, m.text, if (score == 0) ScamCheck.safeVerdict(store) else null, "auto")

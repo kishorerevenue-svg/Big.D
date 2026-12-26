@@ -7,6 +7,8 @@
 // Only the TEXT of a file is kept, never the file itself. The owner sees everything on the Teach page: the public
 // library in full, and the titles of people's own files (to remove misuse), not what they say.
 const crypto = require("crypto");
+const tinyCls = require("./tinycls.js");   // 📂 (26 Dec) what kind of office paper it is (petition, court order, G.O., notice…)
+const docKind = text => { const r = tinyCls.classify("doc", String(text || "").slice(0, 4000)); return r && r.p >= 0.55 ? r.label : ""; };
 
 module.exports = function makeLibrary({ learn, formats, social, h, MODEL }) {
   const { send, readBody, allowed, clientIp } = h;
@@ -34,7 +36,7 @@ module.exports = function makeLibrary({ learn, formats, social, h, MODEL }) {
     return learn.fileToTextVia(name || "file", type, data);
   }
   const hashOf = t => crypto.createHash("sha1").update(String(t).replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
-  const view = (it, full = false) => ({ id: it.id, title: it.title, added: it.added, chars: it.chars, by: it.byName || "", ...(it.folder ? { folder: it.folder } : {}),
+  const view = (it, full = false) => ({ id: it.id, title: it.title, added: it.added, chars: it.chars, by: it.byName || "", ...(it.folder ? { folder: it.folder } : {}), ...(it.kind ? { kind: it.kind } : {}),
     ...(full ? { scope: learn.scopeOf(it), held: !!it.held, byUid: it.by || "", via: learn.viaOf(it) } : {}) });
   const isPublic = it => it && learn.scopeOf(it) === "public";
   const isMine = (it, uid) => it && uid && it.scope === "my:" + uid;
@@ -65,7 +67,7 @@ module.exports = function makeLibrary({ learn, formats, social, h, MODEL }) {
       const same = learn.listKnowledge().find(k => k.hash === h && learn.scopeOf(k) !== "owner" && !String(k.scope || "").startsWith("my:"));
       if (same) return { status: 200, item: view(same), same: true };
       const held = personal(text);
-      const it = learn.addKnowledge(title, "library:" + name, text.slice(0, 500_000), via, { scope: "public", by: who.uid, byName: who.name, hash: h, ...(held ? { held: true } : {}) });
+      const it = learn.addKnowledge(title, "library:" + name, text.slice(0, 500_000), via, { scope: "public", by: who.uid, byName: who.name, hash: h, ...(held ? { held: true } : {}), ...(docKind(text) ? { kind: docKind(text) } : {}) });
       return { status: 200, item: view(it), held };
     }
     const scope = "my:" + who.uid;
@@ -76,7 +78,7 @@ module.exports = function makeLibrary({ learn, formats, social, h, MODEL }) {
       if (folder && same.folder !== folder) learn.updateKnowledge(same.id, { folder });
       return { status: 200, item: view(same), same: true, text: text.slice(0, 500_000) };
     }
-    const it = learn.addKnowledge(title, "my:" + name, text.slice(0, 500_000), via, { scope, by: who.uid, byName: who.name, hash: h, ...(folder ? { folder } : {}) });
+    const it = learn.addKnowledge(title, "my:" + name, text.slice(0, 500_000), via, { scope, by: who.uid, byName: who.name, hash: h, ...(folder ? { folder } : {}), ...(docKind(text) ? { kind: docKind(text) } : {}) });
     return { status: 200, item: view(it), text: text.slice(0, 500_000) };
   }
 

@@ -117,7 +117,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
   const run = (cmd, args, ms = 30000) => new Promise(r => execFile(cmd, args, { timeout: ms, maxBuffer: 4 * 1024 * 1024 }, (e, out, err) => r(String(out || "") + String(err || ""))));
   const TOOLS = [
     { name: "habit_status", description: "How Habit is doing right now: server, app version, every brain (Claude, Groq open brains, Gemini, PC, server), today's use and limits.", inputSchema: { type: "object", properties: {} },
-      fn: async () => ({ version: version(), uptimeMinutes: Math.round(process.uptime() / 60), brains: await brainsStatus(), learning: answers.stats() }) },
+      fn: async () => ({ version: version(), uptimeMinutes: Math.round(process.uptime() / 60), brains: await brainsStatus(), learning: answers.stats(), tinyModels: require("./tinycls.js").info() }) },
     { name: "habit_health_report", description: "The daily self-test (brains + weather/news/panchangam sources), the latest subject exam scores per brain, and the problem diary (what went wrong in the app, last 3 days; kinds of problems only).", inputSchema: { type: "object", properties: {} },
       fn: async () => health.report() },
     { name: "habit_logs", description: "The last lines of the Habit server log (secrets and phone numbers hidden).", inputSchema: { type: "object", properties: { lines: { type: "integer", minimum: 10, maximum: 400, description: "how many lines (default 120)" } } },

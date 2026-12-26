@@ -33,6 +33,7 @@ const imagine = require("./imagine.js");     // 🌈 fact or imagination: which 
 const flights = require("./flights.js")();   // ✈️ live flight fares and the cheap dates (looked up, never guessed)
 const { lookItUp } = require("./flights.js");
 const calc = require("./calc.js");           // 🧮 exact sums, interest, land measures and dates
+const tinyCls = require("./tinycls.js");   // 🧩 tiny classifiers: intent, scam, office-paper kind (no brain needed)
 const ownHands = require("./ownhands.js");   // 🤲 phone actions for our own brains' replies
 const ownBrain = require("./ownbrain.js")({ DATA_DIR, SERVER_DIR: __dirname, learn, answers });
 const localFacts = require("./localfacts.js")({ ownerLesson: q => ownBrain.ownerLesson(q) });   // 📍 Habit's own knowledge for every brain
@@ -672,7 +673,10 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   // (16 Dec, the owner: "does it do the work, or just talk?") our own brain only talks — it can't press buttons yet. The
   // drill caught it answering "open my downloads page" / "call the hospital" with words and no action. A COMMAND (do
   // something on the phone) now goes to a brain that acts; everyday talk stays with ours.
-  const command = ownHands.read(q).length > 0 || DO_WORDS.test(q) || fileWish.order(q) || !!charts.wish(q);
+  // 🎯 (26 Dec) the tiny intent model: words → the phone action they ask for (no brain, ~1 ms)
+  const intent = hasImage ? null : tinyCls.classify("intent", q);
+  const sureDo = !!(intent && intent.label !== "none" && intent.p >= 0.85);
+  const command = ownHands.read(q).length > 0 || DO_WORDS.test(q) || fileWish.order(q) || !!charts.wish(q) || sureDo;
   if (!hasImage && !command && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && !STORY_AWAY(ctx) && await ownBrain.homeReady().catch(() => false)) {
     try {
       const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
@@ -688,7 +692,8 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       let today = "";
       if (!hasImage && ownBrain.todayFacts.ASKS(q)) today = await Promise.race([ownBrain.todayFacts.forQuestion(q, lang === "te").catch(() => ""), new Promise(r => setTimeout(() => r(""), 4500))]);
       const own = hasImage ? "" : localFacts.block(q);       // 📍 the owner's lessons and local facts, for every brain
-      const system = petPrompt(lang, ctx) + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "");
+      const system = petPrompt(lang, ctx) + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "")
+        + (sureDo ? "\n\nHabit's command reader says these words most likely ask for the phone action \"" + intent.label + "\" (" + Math.round(intent.p * 100) + "% sure). If that is what they want, include that action with its details; if not, ignore this note." : "");
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
       const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + (ctx.world ? 34000 : 45000), patient: !!ctx.world });       // (a story leaves room for its second look)
       ownBrain.claudeWorked();
@@ -1401,7 +1406,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       // why") the phone sends the past events and earlier talks from its own diary that match this question
       recall: String(body.recall || "").slice(0, 9500),
       soon: String(body.soon || "").slice(0, 1500),
-      knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) : ""),
+      knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) + tinyCls.hearHints(messages[messages.length - 1].content) : ""),
       uid: social.who(req), fileWho: files.who(req), base: process.env.PUBLIC_BASE_URL || baseUrl(req),
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,
       device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16)

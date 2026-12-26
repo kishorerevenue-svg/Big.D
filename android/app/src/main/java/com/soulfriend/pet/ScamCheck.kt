@@ -49,11 +49,19 @@ object ScamCheck {
     private val safeOtp = Regex("do ?n.?t share|never share|not share|ఎవరికీ|షేర్ చేయవద్దు|చెప్పవద్దు", RegexOption.IGNORE_CASE)
 
     /** Warning signs found on the phone: (score, hints). 0 = nothing suspicious. */
-    fun quick(text: String, sender: String = ""): Pair<Int, List<String>> {
+    fun quick(text: String, sender: String = "", ctx: Context? = null): Pair<Int, List<String>> {
         if (text.trim().length < 12) return 0 to emptyList()
         var score = 0; val hints = mutableListOf<String>()
         for (r in RULES) if (r.re.containsMatchIn(text)) { score += r.score; hints.add(r.hint) }
         if (otpWords.containsMatchIn(text) && askWords.containsMatchIn(text) && !safeOtp.containsMatchIn(text)) { score += 3; hints.add("asks for OTP, PIN or password") }
+        // 🧩 (26 Dec) Habit's own scam reader (a tiny model on the phone, learned from hundreds of real-style scam / offer / safe messages)
+        try {
+            ctx?.let { c -> TinyCls.classify(c, "scam", text)?.let { r ->
+                val p = r.all.firstOrNull { it.first == "scam" }?.second ?: 0f
+                if (p >= 0.8f) { score += 3; hints.add("Habit's scam reader: looks like a known fraud pattern (${(p * 100).toInt()}%)") }
+                else if (p >= 0.6f) { score += 1; hints.add("Habit's scam reader: some fraud signs (${(p * 100).toInt()}%)") }
+            } }
+        } catch (e: Exception) { }
         val s = sender.trim()
         if (Regex("^\\+(?!91)\\d[\\d\\s-]{6,}$").matches(s)) { score += 2; hints.add("foreign number") }
         else if (score > 0 && Regex("^[+\\d\\s-]{8,}$").matches(s)) { score += 1; hints.add("unknown number") }
@@ -82,7 +90,7 @@ object ScamCheck {
      *  New messages that come in by themselves go to the AI only when the phone finds warning signs (light on the battery and the server).
      *  A message the person checks themselves ([always]) always gets the full AI check: they have a reason to doubt it. */
     fun checkBlocking(store: Store, text: String, sender: String, app: String, always: Boolean = false): Verdict {
-        val (score, hints) = quick(text, sender)
+        val (score, hints) = quick(text, sender, store.ctx)
         if (score == 0 && !always) return safeVerdict(store)
         val body = JSONObject().put("text", Privacy.maybe(store, text).take(3000)).put("sender", sender.take(100)).put("app", app.take(40))
             .put("lang", store.lang).put("hints", JSONArray(hints))
