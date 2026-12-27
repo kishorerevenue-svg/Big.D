@@ -352,7 +352,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for (const f of fs.readdirSync(DIR)) {
       if (!/^\d+\.mp4$/.test(f)) continue;
       const p = path.join(DIR, f);
-      try { if (!live.has(f.replace(".mp4", "")) || Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.unlinkSync(p); } catch (e) { }
+      // (27 Dec) the YouTube channels' own test videos (ids from 900000000) stay 3 days so the owner can watch them
+      const own = Number(f.replace(".mp4", "")) >= 900000000;
+      try { const age = Date.now() - fs.statSync(p).mtimeMs; if (own ? age > 3 * 86400e3 : (!live.has(f.replace(".mp4", "")) || age > KEEP_MS)) fs.unlinkSync(p); } catch (e) { }
     }
     for (const i of media.allItems()) if (i.reel && !has(i.id)) { i.reel = false; media.changed(); }
     for (const f of fs.readdirSync(CLIPS)) { const p = path.join(CLIPS, f); try { if (Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.unlinkSync(p); } catch (e) { } }
