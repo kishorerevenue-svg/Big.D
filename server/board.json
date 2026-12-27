@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26T23:59+05:30",
+ "updated": "2026-12-27T10:30+05:30",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
   {
@@ -72,31 +72,6 @@
    ]
   },
   {
-   "id": "o-youtube-key",
-   "who": "you",
-   "prio": "now",
-   "title": "▶️ Habit's own YouTube Shorts: make the channel and the Google key (about 15 minutes)",
-   "steps": [
-    "✅ ALL DONE (26 Dec): keys set and the channel connected — Shorts go up every evening with the Instagram Reel. Nothing more to do here.",
-    "PART A — Habit's YouTube channel (phone, YouTube app):",
-    "1. YouTube app › your profile picture (top right) › 'Switch account' › 'Add account' if you want a separate Google account, or stay in yours › profile picture › 'Your channel'.",
-    "2. For a separate channel on your account: profile picture › Settings › 'Account' (or youtube.com/channel_switcher in Chrome) › 'Create a channel' › Name: Habit AI › Create.",
-    "PART B — the Google key (Chrome on the PC is easier):",
-    "3. Open console.cloud.google.com › sign in › top bar 'Select a project' › 'New project' › Name: Habit AI › Create › select it.",
-    "4. Top search box: type 'YouTube Data API v3' › open it › 'Enable'.",
-    "5. Left menu ☰ › 'APIs & Services' › 'OAuth consent screen' (or 'Google Auth Platform') › 'Get started' › App name: Habit AI · Support email: bigdai.new@gmail.com › Audience: External › Contact email: bigdai.new@gmail.com › Agree › Create.",
-    "6a. If 'Publish app' is grey ('complete your configuration on the Branding page'): left menu 'Branding' › App home page: https://bigdai.tech › Application privacy policy link: https://bigdai.tech/privacy › Terms of service: leave empty › Authorised domains: 'Add domain' › bigdai.tech › Developer contact email: your email › Save.",
-    "6. Same place › 'Audience' › 'Publish app' › Confirm (so the sign-in doesn't expire every 7 days; Google may show 'unverified app' — that is fine for your own channel).",
-    "7. 'Clients' (or 'Credentials' › 'Create credentials' › 'OAuth client ID') › Application type: Web application › Name: Habit server › under 'Authorised redirect URIs' tap 'Add URI' and type exactly:  https://bigdai.tech/api/yt/callback  › Create.",
-    "8. A box shows 'Client ID' and 'Client secret'. Don't screenshot them.",
-    "9. Server terminal: bash /root/Big.D/server/set-key.sh YT_CLIENT_ID › Enter › paste the Client ID › Enter. Then: bash /root/Big.D/server/set-key.sh YT_CLIENT_SECRET › Enter › paste the Client secret › Enter.",
-    "PART C — connect the channel:",
-    "10. Tell Claude 'YT keys set'. Claude sends you a sign-in link › open it › pick the Habit AI channel › if Google says 'Google hasn't verified this app' tap 'Advanced' › 'Go to Habit AI (unsafe)' (it is our own app) › Allow › you see ✅.",
-    "11. From that evening every Reel also goes up as a public YouTube Short. Delete any you don't like from YouTube Studio."
-   ],
-   "why": "Everything else is ready: the evening Reel goes to Instagram and YouTube (public) together."
-  },
-  {
    "id": "c-characters",
    "who": "claude",
    "prio": "soon",
@@ -149,13 +124,12 @@
    "id": "c-gemma-small",
    "who": "claude",
    "prio": "now",
-   "title": "🧠 Run #6 is waiting in Kaggle's line (started by itself Sat 19 Dec, 9:44 pm)",
-   "why": "The small copy was already made on 14 Dec, but on your PC the new small brain hung for 3+ minutes, so the PC uses the steady older one (tested 20 Dec). Run #6 trains with the new lessons; on Sunday 20 Dec, 9:50 am, Kaggle still said 'queued' after 12 hours.",
+   "title": "🧠 habit-gemma training: run of 19 Dec stopped with an error; the new run (26 Dec, 10:01 pm) waits in Kaggle's line",
+   "why": "Last good brain: 12 Dec, exam 88%. The 19 Dec weekly run (v7) stopped with an error and its log could not be read. The 26 Dec weekly run (v8) started by itself and Kaggle said 'queued' on Sun 27 Dec, 9:52 am (12 hours).",
    "steps": [
-    "Nothing for the owner to do: the server looks every 30 minutes and reads the exam when the run ends",
-    "Target: exam above 88% (run #5). The small copy is made by itself only if it passes",
-    "Then Claude runs the long-answer test on the PC; only if it passes does the PC change to the new brain",
-    "If it is still 'queued' on Monday 21 Dec evening, Claude checks the Kaggle GPU hours and starts it again"
+    "Nothing for you to do: the server looks every 30 minutes and reads the exam when the run ends",
+    "Target: exam above 88%. The PC changes brain only if the long-answer test passes",
+    "If v8 also stops with an error, Claude reads its lines on Kaggle and fixes the training script before the next Saturday (2 Jan)"
    ]
   },
   {
@@ -508,12 +482,12 @@
    "id": "c-junior-rate",
    "who": "claude",
    "prio": "now",
-   "title": "🐣 Junior: half of its jobs still fail, and 0 are released",
-   "why": "Score 20 Dec: last 15 jobs = 8 finished, 7 failed. 4 failed with 'too big for one minute's room', 3 with the same broken tool call again and again. Of the finished ones Claude checked, none was good enough to release.",
+   "title": "🐣 Junior: 0 of the last 15 jobs finished this week (budget too small) — fixed 27 Dec, now watch",
+   "why": "Score 27 Dec: last 15 jobs = 0 finished, 15 failed. 14 of them: 'token budget used before any change' (80,000 was only ~6 steps). Fixed the same day (see Done). 20 Dec it was 8 of 15.",
    "steps": [
-    "✅ 20 Dec: both causes fixed (long results are cut to fit; the brain is told why its call was refused). Own test: node server/junior3.test.js",
-    "Watch the next 10 jobs. Target by 27 Dec: 6 of 10 finish",
-    "✅ 20 Dec: the real page check (D1) runs on every server fix"
+    "✅ 27 Dec: budget raised (small 1.5 lakh, medium 2.2 lakh, big 3 lakh)",
+    "Watch the next 10 jobs. New target by 3 Jan: 6 of 10 finish",
+    "If they still fail 'before any change': give each job the exact file and function at the start (the planner already guesses it)"
    ]
   },
   {
@@ -740,6 +714,24 @@
   }
  ],
  "done": [
+  {
+   "id": "d-junior-budget",
+   "who": "claude",
+   "title": "🐣 Junior's token budget fixed (27 Dec, Sunday check)",
+   "why": "This week every one of the last 15 junior jobs failed: the new budget (80,000 tokens) ran out after about 6 steps, before any change was made. Now: small job 1.5 lakh, medium 2.2 lakh, big 3 lakh tokens — still far below the old 2 to 16 lakh. Tested: node server/junior3.test.js (ALL OK) and node server/smoke.js (STARTED OK, 8 pages answer).",
+   "steps": [
+    "Nothing to do. Claude watches the next 10 jobs (target: 6 finish)."
+   ]
+  },
+  {
+   "id": "d-youtube-key",
+   "who": "you",
+   "title": "▶️ YouTube Shorts key and channel — done by you (26 Dec; ticked on the Sunday check 27 Dec)",
+   "why": "Keys set with set-key.sh and the channel connected. Shorts go up every evening with the Instagram Reel.",
+   "steps": [
+    "Nothing more to do here."
+   ]
+  },
   {
    "id": "d-web-2",
    "who": "claude",
@@ -1427,6 +1419,41 @@
   "goal": "🎯 This week: finish fewer things, but right (plan D). Then the Play Store launch (target mid-January 2027).",
   "weeks": [
    {
+    "title": "💪 Strength plan E · make the junior finish again · 27 Dec – 3 Jan",
+    "items": [
+     {
+      "n": "E1",
+      "work": "✅ 27 Dec: junior token budget fixed (0 of 15 jobs finished this week because of it). Watch: 6 of the next 10 jobs finish",
+      "who": "Claude",
+      "target": "3 Jan"
+     },
+     {
+      "n": "E2",
+      "work": "⭐ Only 3 missions at a time: 10 missions are open (Life timeline, Moving characters, Picture to app go first); the other 7 pause until one is finished. 26 Dec the Lab planned 20 goals and none started",
+      "who": "Claude",
+      "target": "29 Dec"
+     },
+     {
+      "n": "E3",
+      "work": "⭐ The daily drill misses 'call …' and 'note …' every day (19 misses in 3 days): add the missing words to the own hands (phone actions), with a test",
+      "who": "Claude",
+      "target": "30 Dec"
+     },
+     {
+      "n": "E4",
+      "work": "The self-test says 'the website helper stopped' (26 Dec): find why and make it start by itself again",
+      "who": "Claude",
+      "target": "30 Dec"
+     },
+     {
+      "n": "E5",
+      "work": "habit-gemma: the 26 Dec run must finish; if it errors, fix the script before Saturday 2 Jan",
+      "who": "Claude",
+      "target": "2 Jan"
+     }
+    ]
+   },
+   {
     "title": "💪 Strength plan D · finish fewer things, but right · 20 – 27 Dec",
     "items": [
      {
@@ -1437,9 +1464,9 @@
      },
      {
       "n": "D2",
-      "work": "⭐ The Lab stops making new ideas while the junior has 4 or more jobs waiting, and works on only 3 missions at a time. The saved brain time goes to finishing.",
+      "work": "✅ 27 Dec: built (server/lab.js: no new ideas while 4+ jobs wait). The Lab stops making new ideas while the junior has 4 or more jobs waiting, and works on only 3 missions at a time. The saved brain time goes to finishing.",
       "who": "Claude",
-      "target": "24 Dec"
+      "target": "✅ 27 Dec"
      },
      {
       "n": "D3",
@@ -1640,6 +1667,18 @@
       "work": "🟢 Your lessons are now sent to Hugging Face by themselves; run #6 will show if they are used. Training: your own lessons were 0 in run #5 and 333 topics were left for lack of time (6 h for lessons). Check that your corrections reach Hugging Face; give the newest topics first next run",
       "who": "Claude",
       "target": "moved: after run #6"
+     },
+     {
+      "n": "I12",
+      "work": "⭐ (27 Dec) Junior jobs that fail are tried again ONCE with a smaller part (the planner splits it), instead of waiting for a new Lab idea. Today 15 failed jobs were simply lost",
+      "who": "Claude",
+      "target": "after E1 works"
+     },
+     {
+      "n": "I13",
+      "work": "⭐ (27 Dec) A weekly 'what Habit learned' card for you on Sunday morning inside the app (jobs finished, new abilities, exam score) — so you see progress without asking Claude",
+      "who": "Claude",
+      "target": "Jan"
      }
     ]
    },

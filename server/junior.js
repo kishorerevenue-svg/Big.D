@@ -277,7 +277,10 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
               st.requests = (st.requests || []).concat(later).slice(-60);
               r.steps.push("🧭 planner: a big task — split into " + of + " parts; this job is part 1"); save();
             }
-            const tokenMax = u.size === "small" ? 80000 : 150000;
+            // (27 Dec, Sunday check) 80,000 was too little: in Gemini's room one step costs ~14,000 tokens, so 15 of 15 jobs
+            // stopped after ~6 steps with no change at all (1.3 million tokens for nothing). Enough for ~10-20 steps, still far
+            // below the old 2-16 lakh a job: small 1.5 lakh, medium 2.2 lakh, big 3 lakh.
+            const tokenMax = u.size === "small" ? 150000 : u.size === "big" ? 300000 : 220000;
             jb = jb || brainForJunior();
             jb.preferSmall = u.brain === "small" && u.size !== "big";
             const hint = candidates(u, r.text, 3).map(w => w.file.split("/").pop() + ":" + w.line).join(", ");
