@@ -641,6 +641,44 @@ function skillFor(messages, world) {
   return [imagine.rule(world), world && world !== "sample" ? stories.rule(messages, world) : "", talkSkills.pick(t), skillBook.forRole("habit", t, 2)].filter(Boolean).join("\n\n");
 }
 const STORY_AWAY = ctx => !!ctx.world && ctx.world !== "sample" && (learn.open.on() || learn.aiStatus().gemini !== "off");
+// 📚 (28 Dec, the owner's screenshot: "census anta nerchukunnavu" got "yes, I keep all the census facts in my brain" from
+// the phone's tiny brain — nothing about the census was ever given to it) "did you learn / read X?" is answered from what
+// Habit really has: the files in the library (public, the owner's, this person's own) and the topics it studied — never a guess.
+const LEARN_ASK = /నేర్చుకున్నా(?:వా|వు|వ్)|నేర్చేసుకున్నావ|తెలుసుకున్నావా|చదివావా|చదివేశావా|చదివేసావా|\b(?:nerchukunn?av[au]?|nerchukunnav|nerchesukunnav[au]?|telusukunnava|chadivava|chadivesava)\b|\b(?:did|have) you (?:learn|learnt|learned|read|studied|study)\b/i;
+const LEARN_FILLER = /నేర్చుకున్నా(?:వా|వు|వ్)|నేర్చేసుకున్నావా?|తెలుసుకున్నావా|చదివావా|చదివేశావా|చదివేసావా|\b(?:nerchukunn?av[au]?|nerchesukunnav[au]?|telusukunnava|chadivava|chadivesava|did|have|you|learn|learnt|learned|read|studied|study|about|all|the|anta|antha|motham|mottam|gurinchi|ani|nuvvu|meeru|kuda|kooda|emaina|anni|habit)\b|అంతా|అంత|మొత్తం|గురించి|అని|నువ్వు|మీరు|కూడా|ఏమైనా|అన్నీ|హ్యాబిట్|[?？!.,]/gi;
+function learnedOrder(q, lang, ctx) {
+  if (!LEARN_ASK.test(q) || q.length > 160) return null;
+  const topic = q.replace(LEARN_FILLER, " ").replace(/\s+/g, " ").trim();
+  if (topic.length < 2) return null;
+  const te = lang === "te";
+  const seen = new Map();
+  try {
+    for (const h of learn.searchKnowledge(topic, 40, !!ctx.admin, ctx.uid || "", 1.2)) {
+      if (h.of < 0.5 || seen.has(h.id)) continue;
+      const it = learn.itemOf(h.id); if (!it) continue;
+      seen.set(h.id, { title: it.title, mine: String(h.scope || "").startsWith("my:"), added: String(it.added || "").slice(0, 10) });
+    }
+    const low = topic.toLowerCase();
+    for (const it of learn.listKnowledge(!!ctx.admin)) if (!seen.has(it.id) && String(it.title || "").toLowerCase().includes(low) && (!String(it.scope || "").startsWith("my:") || it.scope === "my:" + ctx.uid))
+      seen.set(it.id, { title: it.title, mine: String(it.scope || "").startsWith("my:"), added: String(it.added || "").slice(0, 10) });
+  } catch (e) { }
+  const words = topic.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+  const studied = (() => { try { return study.list().filter(n => words.some(w => String(n.title || n.topic || "").toLowerCase().includes(w))).slice(0, 3); } catch (e) { return []; } })();
+  const files = [...seen.values()].slice(0, 6);
+  let reply;
+  if (files.length || studied.length) {
+    const lines = files.map(f => "📄 " + f.title + " (" + (f.mine ? (te ? "మీ ఫైల్" : "your file") : (te ? "గ్రంథాలయం" : "library")) + (f.added ? ", " + f.added : "") + ")")
+      .concat(studied.map(n => "📖 " + (n.title || n.topic) + (te ? " (నేను చదివిన నోట్స్)" : " (notes I studied)")));
+    reply = te ? `“${topic}” గురించి నా దగ్గర ఉన్నవి ఇవి:\n${lines.join("\n")}\n\nవీటిలో ఉన్నదే నిజంగా చెప్పగలను. ఏం కావాలో అడగండి. వీటిలో లేనిది నాకు పూర్తిగా తెలుసు అని చెప్పను.`
+      : `About “${topic}”, this is what I really have:\n${lines.join("\n")}\n\nI can answer from these. Ask what you need; I won't claim to know what isn't in them.`;
+  } else {
+    reply = te ? `నిజం చెప్పాలంటే, “${topic}” గురించి ఏ ఫైల్ కూడా నేను ఇంకా చదవలేదు. సాధారణంగా తెలిసినవి చెప్పగలను, కానీ అన్నీ తెలుసు అనలేను.\n\nనేర్పాలంటే: పని → + → 📁 నా ఫైల్ చేర్చు నొక్కండి (లేదా ఈ చాట్‌లో 📎 → ఫైల్). అక్కడ ఆ ఫైల్ పెట్టండి, తర్వాత దాని నుంచే జవాబు చెబుతాను.`
+      : `To be honest, I haven't read any file about “${topic}” yet. I can tell what I generally know, but I can't say I know it all.\n\nTo teach me: Work → + → 📁 Add my file (or 📎 → File in this chat). Then I answer from it.`;
+  }
+  console.log("Learned?: “" + topic.slice(0, 40) + "” — " + files.length + " file(s), " + studied.length + " study note(s)");
+  return { emotion: files.length || studied.length ? "happy" : "thinking", reply, actions: [], sources: [], brain: "self", own: true, self: true };
+}
+
 async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
@@ -648,6 +686,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const q = hasImage ? String((last.content[1] && last.content[1].text) || "") : String(last.content || "");
   // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
   // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
+  if (!hasImage) { const l = learnedOrder(q, lang, ctx); if (l) return l; }                                       // 📚 "did you learn X?" from facts
   if (!hasImage) { const w = await webOrder(q, messages, lang, ctx, askedAt, ownOnly); if (w) return w; }          // 🌐 a website, step by step
   if (!hasImage) { const m = await mailOrder(q, messages, lang, ctx, askedAt, ownOnly); if (m) return m; }         // ✉️ their e-mail
   if (!hasImage) { const c = await chartOrder(q, messages, lang, ctx, askedAt, ownOnly); if (c) return c; }        // 📊 a chart asked for
