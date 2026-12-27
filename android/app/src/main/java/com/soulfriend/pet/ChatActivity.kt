@@ -84,6 +84,7 @@ class ChatActivity : Activity() {
         private const val REQ_CALL = 7407
         private const val REQ_VIDEO = 7408
         private const val REQ_DOC = 7409
+        private const val REQ_AI_DOC = 7431
         private const val REQ_CALL_PERMS = 7410
         private const val REQ_LOC = 7411
         private const val REQ_SHARE_CONTACT = 7412
@@ -1762,6 +1763,8 @@ class ChatActivity : Activity() {
         val items = ArrayList<Item>()
         items.add(Item(R.drawable.ic_image, 4, t("Gallery", "గ్యాలరీ")) { pickPhoto() })
         items.add(Item(R.drawable.ic_camera, 3, t("Camera", "కెమెరా")) { camera() })
+        // 📄 (28 Dec) a file for Habit too: it goes to 📁 My files, and then you can ask Habit about it
+        if (c.isAi) items.add(Item(R.drawable.ic_doc, 0, t("File", "ఫైల్")) { pickDoc("*/*", REQ_AI_DOC) })
         if (!c.isAi) {
             items.add(Item(R.drawable.ic_video, 2, t("Video", "వీడియో")) { pickVideo() })
             items.add(Item(R.drawable.ic_doc, 0, t("Document", "ఫైల్")) { pickDoc() })
@@ -2364,6 +2367,14 @@ class ChatActivity : Activity() {
             REQ_CAMERA -> if (ok) sendPhoto { CameraFiles.file(this).takeIf { it.exists() }?.readBytes() }
             REQ_VIDEO -> if (ok) data?.data?.let { sendVideo(it) }
             REQ_DOC, REQ_AUDIO -> if (ok) data?.data?.let { sendDoc(it) }
+            REQ_AI_DOC -> if (ok) data?.data?.let { u ->
+                // the same road as Share › Give to Habit: Work › 📚 Library › 📁 My files reads it, then Habit can answer about it
+                try {
+                    startActivity(Intent(Intent.ACTION_SEND).setComponent(android.content.ComponentName(packageName, "com.soulfriend.pet.GiveToHabit"))
+                        .setType(contentResolver.getType(u) ?: "*/*").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    toast(t("Saving it in My files… then ask Habit about it.", "నా ఫైళ్లలో దాస్తున్నాను… తర్వాత దాని గురించి Habit ని అడగండి."))
+                } catch (e: Exception) { toast(t("Couldn't open your files.", "ఫైళ్లు తెరవలేకపోయాను.")) }
+            }
             REQ_SHARE_CONTACT -> if (ok) data?.data?.let { onSharedContact(it) }
             REQ_QR -> if (ok) onQr { data?.data } else finish()
             REQ_QR_CAM -> if (ok) onQr { CameraFiles.uri(this) } else finish()
