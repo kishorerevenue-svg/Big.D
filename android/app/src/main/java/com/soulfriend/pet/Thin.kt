@@ -53,7 +53,14 @@ class Thin(private val m: MainActivity) {
         var open = db.kv("set:win:$key") == "1"
         val body = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; visibility = if (open) View.VISIBLE else View.GONE; setPadding(0, 0, m.dp(4), m.dp(10)) }
         var filled = false
-        fun fillOnce() { if (!filled) { filled = true; fill(body) } }
+        // (28 Dec) a "➕ add" kept only in ⋮ was not found by the owner: every window also shows its ➕ actions as buttons on top
+        fun fillOnce() { if (!filled) { filled = true
+            val adds = menu.filter { it.first.startsWith("➕") }
+            if (adds.isNotEmpty()) body.addView(LinearLayout(m).apply {
+                orientation = LinearLayout.HORIZONTAL
+                adds.forEach { (l, f) -> addView(ui.button(l, "primary") { f() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = m.dp(8) }) }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = m.dp(8) })
+            fill(body) } }
         if (open) fillOnce()
         val mk = mark(if (open) "—" else "⌄")
         addView(bar(icon, title, note, help, mk, menu).apply {
