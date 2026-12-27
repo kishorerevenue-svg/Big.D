@@ -259,19 +259,21 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       if (!(opts.gemini && (geminiKey() || open.on()) && (isBusy(e) || accountProblem(e)))) throw e;
       const sys = Array.isArray(body.system) ? body.system.map(b => (b && b.text) || "").join("\n") : body.system;
       const search = (body.tools || []).some(t => String((t && t.type) || "").startsWith("web_search"));
-      let g = null;
+      let g = null, freeWhy = [];
       if (geminiKey()) {
         try { g = await callGemini({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens, search, maxSources: 5 }, opts.gemini === "bulk"); }
-        catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); }
+        catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); freeWhy.push("Gemini " + (e2.status || "") + " " + String(e2.message || "").slice(0, 60)); }
       }
       // Gemini rests (or isn't set up): the open brain writes the public things too, but not the many bulk feed posts
       // (9 Dec: Gemini said "high demand" all day and Media made nothing) bulk posts may use the open brains too while more
       // than half of their day is left; the rest stays for the junior, the Lab and people
       if (!g && (opts.gemini !== "bulk" || (open.dayLeft && open.dayLeft() > 0.5)) && open.on()) {
         try { g = await open.call({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens }); stats.open = (stats.open || 0) + 1; }
-        catch (e3) { console.error("AI: open brain backup failed:", e3.status || "", e3.message); }
+        catch (e3) { console.error("AI: open brain backup failed:", e3.status || "", e3.message); freeWhy.push("open brain " + (e3.status || "") + " " + String(e3.message || "").slice(0, 60)); }
       }
-      if (!g) throw e;
+      // (27 Dec) the log said only "the owner keeps Claude's credit..." when the free brains were the ones that failed:
+      // say why they failed too, so the problem is read right
+      if (!g) { if (e && e.resting && freeWhy.length) e.message = `${e.message}; the free brains couldn't answer either (${freeWhy.join("; ")})`; throw e; }
       stats.gemini++;
       const content = [{ type: "text", text: g.text }];
       if (g.sources.length) content.unshift({ type: "web_search_tool_result", content: g.sources.map(x => ({ type: "web_search_result", url: x.url, title: x.title })) });
