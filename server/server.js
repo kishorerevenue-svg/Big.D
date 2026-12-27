@@ -1942,6 +1942,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
     if (p === "/privacy") p = "/privacy.html";
     if (p === "/teach") p = "/teach.html";
     if (p === "/board") p = "/board.html";
+    if (p === "/yt" || p === "/yt/") p = "/yt/index.html";   // the 5 YouTube channels: names, pictures, banners, descriptions
     if (p === "/mail" || p === "/email") p = "/mail.html";
     if (p === "/mywork" || p === "/work") p = "/mywork.html";
     if (p === "/workshop" || p === "/how") p = "/workshop.html";

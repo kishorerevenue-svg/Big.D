@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="te"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Habit YouTube ఛానెల్స్ — పేర్లు, ఫోటోలు</title>
+<style>body{font-family:system-ui,"Noto Sans Telugu",sans-serif;margin:0;background:#f4f5f8;color:#222}
+h1{font-size:20px;margin:16px}.c{background:#fff;margin:12px;border-radius:14px;padding:14px;box-shadow:0 1px 4px #0002}
+.c h2{margin:0 0 8px;font-size:20px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+img.i{width:96px;height:96px;border-radius:50%}img.b{width:260px;border-radius:8px}
+.box{background:#f0f2f7;border-radius:8px;padding:8px;margin:6px 0;white-space:pre-wrap;font-size:15px}
+button,a.btn{background:#1a73e8;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px;text-decoration:none;display:inline-block;margin:3px 3px 0 0}
+small{color:#666}</style></head><body>
+<h1>📺 5 ఛానెల్స్ — పేరు, ఫోటో, బ్యానర్, వివరణ</h1>
+<div id="list"></div>
+<script>
+const CH=[
+["nijaalu","నిజాలు","కొత్త నిజాలు · అరుదైన నిజాలు","ప్రపంచంలోని ఆసక్తికరమైన, అరుదైన నిజాలు — రోజూ తెలుగులో, ఒక నిమిషంలో.\nప్రతి వీడియోలో మూలం (source) ఇస్తాం. కల్పనలు లేవు, నిజాలు మాత్రమే.\nచూడండి · నేర్చుకోండి · పంచుకోండి."],
+["geetha","గీతా సారం","రోజుకో శ్లోకం · సులభ అర్థం","భగవద్గీత — రోజుకో శ్లోకం, సులభమైన తెలుగు అర్థంతో.\nమన రోజువారీ జీవితానికి గీత ఏం చెబుతుందో చిన్న వీడియోల్లో.\nశాంతి · ధైర్యం · జ్ఞానం."],
+["haasyam","హాస్య పాత్రలు","నవ్వుతూ నేర్చుకుందాం","మన సొంత కార్టూన్ పాత్రలతో చిన్న చిన్న నవ్వుల వీడియోలు.\nకోతి స్వామి, చిలక జ్యోతిష్యుడు… ఇంకా ఎన్నో!\nనవ్వండి · నవ్వించండి."],
+["jaagratta","జాగ్రత్త!","మోసాలకు ముందే హెచ్చరిక","ఫోన్, ఆన్‌లైన్, OTP, లాటరీ మోసాలకు ముందే హెచ్చరిక.\nప్రభుత్వ పథకాల సరైన సమాచారం — అధికారిక మూలాలతో.\nమీ కుటుంబాన్ని కాపాడుకోండి — షేర్ చేయండి."],
+["kathalu","కథల లోకం","మహాభారతం · రామాయణం · పంచతంత్రం","మహాభారతం, రామాయణం, పంచతంత్రం, జానపద కథలు — పిల్లలకీ పెద్దలకీ.\nప్రతి కథలో ఒక మంచి నీతి.\nరోజుకో కథ, తెలుగులో."]];
+document.getElementById("list").innerHTML=CH.map(([k,n,t,d],i)=>`<div class="c"><h2>${i+1}) ${n}</h2>
+<div class="row"><img class="i" src="${k}-icon.png"><img class="b" src="${k}-banner.png"></div>
+<div><b>పేరు:</b></div><div class="box" id="n${i}">${n}</div><button onclick="cp('n${i}')">📋 పేరు కాపీ</button>
+<div><b>వివరణ (Description):</b></div><div class="box" id="d${i}">${d}</div><button onclick="cp('d${i}')">📋 వివరణ కాపీ</button><br>
+<a class="btn" href="${k}-icon.png" download>⬇️ ఫోటో (Picture)</a><a class="btn" href="${k}-banner.png" download>⬇️ బ్యానర్ (Banner)</a></div>`).join("")+
+`<div class="c"><small>బొమ్మలు Habit కోసం సొంతంగా తయారుచేసినవి (Hind Guntur ఫాంట్ — OFL ఉచిత లైసెన్స్).</small></div>`;
+function cp(id){navigator.clipboard.writeText(document.getElementById(id).innerText).then(()=>alert("కాపీ అయింది ✅"))}
+</script></body></html>
