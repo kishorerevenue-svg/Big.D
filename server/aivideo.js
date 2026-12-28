@@ -11,6 +11,7 @@ const { execFile } = require("child_process");
 const panchang = require("./panchang.js");
 
 module.exports = function makeAiVideo({ DATA_DIR, media, ai, MODEL, API_KEY, ownBrain, voice, h }) {
+  const look = require("./look.js").shared(DATA_DIR);   // 🎨 how every Habit video looks
   const KEY = () => process.env.GEMINI_API_KEY || "";
   const BASE = () => process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com";
   const VMODEL = () => process.env.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash";
@@ -227,7 +228,10 @@ ${s.lines.map((l, i) => `Dialogue: 1,${ts(i * per + 0.4)},${ts(Math.min(total, (
     try {
       const theme = opts.idea || themeFor(cat);
       const s = await script(cat, theme, !!opts.idea);
-      fs.writeFileSync(raw, await generate(s.prompt, secs));
+      // 🎨 (29 Dec) Habit's look words (server/look.js): real dirt and stone, metal that shines, a real sky's light and
+      // shadows, light rays and dust in the sun, cinema colours and soft focus — in the style that fits (real / 3D / 2D)
+      const style = look.styleFor(cat, opts.idea), lookWords = look.words(style);
+      fs.writeFileSync(raw, await generate((s.prompt + (lookWords ? " " + lookWords : "")).slice(0, 2600), secs));
       const dur = await finish(raw, out, poster, s);
       try { fs.unlinkSync(raw); } catch (e) { }
       if (opts.idea) { db.lastError = ""; save(); return { file: out, poster, title: s.title, lines: s.lines, dur: Math.round(dur) }; }

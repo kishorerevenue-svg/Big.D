@@ -2355,7 +2355,9 @@ def start_ffmpeg(plan, ass, snd, total):
         cmd += ["-stream_loop", "-1", "-i", music]
     else:
         cmd += ["-f", "lavfi", "-t", "%.2f" % total, "-i", "anullsrc=r=24000:cl=mono"]
-    fc = ("[0:v]ass=%s:fontsdir=%s:shaping=complex,format=yuv420p[v];" % (q(ass), q(plan.get("fonts") or FONTS)) +
+    # 🎨 (29 Dec) Habit's colour grade (server/look.js) on the drawing, before the words, so the text stays clean
+    tone = str(plan.get("grade") or "").strip()
+    fc = ("[0:v]%sass=%s:fontsdir=%s:shaping=complex,format=yuv420p[v];" % ((tone + ",") if tone else "", q(ass), q(plan.get("fonts") or FONTS)) +
           "[2:a]volume=%.2f,afade=t=out:st=%.2f:d=1.5[m];[1:a]volume=1.0[s];[s][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]"
           % (float(plan.get("music_volume", 0.2)), max(0.0, total - 1.6)))
     cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", "%.2f" % total, "-c:v", "libx264", "-preset", "veryfast",

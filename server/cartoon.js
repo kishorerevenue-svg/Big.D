@@ -19,6 +19,7 @@ const crypto = require("crypto");
 const { execFile } = require("child_process");
 
 module.exports = function makeCartoon({ DATA_DIR, media, ai, MODEL, API_KEY, ownBrain, voice, h, engagement, aiPeople, isAdmin, freeVoice, trends, claudeOut, storyTip }) {
+  const look = require("./look.js").shared(DATA_DIR);   // 🎨 how every Habit video looks
   const FFMPEG = process.env.FFMPEG || "ffmpeg";
   const ART = path.join(__dirname, "assets", "cartoon");
   const FONTS = path.join(__dirname, "fonts");
@@ -381,8 +382,16 @@ Dialogue: 3,${ts(end)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(360,640)}�
       const out = path.join(DIR, id + ".mp4"), poster = path.join(DIR, id + ".jpg");
       const plan = { style: STYLE, title: s.title, place: s.place, cast: s.cast, beats, mood: s.mood, type, seed: crypto.randomBytes(2).readUInt16LE(0),
         out, poster, tmp, cache: path.join(DIR, "cache"), fonts: FONTS, ffmpeg: FFMPEG, music: fs.existsSync(music) ? music : path.join(__dirname, "assets", "reel-music.m4a") };
+      await look.ready(); plan.grade = look.grade("toon");      // 🎨 Habit's colour grade (server/look.js)
       fs.writeFileSync(path.join(tmp, "plan.json"), JSON.stringify(plan));
-      const res = await run("nice", ["-n", "10", PY, TOON, path.join(tmp, "plan.json")], { timeout: 12 * 60e3 });
+      let res;
+      try { res = await run("nice", ["-n", "10", PY, TOON, path.join(tmp, "plan.json")], { timeout: 12 * 60e3 }); }
+      catch (e) {
+        if (!plan.grade || !/ffmpeg/i.test(String(e.stderr || e.message))) throw e;
+        console.error("Cartoon: the colour grade didn't work, making it without"); look.failed();
+        plan.grade = ""; fs.writeFileSync(path.join(tmp, "plan.json"), JSON.stringify(plan));
+        res = await run("nice", ["-n", "10", PY, TOON, path.join(tmp, "plan.json")], { timeout: 12 * 60e3 });
+      }
       let dur = 0;
       try { dur = JSON.parse(String(res).trim().split("\n").pop()).dur; } catch (e) { }
       if (!fs.existsSync(out)) throw new Error("the cartoon maker made no video");

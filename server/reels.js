@@ -28,6 +28,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   const XF = 0.6;     // seconds of soft fade between two scenes
   const CATS = String(process.env.REELS_CATS || "news,jobs,farming,health,devotional,movies,kids,realestate,facts").split(",").map(s => s.trim());
   const KEEP_MS = 10 * 86400e3;
+  const look = require("./look.js").shared(DATA_DIR);   // 🎨 (29 Dec) the cinema colour grade on every reel (and so on our YouTube Shorts)
   const W = 720, H = 1280, FPS = 30;
   const COLOR = { news: "#3B82F6", movies: "#F97316", jobs: "#6366F1", devotional: "#FB923C", kids: "#F472B6", health: "#14B8A6",
     farming: "#65A30D", realestate: "#10B981", crypto: "#F59E0B" };
@@ -268,6 +269,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }
     item.reelVoice = !!voiceFile;
     // scenes: [the picture] + clips; with none, a moving colour background
+    await look.ready();
+    let tone = look.grade(item.cat === "news" ? "news" : "story");
     const go = async (withPic, withClips) => {
       const sc = [...(withPic ? [{ kind: "pic", file: pic, credit: "" }] : []), ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
       const dur = writeAss(item, ass, sc.length > 0, voiceSec, sc.map(x => x.credit));
@@ -295,7 +298,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for (let i = 1; i < sc.length; i++) { fc += `[${last}][s${i}]xfade=transition=fade:duration=${XF}:offset=${(i * seg).toFixed(2)}[x${i}];`; last = "x" + i; }
         // the same scenes, blurred, fill the screen behind the band
         fc += `[${last}]split[b1][b2];[b1]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=22:2,eq=brightness=-0.2:saturation=1.15,format=yuv420p[bg];` +
-          `[bg][b2]overlay=0:150:shortest=1[v1];[v1]${assArg},format=yuv420p[v];`;
+          `[bg][b2]overlay=0:150:shortest=1${tone ? "," + tone : ""}[v1];[v1]${assArg},format=yuv420p[v];`;      // (the grade before the words, so the text stays clean)
       } else fc = `[0:v]format=yuv420p,${assArg},format=yuv420p[v];`;
       fc += voiceFile
         ? `[${music}:a]atrim=0:${dur.toFixed(2)},volume=0.22,afade=t=in:d=1,afade=t=out:st=${(dur - 2).toFixed(2)}:d=2[m];[${vo}:a]adelay=delays=900:all=1,volume=1.8[vo];[m][vo]amix=inputs=2:duration=first:dropout_transition=0[a]`
@@ -307,8 +310,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       await run("nice", ["-n", "10", FFMPEG, ...args], 6 * 60e3);
     };
     try {
-      try { await go(hasPic, clips); }
-      catch (e) {
+      try {
+        try { await go(hasPic, clips); }
+        catch (e0) {
+          if (!tone || !e0.stderr) throw e0;      // (only an ffmpeg problem; anything else goes on as before)
+          console.error("Reels: the colour grade didn't work, making it without:", String(e0.stderr || e0.message).slice(-200));
+          look.failed(); tone = ""; await go(hasPic, clips);
+        }
+      } catch (e) {
         if (!hasPic && !clips.length) throw e;
         console.error("Reels: scenes didn't work, trying simpler:", String(e.stderr || e.message).slice(-200));
         try { await go(hasPic, []); }                    // without the clips

@@ -186,6 +186,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
       if (cs) { const v90 = ((yt.uploadsFor ? yt.uploadsFor(ch.key) : []).filter(u => Date.now() - Date.parse(u.at) < 90 * 86400e3)).reduce((a, u) => a + Number((u.stats || {}).viewCount || 0), 0);
         out.push("   👥 " + (cs.hidden ? "subscribers hidden" : cs.subs + " subscribers") + " · ▶ " + cs.views + " views · 🎬 " + cs.videos + " videos · YPP: subs " + cs.subs + "/1000, Shorts views in 90 days ≈" + v90 + "/10,000,000 (new channels from 1 Feb 2027: 20M)"); }
     }
+    try { out.push(require("./look.js").shared(DATA_DIR).status()); } catch (e) { }
     out.push("Recent:"); for (const l of (st.log || []).slice(0, 10)) out.push("  " + l.at.slice(5, 16).replace("T", " ") + " " + l.key + ": " + l.t);
     return out.join("\n");
   }
