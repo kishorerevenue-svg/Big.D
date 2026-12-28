@@ -77,7 +77,7 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
     const v = await put.json().catch(() => ({}));
     if (!put.ok || !v.id) throw new Error((v.error && v.error.message) || ("upload HTTP " + put.status));
     const link = "https://youtube.com/shorts/" + v.id;
-    st.uploads.unshift({ at: new Date().toISOString(), id: v.id, title: meta.snippet.title, link, key, privacy: (v.status && v.status.privacyStatus) || "public" });
+    st.uploads.unshift({ at: new Date().toISOString(), id: v.id, title: meta.snippet.title, link, key, privacy: (v.status && v.status.privacyStatus) || "public", desc: meta.snippet.description.slice(0, 1500) });
     st.uploads = st.uploads.slice(0, 300); st.lastErr = ""; save();
     console.log("YouTube (" + key + "): uploaded a Short “" + meta.snippet.title + "” " + link);
     return { id: v.id, link, privacy: (v.status && v.status.privacyStatus) || "" };
@@ -124,5 +124,12 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
     return status() + "\n" + accounts().map(a => "• " + a.key + ": " + (a.connected ? "connected ✓ " + a.title : "not connected")).join("\n");
   }
   const uploadsFor = k => st.uploads.filter(u => (u.key || "news") === k);
-  return { connectLink, callback, upload, ready, status, check, accounts, api, uploadsFor, channelStats: k => A(k).refresh ? A(k).chStats || null : null, refreshStats: stats, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
+  /** 🙈 (29 Dec, Claude's daily review) a bad Short is made private (not deleted: the owner can still look at it) */
+  async function setPrivacy(videoId, privacy = "private") {
+    const u = st.uploads.find(x => x.id === videoId); if (!u) throw new Error("not one of our uploads");
+    await api("PUT", "https://www.googleapis.com/youtube/v3/videos?part=status", { id: videoId, status: { privacyStatus: privacy, selfDeclaredMadeForKids: false } }, u.key || "news");
+    u.privacy = privacy; save(); return u;
+  }
+  const recent = (h = 48) => st.uploads.filter(u => Date.now() - Date.parse(u.at) < h * 3600e3);
+  return { connectLink, callback, upload, ready, status, check, accounts, api, uploadsFor, setPrivacy, recent, channelStats: k => A(k).refresh ? A(k).chStats || null : null, refreshStats: stats, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
 };

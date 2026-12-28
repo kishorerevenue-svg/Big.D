@@ -36,6 +36,16 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     (e, out) => { try { const j = JSON.parse(out); res({ sec: Number(j.format.duration) || 0, audio: (j.streams || []).some(s => s.codec_type === "audio") }); } catch (x) { res({ sec: 0, audio: false }); } }));
 
   /** 🔍 Habit's own check before anything goes up */
+  // 🖼 (29 Dec) four stills of each Short, kept for Claude's daily review (habit_yt_review shows them)
+  const REV = path.join(DATA_DIR, "ytreview"); try { fs.mkdirSync(REV, { recursive: true }); } catch (e) { }
+  const sheet = (file, videoId) => new Promise(res => {
+    const out = path.join(REV, String(videoId).replace(/[^\w-]/g, "") + ".jpg");
+    execFile(process.env.FFMPEG || "ffmpeg", ["-y", "-v", "error", "-i", file, "-vf", "fps=1/6,scale=270:-1,tile=4x1", "-frames:v", "1", "-q:v", "5", out], { timeout: 60000 }, () => {
+      try { const all = fs.readdirSync(REV).map(f => ({ f, t: fs.statSync(path.join(REV, f)).mtimeMs })).sort((a, b) => b.t - a.t); for (const x of all.slice(80)) fs.unlinkSync(path.join(REV, x.f)); } catch (e) { }
+      res(fs.existsSync(out) ? out : "");
+    });
+  });
+  const sheetOf = videoId => { const f = path.join(REV, String(videoId).replace(/[^\w-]/g, "") + ".jpg"); try { return fs.readFileSync(f).toString("base64"); } catch (e) { return ""; } };
   async function check(file, meta, item) {
     const p = await probe(file), why = [];
     if (p.sec < 8 || p.sec > 175) why.push("length " + Math.round(p.sec) + " s (8–175 s)");
@@ -115,6 +125,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     if (!c.ok) { try { fs.unlinkSync(reels.file(item.id)); } catch (e) { } return { fail: "Habit's check stopped “" + item.title.slice(0, 60) + "”: " + c.why }; }
     if (!yt.ready(ch.key)) return { test: reels.file(item.id), title: item.title, sec: Math.round(c.sec) };
     const y = await yt.upload(reels.file(item.id), meta, ch.key);
+    await sheet(reels.file(item.id), y.id);
     try { fs.unlinkSync(reels.file(item.id)); } catch (e) { }
     return { ok: true, link: y.link, title: meta.title, sec: Math.round(c.sec) };
   }
@@ -145,6 +156,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const c = await check(vf, meta, item);
     if (!c.ok) { st.used.push(String(item.id)); save(); try { if (vf !== reels.file(item.id)) fs.unlinkSync(vf); } catch (e) { } return { fail: "Habit's check stopped “" + item.title.slice(0, 60) + "”: " + c.why }; }
     const y = await yt.upload(vf, meta, ch.key);
+    await sheet(vf, y.id);
     st.used = st.used.concat(String(item.id)).slice(-2000); save();
     try { if (vf !== reels.file(item.id)) fs.unlinkSync(vf); } catch (e) { }
     return { ok: true, link: y.link, title: meta.title, sec: Math.round(c.sec) };
@@ -205,5 +217,5 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     out.push("Recent:"); for (const l of (st.log || []).slice(0, 10)) out.push("  " + l.at.slice(5, 16).replace("T", " ") + " " + l.key + ": " + l.t);
     return out.join("\n");
   }
-  return { tick, status, channels, makeNow, shadow: () => st.shadow || [] };
+  return { tick, status, channels, makeNow, shadow: () => st.shadow || [], sheetOf };
 };

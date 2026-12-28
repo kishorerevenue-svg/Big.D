@@ -256,6 +256,15 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       } },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
+    { name: "habit_yt_review", description: "Claude's review of Habit's YouTube Shorts. Without id: the Shorts of the last [hours] (default 48) with title, the spoken text (description), views and privacy. With id (a YouTube video id): that Short's 4 stills as a picture. With id and act 'hide': makes that Short private (not deleted); act 'show' makes it public again.",
+      inputSchema: { type: "object", properties: { id: { type: "string" }, hours: { type: "number" }, act: { type: "string", enum: ["hide", "show"] } } },
+      fn: async a => {
+        if (!ytUpload) return "YouTube is not set up.";
+        if (a.id && a.act) { try { const u = await ytUpload.setPrivacy(a.id, a.act === "hide" ? "private" : "public"); console.log("YouTube review: Claude made “" + u.title + "” " + u.privacy); return "Done: “" + u.title + "” is now " + u.privacy; } catch (e) { return "Couldn't: " + e.message; } }
+        if (a.id) { const b = ytChannels && ytChannels.sheetOf(a.id); return b ? { _content: [{ type: "image", data: b, mimeType: "image/jpeg" }] } : "No stills kept for that Short (only Shorts uploaded from 29 Dec have them)."; }
+        const list = ytUpload.recent(a.hours || 48);
+        return list.length ? list.map(u => "• " + u.id + " [" + (u.key || "news") + "] " + u.at.slice(0, 16) + " " + (u.privacy || "") + (u.stats ? " ▶" + (u.stats.viewCount || 0) + " 👍" + (u.stats.likeCount || 0) : "") + "\n  " + u.title + "\n  " + String(u.desc || "").replace(/\s+/g, " ").slice(0, 700)).join("\n") : "No Shorts in that time.";
+      } },
     { name: "habit_owner_report_shots", description: "The screenshots the owner attached to a problem report (📎 in Improve Habit), as pictures.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
       fn: async a => { const s = ownerReports.shots(a.id); return s.length ? { _content: s.map(d => ({ type: "image", data: d, mimeType: "image/jpeg" })) } : "No screenshots for that report."; } },
     { name: "habit_owner_report_mark", description: "Mark an owner's problem report as fixed or dropped after Claude handled it.", inputSchema: { type: "object", properties: { id: { type: "string" }, status: { type: "string", enum: ["fixed", "dropped", "new"] } }, required: ["id", "status"] },
