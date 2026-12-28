@@ -276,7 +276,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const seg = dur / Math.max(1, sc.length);
       const lens = sc.map((x, i) => seg + (i < sc.length - 1 ? XF : 0));
       sc.forEach((x, i) => {
-        if (x.kind === "pic") args.push("-framerate", String(FPS), "-i", x.file);
+        if (x.kind === "pic") args.push("-f", "image2pipe", "-framerate", String(FPS), "-i", x.file);   // (28 Dec: a GIF news picture saved as .img failed with "Option framerate not found"; image2pipe reads jpg/png/webp/gif alike)
         else args.push("-stream_loop", "-1", "-t", lens[i].toFixed(2), "-i", x.file);
       });
       if (!sc.length) args.push("-f", "lavfi", "-i", `gradients=s=${W}x${H}:c0=0x0A4F50:c1=0x${String(COLOR[item.cat] || "#19A39A").slice(1)}:x0=0:y0=0:x1=${W}:y1=${H}:d=${dur.toFixed(2)}:speed=0.01:r=${FPS}`);
