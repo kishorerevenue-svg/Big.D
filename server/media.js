@@ -51,6 +51,13 @@ module.exports = function makeMedia({ DATA_DIR, API_BASE, API_KEY, MODEL, adminP
       brief: "Simple, trusted health tips for families (water, food, exercise, sleep, BP, sugar, children's and elders' health, seasonal illnesses). Always add to see a doctor for real problems. No miracle cures, no medicine doses." },
     facts: { te: "విజ్ఞానం", en: "Facts", search: 1, daily: 3, keepDays: 365,
       brief: "Interesting, true facts people love to share (మీకు తెలుసా?): science, space, nature, animals, the human body, India's history, inventions, world records. Only well-known, checked facts; no rumours, no 'shocking' claims." },
+    // (29 Dec, the owner: "what's exciting — sports, new cars, technology, movies… and keep finding more yourself")
+    sports: { te: "క్రీడలు", en: "Sports", search: 3, daily: 3, keepDays: 30,
+      brief: "Exciting sports news Telugu people talk about: cricket first (India, IPL, young stars and records), then kabaddi, badminton, tennis, football, Olympics and chess. Big wins, records, centuries, debuts and finals. Real results only, with the score and the date." },
+    cars: { te: "కార్లు · బైక్‌లు", en: "Cars & bikes", search: 2, daily: 2, keepDays: 60,
+      brief: "New cars, bikes and EVs launched or coming in India: price range, mileage or range, the one feature that stands out, launch date. Only real launches and official details, no paid-review tone, no 'buy this' advice." },
+    tech: { te: "టెక్నాలజీ", en: "Technology", search: 2, daily: 2, keepDays: 60,
+      brief: "Exciting technology: new phones, AI, space (ISRO, NASA), gadgets, apps and big tech news, told simply for ordinary Telugu people — what it is and why it matters to them. Real news only." },
     fun: { te: "వినోదం", en: "Fun", search: 0, daily: 5, keepDays: 120,
       brief: "Clean, kind fun for the whole family, a different kind each time: jokes from everyday Telugu life (home, office, bus, market, school), riddles (పొడుపు కథలు) with the answer at the end, tongue twisters, 'this or that?' questions, funny Telugu proverbs explained, light puzzles and good thoughts. Never make fun of any group of people or any real person." }
   };
@@ -172,7 +179,9 @@ Reply with only a JSON object, no other text:
   // 📰 Free news (no key, no limit that matters): Google News headlines and their short descriptions, Telugu first.
   const NEWS_Q = { news: ["ఆంధ్రప్రదేశ్", "తెలంగాణ", "India"], movies: ["Telugu movie review", "Tollywood"], crypto: ["crypto India"],
     realestate: ["real estate Hyderabad", "Visakhapatnam real estate"], jobs: ["AP government jobs notification", "Telangana jobs notification"],
-    devotional: ["Tirumala", "temple festival Andhra"], farming: ["Andhra Pradesh farmers", "agriculture Telangana"], facts: ["ISRO", "science discovery"] };
+    devotional: ["Tirumala", "temple festival Andhra"], farming: ["Andhra Pradesh farmers", "agriculture Telangana"], facts: ["ISRO", "science discovery"],
+    sports: ["cricket India", "IPL", "క్రికెట్", "sports India record"], cars: ["new car launch India", "new bike launch India", "electric car India"],
+    tech: ["new smartphone launch India", "AI technology", "ISRO", "gadgets India"] };
   async function freeNews(key) {
     const qs = NEWS_Q[key] || [CATS[key].en + " India"];
     const pages = [], notes = [];

@@ -44,7 +44,7 @@ module.exports = function makeFreeVoice({ DATA_DIR, FFMPEG = "ffmpeg" }) {
     if (!ok) throw new Error("the free voice isn't ready");
     const t = String(text || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}"“”*_#{}<>[\]\\]/gu, " ")
       .replace(/\bhabit\b|BigD/gi, "హ్యాబిట్").replace(/\s+/g, " ").trim();
-    const t2 = require("./tespeak.js").prepare(t).slice(0, 360);   // numbers as Telugu words, no stop after an initial
+    const t2 = require("./tespeak.js").prepare(t).slice(0, 900);   // numbers as Telugu words, no stop after an initial
     if (!t2) throw new Error("nothing to say");
     const [speed, pitch] = STYLE[who] || [1, 1];
     const raw = out + ".raw.wav";

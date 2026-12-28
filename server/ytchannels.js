@@ -11,7 +11,7 @@ const path = require("path");
 const { execFile } = require("child_process");
 
 const DEFAULTS = [
-  { key: "news", name: "Vennela News", kind: "feed", cats: ["news"], slots: [8, 13, 19], on: true, tags: ["TeluguNews", "తెలుగువార్తలు", "Shorts"],
+  { key: "news", name: "Vennela News", kind: "feed", cats: ["news", "sports", "tech", "cars", "movies"], slots: [8, 13, 19], on: true, tags: ["TeluguNews", "తెలుగువార్తలు", "Shorts"],
     about: "తెలుగు ట్రెండింగ్ వార్తలు, తటస్థంగా, మూలంతో" },
   { key: "facts", name: "నిజాలు", kind: "script", maker: "facts", slots: [9, 18], on: true, tags: ["TeluguFacts", "నిజాలు", "మీకుతెలుసా", "Shorts"], about: "కొత్త నిజాలు, అరుదైన నిజాలు, ఎవరూ చెప్పని నిజాలు — ప్రతిదానికీ మూలం" },
   { key: "gita", name: "గీతా సారం", kind: "script", slots: [6], on: true, about: "రోజుకో భగవద్గీత శ్లోకం, సులభ అర్థం, నేటి జీవితంలో ఉదాహరణ" },
@@ -63,9 +63,11 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
 
   // ---------------- 🔍 the Facts maker: a true fact from Wikipedia's page of the day, told in Telugu ----------------
   // (the brain may use ONLY the Wikipedia text it is given, so nothing is made up; the page is the source)
-  const SAD = /\b(kill|killed|dies|died|death|murder|massacre|bomb|attack|terror|war|shooting|suicide|rape|crash|disaster|earthquake|tsunami|flood|cyclone|hurricane|explosion|riot|dead|deaths|kills|killing|strikes?|airstrikes?|wounded|injured|casualt\w*|militar\w*|missiles?|weapons?|invasion|genocide|fighter aircraft)\b/i;
+  // (29 Dec, the owner: "wars are better — everyone watches them with excitement; tell them in more detail") war and
+  // military history are welcome; cruelty to people, self-harm, terror and disasters with victims still stay out
+  const SAD = /\b(murder|massacre|terror\w*|suicide|rape|genocide|shooting|riot|earthquake|tsunami|flood|cyclone|hurricane|famine|epidemic)\b/i;
   // (29 Dec: "F-16 జెట్లతో దాడి.. 34 మంది మృతి!" slipped through) the written Short is checked too, in Telugu
-  const SAD_TE = /మృతి|మరణ|చనిపో|దాడి|హత్య|యుద్ధ|బాంబు|ఉగ్ర|గాయ|ప్రమాద|విధ్వంస|ఆత్మహత్య/;
+  const SAD_TE = /హత్య|ఉగ్రవాద|ఆత్మహత్య|అత్యాచార|ఊచకోత|భూకంప|సునామీ|వరద/;
   const NOPOL = /\b(election|party|minister|president|parliament|politic|protest)\b/i;
   async function wikiTopics() {
     const d = new Date(), y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, "0"), dd = String(d.getUTCDate()).padStart(2, "0");
@@ -79,9 +81,9 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     return out.filter(t => t.p && t.p.extract && t.p.extract.length > 250 && (t.p.originalimage || t.p.thumbnail) && !used.has(t.p.title)
       && !SAD.test(t.p.extract + " " + (t.event || "")) && !NOPOL.test(t.p.extract + " " + (t.event || "")) && !/\b(person|people|singer|actor|actress|footballer|cricketer)\b/i.test(t.p.description || ""));
   }
-  const FACTS_SYS = "You write Telugu YouTube Shorts for the channel \"నిజాలు\" (true, surprising facts). Use ONLY the facts in the Wikipedia text given — never add a number, date or claim that is not in it. Simple spoken Telugu (English names may stay). Answer JSON: {\"title\": \"a hook title in Telugu, under 60 characters, true, no clickbait lies\", \"script\": \"what the voice says, in Telugu, 140-220 characters: start with a surprising line, then the fact, end with a short wow line\", \"ok\": true}. If the text has nothing surprising, answer {\"ok\": false}.";
+  const FACTS_SYS = "You write Telugu YouTube Shorts for the channel \"నిజాలు\" (true, surprising facts — history, wars and battles, machines, space, nature, records). Use ONLY the facts in the Wikipedia text given — never add a number, date or claim that is not in it. Simple spoken Telugu (English names may stay). Tell it like an exciting story, with some detail: who, when, what happened, why it was amazing. Answer JSON: {\"title\": \"a hook title in Telugu, under 60 characters, true, no clickbait lies\", \"script\": \"what the voice says, in Telugu, 350-600 characters: a gripping first line, then the story with 3-4 real details from the text, end with a wow line or a question for the viewer\", \"ok\": true}. No gory details. If the text has nothing surprising, answer {\"ok\": false}.";
   const parse = t => { try { const a = String(t || ""), i = a.indexOf("{"), k = a.lastIndexOf("}"); return JSON.parse(a.slice(i, k + 1)); } catch (e) { return null; } };
-  const goodScript = (j) => j && j.ok !== false && /[\u0C00-\u0C7F]/.test(j.script || "") && String(j.script).length >= 100 && String(j.script).length <= 240 && String(j.title || "").length >= 8;
+  const goodScript = (j) => j && j.ok !== false && /[\u0C00-\u0C7F]/.test(j.script || "") && String(j.script).length >= 200 && String(j.script).length <= 750 && String(j.title || "").length >= 8;
   async function makeFacts(ch) {
     if (!learn) return { wait: "no brain connected" };
     const topics = await wikiTopics();
@@ -118,10 +120,15 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
   }
   const MAKERS = { facts: makeFacts };
 
+  // 🔥 (29 Dec, the owner: "what excites people — sports, new cars, technology, movies, big news") the most exciting
+  // story goes first: lively sections, record / win / launch words, and fresh (score per hour of age)
+  const HOT = /రికార్డు|సంచలన|అద్భుత|విజయం|గెలు|సెంచరీ|ఫైనల్|ప్రపంచ|తొలి|కొత్త|లాంచ్|విడుదల|బ్లాక్‌బస్టర్|ట్రైలర్|\b(record|wins?|won|century|final|launch\w*|unveil\w*|first|world|fastest|biggest|new|trailer|blockbuster|ai|isro|ipl)\b/gi;
+  const LIVELY = { sports: 3, movies: 2.5, tech: 2.5, cars: 2.5, news: 1 };
+  const excite = i => Math.round((LIVELY[i.cat] || 1) * 2 + ((String(i.title || "") + " " + String(i.body || "").slice(0, 300)).match(HOT) || []).length - (Date.now() - i.at) / 3600e3 / 6);
   async function postFeed(ch) {
     const since = Date.now() - 36 * 3600e3, used = new Set(st.used || []);
     const items = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && !used.has(String(i.id)) && reels.has(i.id))
-      .sort((a, b) => (b.reelVoice === true) - (a.reelVoice === true) || b.at - a.at);
+      .sort((a, b) => (b.reelVoice === true) - (a.reelVoice === true) || excite(b) - excite(a) || b.at - a.at);
     // (26 Dec: the owner is a government employee — the conduct rules ask for neutrality) no party politics, elections or
     // criticism of the government on our channels; such news is simply skipped
     const POL = ch.noPolitics === false ? null : /వైసీపీ|వైఎస్సార్సీపీ|టీడీపీ|తెలుగుదేశం|జనసేన|బీజేపీ|కాంగ్రెస్|బీఆర్ఎస్|ఎన్నిక|ఓట్ల|ప్రతిపక్ష|ముఖ్యమంత్రి|మంత్రి|ఎమ్మెల్యే|ఎంపీ|ప్రధాని|సీఎం|నాయకుడు|నేత|పర్యటన|విమర్శ|ఆరోపణ|నిరసన|ధర్నా|\b(ysrcp|ycp|tdp|janasena|bjp|congress|brs|election|opposition|protest|alleg|chief minister|minister|mla|mp|cm|prime minister|leader)/i;

@@ -26,12 +26,12 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   const CLIPS = path.join(DIR, "clips");
   fs.mkdirSync(CLIPS, { recursive: true });
   const XF = 0.6;     // seconds of soft fade between two scenes
-  const CATS = String(process.env.REELS_CATS || "news,jobs,farming,health,devotional,movies,kids,realestate,facts").split(",").map(s => s.trim());
+  const CATS = String(process.env.REELS_CATS || "news,sports,tech,cars,jobs,farming,health,devotional,movies,kids,realestate,facts").split(",").map(s => s.trim());
   const KEEP_MS = 10 * 86400e3;
   const look = require("./look.js").shared(DATA_DIR);   // 🎨 (29 Dec) the cinema colour grade on every reel (and so on our YouTube Shorts)
   const W = 720, H = 1280, FPS = 30;
   const COLOR = { news: "#3B82F6", movies: "#F97316", jobs: "#6366F1", devotional: "#FB923C", kids: "#F472B6", health: "#14B8A6",
-    farming: "#65A30D", realestate: "#10B981", crypto: "#F59E0B" };
+    farming: "#65A30D", realestate: "#10B981", crypto: "#F59E0B", sports: "#16A34A", cars: "#DC2626", tech: "#7C3AED" };
   const STATE = path.join(DIR, "state.json");
   const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   let st = { day: "", made: 0, tries: {}, px: {}, used: [] };
@@ -194,14 +194,14 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const t0 = esc(item.title);
     const tMax = short ? 64 : 110;
     const title = t0.length > tMax ? t0.slice(0, tMax - 2).replace(/\s+\S*$/, "") + "…" : t0;
-    const segs = pieces(esc(item.body).slice(0, 900), short ? 56 : 90).slice(0, short ? 12 : 8);
+    const segs = pieces(esc(item.body).slice(0, 1400), short ? 56 : 90).slice(0, short ? 18 : 8);
     // how long each piece stays: by its length (about 13 letters a second), or spread over the voice
     let lens = segs.map(s => Math.max(3.5, s.length / 12));
     const start = 1.6;
     if (voiceSec > 0) { const sum = lens.reduce((a, b) => a + b, 0) || 1; lens = lens.map(l => l / sum * Math.max(3.5 * segs.length, voiceSec - 0.8)); }
     let total = start + lens.reduce((a, b) => a + b, 0) + 3;
     if (voiceSec > 0) total = Math.max(total, voiceSec + 2.5);
-    total = Math.min(Math.max(total, 10), 50);
+    total = Math.min(Math.max(total, 10), short ? 90 : 50);
     const titleLines = Math.min(4, Math.ceil(title.length / (te ? (short ? 30 : 18) : (short ? 26 : 22))) || 1);
     const titleTop = short ? bandY + 404 + 44 : hasPic ? 600 : 300;
     const bodyTop = short ? titleTop + titleLines * 70 + 22 : titleTop + titleLines * 84 + 40;
@@ -270,9 +270,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (!voiceFile && freeVoice && freeVoice.ok()) {
       try {
         const say = (item.title + ". " + String(item.body || "")).replace(/\s+/g, " ").trim();
-        let t = ""; for (const part of say.split(/(?<=[.!?।])\s+/)) { if ((t + " " + part).length > 290) break; t = (t + " " + part).trim(); }
+        const cap = item.layout === "short" ? 700 : 290;
+        let t = ""; for (const part of say.split(/(?<=[.!?।])\s+/)) { if ((t + " " + part).length > cap) break; t = (t + " " + part).trim(); }
         const wav = base + ".voice.wav";
-        await freeVoice.speak(t || say.slice(0, 290), "teacher", wav);
+        await freeVoice.speak(t || say.slice(0, cap), "teacher", wav);
         if (fs.existsSync(wav)) { voiceFile = wav; voiceSec = await seconds(wav); }
       } catch (e) { voiceFile = ""; }
     }
