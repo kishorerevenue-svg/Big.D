@@ -17,10 +17,10 @@ const CH=[
 ["jaagratta","జాగ్రత్త!","మోసాలకు ముందే హెచ్చరిక","ఫోన్, ఆన్‌లైన్, OTP, లాటరీ మోసాలకు ముందే హెచ్చరిక.\nప్రభుత్వ పథకాల సరైన సమాచారం — అధికారిక మూలాలతో.\nమీ కుటుంబాన్ని కాపాడుకోండి — షేర్ చేయండి."],
 ["kathalu","కథల లోకం","మహాభారతం · రామాయణం · పంచతంత్రం","మహాభారతం, రామాయణం, పంచతంత్రం, జానపద కథలు — పిల్లలకీ పెద్దలకీ.\nప్రతి కథలో ఒక మంచి నీతి.\nరోజుకో కథ, తెలుగులో."]];
 document.getElementById("list").innerHTML=CH.map(([k,n,t,d],i)=>`<div class="c"><h2>${i+1}) ${n}</h2>
-<div class="row"><img class="i" src="${k}-icon.png"><img class="b" src="${k}-banner.png"></div>
+<div class="row"><img class="i" src="/yt/${k}-icon.png"><img class="b" src="/yt/${k}-banner.png"></div>
 <div><b>పేరు:</b></div><div class="box" id="n${i}">${n}</div><button onclick="cp('n${i}')">📋 పేరు కాపీ</button>
 <div><b>వివరణ (Description):</b></div><div class="box" id="d${i}">${d}</div><button onclick="cp('d${i}')">📋 వివరణ కాపీ</button><br>
-<a class="btn" href="${k}-icon.png" download>⬇️ ఫోటో (Picture)</a><a class="btn" href="${k}-banner.png" download>⬇️ బ్యానర్ (Banner)</a></div>`).join("")+
+<a class="btn" href="/yt/${k}-icon.png" download>⬇️ ఫోటో (Picture)</a><a class="btn" href="/yt/${k}-banner.png" download>⬇️ బ్యానర్ (Banner)</a></div>`).join("")+
 `<div class="c"><small>బొమ్మలు Habit కోసం సొంతంగా తయారుచేసినవి (Hind Guntur ఫాంట్ — OFL ఉచిత లైసెన్స్).</small></div>`;
 function cp(id){navigator.clipboard.writeText(document.getElementById(id).innerText).then(()=>alert("కాపీ అయింది ✅"))}
 </script></body></html>
