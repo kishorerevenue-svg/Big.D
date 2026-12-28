@@ -17,7 +17,31 @@ FIX = ("(function(){function rgb(s){var m=String(s).match(/rgba?\\(([^)]+)\\)/);
        "if(r<2.2)el.style.setProperty('color',c>.4?'#1d2033':'#ffffff','important');}}"
        "if(document.readyState!=='loading')fix();else document.addEventListener('DOMContentLoaded',fix);setTimeout(fix,500);})();")
 
-BASE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+# (29 Dec, the owner's screenshot: Telugu came out broken in the demo videos — the server has no Telugu font with shaping)
+# our own Hind Guntur (OFL) is put inside every page, for the frame and for the model shown in the phone
+def _font_css():
+    import base64
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+    css = ""
+    for fam in ("Noto Sans Telugu", "HabitTe"):
+        for f, w in (("HindGuntur-Regular.ttf", 400), ("HindGuntur-Bold.ttf", 700)):
+            try:
+                b = base64.b64encode(open(os.path.join(d, f), "rb").read()).decode()
+                css += '@font-face{font-family:"%s";src:url(data:font/ttf;base64,%s) format("truetype");font-weight:%d;unicode-range:U+0C00-0C7F,U+200C-200D}' % (fam, b, w)
+            except Exception:
+                pass
+    return css
+FONT_CSS = _font_css()
+MODEL_FONT = "<style>" + FONT_CSS + 'html *{font-family:"HabitTe",system-ui,"Segoe UI",Roboto,sans-serif !important}</style>'
+
+
+def _with_font(src):
+    low = src.lower()
+    i = low.find("</head>")
+    return src[:i] + MODEL_FONT + src[i:] if i >= 0 else MODEL_FONT + src
+
+
+BASE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>%FONT%
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:540px;height:675px;overflow:hidden;font-family:"Noto Sans Telugu","Noto Sans",system-ui,sans-serif}
 body{background:radial-gradient(120% 80% at 80% 0%,#1e3a8a 0%,#0b1430 55%,#070b1d 100%);color:#fff;position:relative}
@@ -53,7 +77,7 @@ def esc(s):
 def slide_html(sl):
     kind = sl.get("kind", "design")
     if kind == "design":
-        src = str(sl.get("html", ""))
+        src = _with_font(str(sl.get("html", "")))
         tag = "<script>" + FIX + "</script>"
         i = src.lower().rfind("</body>")
         src = src[:i] + tag + src[i:] if i >= 0 else src + tag
@@ -64,11 +88,11 @@ def slide_html(sl):
     else:
         items = "".join("<div><b>%d</b>%s</div>" % (n + 1, esc(x)[:70]) for n, x in enumerate((sl.get("items") or [])[:10]))
         body = PARTS.replace("%TITLE%", esc(sl.get("title"))[:70]).replace("%SUB%", esc(sl.get("sub"))[:200]).replace("%ITEMS%", items)
-    return (BASE.replace("%TAG%", esc(sl.get("tag") or "పని చేసే మోడల్ · Working model"))
+    return (BASE.replace("%FONT%", FONT_CSS).replace("%TAG%", esc(sl.get("tag") or "పని చేసే మోడల్ · Working model"))
             .replace("%FOOT%", esc(sl.get("foot") or "Made by Habit AI · హ్యాబిట్ తయారుచేసింది")).replace("%BODY%", body))
 
 
-REEL = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+REEL = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>%FONT%
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1080px;height:1920px;overflow:hidden;font-family:"Noto Sans Telugu","Noto Sans",system-ui,sans-serif;background:#070b1d}
 #w{width:540px;height:960px;transform:scale(2);transform-origin:0 0;position:relative;overflow:hidden;background:radial-gradient(120% 70% at 80% 0%,#1e3a8a 0%,#0b1430 55%,#070b1d 100%);color:#fff}
@@ -96,11 +120,11 @@ def reel(job):
     from playwright.sync_api import sync_playwright
     out = job["out"]
     os.makedirs(out, exist_ok=True)
-    src = str(job.get("html", ""))
+    src = _with_font(str(job.get("html", "")))
     tag = "<script>" + FIX + "</script>"
     i = src.lower().rfind("</body>")
     src = src[:i] + tag + src[i:] if i >= 0 else src + tag
-    page = (REEL.replace("%TAG%", esc(job.get("tag") or "పని చేసే మోడల్ · Working model"))
+    page = (REEL.replace("%FONT%", FONT_CSS).replace("%TAG%", esc(job.get("tag") or "పని చేసే మోడల్ · Working model"))
             .replace("%HOOK%", esc(job.get("hook") or job.get("title"))[:90].replace("[", "<b>").replace("]", "</b>"))
             .replace("%CAP%", esc(job.get("cap") or "Made by Habit AI · <span>హ్యాబిట్ తయారుచేసింది</span>").replace("&lt;span&gt;", "<span>").replace("&lt;/span&gt;", "</span>"))
             .replace("%SRC%", esc(src)))
