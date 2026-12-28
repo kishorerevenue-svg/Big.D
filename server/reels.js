@@ -185,9 +185,15 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const te = /[ఀ-౿]/.test(item.title + item.body);
     const cat = (media.CATS[item.cat] || {});
     const label = "Habit AI · " + (te ? (cat.te || "వార్తలు") : (cat.en || "News"));
+    // 📱 (29 Dec, the owner's YouTube screenshots) on a YouTube Short the app's own buttons cover the lower ~40% and the right
+    // edge: the "short" layout keeps every word in the free middle — picture band higher, title + one caption under it,
+    // nothing at the bottom (the link and the source are in the description; the source also sits small under the picture)
+    const short = item.layout === "short";
+    const bandY = short ? 90 : 150;
     const t0 = esc(item.title);
-    const title = t0.length > 110 ? t0.slice(0, 108).replace(/\s+\S*$/, "") + "…" : t0;
-    const segs = pieces(esc(item.body).slice(0, 900), 90).slice(0, 8);
+    const tMax = short ? 64 : 110;
+    const title = t0.length > tMax ? t0.slice(0, tMax - 2).replace(/\s+\S*$/, "") + "…" : t0;
+    const segs = pieces(esc(item.body).slice(0, 900), short ? 56 : 90).slice(0, short ? 12 : 8);
     // how long each piece stays: by its length (about 13 letters a second), or spread over the voice
     let lens = segs.map(s => Math.max(3.5, s.length / 12));
     const start = 1.6;
@@ -195,9 +201,10 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     let total = start + lens.reduce((a, b) => a + b, 0) + 3;
     if (voiceSec > 0) total = Math.max(total, voiceSec + 2.5);
     total = Math.min(Math.max(total, 10), 50);
-    const titleLines = Math.min(4, Math.ceil(title.length / (te ? 18 : 22)) || 1);
-    const titleTop = hasPic ? 600 : 300;
-    const bodyTop = titleTop + titleLines * 84 + 40;
+    const titleLines = Math.min(4, Math.ceil(title.length / (te ? (short ? 20 : 18) : (short ? 24 : 22))) || 1);
+    const titleTop = short ? bandY + 404 + 44 : hasPic ? 600 : 300;
+    const bodyTop = short ? titleTop + titleLines * 70 + 22 : titleTop + titleLines * 84 + 40;
+    const fT = short ? 50 : 60, fB = short ? 40 : 48, mR = short ? 130 : 44, mRb = short ? 130 : 50;
     const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
@@ -208,8 +215,8 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Badge,Hind Guntur,40,&H00FFFFFF,&H00FFFFFF,${bgr(COLOR[item.cat])},${bgr(COLOR[item.cat])},-1,0,0,0,100,100,0,0,3,12,0,8,40,40,62,1
-Style: Title,Hind Guntur,60,&H00FFFFFF,&H00FFFFFF,&H40000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,2,8,44,44,${titleTop},1
-Style: Body,Hind Guntur,48,&H00F4F7F6,&H00FFFFFF,&H50000000,&H80000000,0,0,0,0,100,100,0,0,1,2.4,1.2,8,50,50,${bodyTop},1
+Style: Title,Hind Guntur,${fT},&H00FFFFFF,&H00FFFFFF,&H40000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,2,8,44,${mR},${titleTop},1
+Style: Body,Hind Guntur,${fB},&H00F4F7F6,&H00FFFFFF,&H50000000,&H80000000,0,0,0,0,100,100,0,0,1,2.4,1.2,8,50,${mRb},${bodyTop},1
 Style: Source,Hind Guntur,32,&H20E6EFEE,&H00FFFFFF,&H50000000,&H80000000,0,0,0,0,100,100,0,0,1,1.6,0,2,40,40,150,1
 Style: Foot,Hind Guntur,36,&H00FFFFFF,&H00FFFFFF,${bgr("#E8336D")},${bgr("#E8336D")},-1,0,0,0,100,100,0,0,3,11,0,2,40,40,64,1
 Style: End,Hind Guntur,96,&H00FFFFFF,&H00FFFFFF,&H40000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,3,5,40,40,0,1
@@ -221,7 +228,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
     const ev = [];
     const endAt = total - 2.8;
-    ev.push(`Dialogue: 1,${ts(0.2)},${ts(endAt)},Badge,,0,0,0,,{\\fad(300,200)}${esc(label)}`);
+    if (!short) ev.push(`Dialogue: 1,${ts(0.2)},${ts(endAt)},Badge,,0,0,0,,{\\fad(300,200)}${esc(label)}`);
     ev.push(`Dialogue: 1,${ts(0.4)},${ts(endAt)},Title,,0,0,0,,{\\fad(400,200)}${title}`);
     let t = start;
     segs.forEach((s, i) => {
@@ -229,11 +236,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (b > a + 0.5) ev.push(`Dialogue: 1,${ts(a)},${ts(b)},Body,,0,0,0,,{\\fad(300,250)}${s}`);
       t += lens[i];
     });
-    if (item.source) ev.push(`Dialogue: 1,${ts(0.4)},${ts(endAt)},Source,,0,0,0,,${esc((te ? "మూలం · Source: " : "Source: ") + item.source).slice(0, 80)}`);
+    if (item.source) ev.push(`Dialogue: 1,${ts(0.4)},${ts(endAt)},Source,,0,0,0,,${short ? `{\\an7\\fs26\\pos(40,${bandY + 404 + 6})}` : ""}${esc((te ? "మూలం · Source: " : "Source: ") + item.source).slice(0, 80)}`);
     // who filmed each scene (bottom right of the picture band)
     const seg = total / Math.max(1, credits.length);
-    credits.forEach((c, i) => { if (c) ev.push(`Dialogue: 1,${ts(i * seg + 0.3)},${ts(Math.min(endAt, (i + 1) * seg))},Credit,,0,0,0,,{\\pos(${W - 20},${150 + 404 - 10})}${esc(c).slice(0, 60)}`); });
-    ev.push(`Dialogue: 1,${ts(0.2)},${ts(endAt)},Foot,,0,0,0,,${te ? "Habit AI యాప్‌లో మరిన్ని · bigdai.tech" : "More on the Habit AI app · bigdai.tech"}`);
+    credits.forEach((c, i) => { if (c) ev.push(`Dialogue: 1,${ts(i * seg + 0.3)},${ts(Math.min(endAt, (i + 1) * seg))},Credit,,0,0,0,,{\\pos(${W - 20},${bandY + 404 - 10})}${esc(c).slice(0, 60)}`); });
+    if (!short) ev.push(`Dialogue: 1,${ts(0.2)},${ts(endAt)},Foot,,0,0,0,,${te ? "Habit AI యాప్‌లో మరిన్ని · bigdai.tech" : "More on the Habit AI app · bigdai.tech"}`);
     ev.push(`Dialogue: 1,${ts(endAt)},${ts(total)},Body,,0,0,0,,{\\fad(300,0)\\an7\\pos(0,0)\\bord0\\shad0\\1c&H2A1F0A&\\1a&H30&\\p1}m 0 0 l ${W} 0 ${W} ${H} 0 ${H}{\\p0}`);
     ev.push(`Dialogue: 2,${ts(endAt)},${ts(total)},End,,0,0,0,,{\\fad(300,0)\\pos(${W / 2},${H / 2 - 60})}Habit AI`);
     ev.push(`Dialogue: 2,${ts(endAt + 0.2)},${ts(total)},EndSub,,0,0,0,,{\\fad(300,0)\\pos(${W / 2},${H / 2 + 50})}${te ? "వార్తలు · వీడియోలు · సహాయం" : "News · videos · help"}`);
@@ -250,7 +257,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   async function make(item) {
     const base = path.join(TMP, String(item.id));
     const pic = base + ".img", ass = base + ".ass", out = file(item.id), part = out + ".part.mp4";
-    let hasPic = !!item.img && await picture(item.img, pic);
+    // (29 Dec) a news site's photo is theirs (and was once only a logo, or a dead body's hand): YouTube Shorts use free Pexels scenes instead
+    let hasPic = !!item.img && !item.noPic && await picture(item.img, pic);
     const clips = await scenes(item, hasPic ? 2 : 3);
     const MUSIC_FILE = musicFor(item);
     let voiceFile = "", voiceSec = 0;
@@ -298,7 +306,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for (let i = 1; i < sc.length; i++) { fc += `[${last}][s${i}]xfade=transition=fade:duration=${XF}:offset=${(i * seg).toFixed(2)}[x${i}];`; last = "x" + i; }
         // the same scenes, blurred, fill the screen behind the band
         fc += `[${last}]split[b1][b2];[b1]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=22:2,eq=brightness=-0.2:saturation=1.15,format=yuv420p[bg];` +
-          `[bg][b2]overlay=0:150:shortest=1${tone ? "," + tone : ""}[v1];[v1]${assArg},format=yuv420p[v];`;      // (the grade before the words, so the text stays clean)
+          `[bg][b2]overlay=0:${item.layout === "short" ? 90 : 150}:shortest=1${tone ? "," + tone : ""}[v1];[v1]${assArg},format=yuv420p[v];`;      // (the grade before the words, so the text stays clean)
       } else fc = `[0:v]format=yuv420p,${assArg},format=yuv420p[v];`;
       fc += voiceFile
         ? `[${music}:a]atrim=0:${dur.toFixed(2)},volume=0.22,afade=t=in:d=1,afade=t=out:st=${(dur - 2).toFixed(2)}:d=2[m];[${vo}:a]adelay=delays=900:all=1,volume=1.8[vo];[m][vo]amix=inputs=2:duration=first:dropout_transition=0[a]`

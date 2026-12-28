@@ -101,7 +101,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     if (!use) return { fail: "no good script for “" + p.title + "”" };
     const src = (p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) || ("https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title));
     const item = { id: 900000000 + Math.floor(Math.random() * 99999999), title: String(use.title).slice(0, 90), body: String(use.script).trim(), cat: "facts",
-      img: (p.originalimage || p.thumbnail).source, url: src, at: Date.now() };
+      img: (p.originalimage || p.thumbnail).source, url: src, at: Date.now(), layout: "short" };
     await reels.make(item);
     const meta = { title: item.title, source: src, needSource: true,
       description: item.body + "\n\nమూలం (Source): " + src + "\nWikipedia text and image under their own free licences.\n\nAI సహాయంతో తయారైన వీడియో · " + ch.name + "\n" + (ch.tags || []).map(x => "#" + x).join(" "),
@@ -128,10 +128,15 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const meta = { title: title.slice(0, 95), source: item.url || "", needSource: ch.key === "news",
       description: (String(item.body || "").slice(0, 1500) + (item.url ? "\n\nమూలం: " + item.url : "") + "\n\nAI సహాయంతో తయారైన వీడియో · " + ch.name + "\n" + (ch.tags || []).map(t => "#" + t).join(" ")).slice(0, 4900),
       tags: (ch.tags || []).concat(["Telugu", "Shorts"]) };
-    const c = await check(reels.file(item.id), meta, item);
-    if (!c.ok) { st.used.push(String(item.id)); save(); return { fail: "Habit's check stopped “" + item.title.slice(0, 60) + "”: " + c.why }; }
-    const y = await yt.upload(reels.file(item.id), meta, ch.key);
+    // (29 Dec) its own Short version: the words where YouTube's buttons don't cover them, free scenes instead of the paper's photo
+    const sv = Object.assign({}, item, { id: 940000000 + (Number(item.id) % 9999999), layout: "short", noPic: true, title });
+    try { await reels.make(sv); } catch (e) { }
+    const vf = fs.existsSync(reels.file(sv.id)) ? reels.file(sv.id) : reels.file(item.id);
+    const c = await check(vf, meta, item);
+    if (!c.ok) { st.used.push(String(item.id)); save(); try { if (vf !== reels.file(item.id)) fs.unlinkSync(vf); } catch (e) { } return { fail: "Habit's check stopped “" + item.title.slice(0, 60) + "”: " + c.why }; }
+    const y = await yt.upload(vf, meta, ch.key);
     st.used = st.used.concat(String(item.id)).slice(-2000); save();
+    try { if (vf !== reels.file(item.id)) fs.unlinkSync(vf); } catch (e) { }
     return { ok: true, link: y.link, title: meta.title, sec: Math.round(c.sec) };
   }
 
