@@ -43,8 +43,9 @@ module.exports = function makeFreeVoice({ DATA_DIR, FFMPEG = "ffmpeg" }) {
   async function speak(text, who, out) {
     if (!ok) throw new Error("the free voice isn't ready");
     const t = String(text || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}"“”*_#{}<>[\]\\]/gu, " ")
-      .replace(/\bhabit\b|BigD/gi, "హ్యాబిట్").replace(/\s+/g, " ").trim().slice(0, 300);
-    if (!t) throw new Error("nothing to say");
+      .replace(/\bhabit\b|BigD/gi, "హ్యాబిట్").replace(/\s+/g, " ").trim();
+    const t2 = require("./tespeak.js").prepare(t).slice(0, 360);   // numbers as Telugu words, no stop after an initial
+    if (!t2) throw new Error("nothing to say");
     const [speed, pitch] = STYLE[who] || [1, 1];
     const raw = out + ".raw.wav";
     await new Promise((res, rej) => {
@@ -55,7 +56,7 @@ module.exports = function makeFreeVoice({ DATA_DIR, FFMPEG = "ffmpeg" }) {
       p.stderr.on("data", d => { err += d; if (err.length > 4000) err = err.slice(-4000); });
       p.on("error", e => { clearTimeout(timer); rej(e); });
       p.on("close", code => { clearTimeout(timer); code === 0 && fs.existsSync(raw) ? res() : rej(new Error("the voice failed: " + err.trim().split("\n").pop())); });
-      p.stdin.end(t + "\n");
+      p.stdin.end(t2 + "\n");
     });
     try {
       const rate = JSON.parse(fs.readFileSync(MODEL + ".json", "utf8")).audio.sample_rate || 22050;

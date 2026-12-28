@@ -63,7 +63,9 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
 
   // ---------------- 🔍 the Facts maker: a true fact from Wikipedia's page of the day, told in Telugu ----------------
   // (the brain may use ONLY the Wikipedia text it is given, so nothing is made up; the page is the source)
-  const SAD = /\b(kill|killed|dies|died|death|murder|massacre|bomb|attack|terror|war|shooting|suicide|rape|crash|disaster|earthquake|tsunami|flood|cyclone|hurricane|explosion|riot)\b/i;
+  const SAD = /\b(kill|killed|dies|died|death|murder|massacre|bomb|attack|terror|war|shooting|suicide|rape|crash|disaster|earthquake|tsunami|flood|cyclone|hurricane|explosion|riot|dead|deaths|kills|killing|strikes?|airstrikes?|wounded|injured|casualt\w*|militar\w*|missiles?|weapons?|invasion|genocide|fighter aircraft)\b/i;
+  // (29 Dec: "F-16 జెట్లతో దాడి.. 34 మంది మృతి!" slipped through) the written Short is checked too, in Telugu
+  const SAD_TE = /మృతి|మరణ|చనిపో|దాడి|హత్య|యుద్ధ|బాంబు|ఉగ్ర|గాయ|ప్రమాద|విధ్వంస|ఆత్మహత్య/;
   const NOPOL = /\b(election|party|minister|president|parliament|politic|protest)\b/i;
   async function wikiTopics() {
     const d = new Date(), y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, "0"), dd = String(d.getUTCDate()).padStart(2, "0");
@@ -96,7 +98,8 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
       if (goodScript(small)) st.own.scriptsGood = (st.own.scriptsGood || 0) + 1;
       st.shadow = [{ at: new Date().toISOString(), ch: ch.key, topic: p.title, big: goodScript(big) ? big.script.slice(0, 300) : "", small: small && small.script ? String(small.script).slice(0, 300) : "", smallOk: goodScript(small) }].concat(st.shadow || []).slice(0, 30);
     }
-    const use = goodScript(big) ? big : goodScript(small) ? (st.own.scriptsUsed = (st.own.scriptsUsed || 0) + 1, small) : null;
+    const calm = j => j && !SAD_TE.test(String(j.title || "") + " " + String(j.script || "")) && !SAD.test(String(j.title || "") + " " + String(j.script || ""));
+    const use = goodScript(big) && calm(big) ? big : goodScript(small) && calm(small) ? (st.own.scriptsUsed = (st.own.scriptsUsed || 0) + 1, small) : null;
     st.factsUsed = (st.factsUsed || []).concat(p.title).slice(-1500); save();
     if (!use) return { fail: "no good script for “" + p.title + "”" };
     const src = (p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) || ("https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title));

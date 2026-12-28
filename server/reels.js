@@ -173,7 +173,8 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const parts = String(text || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?।])\s+/).filter(Boolean);
     const out = []; let cur = "";
     for (const p of parts) {
-      if (p.length > max) { if (cur) { out.push(cur); cur = ""; } for (let i = 0; i < p.length; i += max) out.push(p.slice(i, i + max)); continue; }
+      // (29 Dec: "వచ్చాయ" — a long sentence was cut inside a word) a long sentence is split between words
+      if (p.length > max) { if (cur) { out.push(cur); cur = ""; } let line = ""; for (const w of p.split(" ")) { if (line && line.length + 1 + w.length > max) { out.push(line); line = w; } else line = line ? line + " " + w : w; } if (line) out.push(line); continue; }
       if (cur && cur.length + 1 + p.length > max) { out.push(cur); cur = p; } else cur = cur ? cur + " " + p : p;
     }
     if (cur) out.push(cur);
@@ -201,7 +202,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     let total = start + lens.reduce((a, b) => a + b, 0) + 3;
     if (voiceSec > 0) total = Math.max(total, voiceSec + 2.5);
     total = Math.min(Math.max(total, 10), 50);
-    const titleLines = Math.min(4, Math.ceil(title.length / (te ? (short ? 20 : 18) : (short ? 24 : 22))) || 1);
+    const titleLines = Math.min(4, Math.ceil(title.length / (te ? (short ? 30 : 18) : (short ? 26 : 22))) || 1);
     const titleTop = short ? bandY + 404 + 44 : hasPic ? 600 : 300;
     const bodyTop = short ? titleTop + titleLines * 70 + 22 : titleTop + titleLines * 84 + 40;
     const fT = short ? 50 : 60, fB = short ? 40 : 48, mR = short ? 130 : 44, mRb = short ? 130 : 50;
@@ -259,7 +260,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const pic = base + ".img", ass = base + ".ass", out = file(item.id), part = out + ".part.mp4";
     // (29 Dec) a news site's photo is theirs (and was once only a logo, or a dead body's hand): YouTube Shorts use free Pexels scenes instead
     let hasPic = !!item.img && !item.noPic && await picture(item.img, pic);
-    const clips = await scenes(item, hasPic ? 2 : 3);
+    const clips = await scenes(item, item.layout === "short" ? (hasPic ? 3 : 4) : hasPic ? 2 : 3);   // (Shorts: more free scenes, livelier)
     const MUSIC_FILE = musicFor(item);
     let voiceFile = "", voiceSec = 0;
     if (voice && voice.enabled) {
