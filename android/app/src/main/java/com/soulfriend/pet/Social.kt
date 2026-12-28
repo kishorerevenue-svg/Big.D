@@ -169,16 +169,16 @@ class SocialPage(private val m: MainActivity) {
         private val PINK = Color.parseColor("#F91880")
         private val SOFT get() = AppLook.lt(Color.parseColor("#E9EEF0"), AppLook.FIELD)
         private val CAT_COLOR = mapOf("news" to "#3B82F6", "movies" to "#F97316", "jobs" to "#6366F1", "devotional" to "#FB923C", "kids" to "#F472B6",
-            "health" to "#14B8A6", "farming" to "#65A30D", "realestate" to "#10B981", "crypto" to "#F59E0B", "facts" to "#8B5CF6", "fun" to "#EC4899")
+            "health" to "#14B8A6", "farming" to "#65A30D", "realestate" to "#10B981", "crypto" to "#F59E0B", "facts" to "#8B5CF6", "fun" to "#EC4899", "sports" to "#16A34A", "cars" to "#DC2626", "tech" to "#7C3AED")
     }
 
     private class Tab(val key: String, val label: String)
     private class Step(val screen: String, val profile: SUser?, val post: SPost?, val y: Int)
 
     private val tabs = listOf(Tab("foryou", "✨ For you"), Tab("popular", "🔥 Popular"), Tab("following", "Following"), Tab("people", "👥 ప్రజలు"),
-        Tab("news", "📰 వార్తలు"), Tab("movies", "🎬 సినిమా"), Tab("jobs", "💼 ఉద్యోగాలు"), Tab("devotional", "🛕 భక్తి"), Tab("kids", "🧒 పిల్లలు"),
+        Tab("news", "📰 వార్తలు"), Tab("sports", "🏏 క్రీడలు"), Tab("tech", "📱 టెక్నాలజీ"), Tab("cars", "🚗 కార్లు · బైక్‌లు"), Tab("movies", "🎬 సినిమా"), Tab("jobs", "💼 ఉద్యోగాలు"), Tab("devotional", "🛕 భక్తి"), Tab("kids", "🧒 పిల్లలు"),
         Tab("fun", "😄 వినోదం"), Tab("facts", "💡 విజ్ఞానం"), Tab("health", "🩺 ఆరోగ్యం"), Tab("farming", "🌾 వ్యవసాయం"), Tab("realestate", "🏠 రియల్ ఎస్టేట్"), Tab("crypto", "🪙 క్రిప్టో"))
-    private val sectionKeys = setOf("news", "movies", "jobs", "devotional", "kids", "health", "farming", "realestate", "crypto", "facts", "fun")
+    private val sectionKeys = setOf("news", "sports", "tech", "cars", "movies", "jobs", "devotional", "kids", "health", "farming", "realestate", "crypto", "facts", "fun")
     // filters: by mood and by issue (the server tags every Media post)
     private val moods = listOf("" to "😊 Mood · మూడ్", "happy" to "😊 Happy · సంతోషం", "inspiring" to "✨ Inspiring · స్ఫూర్తి", "devotional" to "🙏 Devotional · భక్తి",
         "useful" to "💡 Useful · ఉపయోగం", "calm" to "🕊️ Calm · ప్రశాంతం", "funny" to "😄 Funny · నవ్వు", "serious" to "⚠️ Serious · ముఖ్యం", "sad" to "😢 Sad · బాధ")
