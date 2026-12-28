@@ -121,7 +121,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
       .sort((a, b) => (b.reelVoice === true) - (a.reelVoice === true) || b.at - a.at);
     // (26 Dec: the owner is a government employee — the conduct rules ask for neutrality) no party politics, elections or
     // criticism of the government on our channels; such news is simply skipped
-    const POL = ch.noPolitics === false ? null : /వైసీపీ|వైఎస్సార్సీపీ|టీడీపీ|తెలుగుదేశం|జనసేన|బీజేపీ|కాంగ్రెస్|బీఆర్ఎస్|ఎన్నిక|ఓట్ల|ప్రతిపక్ష|విమర్శ|ఆరోపణ|నిరసన|ధర్నా|\b(ysrcp|ycp|tdp|janasena|bjp|congress|brs|election|opposition|protest|alleg)/i;
+    const POL = ch.noPolitics === false ? null : /వైసీపీ|వైఎస్సార్సీపీ|టీడీపీ|తెలుగుదేశం|జనసేన|బీజేపీ|కాంగ్రెస్|బీఆర్ఎస్|ఎన్నిక|ఓట్ల|ప్రతిపక్ష|ముఖ్యమంత్రి|మంత్రి|ఎమ్మెల్యే|ఎంపీ|ప్రధాని|సీఎం|నాయకుడు|నేత|పర్యటన|విమర్శ|ఆరోపణ|నిరసన|ధర్నా|\b(ysrcp|ycp|tdp|janasena|bjp|congress|brs|election|opposition|protest|alleg|chief minister|minister|mla|mp|cm|prime minister|leader)/i;
     const item = items.find(i => i.reelVoice === true && !(POL && POL.test(i.title + " " + (i.body || ""))));
     if (!item) return { wait: items.length ? "the newest videos have no voice yet (new ones get our free voice)" : "no new video yet" };
     const title = (await ownTitle(item, ch)) || String(item.title || "").slice(0, 90);
@@ -181,6 +181,10 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
       out.push("• " + ch.name + " [" + ch.key + "] — " + (yt && yt.ready(ch.key) ? "connected ✓" : "not connected") + (ch.on ? "" : " · off") + " · " + ch.kind +
         " · slots " + ((ch.slots || []).join(", ") || "—") + ((st.rest[ch.key] || 0) > Date.now() ? " · ⏸ resting" : "") +
         (ups.length ? " · last: " + ups.map(u => u.title.slice(0, 40) + (u.stats ? " ▶" + (u.stats.viewCount || 0) : "")).join(" | ") : ""));
+      // 📈 (28 Dec, promised) the channel's numbers and how far it is from YouTube's money programme (for the new owner later)
+      const cs = yt && yt.channelStats ? yt.channelStats(ch.key) : null;
+      if (cs) { const v90 = ((yt.uploadsFor ? yt.uploadsFor(ch.key) : []).filter(u => Date.now() - Date.parse(u.at) < 90 * 86400e3)).reduce((a, u) => a + Number((u.stats || {}).viewCount || 0), 0);
+        out.push("   👥 " + (cs.hidden ? "subscribers hidden" : cs.subs + " subscribers") + " · ▶ " + cs.views + " views · 🎬 " + cs.videos + " videos · YPP: subs " + cs.subs + "/1000, Shorts views in 90 days ≈" + v90 + "/10,000,000 (new channels from 1 Feb 2027: 20M)"); }
     }
     out.push("Recent:"); for (const l of (st.log || []).slice(0, 10)) out.push("  " + l.at.slice(5, 16).replace("T", " ") + " " + l.key + ": " + l.t);
     return out.join("\n");

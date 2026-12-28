@@ -94,9 +94,14 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
         for (const it of j.items || []) { const u = st.uploads.find(x => x.id === it.id); if (u) { u.stats = it.statistics; u.privacy = it.status && it.status.privacyStatus; } }
         save();
       } catch (e) { }
+      try {   // 👥 the channel itself: subscribers, all views, videos
+        const c = ((await api("GET", "https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", null, key)).items || [])[0];
+        if (c && c.statistics) { A(key).chStats = { subs: Number(c.statistics.subscriberCount || 0), hidden: !!c.statistics.hiddenSubscriberCount, views: Number(c.statistics.viewCount || 0), videos: Number(c.statistics.videoCount || 0), at: new Date().toISOString() }; save(); }
+      } catch (e) { }
     }
   }
-  setInterval(() => stats().catch(() => {}), 6 * 3600e3).unref();
+  setInterval(() => stats().catch(() => {}), 3 * 3600e3).unref();
+  setTimeout(() => stats().catch(() => {}), 60e3).unref();
   const ready = (key = "news") => !!(A(key).refresh && id() && secret());
   const accounts = () => ["news", ...Object.keys(st.accounts || {})].map(k => ({ key: k, title: A(k).title || "", connected: !!A(k).refresh }));
   function status() {
@@ -119,5 +124,5 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
     return status() + "\n" + accounts().map(a => "• " + a.key + ": " + (a.connected ? "connected ✓ " + a.title : "not connected")).join("\n");
   }
   const uploadsFor = k => st.uploads.filter(u => (u.key || "news") === k);
-  return { connectLink, callback, upload, ready, status, check, accounts, api, uploadsFor, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
+  return { connectLink, callback, upload, ready, status, check, accounts, api, uploadsFor, channelStats: k => A(k).refresh ? A(k).chStats || null : null, refreshStats: stats, note: e => { st.lastErr = String(e || "").slice(0, 300); save(); } };
 };
