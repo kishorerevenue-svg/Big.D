@@ -78,7 +78,10 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       tech: ["smartphone closeup", "technology circuit", "futuristic technology", "laptop coding"], facts: ["space galaxy", "nature timelapse", "world map"], fun: ["people laughing", "funny dog", "colorful confetti"] }
   };
   // words in the title/body that point to a better scene than the section's
-  const HINTS = [[/phone|ఫోన్|mobile|మొబైల్/i, "smartphone closeup"], [/bike|బైక్|motorcycle/i, "motorbike riding"], [/\bcar\b|కారు|కార్ల|suv|ev\b|ఎలక్ట్రిక్/i, "sports car driving"],
+  const HINTS = [[/మెర్సిడెస్|mercedes|బెంజ్/i, "Mercedes-Benz car"], [/టాటా|tata motors|tata nexon|నెక్సాన్/i, "Tata Motors car"], [/మహీంద్రా|mahindra/i, "Mahindra SUV"], [/మారుతి|maruti|suzuki/i, "Maruti Suzuki car"],
+    [/హ్యుందాయ్|hyundai/i, "Hyundai car"], [/టయోటా|toyota/i, "Toyota car"], [/కియా|\bkia\b/i, "Kia car"], [/రాయల్ ఎన్‌ఫీల్డ్|royal enfield|బుల్లెట్/i, "Royal Enfield motorcycle"], [/టెస్లా|tesla/i, "Tesla car"],
+    [/ఐఫోన్|iphone|ఆపిల్|apple/i, "iPhone"], [/శాంసంగ్|samsung/i, "Samsung smartphone"], [/వన్‌ప్లస్|oneplus/i, "OnePlus smartphone"], [/నథింగ్|nothing phone/i, "Nothing Phone"],
+    [/టీమిండియా|భారత క్రికెట్|team india/i, "India national cricket team"], [/ఐపీఎల్|\bipl\b/i, "Indian Premier League match"], [/phone|ఫోన్|mobile|మొబైల్/i, "smartphone closeup"], [/bike|బైక్|motorcycle/i, "motorbike riding"], [/\bcar\b|కారు|కార్ల|suv|ev\b|ఎలక్ట్రిక్/i, "sports car driving"],
     [/team ?india|టీమిండియా|టీమ్ ఇండియా|భారత క్రికెట్|india cricket/i, "india cricket team"], [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
     [/space|isro|ఇస్రో|nasa|rocket|రాకెట్|ఉపగ్రహ|satellite/i, "rocket launch"], [/\bai\b|కృత్రిమ మేధ|robot|రోబో/i, "robot technology"], [/movie|సినిమా|film|trailer|ట్రైలర్/i, "cinema theatre"],
     [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"], [/rain|వర్ష/i, "rain clouds"],
@@ -166,13 +169,33 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     saveSt();
     return list;
   }
+  // Wikimedia Commons: every file there is free to use (CC BY / BY-SA / public domain); no key, generous limits
+  async function commons(q) {
+    const c = st.wc && st.wc[q];
+    if (c && Date.now() - c.at < 3 * 86400e3) return c.list;
+    const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=" + encodeURIComponent("filetype:bitmap " + q) +
+      "&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1400";
+    const r = await fetch(u, { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech; videos)" }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error("Commons said " + r.status);
+    const j = await r.json();
+    const strip = x => String(x || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const list = Object.values((j.query || {}).pages || {}).map(p => (p.imageinfo || [])[0] && { p, i: p.imageinfo[0] }).filter(Boolean)
+      .filter(({ i }) => i.width >= 700 && i.width >= i.height * 0.9 && (i.thumburl || i.url))
+      .map(({ p, i }) => { const m = i.extmetadata || {}; return { id: "wc" + p.pageid, url: i.thumburl || i.url,
+        credit: "📷 " + strip((m.Artist || {}).value).slice(0, 26) + " · " + strip((m.LicenseShortName || {}).value || "Wikimedia Commons").slice(0, 20) }; });
+    st.wc = st.wc || {}; st.wc[q] = { at: Date.now(), list };
+    for (const k of Object.keys(st.wc)) if (Date.now() - st.wc[k].at > 7 * 86400e3) delete st.wc[k];
+    saveSt();
+    return list;
+  }
   async function freePhotos(item, want, base) {
-    if (want < 1) return [];
+    if (want < 1 || item.layout !== "short") return [];     // (the free photo services' limits are kept for the YouTube Shorts)
     const latin = (String(item.title || "") + " " + String(item.body || "").slice(0, 200)).match(/[A-Za-z][A-Za-z0-9+&.-]*(?:\s+[A-Za-z0-9(][A-Za-z0-9()+&.-]*){0,3}/g) || [];
     const qs = [...new Set([...latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2), ...queries(item)])].slice(0, 5);
     const out = [];
     for (const q of qs) {
-      let list = []; try { list = await openverse(q); } catch (e) { lastError = "Openverse: " + e.message; break; }
+      let list = []; try { list = await openverse(q); } catch (e) { lastError = "Openverse: " + e.message; }
+      if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat(await commons(q)); } catch (e) { lastError = "Commons: " + e.message; } }
       for (const x of list) {
         if (out.length >= want) break;
         if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id)) continue;
@@ -181,6 +204,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       }
       if (out.length >= want) break;
     }
+    console.log("Reels: free photos for “" + String(item.title || "").slice(0, 40) + "”: " + out.length + " of " + want + (lastError ? " (" + lastError.slice(0, 80) + ")" : ""));
     return out;
   }
 
@@ -534,7 +558,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     fs.createReadStream(f).pipe(res); return true;
   }
 
-  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), scenes: (PEXELS() ? "pexels + " : "") + "free photos (Openverse)", lastError }; }
+  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), scenes: (PEXELS() ? "pexels + " : "") + "free photos (Openverse, Wikimedia Commons)", lastError }; }
 
   return { handle, stats, has, make, tick, file };
 };
