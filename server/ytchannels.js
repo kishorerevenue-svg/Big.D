@@ -149,8 +149,9 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const meta = { title: title.slice(0, 95), source: item.url || "", needSource: ch.key === "news",
       description: (String(item.body || "").slice(0, 1500) + (item.url ? "\n\nమూలం: " + item.url : "") + "\n\nAI సహాయంతో తయారైన వీడియో · " + ch.name + "\n" + (ch.tags || []).map(t => "#" + t).join(" ")).slice(0, 4900),
       tags: (ch.tags || []).concat(["Telugu", "Shorts"]) };
-    // (29 Dec) its own Short version: the words where YouTube's buttons don't cover them, free scenes instead of the paper's photo
-    const sv = Object.assign({}, item, { id: 940000000 + (Number(item.id) % 9999999), layout: "short", noPic: true, title });
+    // (29 Dec) its own Short version: the words where YouTube's buttons don't cover them; the story's REAL photo first (the owner:
+    // "news without the real photos — who will watch?"), then free photos/clips after it
+    const sv = Object.assign({}, item, { id: 940000000 + (Number(item.id) % 9999999), layout: "short", title });
     try { await reels.make(sv); } catch (e) { }
     const vf = fs.existsSync(reels.file(sv.id)) ? reels.file(sv.id) : reels.file(item.id);
     const c = await check(vf, meta, item);
@@ -224,7 +225,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const since = Date.now() - 48 * 3600e3;
     const it = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since).sort((a, b) => excite(b) - excite(a))[0];
     if (!it) return { fail: "no story in the last 2 days" };
-    const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short", noPic: true });
+    const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short" });
     await reels.make(sv);
     const f = reels.file(sv.id);
     if (!fs.existsSync(f)) return { fail: "the video wasn't made" };

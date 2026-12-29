@@ -308,7 +308,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const base = path.join(TMP, String(item.id));
     const pic = base + ".img", ass = base + ".ass", out = file(item.id), part = out + ".part.mp4";
     // (29 Dec) a news site's photo is theirs (and was once only a logo, or a dead body's hand): YouTube Shorts use free Pexels scenes instead
-    let hasPic = !!item.img && !item.noPic && await picture(item.img, pic);
+    let hasPic = !!item.img && !item.noPic && !/logo|placeholder|default[-_.]|favicon|sprite|icon[-_.]/i.test(item.img) && await picture(item.img, pic);
+    // a site's logo or a tiny picture is no news photo (29 Dec: "ThePrint" logo filled a Short)
+    if (hasPic) { try { const wh = (await run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", pic], 20000)).trim().split(",").map(Number);
+      if (!(wh[0] >= 480 && wh[1] >= 270 && wh[0] / wh[1] < 3.2)) hasPic = false; } catch (e) { } }
     const wantScenes = item.layout === "short" ? (hasPic ? 3 : 4) : hasPic ? 2 : 3;   // (Shorts: more free scenes, livelier)
     const clips = await scenes(item, wantScenes);
     let photos = [];
