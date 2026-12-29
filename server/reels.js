@@ -282,7 +282,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (b > a + 0.5) ev.push(`Dialogue: 1,${ts(a)},${ts(b)},Body,,0,0,0,,{\\fad(300,250)}${s}`);
       t += lens[i];
     });
-    if (item.source) ev.push(`Dialogue: 1,${ts(0.4)},${ts(endAt)},Source,,0,0,0,,${short ? `{\\an7\\fs26\\pos(40,${bandY + 404 + 6})}` : ""}${esc((te ? "మూలం · Source: " : "Source: ") + item.source).slice(0, 80)}`);
+    if (item.source && !/news\.google/i.test(item.source)) ev.push(`Dialogue: 1,${ts(0.4)},${ts(endAt)},Source,,0,0,0,,${short ? `{\\an7\\fs26\\pos(40,${bandY + 404 + 6})}` : ""}${esc((te ? "మూలం · Source: " : "Source: ") + item.source).slice(0, 80)}`);
     // who filmed each scene (bottom right of the picture band)
     const seg = total / Math.max(1, credits.length);
     credits.forEach((c, i) => { if (c) ev.push(`Dialogue: 1,${ts(i * seg + 0.3)},${ts(Math.min(endAt, (i + 1) * seg))},Credit,,0,0,0,,{\\pos(${W - 20},${bandY + 404 - 10})}${esc(c).slice(0, 60)}`); });
