@@ -112,7 +112,10 @@ function read(text) {
   // ("add clean the balcony to my todo list", "కరెంట్ బిల్ కట్టాలని లిస్ట్‌లో యాడ్ చేయి": drill misses, 24-26 Dec)
   m = q.match(/^add (.+?) to (?:my |the )?(?:to-?do(?: list)?|list|tasks?(?: list)?)$/i) || q.match(/^(.+?)\s*(?:ని|ను)?\s*(?:లిస్ట్‌లో|లిస్టులో|పనుల్లో|టుడూలో)\s*(?:పెట్టు|చేర్చు|రాయి|జోడించు|యాడ్ (?:చెయ్యి|చేయి|చెయ్|చేయండి|చెయ్యండి))$/);
   if (m) return [{ type: "todo_add", text: clean(m[1]) }];
-  m = q.match(/^(?:note|note down|save a note)[: ]+(.+)$/i) || q.match(/^(.+?)\s*(?:అని)?\s*(?:నోట్ చేసుకో|నోట్ చెయ్యి|రాసుకో|రాసి పెట్టు)$/);
+  // ("ఒక కొత్త అడ్రస్ నా నోట్లలో పెట్టు", "save this address in my notes": drill misses, 27-29 Dec)
+  m = q.match(/^(?:note|note down|save a note)[: ]+(.+)$/i) || q.match(/^(.+?)\s*(?:అని)?\s*(?:నోట్ చేసుకో|నోట్ చెయ్యి|రాసుకో|రాసి పెట్టు)$/) ||
+    q.match(/^(?:save|put|add|write)\s+(.+?)\s+(?:in|into|to)\s+(?:my\s+|the\s+)?notes?$/i) ||
+    q.match(/^(.+?)\s*(?:ని|ను)?\s*(?:నా\s+)?(?:నోట్లలో|నోట్స్‌లో|నోట్సులో|నోట్‌లో|నోటులో|నోట్స్ లో)\s*(?:పెట్టు|రాయి|రాసి పెట్టు|సేవ్ (?:చెయ్యి|చేయి|చెయ్|చేయండి)|యాడ్ (?:చెయ్యి|చేయి|చెయ్|చేయండి)|చేర్చు)$/);
   if (m) return [{ type: "note_save", text: clean(m[1]) }];
   // 📱 open an app or a Habit page: "open YouTube", "కెమెరా ఓపెన్ చెయ్యి", "ఆఫీస్ పేజీ తెరువు"
   m = q.match(/^(?:please\s+)?open\s+(.{2,30})$/i) || q.match(/^(.{2,30}?)\s*(?:ని|ను)?\s*(?:ఓపెన్ చెయ్యి|ఓపెన్ చేయి|ఓపెన్ చెయ్|తెరువు|తెరవు|తియ్యి|ఓపెన్)$/);
