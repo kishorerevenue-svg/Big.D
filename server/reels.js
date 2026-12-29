@@ -239,7 +239,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const t0 = esc(item.title);
     const tMax = short ? 64 : 110;
     const title = t0.length > tMax ? t0.slice(0, tMax - 2).replace(/\s+\S*$/, "") + "…" : t0;
-    const segs = pieces(esc(item.body).slice(0, 1400), short ? 56 : 90).slice(0, short ? 18 : 8);
+    const segs = pieces(esc(item.body).slice(0, 1400), short ? 50 : 90).slice(0, short ? 18 : 8);
     // how long each piece stays: by its length (about 13 letters a second), or spread over the voice
     let lens = segs.map(s => Math.max(3.5, s.length / 12));
     const start = 1.6;
@@ -249,8 +249,8 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     total = Math.min(Math.max(total, 10), short ? 90 : 50);
     const titleLines = Math.min(4, Math.ceil(title.length / (te ? (short ? 30 : 18) : (short ? 26 : 22))) || 1);
     const titleTop = short ? bandY + 404 + 44 : hasPic ? 600 : 300;
-    const bodyTop = short ? titleTop + titleLines * 70 + 22 : titleTop + titleLines * 84 + 40;
-    const fT = short ? 50 : 60, fB = short ? 40 : 48, mR = short ? 130 : 44, mRb = short ? 130 : 50;
+    const bodyTop = short ? titleTop + titleLines * 84 + 26 : titleTop + titleLines * 84 + 40;
+    const fT = short ? 64 : 60, fB = short ? 56 : 48, mR = short ? 130 : 44, mRb = short ? 130 : 50;
     const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
