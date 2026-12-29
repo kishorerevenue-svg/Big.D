@@ -72,9 +72,19 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       weather: ["rain clouds", "storm clouds", "sunny sky"], festivals: ["diya lamp", "temple", "festival lights"], cinema: ["cinema theatre", "film camera", "movie set"],
       technology: ["smartphone", "technology"], sports: ["cricket", "stadium"], money: ["money coins", "bank"], environment: ["forest", "nature"], politics: ["parliament building", "city skyline"], other: ["india city", "people walking"] },
     cat: { news: ["india city", "newspaper"], movies: ["cinema theatre", "film camera"], kids: ["children playing", "colorful balloons"], crypto: ["bitcoin", "stock chart"],
-      realestate: ["apartment buildings", "house construction"], jobs: ["office work", "students exam"], devotional: ["temple", "diya lamp", "prayer"], farming: ["farmer field", "paddy field"], health: ["healthy food", "doctor"] }
+      realestate: ["apartment buildings", "house construction"], jobs: ["office work", "students exam"], devotional: ["temple", "diya lamp", "prayer"], farming: ["farmer field", "paddy field"], health: ["healthy food", "doctor"],
+      // (29 Dec: the new sections had no scenes, so their Shorts were a plain colour — "who will watch that?")
+      sports: ["cricket stadium", "cricket batsman", "stadium crowd", "sports celebration"], cars: ["sports car driving", "car showroom", "motorbike riding", "electric car charging"],
+      tech: ["smartphone closeup", "technology circuit", "futuristic technology", "laptop coding"], facts: ["space galaxy", "nature timelapse", "world map"], fun: ["people laughing", "funny dog", "colorful confetti"] }
   };
-  const queries = item => [...new Set([item.scene, ...(SCENES.issue[item.issue] || []), ...(SCENES.cat[item.cat] || [])].filter(Boolean).map(x => String(x).toLowerCase().trim().slice(0, 60)))];
+  // words in the title/body that point to a better scene than the section's
+  const HINTS = [[/phone|ఫోన్|mobile|మొబైల్/i, "smartphone closeup"], [/bike|బైక్|motorcycle/i, "motorbike riding"], [/\bcar\b|కారు|కార్ల|suv|ev\b|ఎలక్ట్రిక్/i, "sports car driving"],
+    [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
+    [/space|isro|ఇస్రో|nasa|rocket|రాకెట్|ఉపగ్రహ|satellite/i, "rocket launch"], [/\bai\b|కృత్రిమ మేధ|robot|రోబో/i, "robot technology"], [/movie|సినిమా|film|trailer|ట్రైలర్/i, "cinema theatre"],
+    [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"], [/rain|వర్ష/i, "rain clouds"],
+    [/gold|బంగారం/i, "gold jewellery"], [/temple|ఆలయ|గుడి/i, "temple"], [/farmer|రైతు|పంట/i, "farmer field"], [/school|పాఠశాల|students|విద్యార్థ/i, "students classroom"]];
+  const queries = item => { const txt = String(item.title || "") + " " + String(item.body || "").slice(0, 300);
+    return [...new Set([item.scene, ...HINTS.filter(([re]) => re.test(txt)).map(h => h[1]), ...(SCENES.issue[item.issue] || []), ...(SCENES.cat[item.cat] || []), "india city", "people walking"].filter(Boolean).map(x => String(x).toLowerCase().trim().slice(0, 60)))]; };
   /** A landscape MP4 of about 1280x720 (not 4K: smaller to download, and the band is 720 wide). */
   function pickFile(files) {
     const mp4 = (files || []).filter(f => /mp4/.test(f.file_type || "") && f.width && f.height && f.width >= f.height && f.width <= 1920 && /^https?:\/\//.test(f.link || ""));
@@ -115,7 +125,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   async function scenes(item, want) {
     if (!PEXELS() || want < 1) return [];
     const out = [], seen = [];
-    for (const q of queries(item).slice(0, 3)) {
+    for (const q of queries(item).slice(0, 5)) {
       let list = [];
       try { list = await pexels(q); } catch (e) { lastError = "Pexels: " + e.message; break; }
       for (const v of list) {

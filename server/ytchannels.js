@@ -214,6 +214,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
         out.push("   👥 " + (cs.hidden ? "subscribers hidden" : cs.subs + " subscribers") + " · ▶ " + cs.views + " views · 🎬 " + cs.videos + " videos · YPP: subs " + cs.subs + "/1000, Shorts views in 90 days ≈" + v90 + "/10,000,000 (new channels from 1 Feb 2027: 20M)"); }
     }
     try { out.push(require("./look.js").shared(DATA_DIR).status()); } catch (e) { }
+    try { const r = reels.stats ? reels.stats() : null; if (r) out.push("🎞 Video maker: scenes from " + r.scenes + " · voice " + (r.voice ? "on" : "OFF") + (r.lastError ? " · last problem: " + String(r.lastError).slice(0, 160) : "")); } catch (e) { }
     out.push("Recent:"); for (const l of (st.log || []).slice(0, 10)) out.push("  " + l.at.slice(5, 16).replace("T", " ") + " " + l.key + ": " + l.t);
     return out.join("\n");
   }
