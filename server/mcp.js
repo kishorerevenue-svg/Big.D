@@ -256,10 +256,11 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       } },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
-    { name: "habit_yt_review", description: "Claude's review of Habit's YouTube Shorts. Without id: the Shorts of the last [hours] (default 48) with title, the spoken text (description), views and privacy. With id (a YouTube video id): that Short's 4 stills as a picture. With id and act 'hide': makes that Short private (not deleted); act 'show' makes it public again.",
-      inputSchema: { type: "object", properties: { id: { type: "string" }, hours: { type: "number" }, act: { type: "string", enum: ["hide", "show"] } } },
+    { name: "habit_yt_review", description: "Claude's review of Habit's YouTube Shorts. Without id: the Shorts of the last [hours] (default 48) with title, the spoken text (description), views and privacy. With id (a YouTube video id): that Short's 4 stills as a picture. With id and act 'hide': makes that Short private (not deleted); act 'show' makes it public again. act 'test' (no id): makes a test Short of the most exciting story now (not uploaded) and shows its stills.",
+      inputSchema: { type: "object", properties: { id: { type: "string" }, hours: { type: "number" }, act: { type: "string", enum: ["hide", "show", "test"] } } },
       fn: async a => {
         if (!ytUpload) return "YouTube is not set up.";
+        if (a.act === "test") { const t = await ytChannels.testShort(); if (t.fail) return t.fail; const img = t.image; delete t.image; return { _content: [{ type: "text", text: JSON.stringify(t) }, ...(img ? [{ type: "image", data: img, mimeType: "image/jpeg" }] : [])] }; }
         if (a.id && a.act) { try { const u = await ytUpload.setPrivacy(a.id, a.act === "hide" ? "private" : "public"); console.log("YouTube review: Claude made “" + u.title + "” " + u.privacy); return "Done: “" + u.title + "” is now " + u.privacy; } catch (e) { return "Couldn't: " + e.message; } }
         if (a.id) { const b = ytChannels && ytChannels.sheetOf(a.id); return b ? { _content: [{ type: "image", data: b, mimeType: "image/jpeg" }] } : "No stills kept for that Short (only Shorts uploaded from 29 Dec have them)."; }
         const list = ytUpload.recent(a.hours || 48);

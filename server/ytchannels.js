@@ -218,5 +218,20 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     out.push("Recent:"); for (const l of (st.log || []).slice(0, 10)) out.push("  " + l.at.slice(5, 16).replace("T", " ") + " " + l.key + ": " + l.t);
     return out.join("\n");
   }
-  return { tick, status, channels, makeNow, shadow: () => st.shadow || [], sheetOf };
+  // 🧪 (29 Dec) a test Short of the most exciting feed story, NOT uploaded: its stills, for Claude's review of the look
+  async function testShort() {
+    const ch = channels().find(c => c.key === "news");
+    const since = Date.now() - 48 * 3600e3;
+    const it = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since).sort((a, b) => excite(b) - excite(a))[0];
+    if (!it) return { fail: "no story in the last 2 days" };
+    const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short", noPic: true });
+    await reels.make(sv);
+    const f = reels.file(sv.id);
+    if (!fs.existsSync(f)) return { fail: "the video wasn't made" };
+    const p = await probe(f);
+    const shot = await sheet(f, "test-" + sv.id);
+    let r = {}; try { r = reels.stats(); } catch (e) { }
+    return { title: it.title, cat: it.cat, sec: Math.round(p.sec), voice: sv.reelVoice === true, maker: r, image: shot ? fs.readFileSync(shot).toString("base64") : "" };
+  }
+  return { tick, status, channels, makeNow, shadow: () => st.shadow || [], sheetOf, testShort };
 };
