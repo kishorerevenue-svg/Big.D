@@ -116,7 +116,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     if (!use) return { fail: "no good script for “" + p.title + "”" };
     const src = (p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) || ("https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title));
     const item = { id: 900000000 + Math.floor(Math.random() * 99999999), title: String(use.title).slice(0, 90), body: String(use.script).trim(), cat: "facts",
-      img: (p.originalimage || p.thumbnail).source, url: src, at: Date.now(), layout: "short" };
+      img: (p.originalimage || p.thumbnail).source, url: src, at: Date.now(), layout: "short", brand: ch.name };
     await reels.make(item);
     const meta = { title: item.title, source: src, needSource: true,
       description: item.body + "\n\nమూలం (Source): " + src + "\nWikipedia text and image under their own free licences.\n\nAI సహాయంతో తయారైన వీడియో · " + ch.name + "\n" + (ch.tags || []).map(x => "#" + x).join(" "),
@@ -151,7 +151,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
       tags: (ch.tags || []).concat(["Telugu", "Shorts"]) };
     // (29 Dec) its own Short version: the words where YouTube's buttons don't cover them; the story's REAL photo first (the owner:
     // "news without the real photos — who will watch?"), then free photos/clips after it
-    const sv = Object.assign({}, item, { id: 940000000 + (Number(item.id) % 9999999), layout: "short", title });
+    const sv = Object.assign({}, item, { id: 940000000 + (Number(item.id) % 9999999), layout: "short", title, brand: ch.name });
     try { await reels.make(sv); } catch (e) { }
     const vf = fs.existsSync(reels.file(sv.id)) ? reels.file(sv.id) : reels.file(item.id);
     const c = await check(vf, meta, item);
@@ -225,7 +225,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const since = Date.now() - 48 * 3600e3;
     const it = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since).sort((a, b) => excite(b) - excite(a))[0];
     if (!it) return { fail: "no story in the last 2 days" };
-    const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short" });
+    const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short", brand: ch.name });
     await reels.make(sv);
     const f = reels.file(sv.id);
     if (!fs.existsSync(f)) return { fail: "the video wasn't made" };

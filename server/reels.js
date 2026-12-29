@@ -299,6 +299,64 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return total;
   }
 
+  // 🎬 (30 Dec, the owner: "you already make Shorts for so many people — why not that quality for me?") the way good Shorts
+  // look: the pictures fill the whole screen and move, a big hook title first, then BIG captions a few words at a time in
+  // time with the voice (every other one yellow, popping in), all in the free middle of the screen, and a subscribe card
+  function writeShortAss(item, assFile, voiceSec, credits = []) {
+    const te = /[ఀ-౿]/.test(item.title + item.body);
+    const said = String(item._said || (item.title + ". " + item.body)).replace(/\s+/g, " ").trim();
+    const t0 = esc(item.title), title = t0.length > 70 ? t0.slice(0, 68).replace(/\s+\S*$/, "") + "…" : t0;
+    const v0 = 0.9;                                                     // the voice starts after 0.9 s (adelay)
+    const total = Math.min(90, Math.max(10, voiceSec > 0 ? v0 + voiceSec + 2.6 : said.length / 13 + 4));
+    // captions: up to 3 words / 20 letters, timed by their length (+ a little for a full stop), over the voice
+    const words = esc(said).split(" ").filter(Boolean), chunks = [];
+    let cur = "";
+    for (const w of words) { if (cur && ((cur + " " + w).length > 20 || cur.split(" ").length >= 3 || /[.!?।,]$/.test(cur))) { chunks.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
+    if (cur) chunks.push(cur);
+    const weight = c => c.length + (/[.!?।]$/.test(c) ? 6 : /,$/.test(c) ? 3 : 0) + 2;
+    const span = voiceSec > 0 ? voiceSec : total - 3.5, sum = chunks.reduce((a, c) => a + weight(c), 0) || 1;
+    const head = `[Script Info]
+ScriptType: v4.00+
+PlayResX: ${W}
+PlayResY: ${H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Hook,Hind Guntur,74,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,1,5,3,5,50,50,0,1
+Style: Top,Hind Guntur,38,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,150,1
+Style: Cap,Hind Guntur,80,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,-1,0,0,0,100,100,0,0,1,6,3,5,60,110,0,1
+Style: Small,Hind Guntur,24,&H20FFFFFF,&H00FFFFFF,&H70000000,&H80000000,0,0,0,0,100,100,0,0,1,1.6,0,7,30,30,0,1
+Style: End,Hind Guntur,64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,3,5,40,40,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+    const ev = [], endAt = total - 2.4;
+    const yC = Math.round(H * 0.47);                                    // the free middle (YouTube's buttons cover the lower ~40% and the right edge)
+    // the hook: the title big in the middle for the first seconds, then small on top for the rest
+    ev.push(`Dialogue: 3,${ts(0)},${ts(2.6)},Hook,,0,0,0,,{\\pos(${W / 2},${yC})\\fscx70\\fscy70\\t(0,180,\\fscx100\\fscy100)\\fad(0,250)}${title}`);
+    const cc = String(COLOR[item.cat] || "#E8336D");
+    ev.push(`Dialogue: 2,${ts(2.6)},${ts(endAt)},Top,,0,0,0,,{\\fad(250,200)\\3c${bgr(cc)}\\4c${bgr(cc)}}${title.length > 44 ? title.slice(0, 42).replace(/\s+\S*$/, "") + "…" : title}`);
+    let t = v0;
+    chunks.forEach((c, i) => {
+      const len = weight(c) / sum * span, a = Math.max(t, i === 0 ? 2.6 : 0), b = t + len;
+      if (b > a + 0.15 && a < endAt) ev.push(`Dialogue: 4,${ts(a)},${ts(Math.min(b, endAt))},Cap,,0,0,0,,{\\pos(${W / 2 - 25},${yC})\\fscx85\\fscy85\\t(0,110,\\fscx100\\fscy100)${i % 2 ? "\\1c&H00E0FF&" : ""}}${c}`);
+      t = b;
+    });
+    const src = item.source && !/news\.google/i.test(item.source) ? (te ? "మూలం: " : "Source: ") + item.source : "";
+    const segT = total / Math.max(1, credits.length);
+    credits.forEach((c, i) => { const line = [c, i === 0 ? src : ""].filter(Boolean).join(" · "); if (line) ev.push(`Dialogue: 1,${ts(i * segT + 0.3)},${ts(Math.min(endAt, (i + 1) * segT))},Small,,0,0,0,,{\\pos(30,${Math.round(H * 0.17)})}${esc(line).slice(0, 80)}`); });
+    if (!credits.length && src) ev.push(`Dialogue: 1,${ts(0.3)},${ts(endAt)},Small,,0,0,0,,{\\pos(30,${Math.round(H * 0.17)})}${esc(src).slice(0, 80)}`);
+    // the end card: subscribe
+    ev.push(`Dialogue: 2,${ts(endAt)},${ts(total)},Hook,,0,0,0,,{\\fad(200,0)\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H60&\\p1}m 0 0 l ${W} 0 ${W} ${H} 0 ${H}{\\p0}`);
+    ev.push(`Dialogue: 3,${ts(endAt)},${ts(total)},End,,0,0,0,,{\\pos(${W / 2},${yC - 50})\\fscx60\\fscy60\\t(0,200,\\fscx100\\fscy100)}${te ? "సబ్‌స్క్రైబ్ చేయండి" : "Subscribe"}`);
+    if (item.brand) ev.push(`Dialogue: 3,${ts(endAt + 0.15)},${ts(total)},End,,0,0,0,,{\\pos(${W / 2},${yC + 50})\\fs44\\1c&H00E0FF&}${esc(item.brand)}`);
+    fs.writeFileSync(assFile, head + ev.join("\n") + "\n");
+    return total;
+  }
+
   async function seconds(f) {
     try { return Number((await run(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", f], 20000)).trim()) || 0; } catch (e) { return 0; }
   }
@@ -330,6 +388,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         const cap = item.layout === "short" ? 700 : 290;
         let t = ""; for (const part of say.split(/(?<=[.!?।])\s+/)) { if ((t + " " + part).length > cap) break; t = (t + " " + part).trim(); }
         const wav = base + ".voice.wav";
+        item._said = t || say.slice(0, cap);
         await freeVoice.speak(t || say.slice(0, cap), "teacher", wav);
         if (fs.existsSync(wav)) { voiceFile = wav; voiceSec = await seconds(wav); }
       } catch (e) { voiceFile = ""; }
@@ -341,7 +400,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const go = async (withPic, withClips) => {
       const sc = [...(withPic ? [{ kind: "pic", file: pic, credit: "" }] : []), ...photos.map(p => ({ kind: "pic", file: p.file, credit: p.credit })),
         ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
-      const dur = writeAss(item, ass, sc.length > 0, voiceSec, sc.map(x => x.credit));
+      const full = item.layout === "short" && sc.length > 0;
+      const dur = full ? writeShortAss(item, ass, voiceSec, sc.map(x => x.credit)) : writeAss(item, ass, sc.length > 0, voiceSec, sc.map(x => x.credit));
       const assArg = `ass=${ass.replace(/[:\\']/g, m => "\\" + m)}:fontsdir=${FONTS.replace(/[:\\']/g, m => "\\" + m)}:shaping=complex`;
       const args = ["-y", "-v", "error"];
       const seg = dur / Math.max(1, sc.length);
@@ -355,7 +415,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (voiceFile) args.push("-i", voiceFile);
       const music = Math.max(1, sc.length), vo = music + 1;
       let fc = "";
-      if (sc.length) {
+      if (full) {
+        // the whole 9:16 screen: each picture fills it and moves (zoom in / zoom out / pan, by turns), clips fill it too;
+        // quick "slide" changes between scenes; a soft darkening behind the words in the middle
+        const moves = [`z='min(zoom+0.0011,1.22)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, `z='if(eq(on,0),1.22,max(zoom-0.0011,1.0))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`,
+          `z='1.18':x='(iw-iw/zoom)*on/LEN':y='ih/2-(ih/zoom/2)'`, `z='min(zoom+0.0009,1.2)':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*on/LEN'`];
+        sc.forEach((x, i) => {
+          const n = Math.ceil(lens[i] * FPS);
+          fc += x.kind === "pic"
+            ? `[${i}:v]scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=${moves[i % moves.length].replace(/LEN/g, n)}:d=${n}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[s${i}];`
+            : `[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},setsar=1,format=yuv420p,trim=duration=${lens[i].toFixed(2)},settb=AVTB,setpts=PTS-STARTPTS[s${i}];`;
+        });
+        const tr = ["slideleft", "smoothup", "circleopen", "slideright", "fade"];
+        let last = "s0";
+        for (let i = 1; i < sc.length; i++) { fc += `[${last}][s${i}]xfade=transition=${tr[(i - 1) % tr.length]}:duration=${XF}:offset=${(i * seg).toFixed(2)}[x${i}];`; last = "x" + i; }
+        fc += `[${last}]eq=brightness=-0.06:saturation=1.12,vignette=PI/5${tone ? "," + tone : ""}[v1];[v1]${assArg},format=yuv420p[v];`;
+      } else if (sc.length) {
         // each scene as a 16:9 band (the picture slowly zooms; clips play), softly fading into the next
         sc.forEach((x, i) => {
           fc += x.kind === "pic"
