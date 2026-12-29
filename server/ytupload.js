@@ -18,21 +18,23 @@ module.exports = function makeYtUpload({ DATA_DIR, baseUrl }) {
   // (26 Dec, the owner: "a separate channel for each — news, facts, Gita…") one sign-in per channel; "news" (Vennela
   // News, the first one) keeps living in st itself, the others in st.accounts[key]
   const A = k => (!k || k === "news") ? st : ((st.accounts = st.accounts || {})[k] = st.accounts[k] || { refresh: "", channel: "", title: "", lastErr: "" });
-  const SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly";
+  // (29 Dec) + youtube: making a bad Short private (videos.update) needs it — upload/readonly alone gave "insufficient scopes"
+  const SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube";
+  const LINK_LIFE = 24 * 3600e3;   // (29 Dec) the owner sees the link in a phone message, often hours later
 
-  /** A one-time sign-in link (good for 30 minutes). */
+  /** A one-time sign-in link (good for 24 hours). */
   const stT = v => typeof v === "number" ? v : (v && v.t) || 0;
   function connectLink(key = "news") {
     if (!id() || !secret()) return "YT_CLIENT_ID / YT_CLIENT_SECRET aren't set yet (the owner's steps are on the Team Board).";
     const s = crypto.randomBytes(16).toString("hex");
-    st.states = Object.fromEntries(Object.entries(st.states || {}).filter(([, v]) => Date.now() - stT(v) < 30 * 60e3)); st.states[s] = { t: Date.now(), key: String(key || "news") }; save();
+    st.states = Object.fromEntries(Object.entries(st.states || {}).filter(([, v]) => Date.now() - stT(v) < LINK_LIFE)); st.states[s] = { t: Date.now(), key: String(key || "news") }; save();
     return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: id(), redirect_uri: redirect(), response_type: "code",
       scope: SCOPES, access_type: "offline", prompt: "consent select_account", state: s, include_granted_scopes: "true" });
   }
   /** Google sends the person back here after "Allow". */
   async function callback(q) {
     const s = q.get("state") || "", code = q.get("code") || "";
-    if (!st.states || !st.states[s] || Date.now() - stT(st.states[s]) > 30 * 60e3) return { ok: false, msg: "This link is old. Ask Claude for a new one." };
+    if (!st.states || !st.states[s] || Date.now() - stT(st.states[s]) > LINK_LIFE) return { ok: false, msg: "This link is old. Ask Claude for a new one." };
     const key = (typeof st.states[s] === "object" && st.states[s].key) || "news", a = A(key);
     delete st.states[s]; save();
     if (!code) return { ok: false, msg: "Google didn't give permission (" + (q.get("error") || "cancelled") + ")." };
