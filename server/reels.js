@@ -145,6 +145,41 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     return out;
   }
 
+  // ---------- 📷 free photos (29 Dec: no Pexels key, so the Shorts were a plain colour — "photos, visuals, videos, or who will watch?")
+  // Openverse: openly licensed photos (CC0 / CC BY / CC BY-SA, commercial use allowed), no key needed; the maker is credited on the picture
+  const PHOTO_SEEN = [];
+  async function openverse(q) {
+    const c = st.ov && st.ov[q];
+    if (c && Date.now() - c.at < 3 * 86400e3) return c.list;
+    const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`,
+      { headers: { "User-Agent": "Habit-AI/1.0 (+https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error("Openverse said " + r.status);
+    const j = await r.json();
+    const list = (j.results || []).filter(x => x.url && (!x.width || (x.width >= 700 && x.width >= (x.height || 0)))).map(x => ({ id: x.id, url: x.url,
+      credit: "📷 " + String(x.creator || "").slice(0, 30) + " · CC " + String(x.license || "").toUpperCase() + (x.license_version ? " " + x.license_version : "") }));
+    st.ov = st.ov || {}; st.ov[q] = { at: Date.now(), list };
+    for (const k of Object.keys(st.ov)) if (Date.now() - st.ov[k].at > 7 * 86400e3) delete st.ov[k];
+    saveSt();
+    return list;
+  }
+  async function freePhotos(item, want, base) {
+    if (want < 1) return [];
+    const latin = (String(item.title || "") + " " + String(item.body || "").slice(0, 200)).match(/[A-Za-z][A-Za-z0-9+&.-]*(?:\s+[A-Za-z0-9(][A-Za-z0-9()+&.-]*){0,3}/g) || [];
+    const qs = [...new Set([...latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2), ...queries(item)])].slice(0, 5);
+    const out = [];
+    for (const q of qs) {
+      let list = []; try { list = await openverse(q); } catch (e) { lastError = "Openverse: " + e.message; break; }
+      for (const x of list) {
+        if (out.length >= want) break;
+        if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id)) continue;
+        const f = base + ".ph" + out.length + ".img";
+        if (await picture(x.url, f)) { out.push({ id: x.id, file: f, credit: x.credit }); PHOTO_SEEN.push(x.id); if (PHOTO_SEEN.length > 300) PHOTO_SEEN.shift(); }
+      }
+      if (out.length >= want) break;
+    }
+    return out;
+  }
+
   const file = id => path.join(DIR, `${Number(id)}.mp4`);
   const has = id => fs.existsSync(file(id));
 
@@ -270,7 +305,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const pic = base + ".img", ass = base + ".ass", out = file(item.id), part = out + ".part.mp4";
     // (29 Dec) a news site's photo is theirs (and was once only a logo, or a dead body's hand): YouTube Shorts use free Pexels scenes instead
     let hasPic = !!item.img && !item.noPic && await picture(item.img, pic);
-    const clips = await scenes(item, item.layout === "short" ? (hasPic ? 3 : 4) : hasPic ? 2 : 3);   // (Shorts: more free scenes, livelier)
+    const wantScenes = item.layout === "short" ? (hasPic ? 3 : 4) : hasPic ? 2 : 3;   // (Shorts: more free scenes, livelier)
+    const clips = await scenes(item, wantScenes);
+    let photos = [];
+    try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; }
+    // nothing free found at all: the paper's own picture after all (better than a plain colour)
+    if (!hasPic && !clips.length && !photos.length && item.img && item.noPic) hasPic = await picture(item.img, pic);
     const MUSIC_FILE = musicFor(item);
     let voiceFile = "", voiceSec = 0;
     if (voice && voice.enabled) {
@@ -292,7 +332,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     await look.ready();
     let tone = look.grade(item.cat === "news" ? "news" : "story");
     const go = async (withPic, withClips) => {
-      const sc = [...(withPic ? [{ kind: "pic", file: pic, credit: "" }] : []), ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
+      const sc = [...(withPic ? [{ kind: "pic", file: pic, credit: "" }] : []), ...photos.map(p => ({ kind: "pic", file: p.file, credit: p.credit })),
+        ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
       const dur = writeAss(item, ass, sc.length > 0, voiceSec, sc.map(x => x.credit));
       const assArg = `ass=${ass.replace(/[:\\']/g, m => "\\" + m)}:fontsdir=${FONTS.replace(/[:\\']/g, m => "\\" + m)}:shaping=complex`;
       const args = ["-y", "-v", "error"];
@@ -311,7 +352,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         // each scene as a 16:9 band (the picture slowly zooms; clips play), softly fading into the next
         sc.forEach((x, i) => {
           fc += x.kind === "pic"
-            ? `[${i}:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+0.0006,1.15)':d=${Math.ceil(lens[i] * FPS)}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${W}x404:fps=${FPS},setsar=1,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[s${i}];`
+            ? `[${i}:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,zoompan=z='min(zoom+${i % 2 ? "0.0012" : "0.0008"},1.25)':d=${Math.ceil(lens[i] * FPS)}:x='${i % 3 === 2 ? "(iw-iw/zoom)*on/" + Math.ceil(lens[i] * FPS) : "iw/2-(iw/zoom/2)"}':y='ih/2-(ih/zoom/2)':s=${W}x404:fps=${FPS},setsar=1,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[s${i}];`
             : `[${i}:v]scale=${W}:404:force_original_aspect_ratio=increase,crop=${W}:404,fps=${FPS},setsar=1,format=yuv420p,trim=duration=${lens[i].toFixed(2)},settb=AVTB,setpts=PTS-STARTPTS[s${i}];`;
         });
         let last = "s0";
@@ -338,16 +379,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           look.failed(); tone = ""; await go(hasPic, clips);
         }
       } catch (e) {
-        if (!hasPic && !clips.length) throw e;
+        if (!hasPic && !clips.length && !photos.length) throw e;
         console.error("Reels: scenes didn't work, trying simpler:", String(e.stderr || e.message).slice(-200));
         try { await go(hasPic, []); }                    // without the clips
-        catch (e2) { if (!hasPic) throw e2; hasPic = false; await go(false, []); }   // a picture ffmpeg can't read: the colour background instead
+        catch (e2) { if (!hasPic && !photos.length) throw e2; hasPic = false; photos = []; await go(false, []); }   // a picture ffmpeg can't read: the colour background instead
       }
       if (await seconds(part) < 5) throw new Error("video too short");
       fs.renameSync(part, out);
       return true;
     } finally {
-      for (const f of [pic, ass, part, base + ".voice.wav"]) { try { fs.unlinkSync(f); } catch (e) { } }
+      for (const f of [pic, ass, part, base + ".voice.wav", ...photos.map(p => p.file), base + ".ph0.img", base + ".ph1.img", base + ".ph2.img", base + ".ph3.img"]) { try { fs.unlinkSync(f); } catch (e) { } }
     }
   }
 
@@ -411,7 +452,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     fs.createReadStream(f).pipe(res); return true;
   }
 
-  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), scenes: PEXELS() ? "pexels" : "picture", lastError }; }
+  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), scenes: (PEXELS() ? "pexels + " : "") + "free photos (Openverse)", lastError }; }
 
   return { handle, stats, has, make, tick, file };
 };
