@@ -74,12 +74,12 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     cat: { news: ["india city", "newspaper"], movies: ["cinema theatre", "film camera"], kids: ["children playing", "colorful balloons"], crypto: ["bitcoin", "stock chart"],
       realestate: ["apartment buildings", "house construction"], jobs: ["office work", "students exam"], devotional: ["temple", "diya lamp", "prayer"], farming: ["farmer field", "paddy field"], health: ["healthy food", "doctor"],
       // (29 Dec: the new sections had no scenes, so their Shorts were a plain colour — "who will watch that?")
-      sports: ["cricket stadium", "cricket batsman", "stadium crowd", "sports celebration"], cars: ["sports car driving", "car showroom", "motorbike riding", "electric car charging"],
+      sports: ["cricket match", "cricket batsman", "cricket stadium", "cricket ball"], cars: ["sports car driving", "car showroom", "motorbike riding", "electric car charging"],
       tech: ["smartphone closeup", "technology circuit", "futuristic technology", "laptop coding"], facts: ["space galaxy", "nature timelapse", "world map"], fun: ["people laughing", "funny dog", "colorful confetti"] }
   };
   // words in the title/body that point to a better scene than the section's
   const HINTS = [[/phone|ఫోన్|mobile|మొబైల్/i, "smartphone closeup"], [/bike|బైక్|motorcycle/i, "motorbike riding"], [/\bcar\b|కారు|కార్ల|suv|ev\b|ఎలక్ట్రిక్/i, "sports car driving"],
-    [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
+    [/team ?india|టీమిండియా|టీమ్ ఇండియా|భారత క్రికెట్|india cricket/i, "india cricket team"], [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
     [/space|isro|ఇస్రో|nasa|rocket|రాకెట్|ఉపగ్రహ|satellite/i, "rocket launch"], [/\bai\b|కృత్రిమ మేధ|robot|రోబో/i, "robot technology"], [/movie|సినిమా|film|trailer|ట్రైలర్/i, "cinema theatre"],
     [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"], [/rain|వర్ష/i, "rain clouds"],
     [/gold|బంగారం/i, "gold jewellery"], [/temple|ఆలయ|గుడి/i, "temple"], [/farmer|రైతు|పంట/i, "farmer field"], [/school|పాఠశాల|students|విద్యార్థ/i, "students classroom"]];
@@ -150,14 +150,18 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   const PHOTO_SEEN = [];
   async function openverse(q) {
     const c = st.ov && st.ov[q];
-    if (c && Date.now() - c.at < 3 * 86400e3) return c.list;
+    if (c && c.v === 2 && Date.now() - c.at < 3 * 86400e3) return c.list;
     const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`,
       { headers: { "User-Agent": "Habit-AI/1.0 (+https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("Openverse said " + r.status);
     const j = await r.json();
-    const list = (j.results || []).filter(x => x.url && (!x.width || (x.width >= 700 && x.width >= (x.height || 0)))).map(x => ({ id: x.id, url: x.url,
+    // (29 Dec: "sports celebration" gave a boxing team, "cricket stadium" an IPL club photo — keep only photos whose title/tags name the search words)
+    const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
+    const fits = x => { const t = (String(x.title || "") + " " + (x.tags || []).map(g => g && g.name || "").join(" ")).toLowerCase();
+      return !words.length || words.some(w => t.includes(w)) && !/\b(ipl|boxing|wwe|logo|poster|banner|screenshot|meme)\b/.test(t) || false; };
+    const list = (j.results || []).filter(x => x.url && (!x.width || (x.width >= 700 && x.width >= (x.height || 0))) && fits(x)).map(x => ({ id: x.id, url: x.url,
       credit: "📷 " + String(x.creator || "").slice(0, 30) + " · CC " + String(x.license || "").toUpperCase() + (x.license_version ? " " + x.license_version : "") }));
-    st.ov = st.ov || {}; st.ov[q] = { at: Date.now(), list };
+    st.ov = st.ov || {}; st.ov[q] = { at: Date.now(), v: 2, list };
     for (const k of Object.keys(st.ov)) if (Date.now() - st.ov[k].at > 7 * 86400e3) delete st.ov[k];
     saveSt();
     return list;
