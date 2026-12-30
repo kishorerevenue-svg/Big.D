@@ -337,6 +337,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     let cur = "";
     for (const w of words) { if (cur && ((cur + " " + w).length > 20 || cur.split(" ").length >= 3 || /[.!?।,]$/.test(cur))) { chunks.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
     if (cur) chunks.push(cur);
+    // (30 Dec, from a pro reel the owner sent) numbers and big words light up yellow and a little bigger, the rest stays white
+    const KEY = /\d|రికార్డు|కోట్ల|లక్ష|కొత్త|తొలి|అద్భుత|సంచలన|విజయ|గెలు|ఫైనల్|ప్రపంచ|లాంచ్|రహస్య|నిజం|షాక్|\b(record|new|first|world|launch|win|won|final|secret|crore|lakh)\b/i;
+    const hl = c => c.split(" ").map(w => KEY.test(w) ? `{\\1c&H00E0FF&\\fscx112\\fscy112}${w}{\\1c&HFFFFFF&\\fscx100\\fscy100}` : w).join(" ");
     const weight = c => c.length + (/[.!?।]$/.test(c) ? 6 : /,$/.test(c) ? 3 : 0) + 2;
     const span = voiceSec > 0 ? voiceSec : total - 3.5, sum = chunks.reduce((a, c) => a + weight(c), 0) || 1;
     const head = `[Script Info]
@@ -366,7 +369,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     let t = v0;
     chunks.forEach((c, i) => {
       const len = weight(c) / sum * span, a = Math.max(t, i === 0 ? 2.6 : 0), b = t + len;
-      if (b > a + 0.15 && a < endAt) ev.push(`Dialogue: 4,${ts(a)},${ts(Math.min(b, endAt))},Cap,,0,0,0,,{\\pos(${W / 2 - 25},${yC})\\fscx85\\fscy85\\t(0,110,\\fscx100\\fscy100)${i % 2 ? "\\1c&H00E0FF&" : ""}}${c}`);
+      if (b > a + 0.15 && a < endAt) ev.push(`Dialogue: 4,${ts(a)},${ts(Math.min(b, endAt))},Cap,,0,0,0,,{\\pos(${W / 2 - 25},${yC})\\fscx85\\fscy85\\t(0,110,\\fscx100\\fscy100)}${hl(c)}`);
       t = b;
     });
     const src = item.source && !/news\.google/i.test(item.source) ? (te ? "మూలం: " : "Source: ") + item.source : "";
@@ -394,7 +397,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // a site's logo or a tiny picture is no news photo (29 Dec: "ThePrint" logo filled a Short)
     if (hasPic) { try { const wh = (await run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", pic], 20000)).trim().split(",").map(Number);
       if (!(wh[0] >= 480 && wh[1] >= 270 && wh[0] / wh[1] < 3.2)) hasPic = false; } catch (e) { } }
-    const wantScenes = item.layout === "short" ? (hasPic ? 3 : 4) : hasPic ? 2 : 3;   // (Shorts: more free scenes, livelier)
+    const wantScenes = item.layout === "short" ? (hasPic ? 5 : 6) : hasPic ? 2 : 3;   // (Shorts: a new picture every ~6 s, like the good reels)   // (Shorts: more free scenes, livelier)
     const clips = await scenes(item, wantScenes);
     let photos = [];
     try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; }
