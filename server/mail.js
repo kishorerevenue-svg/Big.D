@@ -88,6 +88,8 @@ function wish(q, state = {}) {
   if (listed && n && (mail || W.look.test(t) || t.length <= 24) && !W.write.test(t)) return { kind: "open", n };
   if (!mail && !(addresses(t).length && /(?:^|\s)(?:send|పంపు|పంపించు|పంపండి|pampu|pampinchu)/iu.test(t) && !DOC.test(t.replace(W.attach, "")))) return null;
   if (HOW.test(t) && !/(?:వచ్చాయా|వచ్చిందా|ఉన్నాయా|ఉందా)/u.test(t)) return null;
+  // "remind me at 3 pm to check the mail": a reminder for the reminders helper, not a mail to look at or send
+  if (/(?:^|\s)(?:remind|reminder|alarm|గుర్తు\s*(?:చెయ్యి|చేయి|చేయండి|చెయ్|పెట్టు)|gurthu\s*(?:cheyyi|chey|cheyi|pettu))/iu.test(t) && !W.write.test(t)) return null;
   const to = addresses(t);
   if (W.reply.test(t) && !to.length && !W.look.test(t)) return { kind: opened ? "reply" : "list", how: t };
   // "send / write a mail (to someone)": a write; "చూడు / వచ్చాయా / check": a look

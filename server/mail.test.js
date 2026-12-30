@@ -12,7 +12,7 @@ for (const [q, k] of [["నా మెయిల్ కలుపు", "connect"], 
   ["కొత్త మెయిల్స్ ఏమైనా వచ్చాయా?", "list"], ["check my email", "list"], ["mail chudu", "list"], ["నా మెయిల్ చెక్ చెయ్యి", "list"], ["ఇన్‌బాక్స్ చూపించు", "list"],
   ["రవికి మెయిల్ పంపు: రేపు మీటింగ్ ఉంది", "write"], ["ravi@example.com ki leave kosam mail rayi", "write"], ["ఈ లెటర్ని ravi@example.com కి మెయిల్ చెయ్యి", "write"], ["send this to ravi@example.com", "write"], ["write an email to the bank manager about my loan", "write"]]) eq("asked: " + q, K(q), k);
 for (const q of ["కలెక్టర్ గారికి లేఖ రాయి, నా ఇమెయిల్ ravi@x.com కూడా పెట్టు", "resume rayi, my email sample@x.com", "how to create gmail account?", "నా gmail password మర్చిపోయాను", "ఇమెయిల్ ఐడీ ఎలా క్రియేట్ చేయాలి", "visiting card with my email address", "email ante enti",
-  "మెయిల్ పంపడం ఎలా?", "what's the weather today?", "అవును", "పంపు", "మొదటిది చదువు", "దీపావళి పోస్టర్ చెయ్యి", "రవికి కాల్ చెయ్యి"]) eq("not for the mail helper: " + q, K(q), null);
+  "మెయిల్ పంపడం ఎలా?", "what's the weather today?", "అవును", "పంపు", "మొదటిది చదువు", "దీపావళి పోస్టర్ చెయ్యి", "రవికి కాల్ చెయ్యి", "remind me at 3 pm to check the mail", "సాయంత్రం 5 కి మెయిల్ చూడమని గుర్తు చేయి"]) eq("not for the mail helper: " + q, K(q), null);
 let w = M.wish("రవి నుండి మెయిల్ వచ్చిందా?"); ok("from someone (Telugu)", w.kind === "list" && w.from === "రవి", w);
 w = M.wish("any mail from SBI?"); ok("from someone (English)", w.kind === "list" && w.from === "SBI", w);
 w = M.wish("నాకు బ్యాంక్ నుండి మెయిల్ వచ్చిందా"); ok("'నాకు' is not a name", w.from === "బ్యాంక్", w);
