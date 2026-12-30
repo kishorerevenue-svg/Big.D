@@ -80,7 +80,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   // words in the title/body that point to a better scene than the section's
   const HINTS = [[/మెర్సిడెస్|mercedes|బెంజ్/i, "Mercedes-Benz car"], [/టాటా|tata motors|tata nexon|నెక్సాన్/i, "Tata Motors car"], [/మహీంద్రా|mahindra/i, "Mahindra SUV"], [/మారుతి|maruti|suzuki/i, "Maruti Suzuki car"],
     [/హ్యుందాయ్|hyundai/i, "Hyundai car"], [/టయోటా|toyota/i, "Toyota car"], [/కియా|\bkia\b/i, "Kia car"], [/రాయల్ ఎన్‌ఫీల్డ్|royal enfield|బుల్లెట్/i, "Royal Enfield motorcycle"], [/టెస్లా|tesla/i, "Tesla car"],
-    [/ఐఫోన్|iphone|ఆపిల్|apple/i, "iPhone"], [/శాంసంగ్|samsung/i, "Samsung smartphone"], [/వన్‌ప్లస్|oneplus/i, "OnePlus smartphone"], [/నథింగ్|nothing phone/i, "Nothing Phone"],
+    [/ఐఫోన్|iphone|ఆపిల్|apple/i, "iPhone"], [/శాంసంగ్|samsung/i, "Samsung smartphone"], [/వన్‌ప్లస్|oneplus/i, "OnePlus smartphone"], [/నథింగ్|nothing phone/i, "Nothing Phone"], [/వివో|\bvivo\b/i, "Vivo smartphone"], [/ఒప్పో|\boppo\b/i, "Oppo smartphone"], [/రియల్‌మీ|realme/i, "Realme smartphone"], [/షియోమీ|రెడ్‌మీ|xiaomi|redmi|\bpoco\b/i, "Xiaomi smartphone"], [/మోటరోలా|motorola/i, "Motorola smartphone"],
     [/టీమిండియా|భారత క్రికెట్|team india/i, "India national cricket team"], [/ఐపీఎల్|\bipl\b/i, "Indian Premier League match"], [/phone|ఫోన్|mobile|మొబైల్/i, "smartphone closeup"], [/bike|బైక్|motorcycle/i, "motorbike riding"], [/\bcar\b|కారు|కార్ల|suv|ev\b|ఎలక్ట్రిక్/i, "sports car driving"],
     [/team ?india|టీమిండియా|టీమ్ ఇండియా|భారత క్రికెట్|india cricket/i, "india cricket team"], [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
     [/space|isro|ఇస్రో|nasa|rocket|రాకెట్|ఉపగ్రహ|satellite/i, "rocket launch"], [/\bai\b|కృత్రిమ మేధ|robot|రోబో/i, "robot technology"], [/movie|సినిమా|film|trailer|ట్రైలర్/i, "cinema theatre"],
@@ -154,7 +154,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   const POLITICAL = /\b(politic\w*|party|labour|labor|congress|bjp|tdp|ysrcp|brs|minister|mla|mp|td|senator|parliament\w*|election\w*|campaign\w*|candidate|government|govt|president|governor|mayor|council\w*|protest\w*|rally|cabinet|leader|democrat\w*|republican\w*|conservative\w*|liberal\w*|socialist\w*|fianna|fine gael|sinn)\b/;
   async function openverse(q, strict) {
     const c = st.ov && st.ov[q + (strict ? "|s" : "")];
-    if (c && c.v === 3 && Date.now() - c.at < 3 * 86400e3) return c.list;
+    if (c && c.v === 4 && Date.now() - c.at < 3 * 86400e3) return c.list;
     const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`,
       { headers: { "User-Agent": "Habit-AI/1.0 (+https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("Openverse said " + r.status);
@@ -163,12 +163,16 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
     // (30 Dec: "Wobble Speed 5G" phone Short showed a party politician from "The Labour Party" photo stream — one common word like "speed" is no match:
     //  a name from the story (strict) must be named in full, and no politics, party or government photos at all)
+    // (30 Dec: "smartphone closeup" gave a wallet with credit cards and a knife — only "closeup" matched) a manner word like closeup/driving
+    //  is no subject: at least one SUBJECT word must be named
+    const STYLE = /^(closeup|close|driving|riding|flying|journey|timelapse|playing|smiling|working|walking|laughing|charging|launch|match|field|building|lights|view)$/;
+    const subj = strict ? words : (words.filter(w => !STYLE.test(w)).length ? words.filter(w => !STYLE.test(w)) : words);
     const need = strict ? words.length : 1;
     const fits = x => { const t = (String(x.title || "") + " " + (x.tags || []).map(g => g && g.name || "").join(" ") + " " + String(x.creator || "")).toLowerCase();
-      return !words.length || words.filter(w => t.includes(w)).length >= need && !/\b(ipl|boxing|wwe|logo|poster|banner|screenshot|meme)\b/.test(t) && !POLITICAL.test(t) || false; };
+      return !words.length || subj.filter(w => t.includes(w)).length >= need && !/\b(ipl|boxing|wwe|logo|poster|banner|screenshot|meme|wallet|credit card|driving licen[cs]e)\b/.test(t) && !POLITICAL.test(t) || false; };
     const list = (j.results || []).filter(x => x.url && (!x.width || (x.width >= 700 && x.width >= (x.height || 0))) && fits(x)).map(x => ({ id: x.id, url: x.url,
       credit: "📷 " + String(x.creator || "").slice(0, 30) + " · CC " + String(x.license || "").toUpperCase() + (x.license_version ? " " + x.license_version : "") }));
-    st.ov = st.ov || {}; st.ov[q + (strict ? "|s" : "")] = { at: Date.now(), v: 3, list };
+    st.ov = st.ov || {}; st.ov[q + (strict ? "|s" : "")] = { at: Date.now(), v: 4, list };
     for (const k of Object.keys(st.ov)) if (Date.now() - st.ov[k].at > 7 * 86400e3) delete st.ov[k];
     saveSt();
     return list;
