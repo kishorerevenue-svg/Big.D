@@ -135,7 +135,34 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
   // story goes first: lively sections, record / win / launch words, and fresh (score per hour of age)
   const HOT = /రికార్డు|సంచలన|అద్భుత|విజయం|గెలు|సెంచరీ|ఫైనల్|ప్రపంచ|తొలి|కొత్త|లాంచ్|విడుదల|బ్లాక్‌బస్టర్|ట్రైలర్|\b(record|wins?|won|century|final|launch\w*|unveil\w*|first|world|fastest|biggest|new|trailer|blockbuster|ai|isro|ipl)\b/gi;
   const LIVELY = { sports: 3, movies: 2.5, tech: 2.5, cars: 2.5, news: 1 };
-  const excite = i => Math.round((LIVELY[i.cat] || 1) * 2 + ((String(i.title || "") + " " + String(i.body || "").slice(0, 300)).match(HOT) || []).length - (Date.now() - i.at) / 3600e3 / 6);
+  // 🔎 (30 Dec, from a reel the owner sent: "Researcher finds viral topics · Competitor watches rivals") every 3 hours Habit
+  // looks at what India is watching on YouTube right now (the most popular videos: news, sports, cars, tech, films) and
+  // at the most-watched Telugu Shorts of the last day; their words make matching stories go first
+  const STOP = new Set("the and for with from this that what your you are was new video videos full official live shorts short telugu news latest today".split(" "));
+  const wordsOf = t => (String(t || "").toLowerCase().match(/[\p{L}\p{M}\d]{3,}/gu) || []).filter(w => !STOP.has(w));
+  async function research() {
+    if (!yt || !yt.ready("news") || Date.now() - ((st.trend || {}).at || 0) < 3 * 3600e3) return;
+    const found = [], rivals = [];
+    for (const cat of ["25", "17", "2", "28", "24"]) {      // news, sports, cars, science & tech, entertainment
+      try { const j = await yt.api("GET", `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=IN&videoCategoryId=${cat}&maxResults=25`);
+        for (const v of j.items || []) found.push({ t: v.snippet.title, views: Number((v.statistics || {}).viewCount || 0), cat }); } catch (e) { }
+    }
+    try {
+      const after = new Date(Date.now() - 36 * 3600e3).toISOString();
+      for (const q of ["తెలుగు వార్తలు", "తెలుగు న్యూస్ shorts", "క్రికెట్ తెలుగు", "కొత్త కారు తెలుగు", "టెక్నాలజీ తెలుగు"]) {
+        const j = await yt.api("GET", `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoDuration=short&order=viewCount&regionCode=IN&relevanceLanguage=te&maxResults=15&publishedAfter=${encodeURIComponent(after)}&q=${encodeURIComponent(q)}`);
+        for (const v of j.items || []) rivals.push({ t: v.snippet.title, ch: v.snippet.channelTitle, id: v.id.videoId, q });
+      }
+    } catch (e) { }
+    const count = {};
+    for (const x of found.concat(rivals)) for (const w of new Set(wordsOf(x.t))) count[w] = (count[w] || 0) + 1;
+    const hot = Object.entries(count).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 150).map(([w, n]) => [w, n]);
+    st.trend = { at: Date.now(), hot, top: found.sort((a, b) => b.views - a.views).slice(0, 12).map(x => x.t.slice(0, 90)), rivals: rivals.slice(0, 20).map(x => x.ch + ": " + x.t.slice(0, 90)) };
+    save();
+    console.log("YouTube research: " + found.length + " popular videos, " + rivals.length + " Telugu Shorts by others · " + hot.length + " hot words");
+  }
+  const hotScore = i => { const hot = new Map(((st.trend || {}).hot) || []); if (!hot.size) return 0; let n = 0; for (const w of new Set(wordsOf(String(i.title || "") + " " + String(i.body || "").slice(0, 300)))) if (hot.has(w)) n += Math.min(3, hot.get(w)); return Math.min(8, n); };
+  const excite = i => Math.round((LIVELY[i.cat] || 1) * 2 + ((String(i.title || "") + " " + String(i.body || "").slice(0, 300)).match(HOT) || []).length + hotScore(i) - (Date.now() - i.at) / 3600e3 / 6);
   async function postFeed(ch) {
     const since = Date.now() - 36 * 3600e3, used = new Set(st.used || []);
     const items = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && !used.has(String(i.id)) && reels.has(i.id))
@@ -168,6 +195,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     if (busy || !yt) return;
     busy = true;
     try {
+      try { await research(); } catch (e) { }
       const now = ist(), day = now.toISOString().slice(0, 10), h = now.getUTCHours();
       for (const ch of channels()) {
         if (!ch.on || !yt.ready(ch.key)) continue;
@@ -204,6 +232,8 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
   }
   function status() {
     const out = ["📺 Habit's YouTube channels (India time slots) · small brain: titles " + st.own.used + "/" + st.own.tried + " used · scripts good " + (st.own.scriptsGood || 0) + "/" + (st.own.scriptsTried || 0) + ", used " + (st.own.scriptsUsed || 0)];
+    if (st.trend && st.trend.at) out.push("🔎 Researcher (" + new Date(st.trend.at + 5.5 * 3600e3).toISOString().slice(5, 16).replace("T", " ") + "): hot words " + (st.trend.hot || []).slice(0, 15).map(h => h[0]).join(", ") +
+      "\n   India watches: " + (st.trend.top || []).slice(0, 4).join(" | ") + "\n   👀 Rivals' top Telugu Shorts: " + (st.trend.rivals || []).slice(0, 4).join(" | "));
     for (const ch of channels()) {
       const ups = ((yt && yt.uploadsFor) ? yt.uploadsFor(ch.key) : []).slice(0, 3);
       out.push("• " + ch.name + " [" + ch.key + "] — " + (yt && yt.ready(ch.key) ? "connected ✓" : "not connected") + (ch.on ? "" : " · off") + " · " + ch.kind +
