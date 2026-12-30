@@ -172,9 +172,12 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const POL = ch.noPolitics === false ? null : /వైసీపీ|వైఎస్సార్సీపీ|టీడీపీ|తెలుగుదేశం|జనసేన|బీజేపీ|కాంగ్రెస్|బీఆర్ఎస్|ఎన్నిక|ఓట్ల|ప్రతిపక్ష|ముఖ్యమంత్రి|మంత్రి|ఎమ్మెల్యే|ఎంపీ|ప్రధాని|సీఎం|నాయకుడు|నేత|పర్యటన|విమర్శ|ఆరోపణ|నిరసన|ధర్నా|\b(ysrcp|ycp|tdp|janasena|bjp|congress|brs|election|opposition|protest|alleg|chief minister|minister|mla|mp|cm|prime minister|leader)/i;
     const item = items.find(i => i.reelVoice === true && !(POL && POL.test(i.title + " " + (i.body || ""))));
     if (!item) return { wait: items.length ? "the newest videos have no voice yet (new ones get our free voice)" : "no new video yet" };
+    // the paper's own address (not Google's long link) in the description
+    let srcUrl = item.url || "";
+    try { if (/news\.google/.test(srcUrl)) srcUrl = await require("./preview.js").realNewsUrl(srcUrl); } catch (e) { }
     const title = (await ownTitle(item, ch)) || String(item.title || "").slice(0, 90);
-    const meta = { title: title.slice(0, 95), source: item.url || "", needSource: ch.key === "news",
-      description: (String(item.body || "").slice(0, 1500) + (item.url ? "\n\nమూలం: " + item.url : "") + "\n\nAI సహాయంతో తయారైన వీడియో · " + ch.name + "\n" + (ch.tags || []).map(t => "#" + t).join(" ")).slice(0, 4900),
+    const meta = { title: title.slice(0, 95), source: srcUrl, needSource: ch.key === "news",
+      description: (String(item.body || "").slice(0, 1500) + (srcUrl ? "\n\nమూలం: " + srcUrl : "") + "\n\nAI సహాయంతో తయారైన వీడియో · " + ch.name + "\n" + (ch.tags || []).map(t => "#" + t).join(" ")).slice(0, 4900),
       tags: (ch.tags || []).concat(["Telugu", "Shorts"]) };
     // (29 Dec) its own Short version: the words where YouTube's buttons don't cover them; the story's REAL photo first (the owner:
     // "news without the real photos — who will watch?"), then free photos/clips after it

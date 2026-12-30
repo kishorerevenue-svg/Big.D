@@ -207,7 +207,8 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const BRANDY = /car$|smartphone$|motorcycle$|suv$|iphone|nothing phone|^tesla|^kia/i;
     const names = launch ? [] : latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2);
     let qs = [...new Set([...names, ...queries(item)])];
-    if (launch) qs = qs.filter(q => !BRANDY.test(q)).concat(item.cat === "cars" ? ["auto show lights", "highway night traffic", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro", "city night lights"] : []);
+    // no device or vehicle at all in the free photos of a launch (every archive phone/car is an old one)
+    if (launch) qs = qs.filter(q => !BRANDY.test(q) && !/phone|mobile|smartphone|car\b|cars\b|bike|motor|suv|scooter|laptop|gadget|iphone|robot/i.test(q)).concat(item.cat === "cars" ? ["auto show lights", "highway night traffic", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro", "city night lights"] : []);
     qs = [...new Set(qs)].slice(0, 5);
     const out = [];
     for (const q of qs) {
