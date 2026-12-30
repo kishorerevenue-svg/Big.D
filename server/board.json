@@ -19,15 +19,15 @@
    "who": "you",
    "prio": "now",
    "why": "26 Dec ప్లాన్: ఒక్కో విషయానికి ఒక్కో ఛానెల్. Vennela News ఇప్పటికే ఉంది. ఇవి అదే Google అకౌంట్ (habitai7479) కింద 'brand' ఛానెల్స్‌గా వస్తాయి; ప్రతిదానికీ Claude ఒక సైన్-ఇన్ లింక్ పంపుతాడు.",
-   "id": "o-pexels-key",
-   "title": "🎥 (ఐచ్ఛికం, ఉచితం) Pexels కీ — Shorts లో కదిలే వీడియో సీన్లు వస్తాయి (సుమారు 5 నిమిషాలు)",
+   "id": "o-pixabay-key",
+   "title": "🎥 (ఉచితం) Pixabay కీ — Shorts లో కదిలే వీడియో సీన్లు (Pexels కొత్త కీలు ఆపేసింది) · సుమారు 5 నిమిషాలు",
    "steps": [
-    "కంప్యూటర్‌లో Chrome తెరిచి pexels.com/api తెరవండి",
-    "'Get Started' (లేదా Join) నొక్కి ఈమెయిల్‌తో ఉచిత అకౌంట్ తయారుచేయండి (డబ్బులు అడగదు; అడిగితే ఆపేయండి)",
-    "లాగిన్ అయ్యాక మళ్ళీ pexels.com/api తెరిచి 'Your API Key' దగ్గర ఫారం నింపండి: Project = Habit AI videos, Website = https://bigdai.tech → Generate",
-    "వచ్చిన కీని కాపీ చేయండి (ఎవరికీ, Claude కి కూడా పంపకండి)",
-    "సర్వర్ టెర్మినల్‌లో టైప్ చేయండి: bash /root/Big.D/server/set-key.sh PEXELS_API_KEY → Enter → కీ పేస్ట్ చేసి Enter",
-    "SAVED అని వస్తే అయిపోయింది ✅ — Claude కి 'pexels done' అని చెప్పండి"
+    "Chrome లో pixabay.com/accounts/register/ తెరవండి",
+    "ఈమెయిల్, యూజర్‌నేమ్, పాస్‌వర్డ్ ఇచ్చి 'Sign up' నొక్కండి (డబ్బులు అడగదు; అడిగితే ఆపేయండి) → ఈమెయిల్‌లో వచ్చిన లింక్ నొక్కి అకౌంట్ ఆక్టివేట్ చేయండి",
+    "లాగిన్ అయ్యాక pixabay.com/api/docs/ తెరవండి",
+    "పేజీలో 'Parameters' దగ్గర key పక్కన ఆకుపచ్చ బాక్స్‌లో మీ కీ ఉంటుంది — దాన్ని కాపీ చేయండి (ఎవరికీ, Claude కి కూడా పంపకండి)",
+    "సర్వర్ టెర్మినల్‌లో: bash /root/Big.D/server/set-key.sh PIXABAY_API_KEY → Enter → కీ పేస్ట్ → Enter",
+    "'KEY WORKS' / SAVED వస్తే అయిపోయింది ✅ — Claude కి 'pixabay done' అని చెప్పండి"
    ]
   },
   {

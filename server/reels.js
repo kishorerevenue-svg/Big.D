@@ -107,6 +107,21 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     saveSt();
     return list;
   }
+  // 🎥 (31 Dec: Pexels stopped giving new keys) Pixabay's free videos: free for any use, no credit needed; free key
+  const PIXABAY = () => process.env.PIXABAY_API_KEY || "";
+  async function pixabay(q) {
+    st.pb = st.pb || {};
+    const c = st.pb[q];
+    if (c && Date.now() - c.at < 3 * 86400e3) return c.list;
+    const r = await fetch(`https://pixabay.com/api/videos/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=20&safesearch=true&video_type=film`, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error("Pixabay said " + r.status);
+    const j = await r.json();
+    const list = (j.hits || []).filter(v => (v.duration || 0) >= 4).map(v => { const f = (v.videos || {}).medium || (v.videos || {}).small || (v.videos || {}).large; return f && f.url && { id: 7e9 + Number(v.id), user: String(v.user || "").slice(0, 40) + " · Pixabay", link: f.url, pb: true }; }).filter(Boolean);
+    st.pb[q] = { at: Date.now(), list };
+    for (const k of Object.keys(st.pb)) if (Date.now() - st.pb[k].at > 7 * 86400e3) delete st.pb[k];
+    saveSt();
+    return list;
+  }
   /** Downloads a clip once (kept 10 days for other videos). */
   async function clip(v) {
     const f = path.join(CLIPS, `${Number(v.id)}.mp4`);
@@ -127,11 +142,11 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   }
   /** Up to [want] clips that fit the post, not the same ones as the last videos. */
   async function scenes(item, want) {
-    if (!PEXELS() || want < 1) return [];
+    if ((!PEXELS() && !PIXABAY()) || want < 1) return [];
     const out = [], seen = [];
     for (const q of queries(item).slice(0, 5)) {
       let list = [];
-      try { list = await pexels(q); } catch (e) { lastError = "Pexels: " + e.message; break; }
+      try { list = PEXELS() ? await pexels(q) : await pixabay(q); } catch (e) { lastError = (PEXELS() ? "Pexels: " : "Pixabay: ") + e.message; break; }
       for (const v of list) {
         if (!seen.some(x => x.id === v.id)) seen.push(v);
         if (out.length >= want) break;
@@ -455,7 +470,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     let tone = look.grade(item.cat === "news" ? "news" : "story");
     const go = async (withPic, withClips) => {
       const sc = [...(withPic ? [{ kind: "pic", file: pic, credit: "" }] : []), ...photos.map(p => ({ kind: "pic", file: p.file, credit: p.credit })),
-        ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
+        ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.pb ? `🎥 ${c.user}` : c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
       const full = item.layout === "short" && sc.length > 0;
       const dur = full ? writeShortAss(item, ass, voiceSec, sc.map(x => x.credit)) : writeAss(item, ass, sc.length > 0, voiceSec, sc.map(x => x.credit));
       const assArg = `ass=${ass.replace(/[:\\']/g, m => "\\" + m)}:fontsdir=${FONTS.replace(/[:\\']/g, m => "\\" + m)}:shaping=complex`;
@@ -590,7 +605,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     fs.createReadStream(f).pipe(res); return true;
   }
 
-  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), voiceGemini: gtts ? gtts.status() : null, scenes: (PEXELS() ? "pexels + " : "") + "free photos (Openverse, Wikimedia Commons)", lastError }; }
+  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), voiceGemini: gtts ? gtts.status() : null, scenes: (PEXELS() ? "pexels + " : PIXABAY() ? "pixabay videos + " : "") + "free photos (Openverse, Wikimedia Commons)", lastError }; }
 
   return { handle, stats, has, make, tick, file };
 };

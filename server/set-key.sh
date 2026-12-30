@@ -15,7 +15,7 @@ name="${1:-}"
 raw="${2:-}"
 # the key pasted straight after the name with no space between them (or with "="): take the two apart
 if [ -z "$raw" ] && ! [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]]; then
-  for known in YOUTUBE_API_KEY GOOGLE_TTS_KEY ANTHROPIC_API_KEY GEMINI_API_KEY PEXELS_API_KEY DATA_GOV_KEY GIPHY_KEY KLIPY_KEY GIF_KEY HF_TOKEN TURN_SECRET KAGGLE_API_TOKEN BUILD_TOKEN IG_TOKEN YT_CLIENT_ID YT_CLIENT_SECRET; do
+  for known in YOUTUBE_API_KEY GOOGLE_TTS_KEY ANTHROPIC_API_KEY GEMINI_API_KEY PEXELS_API_KEY PIXABAY_API_KEY DATA_GOV_KEY GIPHY_KEY KLIPY_KEY GIF_KEY HF_TOKEN TURN_SECRET KAGGLE_API_TOKEN BUILD_TOKEN IG_TOKEN YT_CLIENT_ID YT_CLIENT_SECRET; do
     if [[ "$name" == "$known"?* ]]; then raw="${name#"$known"}"; raw="${raw#=}"; name="$known"; break; fi
   done
 fi
@@ -69,6 +69,7 @@ esac
 code=skip
 case "$name" in
   ANTHROPIC_API_KEY) code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://api.anthropic.com/v1/models -H "x-api-key: $value" -H 'anthropic-version: 2023-06-01')" ;;
+  PIXABAY_API_KEY)   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://pixabay.com/api/videos/?key=$value&q=city&per_page=3")" ;;
   GEMINI_API_KEY)    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://generativelanguage.googleapis.com/v1beta/models -H "x-goog-api-key: $value")" ;;
   HF_TOKEN)          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://huggingface.co/api/whoami-v2 -H "Authorization: Bearer $value")" ;;
   BUILD_TOKEN)
