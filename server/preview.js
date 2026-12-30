@@ -28,6 +28,27 @@ const ent = s => String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').
   .replace(/&#x([0-9a-f]+);/gi, (m, x) => { try { return String.fromCodePoint(parseInt(x, 16)); } catch (e) { return ""; } });
 const SITE = { "youtube.com": "YouTube", "youtu.be": "YouTube", "instagram.com": "Instagram", "facebook.com": "Facebook", "fb.watch": "Facebook", "x.com": "X", "twitter.com": "X", "sharechat.com": "ShareChat", "moj.video": "Moj", "threads.net": "Threads" };
 
+/** (31 Dec, the owner: an old car's photo for a new car's launch) Google News links hide the real story's address, so its
+ *  real photo was never found: the link is turned into the paper's own address first (Google's own page gives the key). */
+async function realNewsUrl(u) {
+  try {
+    const m = String(u).match(/news\.google\.com\/(?:rss\/)?(?:articles|read)\/([\w-]+)/); if (!m) return u;
+    const id = m[1];
+    const page = await fetch("https://news.google.com/articles/" + id, { signal: AbortSignal.timeout(10000), headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/124 Mobile Safari/537.36" } });
+    const html = await page.text();
+    const sg = (html.match(/data-n-a-sg="([^"]+)"/) || [])[1], ts = (html.match(/data-n-a-ts="([^"]+)"/) || [])[1];
+    if (!sg || !ts) return u;
+    const inner = JSON.stringify(["garturlreq", [["X", "X", ["X", "X"], null, null, 1, 1, "US:en", null, 1, null, null, null, null, null, 0, 1], "X", "X", 1, [1, 1, 1], 1, 1, null, 0, 0, null, 0], id, Number(ts), sg]);
+    const r = await fetch("https://news.google.com/_/DotsSplashUi/data/batchexecute", { method: "POST", signal: AbortSignal.timeout(10000),
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/124 Mobile Safari/537.36" },
+      body: "f.req=" + encodeURIComponent(JSON.stringify([[["Fbv4je", inner, null, "generic"]]])) });
+    const t = await r.text();
+    const j = JSON.parse(t.slice(t.indexOf("[")));
+    const real = JSON.parse(j[0][2])[1];
+    return /^https?:\/\//.test(real) ? real : u;
+  } catch (e) { return u; }
+}
+
 /** { url, site, title, image, yt, description, final } for a link, or null if it isn't a web link. Never throws.
  *  With { text: true } it also gives "text": the first paragraphs of the page (used to write news posts from the facts). */
 async function preview(u, opts = {}) {
@@ -44,7 +65,7 @@ async function preview(u, opts = {}) {
     return out;
   }
   try {
-    let at = url, r = null;
+    let at = /news\.google\.com/.test(host) ? await realNewsUrl(url) : url, r = null;
     for (let hop = 0; hop < 5; hop++) {
       if (!(await publicHost(at))) return out;
       r = await fetch(at, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0 (compatible; HabitAI-preview/1.0; +https://bigdai.tech)", "Accept": "text/html" } });
@@ -87,4 +108,4 @@ async function preview(u, opts = {}) {
   return out;
 }
 
-module.exports = { preview, ytId, hostOf, privateIp };
+module.exports = { preview, ytId, hostOf, privateIp, realNewsUrl };

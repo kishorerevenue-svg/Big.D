@@ -178,6 +178,8 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
       tags: (ch.tags || []).concat(["Telugu", "Shorts"]) };
     // (29 Dec) its own Short version: the words where YouTube's buttons don't cover them; the story's REAL photo first (the owner:
     // "news without the real photos — who will watch?"), then free photos/clips after it
+    // the real photo of THIS story (found now if the post had none: Google News links are opened to the paper's own page)
+    if (!item.img && item.url) { try { const pv = await require("./preview.js").preview(item.url); if (pv && pv.image) { item.img = pv.image; if (pv.site && /news\.google/.test(item.source || "")) item.source = pv.site; } } catch (e) { } }
     const sv = Object.assign({}, item, { id: 940000000 + (Number(item.id) % 9999999), layout: "short", title, brand: ch.name });
     try { await reels.make(sv); } catch (e) { }
     const vf = fs.existsSync(reels.file(sv.id)) ? reels.file(sv.id) : reels.file(item.id);
@@ -255,6 +257,8 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const since = Date.now() - 48 * 3600e3;
     const it = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since).sort((a, b) => excite(b) - excite(a))[0];
     if (!it) return { fail: "no story in the last 2 days" };
+    let realPic = false;
+    if (!it.img && it.url) { try { const pv = await require("./preview.js").preview(it.url); if (pv && pv.image) { it.img = pv.image; realPic = true; } } catch (e) { } }
     const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short", brand: ch.name });
     await reels.make(sv);
     const f = reels.file(sv.id);
@@ -262,7 +266,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const p = await probe(f);
     const shot = await sheet(f, "test-" + sv.id);
     let r = {}; try { r = reels.stats(); } catch (e) { }
-    return { title: it.title, cat: it.cat, sec: Math.round(p.sec), voice: sv.reelVoice === true, maker: r, image: shot ? fs.readFileSync(shot).toString("base64") : "" };
+    return { title: it.title, cat: it.cat, realPhoto: !!it.img, foundNow: realPic, sec: Math.round(p.sec), voice: sv.reelVoice === true, voiceBy: sv.voiceBy || "", maker: r, image: shot ? fs.readFileSync(shot).toString("base64") : "" };
   }
   return { tick, status, channels, makeNow, shadow: () => st.shadow || [], sheetOf, testShort };
 };

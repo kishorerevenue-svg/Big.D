@@ -13,6 +13,7 @@ const { execFile } = require("child_process");
 const { privateIp } = require("./preview.js");
 
 module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }) {
+  let gtts = null; try { gtts = require("./gtts.js")({ DATA_DIR }); } catch (e) { }
   const DIR = path.join(DATA_DIR, "reels");
   const TMP = path.join(DIR, "tmp");
   fs.mkdirSync(TMP, { recursive: true });
@@ -200,8 +201,14 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   async function freePhotos(item, want, base) {
     if (want < 1 || item.layout !== "short") return [];     // (the free photo services' limits are kept for the YouTube Shorts)
     const latin = (String(item.title || "") + " " + String(item.body || "").slice(0, 200)).match(/[A-Za-z][A-Za-z0-9+&.-]*(?:\s+[A-Za-z0-9(][A-Za-z0-9()+&.-]*){0,3}/g) || [];
-    const names = latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2);
-    const qs = [...new Set([...names, ...queries(item)])].slice(0, 5);
+    // (31 Dec, the owner: an old Mercedes for news of NEW Mercedes cars) free archives only have old models: for a launch,
+    // no maker/model photos — only general scenes (show lights, roads, city); the story's own photo shows the new one
+    const launch = /లాంచ్|విడుదల|కొత్త|రానున్న|త్వరలో|\b(launch|new|upcoming|unveil|2026|2027)\b/i.test(String(item.title || ""));
+    const BRANDY = /car$|smartphone$|motorcycle$|suv$|iphone|nothing phone|^tesla|^kia/i;
+    const names = launch ? [] : latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2);
+    let qs = [...new Set([...names, ...queries(item)])];
+    if (launch) qs = qs.filter(q => !BRANDY.test(q)).concat(item.cat === "cars" ? ["auto show lights", "highway night traffic", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro", "city night lights"] : []);
+    qs = [...new Set(qs)].slice(0, 5);
     const out = [];
     for (const q of qs) {
       let list = []; try { list = await openverse(q, names.includes(q)); } catch (e) { lastError = "Openverse: " + e.message; }
@@ -418,6 +425,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (voice && voice.enabled) {
       try { voiceFile = (await voice.speak(item.title + ". " + item.body, "panda", "calm")).file; voiceSec = await seconds(voiceFile); } catch (e) { voiceFile = ""; }
     }
+    // 🎙 (31 Dec) YouTube Shorts: a lively presenter's voice (Gemini speech) first
+    if (!voiceFile && item.layout === "short" && gtts && gtts.ready()) {
+      try {
+        const say = (item.title + ". " + String(item.body || "")).replace(/\s+/g, " ").trim();
+        let t = ""; for (const part of say.split(/(?<=[.!?।])\s+/)) { if ((t + " " + part).length > 700) break; t = (t + " " + part).trim(); }
+        t = t || say.slice(0, 700);
+        const wav = base + ".voice.wav";
+        await gtts.speak(t, wav, { voice: item.voice || "Puck" });
+        if (fs.existsSync(wav)) { voiceFile = wav; voiceSec = await seconds(wav); item._said = t; item.voiceBy = "gemini"; }
+      } catch (e) { lastError = "Gemini voice: " + e.message; }
+    }
     // (26 Dec, the owner: Habit's own YouTube channels) without the Google voice, our own free Telugu voice reads it
     if (!voiceFile && freeVoice && freeVoice.ok()) {
       try {
@@ -427,7 +445,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         const wav = base + ".voice.wav";
         item._said = t || say.slice(0, cap);
         await freeVoice.speak(t || say.slice(0, cap), "teacher", wav);
-        if (fs.existsSync(wav)) { voiceFile = wav; voiceSec = await seconds(wav); }
+        if (fs.existsSync(wav)) { voiceFile = wav; voiceSec = await seconds(wav); item.voiceBy = "piper"; }
       } catch (e) { voiceFile = ""; }
     }
     item.reelVoice = !!voiceFile;
@@ -571,7 +589,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     fs.createReadStream(f).pipe(res); return true;
   }
 
-  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), scenes: (PEXELS() ? "pexels + " : "") + "free photos (Openverse, Wikimedia Commons)", lastError }; }
+  function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), voiceGemini: gtts ? gtts.status() : null, scenes: (PEXELS() ? "pexels + " : "") + "free photos (Openverse, Wikimedia Commons)", lastError }; }
 
   return { handle, stats, has, make, tick, file };
 };
