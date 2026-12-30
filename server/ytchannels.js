@@ -16,12 +16,12 @@ const DEFAULTS = [
   { key: "facts", name: "నిజాలు", kind: "script", maker: "facts", slots: [9, 18], on: true, tags: ["TeluguFacts", "నిజాలు", "మీకుతెలుసా", "Shorts"], about: "కొత్త నిజాలు, అరుదైన నిజాలు, ఎవరూ చెప్పని నిజాలు — ప్రతిదానికీ మూలం" },
   { key: "gita", name: "గీతా సారం", kind: "script", slots: [6], on: true, about: "రోజుకో భగవద్గీత శ్లోకం, సులభ అర్థం, నేటి జీవితంలో ఉదాహరణ" },
   { key: "beware", name: "జాగ్రత్త!", kind: "script", slots: [11, 20], on: true, about: "స్కామ్ హెచ్చరికలు, 30 సెకన్లలో ప్రభుత్వ పథకాలు" },
-  { key: "stories", name: "కథల లోకం", kind: "script", slots: [17], on: true, about: "మహాభారతం, రామాయణం, పంచతంత్రం, నీతి కథలు — సిరీస్‌లుగా" },
+  { key: "stories", name: "కథల లోకం", kind: "script", maker: "story", slots: [17], on: true, about: "మహాభారతం, రామాయణం, పంచతంత్రం, నీతి కథలు — సిరీస్‌లుగా" },
   { key: "comedy", name: "హాస్య పాత్రలు", kind: "script", slots: [14, 21], on: true, about: "మన సొంత పాత్రల వెటకారం: కోతి స్వామి, చిలక జ్యోతిష్యుడు, దున్నపోతు ప్రొఫెసర్, బామ్మ జ్ఞానం" },
   { key: "bujji", name: "బుజ్జి బొమ్మలు", kind: "serial", slots: [], on: false, about: "మన పెద్ద కథ, భాగాలుగా (owner + Claude write it)" },
 ];
 
-module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain, learn }) {
+module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain, learn, stories = null }) {
   const FFPROBE = process.env.FFPROBE_PATH || "ffprobe";
   const F = path.join(DATA_DIR, "ytchannels.json");
   let st = { extra: [], used: [], done: {}, fails: {}, rest: {}, log: [], own: { tried: 0, used: 0, failed: 0 } };
@@ -129,7 +129,22 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     try { fs.unlinkSync(reels.file(item.id)); } catch (e) { }
     return { ok: true, link: y.link, title: meta.title, sec: Math.round(c.sec) };
   }
-  const MAKERS = { facts: makeFacts };
+  // 📖 the Story maker: a story painted on Kaggle and edited here (storyshorts.js) — posted when one is ready
+  async function makeStory(ch) {
+    if (!stories) return { wait: "the story maker is off" };
+    const j = stories.ready()[0];
+    if (!j) return { wait: "no painted story ready yet (Kaggle paints them)" };
+    const meta = { title: j.title.slice(0, 95), source: "", needSource: false,
+      description: (j.scenes.map(s => s.say).join(" ") + "\n\n" + j.moral + "\n\n🤖 AI సహాయంతో తయారైన బొమ్మలు · " + ch.name + "\n#TeluguStories #కథలు #Shorts").slice(0, 4900), tags: ["Telugu", "Stories", "కథలు", "Shorts"] };
+    const c = await check(j.video, meta, { title: j.title });
+    if (!c.ok) return { fail: "Habit's check stopped “" + j.title + "”: " + c.why };
+    if (!yt.ready(ch.key)) return { test: j.video, title: j.title, sec: Math.round(c.sec) };
+    const y = await yt.upload(j.video, meta, ch.key);
+    await sheet(j.video, y.id);
+    stories.markPosted(j.id, y.link);
+    return { ok: true, link: y.link, title: meta.title, sec: Math.round(c.sec) };
+  }
+  const MAKERS = { facts: makeFacts, story: makeStory };
 
   // 🔥 (29 Dec, the owner: "what excites people — sports, new cars, technology, movies, big news") the most exciting
   // story goes first: lively sections, record / win / launch words, and fresh (score per hour of age)
@@ -250,6 +265,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
         out.push("   👥 " + (cs.hidden ? "subscribers hidden" : cs.subs + " subscribers") + " · ▶ " + cs.views + " views · 🎬 " + cs.videos + " videos · YPP: subs " + cs.subs + "/1000, Shorts views in 90 days ≈" + v90 + "/10,000,000 (new channels from 1 Feb 2027: 20M)"); }
     }
     try { out.push(require("./look.js").shared(DATA_DIR).status()); } catch (e) { }
+    try { if (stories) out.push(stories.status()); } catch (e) { }
     try { const r = reels.stats ? reels.stats() : null; if (r) out.push("🎞 Video maker: scenes from " + r.scenes + " · voice " + (r.voice ? "on" : "OFF") + (r.lastError ? " · last problem: " + String(r.lastError).slice(0, 160) : "")); } catch (e) { }
     out.push("Recent:"); for (const l of (st.log || []).slice(0, 10)) out.push("  " + l.at.slice(5, 16).replace("T", " ") + " " + l.key + ": " + l.t);
     return out.join("\n");

@@ -129,6 +129,66 @@ def pictures(items, out_dir, steps):
     return made
 
 
+# ---------------------------------------------------------------- 📖 story scenes (31 Dec): the server writes the stories,
+# this paints every scene of each in one look (vertical 768x1344) and keeps them in <you>/habit-cartoons/stories/<id>/NN.jpg
+STORY_JOBS = "https://bigdai.tech/api/story/jobs"
+
+
+def paint_stories(hf, user, steps, limit):
+    import json as _j
+    import urllib.request
+    import torch
+    from diffusers import StableDiffusionXLPipeline, AutoencoderKL
+    from huggingface_hub import HfApi
+    try:
+        jobs = _j.loads(urllib.request.urlopen(urllib.request.Request(STORY_JOBS, headers={"User-Agent": "habit-cartoons"}), timeout=30).read().decode())["jobs"]
+    except Exception as e:
+        say(f"couldn't get the stories from the server: {str(e)[:120]}")
+        return 0
+    jobs = jobs[:limit]
+    if not jobs:
+        say("no stories are waiting to be painted.")
+        return 0
+    say(f"📖 painting {len(jobs)} stories ({sum(len(j['scenes']) for j in jobs)} scenes)…")
+    vae = AutoencoderKL.from_pretrained("madebyollin/sdxl-vae-fp16-fix", torch_dtype=torch.float16)
+    pipe = StableDiffusionXLPipeline.from_pretrained("stabilityai/stable-diffusion-xl-base-1.0", vae=vae, torch_dtype=torch.float16,
+                                                     variant="fp16", use_safetensors=True).to("cuda")
+    pipe.enable_vae_slicing()
+    pipe.set_progress_bar_config(disable=True)
+    import numpy as np
+    api = HfApi(token=hf)
+    repo = f"{user}/habit-cartoons"
+    api.create_repo(repo, repo_type="dataset", private=False, exist_ok=True)
+    done = 0
+    for j in jobs:
+        d = os.path.join("/kaggle/working" if os.path.isdir("/kaggle/working") else ".", "stories", j["id"])
+        os.makedirs(d, exist_ok=True)
+        seed = sum(ord(c) for c in j["id"]) * 97                     # one seed family per story: the same look in every scene
+        for k, prompt in enumerate(j["scenes"]):
+            img = None
+            for tryno in range(2):
+                g = torch.Generator("cuda").manual_seed(seed + k * 7 + tryno * 1000)
+                try:
+                    img = pipe(prompt, negative_prompt=j.get("negative", NEGATIVE), width=768, height=1344, num_inference_steps=steps, guidance_scale=6.5, generator=g).images[0]
+                except Exception as e:
+                    say(f"  scene {k + 1} failed: {str(e)[:100]}")
+                    img = None
+                a = np.asarray(img).astype("float32") if img is not None else None
+                if a is not None and np.isfinite(a).all() and a.mean() > 12 and a.std() > 8:
+                    break
+                img = None
+            if img is None:
+                continue
+            img.convert("RGB").save(os.path.join(d, f"{k:02d}.jpg"), quality=90)
+            say(f"  “{j['title'][:40]}” scene {k + 1}/{len(j['scenes'])} ✓")
+        api.upload_folder(folder_path=d, path_in_repo=f"stories/{j['id']}", repo_id=repo, repo_type="dataset", commit_message=f"story {j['id']}")
+        done += 1
+        say(f"✅ story “{j['title'][:50]}” sent ({done}/{len(jobs)})")
+    del pipe
+    torch.cuda.empty_cache()
+    return done
+
+
 # ---------------------------------------------------------------- clips (Wan 2.1, or a gentle zoom of the picture)
 def ffmpeg():
     exe = shutil.which("ffmpeg")
@@ -207,6 +267,7 @@ def main():
     ap.add_argument("--pictures", type=int, default=0)
     ap.add_argument("--clips", type=int, default=-1)
     ap.add_argument("--no-wan", action="store_true", help="clips as a gentle zoom of the picture only")
+    ap.add_argument("--stories", type=int, default=0, help="paint this many waiting story Shorts (each 10-16 scenes) and stop")
     a = ap.parse_args()
     n_pic = a.pictures or (4 if a.test else 20)
     n_clip = a.clips if a.clips >= 0 else (1 if a.test else 6)
@@ -231,6 +292,13 @@ def main():
         except Exception as e:
             stop("Hugging Face didn't accept HF_TOKEN (" + str(e)[:120] + "). Make a new token with Write access.")
         say(f"Hugging Face: {user} ✓")
+
+    if a.stories:
+        if not hf:
+            stop("stories need HF_TOKEN (the painted scenes go to your dataset).")
+        n = paint_stories(hf, user, 28, a.stories)
+        print(f"\n✅ done: {n} stories painted. The server makes the videos by itself within an hour.\n", flush=True)
+        return
 
     day = datetime.date.today().strftime("%Y%m%d")
     items = scenes(n_pic, int(day))

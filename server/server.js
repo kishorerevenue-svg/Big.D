@@ -1053,7 +1053,8 @@ const youtube = require("./youtube.js")({ DATA_DIR, media, ownBrain, h: { send, 
 // profiles, posts with photos and links, comments, likes, follows (the Media tab works like X)
 // short news videos to share (WhatsApp status…), made in the background with ffmpeg
 const reels = require("./reels.js")({ DATA_DIR, media, voice, freeVoice });
-const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain, learn });   // 📺 Habit's YouTube channels
+const storyShorts = require("./storyshorts.js")({ DATA_DIR, learn, reels, yt: ytUpload });   // 📖 painted story Shorts
+const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain, learn, stories: storyShorts });   // 📺 Habit's YouTube channels
 const social = require("./social.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, media, reels, ai: learn.anthropic,
   forgetOldFeed: req => (extras && extras.forgetDevice ? extras.forgetDevice(req) : ""),
   adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, clientIp } });
@@ -1826,6 +1827,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
     return send(res, 200, drill.report(), origin);
   }
   if (req.method === "GET" && url.pathname.startsWith("/ig/") && instagram.serve(url.pathname, res)) return;
+  if (req.method === "GET" && url.pathname === "/api/story/jobs") return send(res, 200, { jobs: storyShorts.jobs() }, origin);   // 📖 what Kaggle paints next
   if (req.method === "GET" && url.pathname === "/api/yt/callback") {   // ▶️ Google sends the owner back here after "Allow"
     let r; try { r = await ytUpload.callback(url.searchParams); } catch (e) { r = { ok: false, msg: "Something went wrong: " + e.message }; }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });

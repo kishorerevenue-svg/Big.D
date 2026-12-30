@@ -364,7 +364,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const said = String(item._said || (item.title + ". " + item.body)).replace(/\s+/g, " ").trim();
     const t0 = esc(item.title), title = t0.length > 70 ? t0.slice(0, 68).replace(/\s+\S*$/, "") + "…" : t0;
     const v0 = 0.9;                                                     // the voice starts after 0.9 s (adelay)
-    const total = Math.min(90, Math.max(10, voiceSec > 0 ? v0 + voiceSec + 2.6 : said.length / 13 + 4));
+    const total = Math.min(item.story ? 170 : 90, Math.max(10, voiceSec > 0 ? v0 + voiceSec + 2.6 : said.length / 13 + 4));
     // captions: up to 3 words / 20 letters, timed by their length (+ a little for a full stop), over the voice
     const words = esc(said).split(" ").filter(Boolean), chunks = [];
     let cur = "";
@@ -431,9 +431,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (hasPic) { try { const wh = (await run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", pic], 20000)).trim().split(",").map(Number);
       if (!(wh[0] >= 480 && wh[1] >= 270 && wh[0] / wh[1] < 3.2)) hasPic = false; } catch (e) { } }
     const wantScenes = item.layout === "short" ? (hasPic ? 5 : 6) : hasPic ? 2 : 3;   // (Shorts: a new picture every ~6 s, like the good reels)   // (Shorts: more free scenes, livelier)
-    const clips = await scenes(item, wantScenes);
+    const clips = item.images && item.images.length ? [] : await scenes(item, wantScenes);
     let photos = [];
-    try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; }
+    if (Array.isArray(item.images) && item.images.length) {     // 📖 a painted story: its own scenes, in order (copied: the cleanup removes photos)
+      photos = item.images.map((f, i) => { const c = base + ".st" + i + ".img"; try { fs.copyFileSync(f, c); return { id: "st" + i, file: c, credit: i === 0 ? "🤖 AI-made" : "" }; } catch (e) { return null; } }).filter(Boolean);
+    } else try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; }
     // nothing free found at all: the paper's own picture after all (better than a plain colour)
     if (!hasPic && !clips.length && !photos.length && item.img && item.noPic) hasPic = await picture(item.img, pic);
     const MUSIC_FILE = musicFor(item);
@@ -445,10 +447,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (!voiceFile && item.layout === "short" && gtts && gtts.ready()) {
       try {
         const say = (item.title + ". " + String(item.body || "")).replace(/\s+/g, " ").trim();
-        let t = ""; for (const part of say.split(/(?<=[.!?।])\s+/)) { if ((t + " " + part).length > 700) break; t = (t + " " + part).trim(); }
-        t = t || say.slice(0, 700);
+        const capG = item.story ? 1500 : 700;
+        let t = ""; for (const part of say.split(/(?<=[.!?।])\s+/)) { if ((t + " " + part).length > capG) break; t = (t + " " + part).trim(); }
+        t = t || say.slice(0, capG);
         const wav = base + ".voice.wav";
-        await gtts.speak(t, wav, { voice: item.voice || "Puck" });
+        await gtts.speak(t, wav, { voice: item.voice || "Puck", style: item.story ? "Tell this Telugu story aloud like a warm, expressive storyteller for families: gentle pauses, feeling in the voice, excitement at the turns. Read only the text:" : "" });
         if (fs.existsSync(wav)) { voiceFile = wav; voiceSec = await seconds(wav); item._said = t; item.voiceBy = "gemini"; }
       } catch (e) { lastError = "Gemini voice: " + e.message; }
     }
@@ -497,7 +500,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             ? `[${i}:v]scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=${moves[i % moves.length].replace(/LEN/g, n)}:d=${n}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[s${i}];`
             : `[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},setsar=1,format=yuv420p,trim=duration=${lens[i].toFixed(2)},settb=AVTB,setpts=PTS-STARTPTS[s${i}];`;
         });
-        const tr = ["slideleft", "smoothup", "circleopen", "slideright", "fade"];
+        const tr = item.story ? ["hblur", "zoomin", "smoothleft", "radial", "hblur", "smoothup", "circleopen"] : ["slideleft", "smoothup", "circleopen", "slideright", "fade"];   // stories: fast "whip" changes
         let last = "s0";
         for (let i = 1; i < sc.length; i++) { fc += `[${last}][s${i}]xfade=transition=${tr[(i - 1) % tr.length]}:duration=${XF}:offset=${(i * seg).toFixed(2)}[x${i}];`; last = "x" + i; }
         fc += `[${last}]eq=brightness=-0.06:saturation=1.12,vignette=PI/5${tone ? "," + tone : ""}[v1];[v1]${assArg},format=yuv420p[v];`;
