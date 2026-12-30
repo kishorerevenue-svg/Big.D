@@ -154,8 +154,8 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
         for (const v of j.items || []) rivals.push({ t: v.snippet.title, ch: v.snippet.channelTitle, id: v.id.videoId, q });
       }
     } catch (e) { }
-    const count = {};
-    for (const x of found.concat(rivals)) for (const w of new Set(wordsOf(x.t))) count[w] = (count[w] || 0) + 1;
+    const count = {}, chWords = new Set(rivals.flatMap(x => wordsOf(x.ch)).concat(["shorts", "viral", "trending", "live", "headlines", "fyp"]));   // channel names are not topics
+    for (const x of found.concat(rivals)) for (const w of new Set(wordsOf(x.t))) if (!chWords.has(w)) count[w] = (count[w] || 0) + 1;
     const hot = Object.entries(count).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 150).map(([w, n]) => [w, n]);
     st.trend = { at: Date.now(), hot, top: found.sort((a, b) => b.views - a.views).slice(0, 12).map(x => x.t.slice(0, 90)), rivals: rivals.slice(0, 20).map(x => x.ch + ": " + x.t.slice(0, 90)) };
     save();
