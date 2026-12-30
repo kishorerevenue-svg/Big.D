@@ -258,7 +258,8 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const it = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since).sort((a, b) => excite(b) - excite(a))[0];
     if (!it) return { fail: "no story in the last 2 days" };
     let realPic = false;
-    if (!it.img && it.url) { try { const pv = await require("./preview.js").preview(it.url); if (pv && pv.image) { it.img = pv.image; realPic = true; } } catch (e) { } }
+    let why = "";
+    if (!it.img && it.url) { try { const P = require("./preview.js"); const real = await P.realNewsUrl(it.url); why = "link " + P.hostOf(it.url) + " → " + P.hostOf(real); const pv = await P.preview(real); if (pv && pv.image) { it.img = pv.image; realPic = true; } else why += " (no picture on the page)"; } catch (e) { why += " " + e.message; } }
     const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short", brand: ch.name });
     await reels.make(sv);
     const f = reels.file(sv.id);
@@ -266,7 +267,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const p = await probe(f);
     const shot = await sheet(f, "test-" + sv.id);
     let r = {}; try { r = reels.stats(); } catch (e) { }
-    return { title: it.title, cat: it.cat, realPhoto: !!it.img, foundNow: realPic, sec: Math.round(p.sec), voice: sv.reelVoice === true, voiceBy: sv.voiceBy || "", maker: r, image: shot ? fs.readFileSync(shot).toString("base64") : "" };
+    return { title: it.title, cat: it.cat, realPhoto: !!it.img, foundNow: realPic, photoWhy: why, sec: Math.round(p.sec), voice: sv.reelVoice === true, voiceBy: sv.voiceBy || "", maker: r, image: shot ? fs.readFileSync(shot).toString("base64") : "" };
   }
   return { tick, status, channels, makeNow, shadow: () => st.shadow || [], sheetOf, testShort };
 };
