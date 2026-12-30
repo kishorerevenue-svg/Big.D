@@ -151,20 +151,24 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   // ---------- 📷 free photos (29 Dec: no Pexels key, so the Shorts were a plain colour — "photos, visuals, videos, or who will watch?")
   // Openverse: openly licensed photos (CC0 / CC BY / CC BY-SA, commercial use allowed), no key needed; the maker is credited on the picture
   const PHOTO_SEEN = [];
-  async function openverse(q) {
-    const c = st.ov && st.ov[q];
-    if (c && c.v === 2 && Date.now() - c.at < 3 * 86400e3) return c.list;
+  const POLITICAL = /\b(politic\w*|party|labour|labor|congress|bjp|tdp|ysrcp|brs|minister|mla|mp|td|senator|parliament\w*|election\w*|campaign\w*|candidate|government|govt|president|governor|mayor|council\w*|protest\w*|rally|cabinet|leader|democrat\w*|republican\w*|conservative\w*|liberal\w*|socialist\w*|fianna|fine gael|sinn)\b/;
+  async function openverse(q, strict) {
+    const c = st.ov && st.ov[q + (strict ? "|s" : "")];
+    if (c && c.v === 3 && Date.now() - c.at < 3 * 86400e3) return c.list;
     const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`,
       { headers: { "User-Agent": "Habit-AI/1.0 (+https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("Openverse said " + r.status);
     const j = await r.json();
     // (29 Dec: "sports celebration" gave a boxing team, "cricket stadium" an IPL club photo — keep only photos whose title/tags name the search words)
     const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
-    const fits = x => { const t = (String(x.title || "") + " " + (x.tags || []).map(g => g && g.name || "").join(" ")).toLowerCase();
-      return !words.length || words.some(w => t.includes(w)) && !/\b(ipl|boxing|wwe|logo|poster|banner|screenshot|meme)\b/.test(t) || false; };
+    // (30 Dec: "Wobble Speed 5G" phone Short showed a party politician from "The Labour Party" photo stream — one common word like "speed" is no match:
+    //  a name from the story (strict) must be named in full, and no politics, party or government photos at all)
+    const need = strict ? words.length : 1;
+    const fits = x => { const t = (String(x.title || "") + " " + (x.tags || []).map(g => g && g.name || "").join(" ") + " " + String(x.creator || "")).toLowerCase();
+      return !words.length || words.filter(w => t.includes(w)).length >= need && !/\b(ipl|boxing|wwe|logo|poster|banner|screenshot|meme)\b/.test(t) && !POLITICAL.test(t) || false; };
     const list = (j.results || []).filter(x => x.url && (!x.width || (x.width >= 700 && x.width >= (x.height || 0))) && fits(x)).map(x => ({ id: x.id, url: x.url,
       credit: "📷 " + String(x.creator || "").slice(0, 30) + " · CC " + String(x.license || "").toUpperCase() + (x.license_version ? " " + x.license_version : "") }));
-    st.ov = st.ov || {}; st.ov[q] = { at: Date.now(), v: 2, list };
+    st.ov = st.ov || {}; st.ov[q + (strict ? "|s" : "")] = { at: Date.now(), v: 3, list };
     for (const k of Object.keys(st.ov)) if (Date.now() - st.ov[k].at > 7 * 86400e3) delete st.ov[k];
     saveSt();
     return list;
@@ -172,7 +176,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   // Wikimedia Commons: every file there is free to use (CC BY / BY-SA / public domain); no key, generous limits
   async function commons(q) {
     const c = st.wc && st.wc[q];
-    if (c && Date.now() - c.at < 3 * 86400e3) return c.list;
+    if (c && c.v === 3 && Date.now() - c.at < 3 * 86400e3) return c.list;
     const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=" + encodeURIComponent("filetype:bitmap " + q) +
       "&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1400";
     const r = await fetch(u, { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech; videos)" }, signal: AbortSignal.timeout(15000) });
@@ -181,9 +185,10 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const strip = x => String(x || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
     const list = Object.values((j.query || {}).pages || {}).map(p => (p.imageinfo || [])[0] && { p, i: p.imageinfo[0] }).filter(Boolean)
       .filter(({ i }) => i.width >= 700 && i.width >= i.height * 0.9 && (i.thumburl || i.url))
-      .map(({ p, i }) => { const m = i.extmetadata || {}; return { id: "wc" + p.pageid, url: i.thumburl || i.url,
+      .filter(({ p, i }) => { const m = i.extmetadata || {}; return !POLITICAL.test((String(p.title || "") + " " + strip((m.ImageDescription || {}).value) + " " + strip((m.Categories || {}).value) + " " + strip((m.Artist || {}).value)).toLowerCase()); })
+      .map(({ p, i }) => { const m = i.extmetadata || {}; return { id: "wc" + p.pageid, url: i.thumburl || i.url, title: String(p.title || ""),
         credit: "📷 " + strip((m.Artist || {}).value).slice(0, 26) + " · " + strip((m.LicenseShortName || {}).value || "Wikimedia Commons").slice(0, 20) }; });
-    st.wc = st.wc || {}; st.wc[q] = { at: Date.now(), list };
+    st.wc = st.wc || {}; st.wc[q] = { at: Date.now(), v: 3, list };
     for (const k of Object.keys(st.wc)) if (Date.now() - st.wc[k].at > 7 * 86400e3) delete st.wc[k];
     saveSt();
     return list;
@@ -191,11 +196,12 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   async function freePhotos(item, want, base) {
     if (want < 1 || item.layout !== "short") return [];     // (the free photo services' limits are kept for the YouTube Shorts)
     const latin = (String(item.title || "") + " " + String(item.body || "").slice(0, 200)).match(/[A-Za-z][A-Za-z0-9+&.-]*(?:\s+[A-Za-z0-9(][A-Za-z0-9()+&.-]*){0,3}/g) || [];
-    const qs = [...new Set([...latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2), ...queries(item)])].slice(0, 5);
+    const names = latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2);
+    const qs = [...new Set([...names, ...queries(item)])].slice(0, 5);
     const out = [];
     for (const q of qs) {
-      let list = []; try { list = await openverse(q); } catch (e) { lastError = "Openverse: " + e.message; }
-      if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat(await commons(q)); } catch (e) { lastError = "Commons: " + e.message; } }
+      let list = []; try { list = await openverse(q, names.includes(q)); } catch (e) { lastError = "Openverse: " + e.message; }
+      if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat((await commons(q)).filter(x => !names.includes(q) || q.toLowerCase().split(/\s+/).filter(w => w.length >= 4).every(w => String(x.title || "").toLowerCase().includes(w)))); } catch (e) { lastError = "Commons: " + e.message; } }
       for (const x of list) {
         if (out.length >= want) break;
         if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id)) continue;
