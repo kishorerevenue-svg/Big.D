@@ -65,7 +65,9 @@ For EVERY scene choose the picture that explains that sentence best:
     const v = sc.visual || {}, lab = esc(sc.label);
     if (v.type === "counter") {
       const n = Number(String(v.n || "").replace(/[^\d.]/g, "")) || 0, steps = 24, dur = Math.min(1.6, d * 0.5);
-      const fmt = x => (n % 1 ? x.toFixed(1) : Math.round(x).toLocaleString("en-IN"));
+      // a year counts up as a year ("1964", never "1,964")
+      const isYear = n >= 1000 && n <= 2100 && n % 1 === 0 && (!v.unit || /సంవత్సర|ఏడాది|year/i.test(String(v.unit)));
+      const fmt = x => (n % 1 ? x.toFixed(1) : isYear ? String(Math.round(x)) : Math.round(x).toLocaleString("en-IN"));
       for (let i = 0; i <= steps; i++) { const a = dur * i / steps, b = i === steps ? d : dur * (i + 1) / steps; s += ev(a, b, "Big", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.42)})}${fmt(n * (1 - Math.pow(1 - i / steps, 3)))}`); }
       if (v.unit) s += ev(0.3, d, "Small", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.62)})}${pop}${esc(v.unit)}`);
       if (lab && lab.replace(/\D/g, "") !== String(v.n).replace(/\D/g, "")) s += ev(0.5, d, "Label", pop + lab);
