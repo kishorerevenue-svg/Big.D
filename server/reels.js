@@ -91,7 +91,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     // (31 Dec) the post writer's own scene words gave fireworks, a Christmas fireplace and the Statue of Liberty for cricket
     // news: when the story's words already name what to show, those come first and the writer's guess is left out
     const hinted = HINTS.filter(([re]) => re.test(txt)).map(h => h[1]);
-    return [...new Set([...(hinted.length ? [] : [item.scene]), ...hinted, ...(SCENES.issue[item.issue] || []), ...(SCENES.cat[item.cat] || []), ...(item._noGeneric ? [] : ["india city", "people walking"])].filter(Boolean).map(x => String(x).toLowerCase().trim().slice(0, 60)))]; };
+    return [...new Set([...(hinted.length ? [] : [item.scene]), ...hinted, ...(hinted.length ? [] : SCENES.issue[item.issue] || []), ...(SCENES.cat[item.cat] || []), ...(item._noGeneric ? [] : ["india city", "people walking"])].filter(Boolean).map(x => String(x).toLowerCase().trim().slice(0, 60)))]; };
   /** A landscape MP4 of about 1280x720 (not 4K: smaller to download, and the band is 720 wide). */
   function pickFile(files) {
     const mp4 = (files || []).filter(f => /mp4/.test(f.file_type || "") && f.width && f.height && f.width >= f.height && f.width <= 1920 && /^https?:\/\//.test(f.link || ""));
