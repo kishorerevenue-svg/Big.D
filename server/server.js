@@ -242,7 +242,8 @@ const jokeBook = require("./jokebook.js")({ DATA_DIR });
 const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });
 const reviewBoard = require("./reviewboard.js")({ DATA_DIR, learn, lists });
 const formatBook = require("./formatbook.js")({ DATA_DIR });
-const tableFind = require("./tablefind.js")({ learn });   // 📋 every row of a table file read by code (registers, Excel sheets)
+const tableFind = require("./tablefind.js")({ learn });
+const talkBook = require("./talkbook.js")({ DATA_DIR });   // 📋 every row of a table file read by code (registers, Excel sheets)
 // ⏳ serious work that found no big brain free: kept, written later, delivered (see bigjobs.js)
 const bigJobs = require("./bigjobs.js")({ DATA_DIR, learn, run: (m, l, uid) => askPet(m, l, { world: imagine.mode(m), pet: "puppy", now: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), tz: "Asia/Kolkata", todos: [], uid, fileWho: uid, fromQueue: true }, false) });   // 📐 each person's own formats, learned from their models
 // 🧠 (31 Dec, the owner: "how does its brain think, where does it miss, which thoughts must switch on?") for a serious
@@ -319,7 +320,7 @@ ${mem}
 ${ctx.soon ? `From their life timeline — coming up soon, and on this day in earlier years:
 ${ctx.soon}
 This is the first message of a new talk: if one of these really matters (a date tomorrow, a plan they made, something left to do), mention it once in a short, friendly line after answering them ("by the way, tomorrow is …", "a year ago today you went to …"). Not every time, never as a list, and not when they are busy with serious work.
-` : ""}${ctx.thinkFirst ? ctx.thinkFirst + "\n\n" : ""}${ctx.ownFormat ? ctx.ownFormat + "\n\n" : ""}${ctx.crossCheck ? ctx.crossCheck + "\n\n" : ""}${ctx.tableHits ? ctx.tableHits + "\n(Give the list in a show_text action; in \"reply\" say the count and the total.)\n\n" : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
+` : ""}${ctx.thinkFirst ? ctx.thinkFirst + "\n\n" : ""}${ctx.ownFormat ? ctx.ownFormat + "\n\n" : ""}${ctx.pastTalk ? ctx.pastTalk + "\n\n" : ""}${ctx.crossCheck ? ctx.crossCheck + "\n\n" : ""}${ctx.tableHits ? ctx.tableHits + "\n(Give the list in a show_text action; in \"reply\" say the count and the total.)\n\n" : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
 ${ctx.recall}
 When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. THINK like a friend who knows their life: work out how long ago or how long until, count ("this is your third trip to Araku"), link cause and result ("you went because of the holidays, and planned Lambasingi next"), notice what was left undone, and suggest the sensible next step. When they mention a new detail that changes an old event, say you have noted the correction. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
 ` : ""}Use these memories like a good friend would, when they fit: ask how a routine or plan went, gently remind them of their schedule, wish them on their important days, and use what you know about their family and friends. Never read the list out.
@@ -703,7 +704,22 @@ function honest(p, lang) {
   }
   return p;
 }
+// 📒 every talk is kept per person (talkbook.js) and an earlier talk the question points back to is brought back
 async function askPet(messages, lang, ctx, ownOnly = false) {
+  const lm = messages[messages.length - 1], lt = typeof lm.content === "string" ? lm.content : "";
+  try {
+    if (ctx.uid && /మర్చిపో|మరిచిపో|forget (our|this|everything|what i said)|delete (our|my) (talk|chat)/i.test(lt) && /మాటలు|చాట్|మాట్లాడినవి|talk|chat|conversation/i.test(lt)) {
+      talkBook.forget(ctx.uid); const te = /[\u0C00-\u0C7F]/.test(lt);
+      return { emotion: "happy", own: true, brain: "rules", actions: [], reply: te ? "సరే, మనం ఇంతవరకు మాట్లాడుకున్నవి నా దగ్గర నుంచి తీసేశాను. 🙏" : "Done — I've removed our earlier talks from my notes. 🙏" };
+    }
+    if (ctx.uid && !ctx.fromQueue) ctx.pastTalk = talkBook.recall(ctx.uid, lt, messages.slice(0, -1).map(m => typeof m.content === "string" ? m.content : ""));
+    if (ctx.pastTalk) console.log("Talk book: brought back an earlier talk");
+  } catch (e) { }
+  const p = await askPetCore(messages, lang, ctx, ownOnly);
+  try { if (ctx.uid && p && !ctx.fromQueue && p.brain !== "queue") talkBook.add(ctx.uid, lt, p.reply, (p.actions || []).filter(a => a.type === "show_text" || a.type === "make_file").map(a => a.type === "show_text" ? String(a.text || "") : JSON.stringify(a.content || "").replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\s+/g, " "))); } catch (e) { }
+  return p;
+}
+async function askPetCore(messages, lang, ctx, ownOnly = false) {
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
@@ -729,7 +745,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       const docs = ctx.papersDocs || [];
       // (31 Dec, the exam: with NO papers and no facts it still filled a proforma — 12 blanks and grounds made up from
       // nothing.) A careful assistant first asks for what it needs, point by point; a blank proforma only when asked
-      const said = messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").join(" ");
+      const said = messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").join(" ") + " " + (ctx.pastTalk || "");
       const factsSaid = (said.match(/sy\.?\s*no|సర్వే|w\.?\s?p\.?\s?(no\.?)?\s*\d|రిట్.{0,12}\d|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|ac\.?\s*\d|ఎకరా|సెంట్లు|cents|notice|నోటీసు|order|ఆర్డర్/gi) || []).length;
       if (!docs.length && factsSaid < 3 && !/ఖాళీ|blank|empty|నమూనా ప్రొఫార్మా|just the proforma/i.test(lastText)) {
         const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
@@ -738,7 +754,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
           reply: te ? "ఈ కేసు పేపర్లు నా దగ్గర లేవు — ఊహించి రాస్తే GP గారికి తప్పు సమాచారం వెళ్తుంది. సరిగ్గా రాయాలంటే ఇవి కావాలి:\n1. రిట్ పిటిషన్ + అఫిడవిట్ కాపీ (W.P. నంబర్‌తో), వాళ్ళ ప్రేయర్\n2. వాళ్ళు సవాలు చేస్తున్న నోటీసు / ఆర్డర్ కాపీ\n3. భూమి రికార్డులు — అడంగల్/పహాణీ, RSR/SFA, FMB, వెబ్‌ల్యాండ్, 22-A లిస్ట్\n4. మీ ఆఫీసు ఇప్పటివరకు చేసిన చర్యలు (నోటీసులు, ఎంక్వైరీ రిపోర్ట్, ఆర్డర్లు)\n5. భూమి ఇప్పుడు ఎవరి స్వాధీనంలో ఉంది\nఇవి 'నా ఫైళ్లు'లో పెట్టి మళ్ళీ అడగండి — లేదా ముఖ్య వివరాలు ఇక్కడే చెప్పండి (సర్వే నంబర్, నోటీసు నంబర్, ఏమి జరిగింది). పేపర్లు చదివి, అవి ఒకదానితో ఒకటి సరిపోతున్నాయో చూసి, 14 పాయింట్ల ప్రొఫార్మాలో రాస్తాను. ఖాళీ ప్రొఫార్మా మాత్రమే కావాలంటే 'ఖాళీ ప్రొఫార్మా ఇవ్వు' అనండి."
             : "I don't have this case's papers — writing from guesses would send wrong facts to the GP. To write it properly I need:\n1. The writ petition + affidavit (with the W.P. number) and its prayer\n2. The notice / order they challenge\n3. The land records — Adangal/Pahani, RSR/SFA, FMB, Webland, the 22-A list\n4. What your office has done so far (notices, enquiry report, orders)\n5. Who is in possession of the land now\nPut them in 'My files' and ask again — or tell me the main facts here (survey number, notice number, what happened). I'll read the papers, check them against each other and write it in the 14-point proforma. For just a blank proforma, say 'give the blank proforma'.", actions: [] };
       }
-      const words = messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").filter(Boolean).join("\n") + (ctx.crossCheck ? "\n\n" + ctx.crossCheck : "");
+      const words = (ctx.pastTalk ? ctx.pastTalk.slice(0, 3500) + "\n\nNOW: " : "") + messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").filter(Boolean).join("\n") + (ctx.crossCheck ? "\n\n" + ctx.crossCheck : "");
       const body = { mode: "office", lang, docType: "written instructions to the Government Pleader", request: words.slice(0, 7900),
         docs: docs.slice(0, 6).map(d => ({ name: String(d.title || "paper").slice(0, 60) + ".txt", mediaType: "text/plain", data: Buffer.from(String(d.text || "").slice(0, 60000)).toString("base64") })),
         office: ctx.office || { desig: "Tahsildar" } };

@@ -47,7 +47,8 @@ module.exports = function makeTableFind({ learn }) {
   function hit(term, toks) {
     if (term.kind === "sy") { const v = term.v; return toks.some(t => { const x = t.replace(/\//g, "-"); return x === v || x === v + "-" || (!v.includes("-") && x.startsWith(v + "-")) || (v.includes("-") && x === v); }); }
     if (term.kind === "en") return toks.some(t => t.toLowerCase().replace(/[.,]$/, "") === term.v || (term.s.length >= 3 && skelEn(t) === term.s));
-    return toks.some(t => /^[A-Za-z]/.test(t) && skelEn(t).length >= 3 && skelEn(t) === term.s);
+    const loose = term.s.replace(/[yv]/g, "");
+    return toks.some(t => /^[A-Za-z]/.test(t) && skelEn(t).length >= 3 && (skelEn(t) === term.s || (loose.length >= 3 && skelEn(t).replace(/[yv]/g, "") === loose)));
   }
   /** the table file the question is about: its title named, or the table whose rows match the most terms */
   function pick(q, uid, owner) {
