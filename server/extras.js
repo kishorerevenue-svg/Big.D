@@ -423,6 +423,22 @@ Reply with JSON only:
     let g = null;
     try { g = parseJson((await gAsk(SMART_MODEL || MODEL)).text); } catch (e) { }
     if (!g || !Array.isArray(g.grounds)) g = parseJson((await gAsk(MODEL)).text) || { grounds: [] };
+    // 2b) (31 Dec, the exam with the Korrai case: the officer said "R7 to R9 in enjoyment, eligible for 450 sq.yds per acre,
+    // Plots 9, 10, 11" and "the stand changed from heirs of assignee to encroacher category" — point 9 left both out, and
+    // turned the survey into something it never said.) Every fact the OFFICER gave must be in point 9: each sentence of
+    // theirs whose numbers or quoted words are missing goes back once, to be added in its own meaning
+    try {
+      const have = (JSON.stringify(g.grounds || []) + " " + JSON.stringify((facts && facts.wp) || {}) + " " + JSON.stringify((facts && facts.land) || {})).toLowerCase().replace(/\s+/g, "");
+      const sentences = words.replace(/\n+/g, " ").split(/(?<=[.;])\s+(?=[A-Z0-9"“])|(?<=[.।])\s+/).map(x => x.trim()).filter(x => x.length > 12 && !/^(CROSS-CHECK|THE SURVEY NUMBERS|Papers read)/i.test(x));
+      const lost = sentences.filter(x => { const toks = (x.match(/\b[A-Z]\d{1,3}\b|\b\d+(?:[.\/-]\d+)*\b|"[^"]{4,60}"|“[^”]{4,60}”/g) || []).map(t => t.toLowerCase().replace(/["“”]/g, "").replace(/\s+/g, "")).filter(t => t.length >= 2 && !/^(19|20)\d\d$/.test(t));
+        return toks.length && toks.some(t => !have.includes(t)); }).slice(0, 8);
+      if (lost.length && Array.isArray(g.grounds) && g.grounds.length) {
+        const g2 = parseJson((await learn.callClaude({ private: true, system: COURT_GROUNDS(law) + craft("writ affidavit para-wise"), maxTokens: 7000, search: false, model: SMART_MODEL || MODEL,
+          messages: [{ role: "user", content: "FACTS (from the papers):\n" + JSON.stringify(facts).slice(0, 14000) + "\n\nTHE OFFICER'S WORDS:\n" + words.slice(0, 4000) + "\n\nYOUR GROUNDS SO FAR:\n" + g.grounds.map((x, i) => (i + 1) + ". " + x).join("\n") +
+            "\n\nTHE OFFICER TOLD THESE FACTS AND THEY ARE NOT IN YOUR GROUNDS (or are changed):\n" + lost.map(x => "- " + x).join("\n") + "\nGive the whole answer again (same JSON), with every one of these in the grounds — each in the officer's exact meaning, never stretched to say more. Keep the right grounds as they are." }] })).text);
+        if (g2 && Array.isArray(g2.grounds) && g2.grounds.length >= g.grounds.length - 1) { console.log("Court instructions: " + lost.length + " fact(s) the officer gave were missing — added"); g = g2; }
+      }
+    } catch (e) { }
     // 4) the self-check: citations only from the checked list; numbers and dates only from the papers/words
     const source = (words + " " + JSON.stringify(facts)).toLowerCase().replace(/\s+/g, "");
     const checks = [], cites = law.law.map(x => x.cite);
