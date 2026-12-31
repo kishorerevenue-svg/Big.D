@@ -71,7 +71,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       education: ["students classroom", "books study"], health: ["healthy food", "doctor hospital", "yoga"], women: ["women working", "women smiling"], children: ["children playing", "school children"],
       safety: ["police lights", "traffic road"], roads: ["highway traffic", "road construction"], power: ["power lines", "electricity"], schemes: ["village india", "government building"],
       weather: ["rain clouds", "storm clouds", "sunny sky"], festivals: ["diya lamp", "temple", "festival lights"], cinema: ["cinema theatre", "film camera", "movie set"],
-      technology: ["smartphone", "technology"], sports: ["cricket", "stadium"], money: ["money coins", "bank"], environment: ["forest", "nature"], politics: ["parliament building", "city skyline"], other: ["india city", "people walking"] },
+      technology: ["smartphone", "technology"], sports: ["cricket match", "sports stadium crowd"], money: ["money coins", "bank"], environment: ["forest", "nature"], politics: ["parliament building", "city skyline"], other: ["india city", "people walking"] },
     cat: { news: ["india city", "newspaper"], movies: ["cinema theatre", "film camera"], kids: ["children playing", "colorful balloons"], crypto: ["bitcoin", "stock chart"],
       realestate: ["apartment buildings", "house construction"], jobs: ["office work", "students exam"], devotional: ["temple", "diya lamp", "prayer"], farming: ["farmer field", "paddy field"], health: ["healthy food", "doctor"],
       // (29 Dec: the new sections had no scenes, so their Shorts were a plain colour — "who will watch that?")
@@ -83,7 +83,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     [/హ్యుందాయ్|hyundai/i, "Hyundai car"], [/టయోటా|toyota/i, "Toyota car"], [/కియా|\bkia\b/i, "Kia car"], [/రాయల్ ఎన్‌ఫీల్డ్|royal enfield|బుల్లెట్/i, "Royal Enfield motorcycle"], [/టెస్లా|tesla/i, "Tesla car"],
     [/ఐఫోన్|iphone|ఆపిల్|apple/i, "iPhone"], [/శాంసంగ్|samsung/i, "Samsung smartphone"], [/వన్‌ప్లస్|oneplus/i, "OnePlus smartphone"], [/నథింగ్|nothing phone/i, "Nothing Phone"], [/వివో|\bvivo\b/i, "Vivo smartphone"], [/ఒప్పో|\boppo\b/i, "Oppo smartphone"], [/రియల్‌మీ|realme/i, "Realme smartphone"], [/షియోమీ|రెడ్‌మీ|xiaomi|redmi|\bpoco\b/i, "Xiaomi smartphone"], [/మోటరోలా|motorola/i, "Motorola smartphone"],
     [/టీమిండియా|భారత క్రికెట్|team india/i, "India national cricket team"], [/ఐపీఎల్|\bipl\b/i, "Indian Premier League match"], [/phone|ఫోన్|mobile|మొబైల్/i, "smartphone closeup"], [/bike|బైక్|motorcycle/i, "motorbike riding"], [/\bcar\b|కారు|కార్ల|suv|ev\b|ఎలక్ట్రిక్/i, "sports car driving"],
-    [/team ?india|టీమిండియా|టీమ్ ఇండియా|భారత క్రికెట్|india cricket/i, "india cricket team"], [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
+    [/team ?india|టీమిండియా|టీమ్ ఇండియా|భారత క్రికెట్|india cricket/i, "india cricket team"], [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket match stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
     [/space|isro|ఇస్రో|nasa|rocket|రాకెట్|ఉపగ్రహ|satellite/i, "rocket launch"], [/\bai\b|కృత్రిమ మేధ|robot|రోబో/i, "robot technology"], [/movie|సినిమా|film|trailer|ట్రైలర్/i, "cinema theatre"],
     [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"], [/rain|వర్ష/i, "rain clouds"],
     [/gold|బంగారం/i, "gold jewellery"], [/temple|ఆలయ|గుడి/i, "temple"], [/farmer|రైతు|పంట/i, "farmer field"], [/school|పాఠశాల|students|విద్యార్థ/i, "students classroom"]];
@@ -116,7 +116,12 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const r = await fetch(`https://pixabay.com/api/videos/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=20&safesearch=true&video_type=film`, { signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("Pixabay said " + r.status);
     const j = await r.json();
-    const list = (j.hits || []).filter(v => (v.duration || 0) >= 4).map(v => { const f = (v.videos || {}).medium || (v.videos || {}).small || (v.videos || {}).large; return f && f.url && { id: 7e9 + Number(v.id), user: String(v.user || "").slice(0, 40) + " · Pixabay", link: f.url, pb: true }; }).filter(Boolean);
+    // (31 Dec, the owner: a cricket news Short showed a cricket INSECT and a music stand) a clip must really be about the
+    // query: its tags share a real word with it, and animals/insects/music things only when the query asks for them
+    const qw = String(q).toLowerCase().split(/\s+/).filter(w => w.length >= 4 && !/^(with|from|india|indian|people|closeup|night|lights?)$/.test(w));
+    const BAN = /\b(insect|bug|grasshopper|cricket insect|beetle|spider|ant|cockroach|locust|music|musical|instrument|stand)\b/;
+    const fits = v => { const tags = String(v.tags || "").toLowerCase(); return (!qw.length || qw.some(w => tags.includes(w))) && (!BAN.test(tags) || BAN.test(String(q).toLowerCase())) && !(/cricket/.test(q) && /insect|bug|grasshopper|animal|macro|nature/.test(tags)); };
+    const list = (j.hits || []).filter(v => (v.duration || 0) >= 4 && fits(v)).map(v => { const f = (v.videos || {}).medium || (v.videos || {}).small || (v.videos || {}).large; return f && f.url && { id: 7e9 + Number(v.id), user: String(v.user || "").slice(0, 40) + " · Pixabay", link: f.url, pb: true }; }).filter(Boolean);
     st.pb[q] = { at: Date.now(), list };
     for (const k of Object.keys(st.pb)) if (Date.now() - st.pb[k].at > 7 * 86400e3) delete st.pb[k];
     saveSt();
