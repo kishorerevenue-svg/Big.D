@@ -178,9 +178,13 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
   }
   const hotScore = i => { const hot = new Map(((st.trend || {}).hot) || []); if (!hot.size) return 0; let n = 0; for (const w of new Set(wordsOf(String(i.title || "") + " " + String(i.body || "").slice(0, 300)))) if (hot.has(w)) n += Math.min(3, hot.get(w)); return Math.min(8, n); };
   const excite = i => Math.round((LIVELY[i.cat] || 1) * 2 + ((String(i.title || "") + " " + String(i.body || "").slice(0, 300)).match(HOT) || []).length + hotScore(i) - (Date.now() - i.at) / 3600e3 / 6);
+  // (31 Dec: the "most exciting" story was a T-Series YouTube song playlist, in English) a channel Short is OUR telling of a
+  // news story: never someone's YouTube video, song or playlist re-posted, and in Telugu
+  const ownStory = i => { const u = String(i.url || "") + " " + String(i.img || ""); const t = String(i.title || "");
+    return !/youtube\.com|youtu\.be|ytimg\.com|instagram\.com|facebook\.com|jiosaavn|spotify|gaana/i.test(u) && !/playlist|jukebox|non ?stop|full songs?|video songs?|lyrical|\bsongs?\b/i.test(t) && /[ఀ-౿]/.test(t); };
   async function postFeed(ch) {
     const since = Date.now() - 36 * 3600e3, used = new Set(st.used || []);
-    const items = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && !used.has(String(i.id)) && reels.has(i.id))
+    const items = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && !used.has(String(i.id)) && reels.has(i.id) && ownStory(i))
       .sort((a, b) => (b.reelVoice === true) - (a.reelVoice === true) || excite(b) - excite(a) || b.at - a.at);
     // (26 Dec: the owner is a government employee — the conduct rules ask for neutrality) no party politics, elections or
     // criticism of the government on our channels; such news is simply skipped
@@ -274,7 +278,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
   async function testShort() {
     const ch = channels().find(c => c.key === "news");
     const since = Date.now() - 48 * 3600e3;
-    const it = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since).sort((a, b) => excite(b) - excite(a))[0];
+    const it = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && ownStory(i)).sort((a, b) => excite(b) - excite(a))[0];
     if (!it) return { fail: "no story in the last 2 days" };
     let realPic = false;
     let why = "";
