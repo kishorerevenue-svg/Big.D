@@ -240,7 +240,18 @@ lists.seed("joke-ways", [
   "ways to make a kind joke (the trick, not the topic) — combine with a joke world; never about caste, religion, body, gender, region or real people");
 const jokeBook = require("./jokebook.js")({ DATA_DIR });
 const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });
-const reviewBoard = require("./reviewboard.js")({ DATA_DIR, learn, lists });   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
+const reviewBoard = require("./reviewboard.js")({ DATA_DIR, learn, lists });
+// 🎓 (31 Dec, the owner: "send all your styles to Habit and verify it answers in your style") Claude's exam: one message to
+// the pet exactly as a person would send it — as a test person ("claude-exam"), with none of the owner's own data
+async function examAsk(q, lang = "auto", history = []) {
+  const messages = cleanMessages([...history, { role: "user", content: String(q) }]);
+  if (!messages) throw new Error("bad message");
+  const ctx = { world: imagine.mode(messages), pet: "puppy", now: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), tz: "Asia/Kolkata", todos: [], uid: "claude-exam", fileWho: "claude-exam", exam: true };
+  const t0 = Date.now();
+  const out = await askPet(messages, ["auto", "te", "en"].includes(lang) ? lang : "auto", ctx, false);
+  return { reply: out.reply, brain: out.brain || "", own: !!out.own, reviewed: out.reviewed || null, seconds: Math.round((Date.now() - t0) / 100) / 10,
+    actions: (out.actions || []).map(a => ({ type: a.type, title: a.title || "", text: String(a.text || a.code || "").slice(0, 3000) })) };
+}   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
 // a question about a case or about their papers: their own files are read and compared first (cached per paper)
 const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|case|court|writ|counter|affidavit|petition|survey|document|papers|verify|cross ?check|mismatch/i;
 async function crossCheckFor(q, ctx) {
@@ -1220,7 +1231,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

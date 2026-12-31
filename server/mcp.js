@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -260,6 +260,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
       } },
     { name: "habit_owner_reports", description: "Problems the owner reported to the pet by talking ('this is a bug…'), for Claude to fix. Each has its words, the app version and status (new / fixed / dropped).", inputSchema: { type: "object", properties: {} },
       fn: async () => ownerReports.list() },
+    { name: "habit_ask", description: "Claude's exam of Habit: send ONE message to the pet exactly as a person would (as a test person, no owner data) and get its reply, which brain answered, the review board's checks, the time and any document it made. history: earlier turns [{role, content}] for a follow-up.",
+      inputSchema: { type: "object", properties: { q: { type: "string" }, lang: { type: "string", enum: ["auto", "te", "en"] }, history: { type: "array", items: { type: "object" } } }, required: ["q"] },
+      fn: async a => { if (!examAsk) return "not available"; try { return JSON.stringify(await examAsk(a.q, a.lang || "auto", Array.isArray(a.history) ? a.history.slice(-8) : []), null, 1); } catch (e) { return "Couldn't: " + e.message; } } },
     { name: "habit_yt_review", description: "Claude's review of Habit's YouTube Shorts. Without id: the Shorts of the last [hours] (default 48) with title, the spoken text (description), views and privacy. With id (a YouTube video id): that Short's 4 stills as a picture. With id and act 'hide': makes that Short private (not deleted); act 'show' makes it public again. act 'test' (no id): makes a test Short of the most exciting story now (not uploaded) and shows its stills.",
       inputSchema: { type: "object", properties: { id: { type: "string" }, hours: { type: "number" }, act: { type: "string", enum: ["hide", "show", "test"] } } },
       fn: async a => {
