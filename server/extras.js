@@ -443,7 +443,9 @@ Reply with JSON only:
     const source = (words + " " + JSON.stringify(facts)).toLowerCase().replace(/\s+/g, "");
     const checks = [], cites = law.law.map(x => x.cite);
     const CITE = /\(?\b(19|20)\d\d\)?\s*(Supp\.?\s*)?\(?\d*\)?\s*(SCC|SCR|AIR|ALD|ALT|ALJ|ALR|SCALE)\b[^,;.)]*|\bAIR\s+(19|20)\d\d\s+\w+\s+\d+/g;
-    const grounds = (Array.isArray(g.grounds) ? g.grounds : []).map(x => str(x, 1500)).filter(Boolean).slice(0, 12).map(t => {
+    // (31 Dec, the exam: "vests absolutely inキュリティ the Government" — a brain slip into another script) stray CJK/Korean
+    // letters never go into an office paper
+    const grounds = (Array.isArray(g.grounds) ? g.grounds : []).map(x => str(x, 1500).replace(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]+/g, "").replace(/\s{2,}/g, " ")).filter(Boolean).slice(0, 12).map(t => {
       // a judgment = "<Name> v. <Name>, <citation>": one not on the checked list goes out whole (name and citation)
       const FULL = new RegExp("(?:[A-Z][\\w.&'’\\- ]{0,80}?\\s+vs?\\.?\\s+[A-Z][\\w.&'’\\- ]{0,80}?,?\\s*)?(?:" + CITE.source + ")", "g");
       return t.replace(FULL, m => {
