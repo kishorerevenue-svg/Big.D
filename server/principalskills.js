@@ -96,4 +96,4 @@ module.exports = [
     /ఎవరు చూస్తారు|చూడాలనిపించ|బాగుంటుందా|who will watch|is it good|will people like/i],
   ["safety", "Government employee's channel rules", "For channels whose owner is a government employee: no party politics, elections, politicians' tours or criticism of government; never his name, designation or office; no money-making in his name. War and military history are fine; cruelty, self-harm and victims of terror or disasters are not.",
     /రాజకీయ|ఎన్నిక|పార్టీ|ముఖ్యమంత్రి|మంత్రి|politic|election|party|minister|chief minister/i],
-];
+].concat(require("./principalskills_more.js"));   // part 2 (31 Dec)
