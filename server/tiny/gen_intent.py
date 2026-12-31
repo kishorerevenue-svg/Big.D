@@ -87,5 +87,33 @@ def examples():
         out += ex("none", [w + " గురించి చెప్పు", w + " ఎందుకు పనిచేయట్లేదు", w + " అంటే ఏమిటి"])
     for w in ["call", "alarm", "timer", "reminder", "YouTube", "WhatsApp", "note", "song"]:
         out += ex("none", ["why is my " + w + " not working", "what is a " + w, "tell me about " + w])
+    # 🧠 (31 Dec, the owner: "you read the WHOLE sentence and then answer; Habit sees one word — 'how many calls came today'
+    # and it offers to call") the whole sentence decides: a QUESTION about calls/alarms/messages (how many, who, when,
+    # did…?, is there…?), a thing that already HAPPENED, a doubt ("should I call?"), or a mention in another subject is
+    # NOT a command. And in Telugu the LAST verb decides: "కాల్ చేసి చెప్తాను అని రవికి మెసేజ్ పెట్టు" is a message.
+    Q_TE = ["ఈరోజు {w} ఎన్ని వచ్చాయి", "ఈరోజు ఎవరెవరు {w} చేశారు", "{p} {w} చేశారా", "{p} {w} చేసిందా", "నిన్న {p} నుంచి {w} వచ్చిందా", "మిస్డ్ {w} ఏమైనా ఉన్నాయా",
+            "{w} ఎప్పుడు వచ్చింది", "చివరి {w} ఎవరిది", "{p} కి {w} చేయాలా వద్దా", "{p} కి {w} చేస్తే బాగుంటుందా", "{p} {w} చేస్తే నాకు చెప్పు", "{w} లిస్ట్ లో ఎవరున్నారు", "ఈ వారం ఎన్ని {w} చేశాను", "{p} ఎందుకు {w} చేయలేదు"]
+    for w in ["కాల్", "కాల్స్", "ఫోన్"]:
+        for q in Q_TE:
+            for p in R.sample(PEOPLE_TE, 3): out.append((q.format(w=w, p=p), "none"))
+    Q_EN = ["how many calls did I get today", "who called me today", "did {p} call", "did {p} call me yesterday", "any missed calls", "who was the last caller", "when did {p} call",
+            "should I call {p}", "do you think I should call {p}", "tell me if {p} calls", "how many calls did I make this week", "why didn't {p} call", "is there a missed call from {p}", "what time did {p} call"]
+    for q in Q_EN:
+        for p in R.sample(PEOPLE_EN, 3): out.append((q.format(p=p), "none"))
+    out += ex("none", ["call history chupinchu ani adigithe em chestav", "calls enni vachayi", "evaru call chesaru", "amma call chesinda", "missed calls unnaya", "call center job ela untundi",
+        "call center job ఎలా ఉంటుంది", "కాల్ సెంటర్ లో ఉద్యోగం", "conference call అంటే ఏమిటి", "వీడియో కాల్ క్వాలిటీ బాలేదు", "call rates ఎంత", "కాల్ రికార్డింగ్ ఎలా"])
+    for w, lab in [("అలారం", "alarm"), ("టైమర్", "timer"), ("రిమైండర్", "reminder")]:
+        out += ex("none", [w + " ఎన్ని గంటలకు పెట్టాను", "రేపు " + w + " ఉందా", w + " ఎంత మిగిలింది", "ఏ " + w + " లు ఉన్నాయి", w + " పెట్టాలా వద్దా", "నిన్న " + w + " మోగిందా", w + " ఎందుకు మోగలేదు"])
+    out += ex("none", ["what alarms do I have", "is my alarm set for tomorrow", "how much time is left on the timer", "what reminders do I have today", "did the alarm ring", "should I set an alarm"])
+    out += ex("none", ["వాట్సాప్ లో ఎన్ని మెసేజ్‌లు వచ్చాయి", "లోకేష్ మెసేజ్ ఏమి పంపాడు", "రవి ఏమని మెసేజ్ చేశాడు", "ఎవరి మెసేజ్ లు చదవలేదు", "how many WhatsApp messages came", "what did Ravi message", "did anyone message me",
+        "నా పనుల లిస్ట్ లో ఏమున్నాయి", "what is on my to-do list", "ఈరోజు చేయాల్సిన పనులు ఏమిటి", "నోట్స్ లో ఏమి రాశాను", "what did I note yesterday", "యూట్యూబ్ లో ఈ వీడియో ఎవరు చేశారు", "who made this YouTube video", "ఆ పాట ఏ సినిమాలోది"])
+    # the last verb decides
+    for p in PEOPLE_TE[:10]:
+        out += ex("whatsapp", ["తర్వాత కాల్ చేస్తాను అని " + p + "కి మెసేజ్ పెట్టు", "ఇప్పుడు కాల్ చేయలేను అని " + p + "కి వాట్సాప్ చెయ్యి"])
+        out += ex("reminder", ["సాయంత్రం 6 కి " + p + "కి కాల్ చేయాలని గుర్తు చెయ్యి", "రేపు ఉదయం " + p + "కి ఫోన్ చేయాలని గుర్తు చేయి"])
+        out += ex("call", [p + " మెసేజ్ పెట్టాడు, ఒకసారి కాల్ చెయ్యి", p + " అలారం గురించి అడిగారు, వాళ్ళకి కాల్ కలుపు"])
+    for p in PEOPLE_EN[:10]:
+        out += ex("whatsapp", ["message " + p + " that I will call later", "text " + p + " that I can't call now"])
+        out += ex("reminder", ["remind me to call " + p + " at 6 pm", "remind me tomorrow morning to call " + p])
     R.shuffle(out)
     return out
