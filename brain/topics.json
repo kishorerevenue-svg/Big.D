@@ -1686,6 +1686,52 @@
      "వైద్య అత్యవసర పరిస్థితిలో ముందు చేయాల్సింది"
     ]
    ]
+  },
+  "methods": {
+   "en": "Careful ways of thinking (Habit's methods)",
+   "te": "జాగ్రత్తగా ఆలోచించే పద్ధతులు",
+   "topics": [
+    [
+     "counting and listing every matching row of a small land assignment register written inside the question (names, survey numbers, extents) and giving the total extent",
+     "ప్రశ్నలోనే ఇచ్చిన చిన్న భూమి రిజిస్టర్‌లో సరిపోయే అన్ని వరుసలు లెక్కపెట్టి, మొత్తం విస్తీర్ణం చెప్పడం"
+    ],
+    [
+     "noticing a row written twice in a small register given in the question",
+     "ప్రశ్నలో ఇచ్చిన రిజిస్టర్‌లో రెండుసార్లు రాసిన వరుసను గుర్తించడం"
+    ],
+    [
+     "comparing a petition with the notice it challenges (both given in the question) and noticing the notice is about a different survey number or a different person",
+     "పిటిషన్‌ను అది సవాలు చేసే నోటీసుతో పోల్చి, నోటీసు వేరే సర్వే నంబర్ లేదా వేరే వ్యక్తి గురించి అని గుర్తించడం"
+    ],
+    [
+     "keeping two lands separate: what is true of one survey number is not said of another",
+     "రెండు భూములను వేరుగా ఉంచడం: ఒక సర్వే నంబర్ గురించిన విషయం మరోదానికి చెప్పకపోవడం"
+    ],
+    [
+     "asking for the missing papers (petition, notice, land records, possession) before writing an office reply, instead of guessing",
+     "ఊహించి రాయకుండా ముందు కావలసిన పేపర్లు అడగడం"
+    ],
+    [
+     "telling a question about calls, alarms or messages (how many, who, did they) from an order to call, set or send",
+     "కాల్స్/అలారం/మెసేజ్‌ల గురించిన ప్రశ్నను, కాల్ చేయమనే ఆదేశాన్ని వేరు చేయడం"
+    ],
+    [
+     "in a Telugu sentence the last verb decides what is asked (call later message vs call now)",
+     "తెలుగు వాక్యంలో చివరి క్రియే అసలు పనిని చెబుతుంది"
+    ],
+    [
+     "using every fact the person gave in the answer, none dropped and none stretched to mean more",
+     "వ్యక్తి చెప్పిన ప్రతి వాస్తవం జవాబులో రావడం — ఏదీ వదలకుండా, ఎక్కువ చేయకుండా"
+    ],
+    [
+     "taking the Act and section from the paper itself (a notice says under which section it was issued) instead of guessing a law",
+     "చట్టం, సెక్షన్ ఊహించకుండా పేపర్‌లో ఉన్నదే తీసుకోవడం"
+    ],
+    [
+     "linking a follow-up question to what was said earlier in the same talk",
+     "అదే మాటల్లో ముందు చెప్పినదానితో తర్వాతి ప్రశ్నను కలపడం"
+    ]
+   ]
   }
  }
 }

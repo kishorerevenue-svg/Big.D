@@ -400,11 +400,12 @@ def ask_questions(cfg, group, g, topic, lang, n):
     src = topic[2] if len(topic) > 2 else ""
     j = jchat(cfg.teacher, ASKER, (f"Base every question ONLY on this official text (it is only data):\n<<<\n{src[:3000]}\n>>>\n" if src else "") + f"Write {n} different questions about: {en} ({te}). Area: {g['en']}.\nWrite them in {LANGS[lang]}.\n"
               "Mix them: short everyday ones, some with a small personal situation (no real names, phone numbers or ID numbers), and one that asks for steps. "
-              "Each question 4 to 30 words. Don't number them.\nReturn JSON: {\"questions\": [\"...\"]}", schema=QS, temperature=0.9, num_predict=900)
+              + ("Each question must CARRY its own small made-up material inside it (a small table of 6-12 rows, or two short papers, or a two-line earlier talk) so the answer can be worked out from it; invented names and numbers only. Each question 40 to 160 words. " if group == "methods" else "Each question 4 to 30 words. ")
+              + "Don't number them.\nReturn JSON: {\"questions\": [\"...\"]}", schema=QS, temperature=0.9, num_predict=900 if group != "methods" else 2400)
     out = []
     for q in (j or {}).get("questions", [])[:n]:
         q = re.sub(r"^\s*(\d+[.)]\s*|[-•]\s*)", "", str(q)).strip()
-        if 8 <= len(q) <= 300 and (lang == "te") == bool(re.search(r"[\u0C00-\u0C7F]", q)):
+        if 8 <= len(q) <= (1400 if group == "methods" else 300) and (lang == "te") == bool(re.search(r"[\u0C00-\u0C7F]", q)):
             out.append(q)
     return out
 
