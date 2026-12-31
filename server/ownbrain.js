@@ -286,6 +286,9 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     // The tiny brain here doesn't answer law, medicine or money rules: an honest "ask me again shortly" is better than a wrong answer.
     if (here && !photo && /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|regulation|tablet|medicine|dose|mg|loan|interest|tax)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|పన్ను|వడ్డీ/i.test(question)) {
       const te = /[\u0C00-\u0C7F]/.test(question) || lang === "te";
+      // (31 Dec, Claude's exam: an EMI question got "I must read the Act" — the exact sum is worked out by the calculator below it)
+      if (/\b(loan|interest|emi)\b|లోన్|రుణం|వడ్డీ|ఈఎంఐ/i.test(question) && !/\b(section|act|g\.?\s?o|rule)\b|సెక్షన్|చట్టం|జీవో|నిబంధన/i.test(question))
+        return { text: JSON.stringify({ reply: te ? "లెక్క కింద ఖచ్చితంగా ఇచ్చాను. వడ్డీ రేటు, ఫీజులు మీ బ్యాంక్ ఇచ్చిన పత్రంలో ఒకసారి సరిచూసుకోండి." : "The exact sum is below. Please check the rate and fees on your bank's own paper.", emotion: "thinking" }), sources: [], clean: true };
       return { text: JSON.stringify({ reply: te ? "ఇది సరిగ్గా చెప్పాలంటే అసలు చట్టం / నియమం చదివి చెప్పాలి. ఇప్పుడు నేను పూర్తిగా సరిచూసి చెప్పలేను — తప్పు చెప్పడం ఇష్టం లేదు. 5–10 నిమిషాల్లో మళ్ళీ అడగండి, చదివి చెప్తాను. 🙏" : "To answer this correctly I need to read the actual Act or rule, and I can't check it properly right now — I don't want to tell you something wrong. Please ask me again in 5–10 minutes. 🙏", emotion: "thinking" }), sources: [], clean: true };
     }
     const used = {};

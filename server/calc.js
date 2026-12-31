@@ -201,7 +201,11 @@ function solve(q, now = Date.now()) {
   if (has(/interest|వడ్డీ|\bvaddi|\bemi\b|ఈఎంఐ/)) {
     const emi = has(/\bemi\b|ఈఎంఐ/), comp = has(/compound|చక్ర|chakra/);
     let rate = null, monthly = false, months = null, days = null, i;
-    if ((i = T.findIndex((x, k) => x.k === "n" && T[k + 1] && T[k + 1].k === "%")) >= 0) { rate = T[i]; marked.add(rate); monthly = /(?<!\d\s)(?:నెలకు|నెలకి|నెలసరి|per month|monthly|a month|nelaki|nelaku)/.test(low); }
+    if ((i = T.findIndex((x, k) => x.k === "n" && T[k + 1] && T[k + 1].k === "%")) >= 0) { rate = T[i]; marked.add(rate); 
+      // (31 Dec, Claude's exam: "9% a year … నెలకి EMI ఎంత?" was taken as 9% a MONTH → EMI ₹45,257 instead of ₹10,379) the rate is
+      // monthly only when the month word sits right by the % and no "a year" word is there; "నెలకి EMI" is about the EMI
+      const yearlyWord = /సంవత్సరానికి|సంవత్సరం|ఏడాదికి|ఏటా|per (?:year|annum)|p\.?\s?a\b|yearly|annual|a year|samvatsaraniki|edadiki/.test(low);
+      monthly = !yearlyWord && /(?:నెలకు|నెలకి|నెలసరి|per month|monthly|a month|nelaki|nelaku)\s*\S{0,8}\s*\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%\s*(?:నెలకు|నెలకి|నెలసరి|per month|a month|monthly|nelaki|nelaku)/.test(low); }
     // the village way: "2 రూపాయల వడ్డీ" = ₹2 on every ₹100 for a month
     if (!rate && (i = T.findIndex((x, k) => x.k === "n" && !x.scaled && num(x.v) <= 10 && T[k + 1] && T[k + 1].k === "w" && /^(రూపాయ|rupa|rupee)/.test(T[k + 1].w) && T[k + 2] && T[k + 2].k === "w" && /^(వడ్డీ|vaddi|interest)/.test(T[k + 2].w))) >= 0) { rate = T[i]; marked.add(rate); monthly = true; }
     for (let k = 0; k < T.length - 1; k++) if (T[k].k === "n" && !marked.has(T[k]) && T[k + 1].k === "t") {
