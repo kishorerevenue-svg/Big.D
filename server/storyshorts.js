@@ -33,7 +33,7 @@ module.exports = function makeStoryShorts({ DATA_DIR, learn, reels, yt }) {
   // the brain names a real story, the page is read, and the story may use only what the page says
   async function grounding(kind) {
     if (!/true|history|real|నిజ/i.test(kind)) return null;
-    const pick = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 200, system: "Answer JSON only: {\"wiki\": \"the exact English Wikipedia page title\"}",
+    const pick = await learn.callClaude({ bulk: true, patient: true, search: false, maxTokens: 200, system: "Answer JSON only: {\"wiki\": \"the exact English Wikipedia page title\"}",
       messages: [{ role: "user", content: "Name one real, well-documented, family-friendly " + kind + " that has its own English Wikipedia page. Not one of: " + st.jobs.slice(-30).map(j => j.wiki || "").filter(Boolean).join("; ") }] });
     let w = ""; try { const t = String(pick.text || ""); w = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)).wiki; } catch (e) { }
     if (!w) return null;
@@ -48,7 +48,7 @@ module.exports = function makeStoryShorts({ DATA_DIR, learn, reels, yt }) {
     if (/true|history|real/i.test(kind) && !g) throw new Error("no Wikipedia page found for a true story; next time");
     const ask = g ? "Tell this TRUE story from its Wikipedia page. Use ONLY the facts in this text — never add a name, number, date or event that is not in it:\n\n" + g.text
       : "Write " + kind + ". Make it new — not one of these: " + st.jobs.slice(-30).map(j => j.title).join("; ");
-    const out = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 2600, system: SYS, messages: [{ role: "user", content: ask }] });
+    const out = await learn.callClaude({ bulk: true, patient: true, search: false, maxTokens: 2600, system: SYS, messages: [{ role: "user", content: ask }] });
     const t = String((out && out.text) || "");
     let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
     if (!j || !Array.isArray(j.scenes) || j.scenes.length < 6 || !j.title) throw new Error("the story didn't come out right");
