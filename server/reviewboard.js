@@ -52,11 +52,12 @@ module.exports = function makeReviewBoard({ DATA_DIR, learn, lists }) {
       .map(p => `This part of the request may not be answered: “${p.slice(0, 120)}”.`);
   }
   const SHAPES = [
-    { kind: "office letter", when: /విషయం|sub\s*:|subject\s*:|లేఖ|letter/i, need: [["From / To", /from|to\s*[,:\n]|నుండి|కు,|గారికి/i], ["Subject", /sub(ject)?\s*:|విషయం/i], ["Reference", /ref(erence)?\s*:|సూచిక/i], ["Signature / designation", /tahsildar|officer|తహసీల్దార్|అధికారి|yours faithfully|signature|సంతకం/i]] },
+    { kind: "office letter", when: /విషయం|sub\s*:|subject\s*:|లేఖ|letter/i, need: [["From / To", /from|to\s*[,:\n]|నుండి|కు,|గారికి/i], ["Subject", /sub(ject)?\s*:|విషయం/i], ["Reference", /ref(erence)?\s*[:.]|సూచిక|సూచన\s*:|ఉల్లేఖన/i], ["Signature / designation", /tahsildar|officer|తహసీల్దార్|అధికారి|yours faithfully|signature|సంతకం/i]] },
     { kind: "court instructions / para-wise remarks", when: /para[ -]?wise|పేరా ?వారీ|instructions|counter|affidavit/i, need: [["facts with dates", /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\b(19|20)\d{2}\b/], ["para numbers answered", /para\s*\d|పేరా\s*\d|\b\d+\.\s/i], ["the prayer answered", /prayer|ప్రార్థన|prays|relief/i]] },
     { kind: "RTI reply", when: /rti|సమాచార హక్కు/i, need: [["application number/date", /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|no\.?\s*\d/i], ["each point answered", /\b1[.)]|point\s*1|అంశం/i], ["appellate authority", /appell|అప్పీల్/i]] }];
   function shapeGaps(q, draft) {
-    const s = SHAPES.find(x => x.when.test(q) || x.when.test(String(draft).slice(0, 400))); if (!s) return [];
+    // the request decides the kind first (an RTI reply is not just "a letter"); only then the draft's own look
+    const s = SHAPES.slice().reverse().find(x => x.when.test(q)) || SHAPES.find(x => x.when.test(String(draft).slice(0, 400))); if (!s) return [];
     return s.need.filter(([, re]) => !re.test(draft)).map(([n]) => `A ${s.kind} usually has “${n}” — it is missing.`);
   }
   const PRIVATE = /\b\d{4}\s?\d{4}\s?\d{4}\b|\b[6-9]\d{9}\b|\b\d{11,18}\b/g;
@@ -74,6 +75,7 @@ module.exports = function makeReviewBoard({ DATA_DIR, learn, lists }) {
     const out = await learn.callClaude({ bulk: true, patient: true, search: false, maxTokens: 700, system: BRAIN + "\n\n" + job,
       messages: [{ role: "user", content: "REQUEST:\n" + String(q).slice(0, 2500) + "\n\nPAPERS' FINDINGS:\n" + String(papers || "(none given)").slice(0, 5000) + "\n\nDRAFT:\n" + String(draft).slice(0, 7000) }] });
     const t = String((out && out.text) || ""); let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
+    if (!j) console.log("Review board: the " + name + " check gave no answer (" + t.slice(0, 60).replace(/\s+/g, " ") + ")");
     return (j && Array.isArray(j.found) ? j.found : []).map(String).filter(x => x.length > 5).slice(0, 4).map(x => `[${name}] ${x}`);
   }
 
@@ -90,7 +92,7 @@ module.exports = function makeReviewBoard({ DATA_DIR, learn, lists }) {
       for (let i = 0; i < pick.length && left() > 15000; i += 2) {
         const batch = pick.slice(i, i + 2);
         const rs = await Promise.allSettled(batch.map(j => Promise.race([brainPass(j, q, draft, papers), new Promise(r => setTimeout(() => r(null), Math.max(5000, left() - 9000)))])));
-        rs.forEach((r, k) => { checks.push(batch[k][0]); const f = r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []; count(batch[k][0], f.length); findings.push(...f); });
+        rs.forEach((r, k) => { if (r.status === "rejected") console.log("Review board: the " + batch[k][0] + " check failed: " + String((r.reason && r.reason.message) || r.reason).slice(0, 100)); checks.push(batch[k][0]); const f = r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []; count(batch[k][0], f.length); findings.push(...f); });
       }
     }
     let revised = "";
