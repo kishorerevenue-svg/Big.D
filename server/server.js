@@ -250,7 +250,7 @@ async function examAsk(q, lang = "auto", history = []) {
   const t0 = Date.now();
   const out = await askPet(messages, ["auto", "te", "en"].includes(lang) ? lang : "auto", ctx, false);
   return { reply: out.reply, brain: out.brain || "", own: !!out.own, reviewed: out.reviewed || null, seconds: Math.round((Date.now() - t0) / 100) / 10,
-    actions: (out.actions || []).map(a => ({ type: a.type, title: a.title || "", text: String(a.text || a.code || "").slice(0, 3000) })) };
+    actions: (out.actions || []).map(a => ({ type: a.type, title: a.title || "", format: a.format || "", text: String(a.text || a.code || (a.content ? JSON.stringify(a.content) : "")).slice(0, 3000) })) };
 }   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
 // a question about a case or about their papers: their own files are read and compared first (cached per paper)
 const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|case|court|writ|counter|affidavit|petition|survey|document|papers|verify|cross ?check|mismatch/i;
@@ -670,12 +670,15 @@ const ownFirst = { n: 0, missed: 0 };
 // "(routing trigger avtundi)" with no real action). After every brain and every safety net: words that only DESCRIBE an
 // action are taken out, and a reply that still says the work is done while no action goes to the phone says so honestly.
 const FAKE_ACT = /\*{0,2}\(\s*[^()\n]{0,80}?\b(?:invoked|triggered|routing trigger|trigger avtundi|action (?:done|called|executed|sent))[^()\n]{0,80}\)\*{0,2}/gi;
+// (31 Dec, Claude's exam: "I made the RTI reply as a Word file" — and no file came) a file said to be made is checked too
+const SAID_FILE = /(వర్డ్|ఎక్సెల్|పీడీఎఫ్|word|excel|pdf)\s*(ఫైల్|file)(గా|\s*గా)?\s*(తయారు చేశాను|తయారు చేసాను|సిద్ధం చేశాను|రెడీ చేశాను)|(made|created|prepared) (a|the|your) (word|excel|pdf|docx) (file|document)/i;
 const SAID_DONE = /సెట్ చేశా|సెట్ చేస్తున్నా|అలారం పెట్టాను|రిమైండర్ పెట్టాను|ప్లే చేస్తున్నా|ఓపెన్ చేస్తున్నా|తెరుస్తున్నా|కాల్ చేస్తున్నా|కలుపుతున్నా|సేవ్ చేశా|నోట్ చేశా|జోడించా|చేర్చా|లిస్ట్‌లో పెట్టా|\b(i'?ve set|reminder (is )?set|alarm (is )?set|timer (is )?set|(?:has been|is) added|added .{1,60} to your (?:list|to-?do|tasks)|calling \S+ now|opening (?:the |your )?\S+ (?:page|app|now)|(?:open|set|add|call|save|play|navigate)\s*(?:chestunnanu|chestunna|chesanu|chesa|chesesanu)|pettanu)\b/i;
 function honest(p, lang) {
   if (!p || p.usePhone || typeof p.reply !== "string") return p;
   const before = p.reply;
   p.reply = p.reply.replace(FAKE_ACT, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() || before;
   if (p.reply !== before) console.log("Honest: took out words that only pretended an action");
+  if (SAID_FILE.test(p.reply) && !(p.actions || []).some(a => a.type === "make_file")) { p.missingFile = true; console.log("Honest: a file was promised but not made"); }
   if (!(Array.isArray(p.actions) && p.actions.length) && SAID_DONE.test(p.reply)) {
     p.reply += lang === "te" ? "\n\n(గమనిక: ఇది ఫోన్‌లో ఇంకా జరగలేదు. దయచేసి ఇంకొకసారి స్పష్టంగా చెప్పండి.)" : "\n\n(Note: this has not really happened on the phone yet. Please ask once more.)";
     p.pretended = true; console.log("Honest: a reply said the work was done but no action went to the phone; told the person");
@@ -686,7 +689,14 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
-  const p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
+  let p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
+  if (p && p.missingFile && !ownOnly) {
+    try {
+      const again = honest(await askPetRaw(messages.concat([{ role: "assistant", content: String(p.reply || "") }, { role: "user", content: lastText + "\n\n(You said you made the file, but no make_file action came. Give the make_file action now with the full content blocks — the whole document.)" }]), lang, ctx, ownOnly), lang);
+      if (again && (again.actions || []).some(a => a.type === "make_file")) p = again; else p.reply += /[\u0C00-\u0C7F]/.test(lastText) ? "\n\n(క్షమించండి, ఫైల్ ఇంకా తయారు కాలేదు — ఇంకొకసారి అడగండి.)" : "\n\n(Sorry, the file wasn't made yet — please ask once more.)";
+    } catch (e) { }
+    delete p.missingFile;
+  }
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
   // 💊 (31 Dec, Claude's exam: "how many paracetamol for my mother?" got "500 mg, one, every 6 hours") a dose is never
   // given, whichever brain answered: the doctor or pharmacist decides it (age, weight, other illnesses)
@@ -712,11 +722,13 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   try {
     if (p && !ownOnly && reviewBoard.SERIOUS.test(lastText)) {
       const doc = (p.actions || []).find(a => a.type === "show_text" && String(a.text || "").length > 200);
-      const draft = doc ? doc.text : p.reply;
+      const fileAct = (p.actions || []).find(a => a.type === "make_file" && a.content);
+      const fileText = fileAct ? JSON.stringify(fileAct.content).replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\b(blocks|right|head|h|sub|p|table|center|sheets|rows|columns|name|title)\s*:/g, " ").replace(/\s+/g, " ") : "";
+      const draft = doc ? doc.text : fileText.length > 200 ? fileText : p.reply;
       const r = await reviewBoard.review({ q: lastText, draft, papers: [ctx.crossCheck, ctx.papersRaw].filter(Boolean).join("\n\n"), deadline: Date.now() + 40000 });
       if (r) {
-        const te = lang === "te";
-        if (r.revised) { if (doc) doc.text = r.revised; else p.reply = r.revised; }
+        const te = lang === "te" || /[\u0C00-\u0C7F]/.test(lastText);
+        if (r.revised) { if (doc) doc.text = r.revised; else if (!fileAct) p.reply = r.revised; }   // (a Word/PDF file keeps its blocks; its findings are listed)
         const head = te ? `\n\n🧑‍⚖️ ${r.checks.length} రకాలుగా సరిచూశాను` : `\n\n🧑‍⚖️ Checked ${r.checks.length} ways`;
         const tail = r.findings.length ? (r.revised ? (te ? ` — ${r.findings.length} విషయాలు సరిచేశాను.` : ` — fixed ${r.findings.length} things.`) : (te ? ` — ఇవి చూడండి:\n` : ` — please look at:\n`) + r.findings.slice(0, 4).map(f => "• " + f).join("\n")) : (te ? " — తేడాలు ఏమీ కనిపించలేదు." : " — nothing wrong found.");
         if (doc) p.reply = String(p.reply || "") + head + tail; else p.reply = String(p.reply || "") + head + tail;
