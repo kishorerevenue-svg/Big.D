@@ -278,7 +278,7 @@ async function crossCheckFor(q, ctx) {
     const pick = mine.filter(i => hits.has(i.id)).concat(mine).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
     if (pick.length < 1) return "";
     const docs = pick.map(i => ({ id: i.id, title: i.title, text: learn.readKnowledge(i.id) })).filter(d => d.text && d.text.length > 80);
-    ctx.papersRaw = docs.map(d => d.text).join("\n\n").slice(0, 60000);
+    ctx.papersRaw = docs.map(d => d.text).join("\n\n").slice(0, 60000); ctx.papersDocs = docs;
     const r = await Promise.race([crossCheck.run(docs, q.slice(0, 60)), new Promise(res => setTimeout(() => res(null), 30000))]);
     return r ? r.text : "";
   } catch (e) { return ""; }
@@ -687,6 +687,7 @@ const ownFirst = { n: 0, missed: 0 };
 // action are taken out, and a reply that still says the work is done while no action goes to the phone says so honestly.
 const FAKE_ACT = /\*{0,2}\(\s*[^()\n]{0,80}?\b(?:invoked|triggered|routing trigger|trigger avtundi|action (?:done|called|executed|sent))[^()\n]{0,80}\)\*{0,2}/gi;
 // (31 Dec, Claude's exam: "I made the RTI reply as a Word file" — and no file came) a file said to be made is checked too
+const COURT_ASK = /written instructions|వ్రాతపూర్వక సూచనలు|రాతపూర్వక సూచనలు|ఇన్‌స్ట్రక్షన్స్|ఇన్స్ట్రక్షన్స్|para-?wise|పేరా ?వారీ|counter affidavit|కౌంటర్/i;
 const SAID_FILE = /(వర్డ్|ఎక్సెల్|పీడీఎఫ్|word|excel|pdf)\s*(ఫైల్|file)(గా|\s*గా)?\s*(తయారు చేశాను|తయారు చేసాను|సిద్ధం చేశాను|రెడీ చేశాను)|(made|created|prepared) (a|the|your) (word|excel|pdf|docx) (file|document)/i;
 const SAID_DONE = /సెట్ చేశా|సెట్ చేస్తున్నా|అలారం పెట్టాను|రిమైండర్ పెట్టాను|ప్లే చేస్తున్నా|ఓపెన్ చేస్తున్నా|తెరుస్తున్నా|కాల్ చేస్తున్నా|కలుపుతున్నా|సేవ్ చేశా|నోట్ చేశా|జోడించా|చేర్చా|లిస్ట్‌లో పెట్టా|\b(i'?ve set|reminder (is )?set|alarm (is )?set|timer (is )?set|(?:has been|is) added|added .{1,60} to your (?:list|to-?do|tasks)|calling \S+ now|opening (?:the |your )?\S+ (?:page|app|now)|(?:open|set|add|call|save|play|navigate)\s*(?:chestunnanu|chestunna|chesanu|chesa|chesesanu)|pettanu)\b/i;
 function honest(p, lang) {
@@ -713,6 +714,30 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     }
     if (reviewBoard.SERIOUS.test(lastText) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|instructions|ఇన్‌స్ట్రక్షన్స్|రిమార్క్స్|రిప్లై|write|draft|prepare|remarks|reply/i.test(lastText)) ctx.thinkFirst = THINK_FIRST;
   } catch (e) { }
+  // ⚖️ (31 Dec, the owner: "you're still drawing only what I told you — think how it must work everywhere". The exam:
+  // court written instructions asked in the CHAT came out as 5 headings, not the 14-point proforma, with an invented Act —
+  // while the Work page already had the careful 4-step court maker: facts from the papers → grounds (judgments only from
+  // the checked list) → the 14-point proforma → a self-check of every number.) The same maker now answers in the chat too,
+  // with the person's own papers and the cross-check's findings.
+  if (ctx.thinkFirst && !ownOnly && COURT_ASK.test(lastText) && extras && extras._courtDraftForTest) {
+    try {
+      const docs = ctx.papersDocs || [];
+      const words = messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").filter(Boolean).join("\n") + (ctx.crossCheck ? "\n\n" + ctx.crossCheck : "");
+      const body = { mode: "office", lang, docType: "written instructions to the Government Pleader", request: words.slice(0, 7900),
+        docs: docs.slice(0, 6).map(d => ({ name: String(d.title || "paper").slice(0, 60) + ".txt", mediaType: "text/plain", data: Buffer.from(String(d.text || "").slice(0, 60000)).toString("base64") })),
+        office: ctx.office || { desig: "Tahsildar" } };
+      const r = await Promise.race([extras._courtDraftForTest(body), new Promise(res => setTimeout(() => res(null), ctx.fromQueue ? 170000 : 50000))]);
+      if (r && r.content) {
+        const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+        console.log("Court instructions: written in the chat with the 14-point proforma (" + docs.length + " paper(s))");
+        return { emotion: "happy", brain: "court", own: false, plan: { facts: r.court && r.court.facts, checks: r.checks || [], crossCheck: ctx.crossCheck ? ctx.crossCheck.split("\n").filter(l => /^\d+\. /.test(l)) : [] },
+          reply: (te ? "⚖️ మీ పేపర్లు చదివి 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను." + (docs.length ? "" : " (పేపర్లు దొరకలేదు — మీ మాటల నుంచి మాత్రమే రాశాను; పిటిషన్, భూమి రికార్డులు 'నా ఫైళ్లు'లో పెడితే బలంగా రాస్తాను.)") + " సంతకం చేసే ముందు ఇవి చూడండి:\n" : "") + String(r.say || "").replace(/^⚖️[^\n]*\n?/, te ? "" : "$&"),
+          actions: [{ type: "make_file", title: r.title, format: r.format || "docx", content: r.content }] };
+      }
+      console.log("Court instructions: the maker didn't finish in time — the queue takes it");
+      if (!ctx.fromQueue) { ownOnly = true; }   // falls to the queue below, never to the small brain
+    } catch (e) { console.error("Court instructions in the chat:", String(e.message || e).slice(0, 120)); }
+  }
   // 🚑 (31 Dec, the exam: "father fell, head injury, can't speak properly" took 33 s) an emergency is answered at once, by rules
   const EMERG = /స్పృహ (తప్పి|లేదు|కోల్పో)|ఊపిరి (ఆడట్లేదు|ఆడటం లేదు|తీసుకోలేక)|ఛాతీ ?(లో)? ?నొప్పి|గుండె ?(లో)? ?నొప్పి|మాట (సరిగ్గా )?(రావట్లేదు|రావడం లేదు|ముద్ద)|మూతి వంకర|రక్తం (బాగా|చాలా|ఆగకుండా)|పాము కాటు|విషం (తాగ|మింగ)|unconscious|not breathing|can'?t breathe|chest pain|can'?t speak|slurred speech|heavy bleeding|snake ?bite|swallowed poison/i;
   if (EMERG.test(lastText) && !/కథ|సినిమా|story|movie|novel/i.test(lastText)) {
