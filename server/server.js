@@ -24,6 +24,17 @@ const LIMIT_PER_10_MIN = Number(process.env.LIMIT_PER_10_MIN || 40);
 const WEB_SEARCH = String(process.env.WEB_SEARCH || "true") === "true";
 const TEACH_PASSWORD = process.env.TEACH_PASSWORD || "";
 const DATA_DIR = path.join(__dirname, "data");
+// 🧠 the own-brain share (board c-own-first): every pet answer counted by the brain that gave it, per India day, so the
+// nightly report has the exact share of our own brain / rules / Habit's code methods vs Gemini, the open brains and Claude
+function brainShare(brain) {
+  try {
+    const f = path.join(DATA_DIR, "brainshare.json"); let j = {}; try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { }
+    const day = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), b = String(brain || "unknown").slice(0, 20);
+    j[day] = j[day] || {}; j[day][b] = (j[day][b] || 0) + 1;
+    for (const k of Object.keys(j).sort().slice(0, -60)) delete j[k];
+    fs.writeFileSync(f, JSON.stringify(j));
+  } catch (e) { }
+}
 const PUBLIC_DIR = path.join(__dirname, "public");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const learn = require("./learn.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_MODEL, WEB_SEARCH });
@@ -1745,6 +1756,7 @@ Reply with JSON only: {"text":"the fixed message"}`;
       // 😌 the face this phone can draw, and a story's face line by line (beats) for an app that changes it
       try { faces.dress(out, body.faces, typeof messages[messages.length - 1].content === "string" ? messages[messages.length - 1].content : ""); } catch (e) { }
       gemma.mark(out, messages);   // an answer from Habit's own brains: 👍 / 👎 under it on the phone
+      brainShare(out.brain);   // (31 Dec, the owner's aim: our own brain's share of the answers, counted every day)
       if (SAVE_CHATS && out.brain !== "mail" && out.brain !== "web") { const u = messages[messages.length - 1].content; appendLine("chats.jsonl", { at: new Date().toISOString(), app: "pet", user: typeof u === "string" ? u : "[photo] " + u[1].text, ...out }); }      // (✉️ mails are never kept)
       return send(res, 200, out, origin);
     } catch (e) {

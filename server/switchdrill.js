@@ -8,6 +8,7 @@
 // it plans, so the fix is planned by Habit itself; the numbers show in the Programmer room.
 // The list of requests is open: it grows by itself (growing lists), and every item gets its turn.
 const fs = require("fs");
+let PAGES = []; try { PAGES = require("./ownhands.js").PAGES || []; } catch (e) { }
 const path = require("path");
 
 const SEED = [
@@ -31,6 +32,7 @@ module.exports = function makeDrill({ dataDir, lists, health }) {
   let ask = null, running = false;
   if (lists) lists.seed(LISTNAME, SEED, "everyday things people say to a phone helper app in Telugu (Telugu script or English letters) or English, " +
     "each written exactly as: the words ⟂ the phone action it needs. Actions: call, alarm, timer, reminder, open_app, open_page, play, game, todo_add, note_save, " +
+    "(open_page is only for Habit's own pages: home, chats, files, office, tasks, vault, media, translate, family, govt, safety, pet settings, code school) " +
     "or none (questions, chat, feelings, 'how do I…' — nothing must happen on the phone). Mix commands and look-alike questions.");
 
   const parse = t => { const [q, w] = String(t).split("⟂").map(x => x.trim()); return q && w ? { q, want: w.toLowerCase() } : null; };
@@ -41,6 +43,9 @@ module.exports = function makeDrill({ dataDir, lists, health }) {
     const reply = String((out && out.reply) || "");
     const miss = [];
     if (c.want === "none") { if (acts.some(a => ["call", "alarm", "reminder", "timer"].includes(a))) miss.push("did " + acts.join(",") + " for a question"); }
+    // (31 Dec) "open my subscription details page": Habit has no such page — the right answer is no fake app and an honest
+    // word, so a made-up page is a miss only when an app called by that name is "opened"
+    else if (c.want === "open_page" && !PAGES.some(([re]) => re.test(c.q)) && !/home|హోమ్/i.test(c.q)) { if (acts.includes("open_app")) miss.push("opened an app for a page Habit doesn't have"); }
     else if (!acts.includes(c.want)) miss.push("no " + c.want + " action" + (acts.length ? " (gave " + acts.join(",") + ")" : ""));
     if (!acts.length && PROMISE.test(reply)) miss.push("promised in words, did nothing");
     if (reply && TE.test(c.q) && !TE.test(reply)) miss.push("asked in Telugu, answered in English letters");

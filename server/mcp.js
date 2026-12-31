@@ -210,7 +210,12 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id === "topics-extra") { try { const j = await fetch("http://127.0.0.1:" + (process.env.PORT || 3000) + "/api/brain/topics-extra", { signal: AbortSignal.timeout(20000) }).then(r => r.json()); const g = j.groups || j;
           return Object.entries(g).map(([k, v]) => `${k}: ${(v.topics || []).length} topic(s)` + ((v.topics || [])[0] ? ` — e.g. "${String(v.topics[0][0]).slice(0, 70)}"` + (v.topics[0][2] ? ` (+${String(v.topics[0][2]).length} letters of text)` : "") : "")).join("\n"); } catch (e) { return "Couldn't read it: " + e.message; } }
         if (id === "hf-push") { const g = gemmaRef && gemmaRef(); return g ? JSON.stringify(await g.pushToHf()) : "no gemma"; }
-        if (id.startsWith("kaggle-log") && kaggle) return await kaggle.lastLog(id.includes(":") ? id.split(":")[1] : "gemma");
+        // the own-brain share per day (server.js brainShare): big = Gemini, the open brains, Claude; own = everything else
+        if (id === "own-share") { let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(dataDir, "brainshare.json"), "utf8")); } catch (e) { }
+          const BIG = /^(gemini|open|claude|groq|fast|smart|files|queue)$/i;   // (files: documents written by a big brain; queue: waits for one)
+          return Object.keys(j).sort().reverse().slice(0, 14).map(d => { const c = j[d], all = Object.values(c).reduce((a, n) => a + n, 0), big = Object.entries(c).filter(([k]) => BIG.test(k)).reduce((a, [, n]) => a + n, 0);
+            return { day: d, answers: all, own: all - big, big, share: all ? Math.round((all - big) * 100 / all) + "%" : "-", by: c }; }); }
+        if (id.startsWith("kaggle-log") && kaggle) return (await kaggle.lastLog(id.includes(":") ? id.split(":")[1] : "gemma")) + "\n\n" + kaggle.report();   // (the nightly check reads the run's status from the report)
         if (id.startsWith("kaggle-wake") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test" : "--full", "wake"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id.startsWith("model-plan:") && models) { try { const r = await models.plan(id.slice(11), true); return r.md ? r.md : JSON.stringify(r); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "own-ear" && ownEar) { const ok = await Promise.race([ownEar.start(true), new Promise(r => setTimeout(() => r("still starting"), 50000))]); return JSON.stringify({ started: ok, ...ownEar.status() }); }

@@ -198,7 +198,7 @@ module.exports = function makeSkillBook({ dataDir, learn, lists }) {
   }
   async function judgeIt(sk, t, answer, judge) {
     const r = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 400,
-      system: `You are ${PERSONA[judge]}, judging strictly and fairly. Check the ANSWER against the MUST and MUST NOT lists and the skill — and also for anything WRONG or HARMFUL the lists didn't name (a guess said as a fact, advice that could lose someone's data, money or health). Reply with JSON only: {"pass":true|false,"score":0-10,"note":"one line: what was good or what was missing"}` + corrections(),
+      system: `You are ${PERSONA[judge]}, judging strictly and fairly. Check the ANSWER against the MUST and MUST NOT lists and the skill — and also for anything WRONG or HARMFUL the lists didn't name (a guess said as a fact, advice that could lose someone's data, money or health). Write the note FIRST, then decide: if your note says a MUST was missed or a MUST NOT was broken, pass is false whatever the score; a small courtesy line breaks no rule — check each rule's exact words. Reply with JSON only: {"note":"one line: what was good or what was missing","pass":true|false,"score":0-10}` + corrections(),
       messages: [{ role: "user", content: `SKILL: ${sk.name}: ${sk.how}\nTASK: ${t.situation}\nMUST: ${t.must.join(" | ")}\nMUST NOT: ${t.mustNot.join(" | ")}\n\nANSWER:\n${String(answer).slice(0, 3000)}` }] });
     // (16 Dec: a judge's reply that was cut or not JSON was written down as "failed, 0/10" with no reason, and two of those
     // send a good skill back.) No readable verdict = no result: the skill is tried again another time.

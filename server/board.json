@@ -15,6 +15,27 @@
    ]
   },
   {
+   "id": "c-selftest-web",
+   "who": "claude",
+   "prio": "later",
+   "title": "🌐 Self-test: 'Website helper (a real site)' stopped (30 Dec self-test)",
+   "why": "Seen in the health report. Next step: read the website helper's log lines in habit_logs and restart or fix its start."
+  },
+  {
+   "id": "c-groq-room",
+   "who": "claude",
+   "prio": "soon",
+   "title": "🟣 Open brains (Groq) went over their day (193k/190k, 190k/190k) and Gemini 421/450 — most went to junior jobs that changed nothing",
+   "why": "31 Dec: 2.6M junior tokens for 4 made jobs. The early stop (75%) should cut this. Next: in 2 nights compare tokens per made job; if still high, give junior jobs only the small room after 6 pm."
+  },
+  {
+   "id": "c-drill-emergency",
+   "who": "claude",
+   "prio": "soon",
+   "title": "🚑 Drill: 'call the nearest hospital emergency desk' — own brain gave no call and said 'I can't help'",
+   "why": "31 Dec drill miss. Decide a SAFE rule: an emergency call request → offer 108 / 112 with one tap and ask 'shall I call?' (never dial by itself). Next step: add to ownhands.js with a test, then watch the drill."
+  },
+  {
    "id": "o-scrcpy",
    "who": "you",
    "prio": "soon",
@@ -83,14 +104,14 @@
    "who": "claude",
    "prio": "now",
    "title": "🎓 Kaggle v9 ట్రైనింగ్ (methods పాఠాలతో) ఫలితం చూసి habit-gemma ని సర్వర్/PC లో పెట్టాలి",
-   "why": "31 Dec రాత్రి మొదలైంది. queued లో ఇరుక్కుంటే force తో మళ్ళీ. పరీక్ష మార్కు పాతదాని (88%) కన్నా తక్కువైతే పెట్టకూడదు."
+   "why": "31 Dec రాత్రి మొదలైంది. queued లో ఇరుక్కుంటే force తో మళ్ళీ. పరీక్ష మార్కు పాతదాని (88%) కన్నా తక్కువైతే పెట్టకూడదు. · 31 Dec 10:40 pm చెక్: Kaggle 'running' (v9, 9:40 pm నుంచి). ఇంకా అయిపోలేదు — రేపటి నైట్లీ చెక్‌లో పరీక్ష మార్కు చూస్తాను. 26 Dec v8 ఎప్పుడూ మొదలవలేదు (queued)."
   },
   {
    "id": "c-own-first",
    "who": "claude",
    "prio": "now",
    "title": "🧠 మన బ్రెయిన్ ముందు: సబ్జెక్ట్ వారీ పరీక్ష → పాస్ అయితే ఆ సబ్జెక్ట్ మన habit-gemma దే",
-   "why": "31 Dec ఓనర్: పెద్ద బ్రెయిన్లు నేర్పడానికి మాత్రమే. కట్టాలి: (1) పెద్ద బ్రెయిన్ జవాబిచ్చిన ప్రశ్నల 'పాఠాల లైన్' (పేర్లు/నంబర్లు తీసేసి), (2) రాత్రి ఓపెన్ బ్రెయిన్లు (Big Gemma/gpt-oss/Qwen) జవాబు + కోడ్ చెక్ → పాఠాలు, (3) సబ్జెక్ట్ వారీ పరీక్ష & గ్రాడ్యుయేషన్ టేబుల్, (4) నైట్లీ రిపోర్ట్‌లో 'మన బ్రెయిన్ ఎంత శాతం' లెక్క."
+   "why": "31 Dec ఓనర్: పెద్ద బ్రెయిన్లు నేర్పడానికి మాత్రమే. కట్టాలి: (1) పెద్ద బ్రెయిన్ జవాబిచ్చిన ప్రశ్నల 'పాఠాల లైన్' (పేర్లు/నంబర్లు తీసేసి), (2) రాత్రి ఓపెన్ బ్రెయిన్లు (Big Gemma/gpt-oss/Qwen) జవాబు + కోడ్ చెక్ → పాఠాలు, (3) సబ్జెక్ట్ వారీ పరీక్ష & గ్రాడ్యుయేషన్ టేబుల్, (4) నైట్లీ రిపోర్ట్‌లో 'మన బ్రెయిన్ ఎంత శాతం' లెక్క. · 31 Dec రాత్రి: (4) మొదలైంది — ప్రతి పెట్ జవాబు ఏ బ్రెయిన్ ఇచ్చిందో రోజువారీ లెక్క (data/brainshare.json, habit_lab_mission id 'own-share'). 1 Jan నుంచి ఖచ్చితమైన శాతం. తర్వాతి అడుగు: (1) పాఠాల లైన్."
   },
   {
    "who": "you",
@@ -604,12 +625,14 @@
    "id": "c-junior-rate",
    "who": "claude",
    "prio": "now",
-   "title": "🐣 Junior: 0 of the last 15 jobs finished this week (budget too small) — fixed 27 Dec, now watch",
+   "title": "🐣 Junior: 31 Dec — 15 jobs, 4 made (all the SAME AvatarBridge stub), 11 burned the whole budget — two method fixes, now watch",
    "why": "Score 27 Dec: last 15 jobs = 0 finished, 15 failed. 14 of them: 'token budget used before any change' (80,000 was only ~6 steps). Fixed the same day (see Done). 20 Dec it was 8 of 15.",
    "steps": [
     "✅ 27 Dec: budget raised (small 1.5 lakh, medium 2.2 lakh, big 3 lakh)",
     "Watch the next 10 jobs. New target by 3 Jan: 6 of 10 finish",
-    "If they still fail 'before any change': give each job the exact file and function at the start (the planner already guesses it)"
+    "If they still fail 'before any change': give each job the exact file and function at the start (the planner already guesses it)",
+    "✅ 31 Dec night: (a) a job with nothing changed at 75% of its budget stops early (saves the rest); (b) the Lab never gives the junior a mission part that was already made (the stub went 4 times)",
+    "Next: most failed jobs are big Android UI parts (ProgramPage, LookActivity, GovtPage). If 3 Jan still < 6 of 10: the Lab plans app parts as one-file, one-function changes with the file named"
    ]
   },
   {
@@ -836,6 +859,15 @@
   }
  ],
  "done": [
+  {
+   "id": "d-31dec-night",
+   "who": "claude",
+   "title": "🌙 31 Dec night check: junior early stop, no repeat mission parts, drill fair for pages Habit doesn't have, judge writes the note first, own-brain share counted daily, kaggle-log shows the run status",
+   "why": "Tested: node server/junior3.test.js (ALL OK), node server/ownhands.test.js (16/16), all files load.",
+   "steps": [
+    "Nothing to do."
+   ]
+  },
   {
    "id": "d-junior-budget",
    "who": "claude",

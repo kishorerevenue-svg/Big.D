@@ -127,6 +127,9 @@ function read(text) {
     const page = PAGES.find(([re]) => re.test(name));
     if (page && /habit|హ్యాబిట్|page|పేజ/i.test(q + " " + name) || (page && name.length < 14 && !/youtube|camera|whatsapp|phonepe|gpay/i.test(low)))
       return [{ type: "open_page", page: page[1] }];
+    // "open the movie tickets page", "open my subscription details page" (drill misses, 29-31 Dec): Habit has no such page,
+    // and an "app" called "the movie tickets" opens nothing — so no fake action; the brain's words say what Habit has
+    if (!page && /\bpage\b|పేజ/i.test(q) && /\s/.test(name)) return [];
     const APP_TE = { "యూట్యూబ్": "YouTube", "కెమెరా": "Camera", "వాట్సాప్": "WhatsApp", "ఫోన్ పే": "PhonePe", "ఫోన్‌పే": "PhonePe", "గ్యాలరీ": "Gallery", "మ్యాప్స్": "Maps", "కాలిక్యులేటర్": "Calculator", "సెట్టింగ్స్": "Settings", "ఫేస్‌బుక్": "Facebook", "ఇన్‌స్టాగ్రామ్": "Instagram", "జీపే": "GPay", "గూగుల్ పే": "GPay" };
     return [{ type: "open_app", name: APP_TE[name] || name }];
   }
@@ -146,4 +149,4 @@ function give(q, p) {
   return p;
 }
 
-module.exports = { read, give };
+module.exports = { read, give, PAGES };

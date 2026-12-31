@@ -258,6 +258,9 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       const left = MAX_STEPS - n + 1;
       if (tokens >= TOKEN_MAX) return { ok: false, why: "token budget used (" + tokens + " of " + TOKEN_MAX + ")" + (staged.size ? " — the change wasn't checked and finished in time" : " before any change: the task was too big or unclear"), steps, tokens };
       const spent = tokens / TOKEN_MAX;
+      // (31 Dec night: 11 of 15 jobs burned their WHOLE budget, 9 of them before any change — 2.2M tokens for nothing)
+      // nothing changed by 75% even after the 60% warning: stop now and keep the rest of the budget for the next job
+      if (spent >= 0.75 && !staged.size) return { ok: false, why: "token budget " + Math.round(spent * 100) + "% used (" + tokens + " of " + TOKEN_MAX + ") before any change: the task was too big or unclear (stopped early, the rest is saved)", steps, tokens };
       const hurry = spent >= 0.85 ? " Your token budget is almost used (" + Math.round(spent * 100) + "%): check and finish now." : spent >= 0.6 && !staged.size ? " You have used " + Math.round(spent * 100) + "% of your token budget and nothing is changed yet: stop reading, make the smallest change that does the task NOW." : left <= 10 && !staged.size ? " Only " + left + " steps left and nothing is changed yet: stop looking, make the change NOW, then check and finish." : left <= 5 ? " Only " + left + " steps left: check and finish now." : "";
       try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ". Searches used " + Math.min(searches, SEARCH_MAX) + " of " + SEARCH_MAX + ".)" + hurry, messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); badWhy = ""; fails = 0; }
       catch (e) {

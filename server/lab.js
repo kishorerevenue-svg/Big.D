@@ -305,6 +305,10 @@ Reply with JSON only: {"lookBack":"2-4 sentences: what the finished parts taught
       if (tried >= 4 && tried - (m.rethoughtAt || 0) >= 4) { try { await rethinkMission(m); out.push("🔁 looked back at “" + m.title + "” and re-planned"); } catch (e) { } }
       const p = m.parts.find(x => x.status === "planned");
       if (!p) { m.status = "done"; m.doneAt = new Date().toISOString(); out.push("🏁 mission “" + m.title + "”: every part tried"); continue; }
+      // (31 Dec: after a re-plan the same part "Android Avatar Bridge Stub" went to the junior 4 times and was made 4 times)
+      const same = x => String(x.title || "").trim().toLowerCase() === String(p.title || "").trim().toLowerCase();
+      const twin = m.parts.find(x => x !== p && /^done/.test(x.status || "") && same(x));
+      if (twin) { p.status = twin.status; p.item = twin.item; p.result = "the same part was already made (" + (twin.item || "earlier") + "): not given to the junior again"; out.push("♻️ " + m.title + " · " + p.title + ": already made, skipped"); continue; }
       p.startedAt = new Date().toISOString(); p.round = entry.id;
       if (p.type === "knowledge" || p.task.length < 20) {
         if (studyLater(p, p.title + ": " + p.task)) { out.push("📖 studying: " + m.title + " · " + p.title); continue; }
