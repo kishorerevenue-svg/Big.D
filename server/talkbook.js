@@ -31,7 +31,7 @@ module.exports = function makeTalkBook({ DATA_DIR }) {
     const qt = toks(q), strongQ = [...qt].filter(STRONG);
     const back = BACK.test(q);
     if (!back && strongQ.length === 0) return "";
-    const scored = a.slice(0, -1).map((t, i) => {
+    const scored = a.map((t, i) => {
       if (seen.has(t.u.slice(0, 120))) return null;
       const tt = toks(t.u + " " + t.r + " " + t.d.join(" "));
       let s = 0; for (const w of qt) if (tt.has(w)) s += STRONG(w) ? 3 : 1;

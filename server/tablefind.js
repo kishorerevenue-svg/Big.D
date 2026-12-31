@@ -61,7 +61,13 @@ module.exports = function makeTableFind({ learn }) {
       if (!named && !terms.length) continue;
       const t = tableOf(it.id); if (!t) continue;
       let score = named ? 10 : 0;
-      if (terms.length) { const used = terms.filter(tm => t.rows.some(r => hit(tm, rowToks(r)))).length; score += used * 2; }
+      // (31 Dec, the exam: ordinary Telugu words — "సంతకం", "పాయింట్లు" — sounded like a name in some register and the
+      // register was answered instead of the case) without the file named, a survey number or an English name must
+      // match, or at least two Telugu name-words
+      if (terms.length) { const used = terms.filter(tm => t.rows.some(r => hit(tm, rowToks(r))));
+        const strong = used.filter(tm => tm.kind !== "te").length, te = used.length - strong;
+        if (!named && strong === 0 && te < 2) continue;
+        score += used.length * 2; }
       if (score >= 2 && (!best || score > best.score)) best = { it, t, score, named };
     }
     return best;
