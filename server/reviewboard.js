@@ -87,18 +87,25 @@ module.exports = function makeReviewBoard({ DATA_DIR, learn, lists }) {
     for (const [n, f] of code) { checks.push(n); count(n, f.length); findings.push(...f); }
     // brains, in parallel, while time allows (2 at most at once — the free brains' per-minute limits)
     const left = () => deadline - Date.now();
-    if (left() > 18000) {
+    // (31 Dec, the exam: 4 brain checks + a revise = 5 calls for one request, and the free minute (12 calls) ran out
+    // for everyone — the owner: "how much effort does it waste?") ONE board member now does all the jobs in ONE call
+    if (left() > 15000) {
       const pick = papers ? JOBS : JOBS.filter(j => j[0] !== "support");
-      for (let i = 0; i < pick.length && left() > 15000; i += 2) {
-        const batch = pick.slice(i, i + 2);
-        const rs = await Promise.allSettled(batch.map(j => Promise.race([brainPass(j, q, draft, papers), new Promise(r => setTimeout(() => r(null), Math.max(5000, left() - 9000)))])));
-        rs.forEach((r, k) => { if (r.status === "rejected") console.log("Review board: the " + batch[k][0] + " check failed: " + String((r.reason && r.reason.message) || r.reason).slice(0, 100)); checks.push(batch[k][0]); const f = r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []; count(batch[k][0], f.length); findings.push(...f); });
-      }
+      try {
+        const out = await Promise.race([learn.callClaude({ patient: true, search: false, maxTokens: 1400, deadline: Date.now() + Math.max(6000, left() - 9000),
+          system: BRAIN.replace(/Do only your own job[^.]*\./, "Do each job below, strictly and briefly.").replace(/Answer JSON only:.*$/, "") + "\n\nYOUR JOBS:\n" + pick.map(([n, j]) => "- \"" + n + "\": " + j.replace(/^Your job: /, "")).join("\n") +
+            "\n\nAnswer JSON only: {" + pick.map(([n]) => "\"" + n + "\": [\"one line each, what to change and why\"]").join(", ") + "} — empty lists where nothing is wrong.",
+          messages: [{ role: "user", content: "REQUEST:\n" + String(q).slice(0, 2500) + "\n\nPAPERS' FINDINGS:\n" + String(papers || "(none given)").slice(0, 5000) + "\n\nDRAFT:\n" + String(draft).slice(0, 7000) }] }),
+          new Promise(r => setTimeout(() => r(null), Math.max(6000, left() - 8000)))]);
+        const t = String((out && out.text) || ""); let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
+        if (!j) console.log("Review board: the brain checks gave no answer (" + t.slice(0, 60).replace(/\s+/g, " ") + ")");
+        for (const [n] of pick) { checks.push(n); const f = (j && Array.isArray(j[n]) ? j[n] : []).map(String).filter(x => x.length > 5).slice(0, 4).map(x => `[${n}] ${x}`); count(n, f.length); findings.push(...f); }
+      } catch (e) { console.log("Review board: the brain checks failed: " + String(e.message || e).slice(0, 100)); }
     }
     let revised = "";
     if (findings.length && left() > 12000) {
       try {
-        const out = await Promise.race([learn.callClaude({ bulk: true, patient: true, search: false, maxTokens: 3500,
+        const out = await Promise.race([learn.callClaude({ patient: true, search: false, maxTokens: 3500,
           system: "Revise the DRAFT so that every finding of the review board is dealt with. Keep everything in the draft that was right, same language, same shape. Where a finding says something must be verified, keep it but mark it '(verify)'. Never invent facts. Give only the revised text.",
           messages: [{ role: "user", content: "REQUEST:\n" + String(q).slice(0, 2500) + "\n\nREVIEW BOARD FINDINGS:\n" + findings.map((f, i) => (i + 1) + ". " + f).join("\n") + "\n\nDRAFT:\n" + String(draft).slice(0, 8000) }] }),
           new Promise(r => setTimeout(() => r(null), left() - 4000))]);
