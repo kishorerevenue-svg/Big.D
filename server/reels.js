@@ -110,8 +110,9 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   // 🎥 (31 Dec: Pexels stopped giving new keys) Pixabay's free videos: free for any use, no credit needed; free key
   const PIXABAY = () => process.env.PIXABAY_API_KEY || "";
   async function pixabay(q) {
-    st.pb = st.pb || {};
-    const c = st.pb[q];
+    delete st.pb;   // (the old unchecked lists)
+    st.pb2 = st.pb2 || {};
+    const c = st.pb2[q];
     if (c && Date.now() - c.at < 3 * 86400e3) return c.list;
     const r = await fetch(`https://pixabay.com/api/videos/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=20&safesearch=true&video_type=film`, { signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("Pixabay said " + r.status);
@@ -122,8 +123,8 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const BAN = /\b(insect|bug|grasshopper|cricket insect|beetle|spider|ant|cockroach|locust|music|musical|instrument|stand)\b/;
     const fits = v => { const tags = String(v.tags || "").toLowerCase(); return (!qw.length || qw.some(w => tags.includes(w))) && (!BAN.test(tags) || BAN.test(String(q).toLowerCase())) && !(/cricket/.test(q) && /insect|bug|grasshopper|animal|macro|nature/.test(tags)); };
     const list = (j.hits || []).filter(v => (v.duration || 0) >= 4 && fits(v)).map(v => { const f = (v.videos || {}).medium || (v.videos || {}).small || (v.videos || {}).large; return f && f.url && { id: 7e9 + Number(v.id), user: String(v.user || "").slice(0, 40) + " · Pixabay", link: f.url, pb: true }; }).filter(Boolean);
-    st.pb[q] = { at: Date.now(), list };
-    for (const k of Object.keys(st.pb)) if (Date.now() - st.pb[k].at > 7 * 86400e3) delete st.pb[k];
+    st.pb2[q] = { at: Date.now(), list };
+    for (const k of Object.keys(st.pb2)) if (Date.now() - st.pb2[k].at > 7 * 86400e3) delete st.pb2[k];
     saveSt();
     return list;
   }
