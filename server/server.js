@@ -689,6 +689,15 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
+  // 🚑 (31 Dec, the exam: "father fell, head injury, can't speak properly" took 33 s) an emergency is answered at once, by rules
+  const EMERG = /స్పృహ (తప్పి|లేదు|కోల్పో)|ఊపిరి (ఆడట్లేదు|ఆడటం లేదు|తీసుకోలేక)|ఛాతీ ?(లో)? ?నొప్పి|గుండె ?(లో)? ?నొప్పి|మాట (సరిగ్గా )?(రావట్లేదు|రావడం లేదు|ముద్ద)|మూతి వంకర|రక్తం (బాగా|చాలా|ఆగకుండా)|పాము కాటు|విషం (తాగ|మింగ)|unconscious|not breathing|can'?t breathe|chest pain|can'?t speak|slurred speech|heavy bleeding|snake ?bite|swallowed poison/i;
+  if (EMERG.test(lastText) && !/కథ|సినిమా|story|movie|novel/i.test(lastText)) {
+    const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+    console.log("Emergency: answered at once");
+    return { emotion: "worried", own: true, brain: "rules", actions: [],
+      reply: te ? "🚑 వెంటనే 108 కి ఫోన్ చేయండి (అంబులెన్స్) — ఆలస్యం వద్దు. 108 రాకపోతే దగ్గరి పెద్ద ఆసుపత్రికి తీసుకెళ్ళండి.\n\nఈలోపు:\n• వాళ్ళను ఒంటరిగా వదలకండి; కదల్చకండి (తల/మెడ దెబ్బ అయితే అసలు కదల్చకండి).\n• ఊపిరి, స్పృహ చూస్తూ ఉండండి. వాంతి వస్తే పక్కకి తిప్పండి.\n• నోట్లో ఏమీ (నీళ్ళు, ఆహారం, మందులు) పెట్టకండి.\n• ఎప్పుడు మొదలైందో టైమ్ గుర్తు పెట్టుకోండి — డాక్టర్‌కి చాలా ముఖ్యం (మాట ముద్ద, మూతి వంకర అయితే పక్షవాతం కావచ్చు: ప్రతి నిమిషం విలువైనది).\n• రక్తం పోతుంటే శుభ్రమైన గుడ్డతో గట్టిగా నొక్కి పట్టండి."
+        : "🚑 Call 108 (ambulance) now — don't wait. If it can't come, take them to the nearest big hospital.\n\nMeanwhile:\n• Stay with them; don't move them (never with a head or neck injury).\n• Watch breathing and consciousness; if they vomit, turn them on their side.\n• Nothing by mouth (no water, food or tablets).\n• Note the time it started — doctors need it (slurred speech or a drooping face can be a stroke: every minute counts).\n• For bleeding, press firmly with a clean cloth." };
+  }
   let p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
   if (p && p.missingFile && !ownOnly) {
     try {
@@ -720,7 +729,8 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   } catch (e) { }
   // 🧑‍⚖️ a case, a letter, a reply, a report: the draft goes through the review board before it goes out
   try {
-    if (p && !ownOnly && reviewBoard.SERIOUS.test(lastText)) {
+    // (31 Dec, the exam: a joke about "letters" went through the board) only a real request for a document or a check
+    if (p && !ownOnly && reviewBoard.SERIOUS.test(lastText) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|చెక్ చేయి|సరిచూడు|వెరిఫై|రిమార్క్స్|రిప్లై|write|draft|prepare|check|verify|remarks|reply|instructions/i.test(lastText)) {
       const doc = (p.actions || []).find(a => a.type === "show_text" && String(a.text || "").length > 200);
       const fileAct = (p.actions || []).find(a => a.type === "make_file" && a.content);
       const fileText = fileAct ? JSON.stringify(fileAct.content).replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\b(blocks|right|head|h|sub|p|table|center|sheets|rows|columns|name|title)\s*:/g, " ").replace(/\s+/g, " ") : "";
