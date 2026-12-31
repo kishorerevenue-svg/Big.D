@@ -229,12 +229,22 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     // no maker/model photos — only general scenes (show lights, roads, city); the story's own photo shows the new one
     const launch = /లాంచ్|విడుదల|కొత్త|రానున్న|త్వరలో|\b(launch|new|upcoming|unveil|2026|2027)\b/i.test(String(item.title || ""));
     const BRANDY = /car$|smartphone$|motorcycle$|suv$|iphone|nothing phone|^tesla|^kia/i;
-    const names = launch ? [] : latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2);
-    let qs = [...new Set([...names, ...queries(item)])];
+    // (31 Dec, the owner: "news about Sachin must show SACHIN — the situation itself first") the people and places the story
+    // is about (named by the brain in English, ytchannels.js) are searched first, by name, and a photo must carry the name
+    const ent = item.entities || {};
+    const named = [...(ent.people || []), ...(ent.places || [])].map(x => String(x).trim()).filter(x => x.length >= 4).slice(0, 4);
+    const names = [...new Set([...named, ...(launch ? [] : latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2))])];
+    let qs = [...new Set([...names, ...(ent.event ? [String(ent.event)] : []), ...queries(item)])];
     // no device or vehicle at all in the free photos of a launch (every archive phone/car is an old one)
     if (launch) qs = qs.filter(q => !BRANDY.test(q) && !/phone|mobile|smartphone|car\b|cars\b|bike|motor|suv|scooter|laptop|gadget|iphone|robot/i.test(q)).concat(item.cat === "cars" ? ["auto show lights", "highway night traffic", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro", "city night lights"] : []);
-    qs = [...new Set(qs)].slice(0, 5);
+    qs = [...new Set(qs)].slice(0, 6);
     const out = [];
+    // first: photos of THIS news event from other papers' pages (found by ytchannels.js), in order
+    for (const u of (item.moreImgs || []).slice(0, 3)) {
+      if (out.length >= want) break;
+      const f = base + ".ph" + out.length + ".img";
+      if (await picture(u, f)) out.push({ id: "ev" + out.length, file: f, credit: "" });
+    }
     for (const q of qs) {
       let list = []; try { list = await openverse(q, names.includes(q)); } catch (e) { lastError = "Openverse: " + e.message; }
       if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat((await commons(q)).filter(x => !names.includes(q) || q.toLowerCase().split(/\s+/).filter(w => w.length >= 4).every(w => String(x.title || "").toLowerCase().includes(w)))); } catch (e) { lastError = "Commons: " + e.message; } }
@@ -441,11 +451,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (!(wh[0] >= 480 && wh[1] >= 270 && wh[0] / wh[1] < 3.2)) hasPic = false; } catch (e) { } }
     if (item.layout === "short" && hasPic) item._noGeneric = true;     // with the story's own photo, no "any city / any people" fillers
     const wantScenes = item.layout === "short" ? (hasPic ? 5 : 6) : hasPic ? 2 : 3;   // (Shorts: a new picture every ~6 s, like the good reels)   // (Shorts: more free scenes, livelier)
-    const clips = item.images && item.images.length ? [] : await scenes(item, wantScenes);
+    // (31 Dec) for a Short, the photos of the situation itself (this event, these people, this place) come FIRST; moving
+    // clips only fill what is left
     let photos = [];
     if (Array.isArray(item.images) && item.images.length) {     // 📖 a painted story: its own scenes, in order (copied: the cleanup removes photos)
       photos = item.images.map((f, i) => { const c = base + ".st" + i + ".img"; try { fs.copyFileSync(f, c); return { id: "st" + i, file: c, credit: i === 0 ? "🤖 AI-made" : "" }; } catch (e) { return null; } }).filter(Boolean);
-    } else try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; }
+    } else if (item.layout === "short") { try { photos = await freePhotos(item, Math.max(0, wantScenes - 1), base); } catch (e) { photos = []; } }
+    const clips = item.images && item.images.length ? [] : await scenes(item, Math.max(item.layout === "short" ? 1 : 0, wantScenes - photos.length));
+    if (!(item.layout === "short") && !(item.images && item.images.length)) { try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; } }
     // nothing free found at all: the paper's own picture after all (better than a plain colour)
     if (!hasPic && !clips.length && !photos.length && item.img && item.noPic) hasPic = await picture(item.img, pic);
     const MUSIC_FILE = musicFor(item);

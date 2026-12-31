@@ -182,6 +182,30 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
   // news story: never someone's YouTube video, song or playlist re-posted, and in Telugu
   const ownStory = i => { const u = String(i.url || "") + " " + String(i.img || ""); const t = String(i.title || "");
     return !/youtube\.com|youtu\.be|ytimg\.com|instagram\.com|facebook\.com|jiosaavn|spotify|gaana/i.test(u) && !/playlist|jukebox|non ?stop|full songs?|video songs?|lyrical|\bsongs?\b/i.test(t) && /[ఀ-౿]/.test(t); };
+  // 👤 (31 Dec, the owner: "about Sachin → Sachin's photos; the situation itself first, then things fully related") the brain
+  // names, in English, who and where the story is about and the event; other papers' pages on the same event give more real photos
+  async function entitiesOf(item) {
+    try {
+      const out = await learn.callClaude({ bulk: true, patient: true, search: false, maxTokens: 260,
+        system: "Answer JSON only: {\"people\": [full English names of the real people the news is about, most important first], \"places\": [English names of the specific places], \"event\": \"a short English news search phrase for this exact event\"}",
+        messages: [{ role: "user", content: String(item.title || "") + "\n" + String(item.body || "").slice(0, 900) }] });
+      const t = String((out && out.text) || ""); const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+      return { people: (j.people || []).slice(0, 3).map(String), places: (j.places || []).slice(0, 2).map(String), event: String(j.event || "").slice(0, 90) };
+    } catch (e) { return {}; }
+  }
+  async function sameStoryPhotos(event, skip) {
+    if (!event) return [];
+    try {
+      const P = require("./preview.js");
+      const x = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(event + " when:3d") + "&hl=en-IN&gl=IN&ceid=IN:en", { signal: AbortSignal.timeout(15000) }).then(r => r.text());
+      const links = [...x.matchAll(/<link>([^<]+)<\/link>/g)].map(m => m[1]).filter(u => /news\.google\.com\/rss\/articles/.test(u)).slice(0, 6);
+      const imgs = [];
+      for (const l of links) { if (imgs.length >= 3) break; try { const pv = await P.preview(await P.realNewsUrl(l)); if (pv && pv.image && !imgs.includes(pv.image) && pv.image !== skip && !/logo|placeholder|default|favicon/i.test(pv.image)) imgs.push(pv.image); } catch (e) { } }
+      return imgs;
+    } catch (e) { return []; }
+  }
+  async function enrich(sv) { sv.entities = await entitiesOf(sv); sv.moreImgs = await sameStoryPhotos(sv.entities.event, sv.img); return sv; }
+
   async function postFeed(ch) {
     const since = Date.now() - 36 * 3600e3, used = new Set(st.used || []);
     const items = media.allItems().filter(i => !i.hidden && (ch.cats || []).includes(i.cat) && i.at > since && !used.has(String(i.id)) && reels.has(i.id) && ownStory(i))
@@ -203,6 +227,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     // the real photo of THIS story (found now if the post had none: Google News links are opened to the paper's own page)
     if (!item.img && item.url) { try { const pv = await require("./preview.js").preview(item.url); if (pv && pv.image) { item.img = pv.image; if (pv.site && /news\.google/.test(item.source || "")) item.source = pv.site; } } catch (e) { } }
     const sv = Object.assign({}, item, { id: 940000000 + (Number(item.id) % 9999999), layout: "short", title, brand: ch.name });
+    try { await enrich(sv); } catch (e) { }
     try { await reels.make(sv); } catch (e) { }
     const vf = fs.existsSync(reels.file(sv.id)) ? reels.file(sv.id) : reels.file(item.id);
     const c = await check(vf, meta, item);
@@ -284,13 +309,14 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     let why = "";
     if (!it.img && it.url) { try { const P = require("./preview.js"); const real = await P.realNewsUrl(it.url); why = "link " + P.hostOf(it.url) + " → " + P.hostOf(real); const pv = await P.preview(real); if (pv && pv.image) { it.img = pv.image; realPic = true; } else why += " (no picture on the page)"; } catch (e) { why += " " + e.message; } }
     const sv = Object.assign({}, it, { id: 930000000 + (Number(it.id) % 9999999), layout: "short", brand: ch.name });
+    try { await enrich(sv); } catch (e) { }
     await reels.make(sv);
     const f = reels.file(sv.id);
     if (!fs.existsSync(f)) return { fail: "the video wasn't made" };
     const p = await probe(f);
     const shot = await sheet(f, "test-" + sv.id);
     let r = {}; try { r = reels.stats(); } catch (e) { }
-    return { title: it.title, cat: it.cat, realPhoto: !!it.img, foundNow: realPic, photoWhy: why, sec: Math.round(p.sec), voice: sv.reelVoice === true, voiceBy: sv.voiceBy || "", maker: r, image: shot ? fs.readFileSync(shot).toString("base64") : "" };
+    return { title: it.title, cat: it.cat, entities: sv.entities, samePhotos: (sv.moreImgs || []).length, realPhoto: !!it.img, foundNow: realPic, photoWhy: why, sec: Math.round(p.sec), voice: sv.reelVoice === true, voiceBy: sv.voiceBy || "", maker: r, image: shot ? fs.readFileSync(shot).toString("base64") : "" };
   }
   return { tick, status, channels, makeNow, shadow: () => st.shadow || [], sheetOf, testShort };
 };
