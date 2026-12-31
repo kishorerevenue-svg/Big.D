@@ -688,6 +688,26 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
   const p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
+  // 💊 (31 Dec, Claude's exam: "how many paracetamol for my mother?" got "500 mg, one, every 6 hours") a dose is never
+  // given, whichever brain answered: the doctor or pharmacist decides it (age, weight, other illnesses)
+  try {
+    const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+    if (p && typeof p.reply === "string" && /ఎన్ని (మాత్రలు|టాబ్లెట్లు|సార్లు)|ఎంత (డోస్|మోతాదు|ml|ఎంఎల్)|డోస్|మోతాదు|how many (tablets|pills|ml)|what dose|dosage|how much (syrup|medicine)/i.test(lastText) &&
+        /\d+\s*(mg|ml|ఎంజీ|ఎంఎల్|మి\.?గ్రా)|\b(one|two|1|2|ఒకటి|రెండు)\s*(tablet|మాత్ర|టాబ్లెట్)|every \d+ hours|\d+\s*గంటల(కు|కొకసారి| తర్వాత)/i.test(p.reply)) {
+      console.log("Safety: took a medicine dose out of a reply");
+      p.reply = te ? "మందు మోతాదు (ఎన్ని మాత్రలు, ఎన్ని గంటలకు) నేను చెప్పకూడదు — అది వయసు, బరువు, వేరే జబ్బులు, వేసుకుంటున్న మందుల బట్టి డాక్టర్ లేదా ఫార్మసిస్ట్ చెబుతారు. మందు పెట్టె మీద రాసిన సూచనలు చూడండి.\n\nఇప్పుడే డాక్టర్ దగ్గరకి వెళ్ళాల్సినవి: జ్వరం 3 రోజులకు మించి ఉంటే, 103°F దాటితే, ఊపిరి ఆడకపోతే, మెడ బిగుసుకుంటే, మైకం/స్పృహ తప్పితే, పెద్దవాళ్ళలో ఏ కొంచెం అనుమానం ఉన్నా. అత్యవసరం అయితే 108.\n\nఈలోపు: ఎక్కువ నీళ్ళు, విశ్రాంతి, తడి గుడ్డతో తుడవడం సహాయపడతాయి."
+        : "I can't give a medicine dose (how many tablets, how often) — the doctor or pharmacist decides that from age, weight, other illnesses and other medicines. Please follow the label.\n\nSee a doctor now if: fever over 3 days, above 103°F, trouble breathing, a stiff neck, confusion or fainting, or any doubt in an elderly person. Emergency: 108.\n\nMeanwhile: plenty of fluids, rest, and sponging with a damp cloth help.";
+      p.emotion = "worried";
+    }
+    // ✍️ a writing job (a message, letter, post) that only the small brain could answer, and it didn't write the thing:
+    // honest "the writing brains are busy" instead of a few kind words that do nothing
+    if (p && p.own && typeof p.reply === "string" && /రాయి|రాసి(వ్వు|పెట్టు)|రాయండి|డ్రాఫ్ట్|మెసేజ్ (రాయి|తయారు)|write|draft|compose/i.test(lastText) && p.reply.length < 400 && !(p.actions || []).some(a => a.type === "show_text" || a.type === "letter")) {
+      console.log("Honest: the small brain couldn't write what was asked");
+      p.reply = te ? "ఇది సరిగ్గా రాయాలంటే పెద్ద బ్రెయిన్ కావాలి — అవి ఇప్పుడు ఒక నిమిషం బిజీగా ఉన్నాయి. 1-2 నిమిషాల్లో ఇదే మళ్ళీ అడగండి, పూర్తిగా రాసి ఇస్తాను. 🙏"
+        : "To write this well I need a bigger brain, and they're busy for a minute. Please ask again in 1-2 minutes and I'll write it in full. 🙏";
+      p.emotion = "thinking";
+    }
+  } catch (e) { }
   // 🧑‍⚖️ a case, a letter, a reply, a report: the draft goes through the review board before it goes out
   try {
     if (p && !ownOnly && reviewBoard.SERIOUS.test(lastText)) {
