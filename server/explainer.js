@@ -188,12 +188,13 @@ For EVERY scene choose the picture that explains that sentence best:
           if (fs.existsSync(w)) { script.scenes[i]._sec = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", w], 20000)).trim()) || 0; parts.push(w); } else { script.scenes[i]._sec = 0; } }
         if (failed > script.scenes.length / 2) { parts.length = 0; console.error("Explainer: our free voice failed for " + failed + " scenes"); }
         if (parts.length === script.scenes.length) {
-          const list = path.join(work, "v.txt"); fs.writeFileSync(list, script.scenes.map((s, i) => "file '" + path.join(work, "v" + i + ".wav") + "'\n" + "file '" + path.join(work, "gap.wav") + "'").join("\n"));
-          await run(FFMPEG, ["-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-t", "0.25", path.join(work, "gap.wav")]);
-          const wav = path.join(work, "voice.wav"); await run(FFMPEG, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-ar", "44100", wav]);
+          // (the voice's lines and the quiet gaps may differ in sample rate: each is brought to 44.1 kHz mono, then joined, with a 0.25 s pause after each)
+          const wav = path.join(work, "voice.wav"), a = ["-y", "-v", "error"]; parts.forEach(w => a.push("-i", w));
+          const fc = parts.map((w, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=mono,apad=pad_dur=0.25[a${i}]`).join(";") + ";" + parts.map((w, i) => `[a${i}]`).join("") + `concat=n=${parts.length}:v=0:a=1[out]`;
+          a.push("-filter_complex", fc, "-map", "[out]", wav); await run(FFMPEG, a);
           if (fs.existsSync(wav)) { voiceFile = wav; by = "habit (free voice)"; }
         } else script.scenes.forEach(s => delete s._sec);
-      } catch (e) { script.scenes.forEach(s => delete s._sec); }
+      } catch (e) { console.error("Explainer: joining the voice failed:", String(e.message).slice(0, 200)); script.scenes.forEach(s => delete s._sec); }
     }
     const r = await render(script, Object.assign({ anchor: opt.anchor || topic }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
     return Object.assign(r, { title: script.title, script, voice: by });
