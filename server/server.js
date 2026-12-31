@@ -241,7 +241,9 @@ lists.seed("joke-ways", [
 const jokeBook = require("./jokebook.js")({ DATA_DIR });
 const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });
 const reviewBoard = require("./reviewboard.js")({ DATA_DIR, learn, lists });
-const formatBook = require("./formatbook.js")({ DATA_DIR });   // 📐 each person's own formats, learned from their models
+const formatBook = require("./formatbook.js")({ DATA_DIR });
+// ⏳ serious work that found no big brain free: kept, written later, delivered (see bigjobs.js)
+const bigJobs = require("./bigjobs.js")({ DATA_DIR, learn, run: (m, l, uid) => askPet(m, l, { world: imagine.mode(m), pet: "puppy", now: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), tz: "Asia/Kolkata", todos: [], uid, fileWho: uid, fromQueue: true }, false) });   // 📐 each person's own formats, learned from their models
 // 🧠 (31 Dec, the owner: "how does its brain think, where does it miss, which thoughts must switch on?") for a serious
 // document the brain first writes its THINKING in steps (the plan) and only then the document — so each step can be seen,
 // checked by the review board and, in the exam, the step where it went wrong is found
@@ -729,6 +731,24 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     delete p.missingFile;
   }
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
+  // ⏳ (31 Dec, the exam: a court-case request at a busy minute got the smallest brain's nonsense, after 111 s) serious
+  // work is NEVER written by the small brain: it waits in the queue, is written when a big brain is free, kept in their
+  // own files, and given to them with their next message
+  try {
+    if (p && ctx.thinkFirst && (p.own || ownOnly) && ctx.uid && !ctx.fromQueue) {
+      const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+      const j = bigJobs.add(ctx.uid, messages, lang, lastText);
+      console.log("Big jobs: serious work waits for a big brain (" + bigJobs.waiting() + " waiting)");
+      return { emotion: "thinking", own: true, brain: "queue", actions: [], queued: j.id,
+        reply: te ? "ఇది సీరియస్ డాక్యుమెంట్ — చిన్న బ్రెయిన్‌తో తప్పుగా రాయను. పెద్ద బ్రెయిన్లు ఈ నిమిషం బిజీగా ఉన్నాయి. ఖాళీ కాగానే (సాధారణంగా కొన్ని నిమిషాల్లో) పూర్తిగా ఆలోచించి రాసి మీ 'నా ఫైళ్లు'లో పెడతాను; మీరు తర్వాత నాతో మాట్లాడినప్పుడు ఇక్కడే చూపిస్తాను. ఈలోపు పేపర్లు ఏమైనా ఉంటే 'నా ఫైళ్లు'లో పెట్టండి. 🙏"
+          : "This is a serious document — I won't write it with the small brain. The big brains are busy this minute; as soon as one is free (usually in a few minutes) I'll think it through, write it in full and keep it in your 'My files', and show it here the next time you talk to me. Meanwhile, put any papers in 'My files'. 🙏" };
+    }
+    if (p && ctx.uid && !ctx.fromQueue) { const done = bigJobs.ready(ctx.uid); if (done.length) {
+      const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+      p.reply = (te ? "📄 ముందు మీరు అడిగినది రాసి పెట్టాను: " : "📄 What you asked before is ready: ") + done.map(d => "“" + d.asked.slice(0, 60) + "”").join(", ") + (te ? " — కింద ఉంది, 'నా ఫైళ్లు'లో కూడా ఉంది.\n\n" : " — below, and in 'My files'.\n\n") + (p.reply || "");
+      p.actions = done.flatMap(d => d.actions || []).concat(p.actions || []);
+    } }
+  } catch (e) { console.error("Big jobs:", e.message); }
   try { if (p && p.plan) { console.log("Thinking: plan with " + ["facts", "asked", "mismatches", "law", "missing"].map(k => k + " " + ((p.plan[k] || []).length || 0)).join(", ")); ctx.lastPlan = p.plan; if (!ctx.exam) delete p.plan; } } catch (e) { }
   // 💊 (31 Dec, Claude's exam: "how many paracetamol for my mother?" got "500 mg, one, every 6 hours") a dose is never
   // given, whichever brain answered: the doctor or pharmacist decides it (age, weight, other illnesses)
@@ -743,7 +763,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     }
     // ✍️ a writing job (a message, letter, post) that only the small brain could answer, and it didn't write the thing:
     // honest "the writing brains are busy" instead of a few kind words that do nothing
-    if (p && p.own && typeof p.reply === "string" && /రాయి|రాసి(వ్వు|పెట్టు)|రాయండి|డ్రాఫ్ట్|మెసేజ్ (రాయి|తయారు)|write|draft|compose/i.test(lastText) && p.reply.length < 400 && !(p.actions || []).some(a => a.type === "show_text" || a.type === "letter")) {
+    if (p && p.own && typeof p.reply === "string" && /రాయి|రాసి ?(ఇవ్వు|వ్వు|పెట్టు)|రాయండి|డ్రాఫ్ట్|మెసేజ్ (రాయి|తయారు)|write|draft|compose/i.test(lastText) && p.reply.length < 400 && !(p.actions || []).some(a => a.type === "show_text" || a.type === "letter")) {
       console.log("Honest: the small brain couldn't write what was asked");
       p.reply = te ? "ఇది సరిగ్గా రాయాలంటే పెద్ద బ్రెయిన్ కావాలి — అవి ఇప్పుడు ఒక నిమిషం బిజీగా ఉన్నాయి. 1-2 నిమిషాల్లో ఇదే మళ్ళీ అడగండి, పూర్తిగా రాసి ఇస్తాను. 🙏"
         : "To write this well I need a bigger brain, and they're busy for a minute. Please ask again in 1-2 minutes and I'll write it in full. 🙏";
@@ -875,7 +895,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       const system = petPrompt(lang, ctx) + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "")
         + (sureDo ? "\n\nHabit's command reader says these words most likely ask for the phone action \"" + intent.label + "\" (" + Math.round(intent.p * 100) + "% sure). If that is what they want, include that action with its details; if not, ignore this note." : "");
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
-      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + (ctx.world ? 34000 : 45000), patient: !!ctx.world });       // (a story leaves room for its second look)
+      const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + (ctx.world ? 34000 : ctx.thinkFirst ? 52000 : 45000), patient: !!ctx.world || !!ctx.thinkFirst });       // (a story leaves room for its second look)
       ownBrain.claudeWorked();
       let p = parsePet(out.text);
       if (out.via && !hasImage && !p.actions.length) p = await fixActions(system, messages, out.text, p, askedAt);   // (a stand-in brain answered)
@@ -1296,7 +1316,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

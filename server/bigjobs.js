@@ -1,0 +1,39 @@
+// ⏳ Big jobs — serious work (court instructions, para-wise remarks, replies, reports) that came at a minute when every
+// big brain was busy. (31 Dec, Claude's exam: such a request got the smallest brain's nonsense after 111 s, and the phone
+// gives up at 60 s anyway.) It is kept here, written when a big brain is free (tried every 3 minutes, for up to a day),
+// kept in the person's own files, and shown to them with their next message.
+const fs = require("fs"), path = require("path");
+module.exports = function makeBigJobs({ DATA_DIR, learn, run }) {
+  const F = path.join(DATA_DIR, "bigjobs.json");
+  let db = { jobs: [], stats: { added: 0, written: 0, gaveUp: 0 } };
+  try { db = Object.assign(db, JSON.parse(fs.readFileSync(F, "utf8"))); } catch (e) { }
+  const save = () => { try { fs.writeFileSync(F, JSON.stringify(db)); } catch (e) { } };
+  let busy = false;
+  function add(uid, messages, lang, asked) {
+    const j = { id: Date.now().toString(36), uid, messages: messages.slice(-6), lang, asked: String(asked).slice(0, 300), at: Date.now(), tries: 0, state: "waiting" };
+    db.jobs.push(j); db.stats.added++; db.jobs = db.jobs.slice(-200); save(); return j;
+  }
+  const docOf = p => { const a = (p.actions || []).find(x => x.type === "show_text" && String(x.text || "").length > 200); if (a) return a.text;
+    const f = (p.actions || []).find(x => x.type === "make_file" && x.content); if (f) return JSON.stringify(f.content).replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\s+/g, " ");
+    return String(p.reply || ""); };
+  async function tick() {
+    if (busy) return; busy = true;
+    try {
+      for (const j of db.jobs.filter(j => j.state === "waiting")) {
+        if (Date.now() - j.at > 24 * 3600e3) { j.state = "gave-up"; db.stats.gaveUp++; continue; }
+        j.tries++;
+        let p = null; try { p = await run(j.messages, j.lang, j.uid); } catch (e) { }
+        if (!p || p.own || p.brain === "queue" || docOf(p).length < 300) { save(); break; }   // still no big brain: try again later
+        const text = docOf(p);
+        try { const it = learn.addKnowledge("✍️ " + j.asked.slice(0, 80), "my:habit", text.slice(0, 200000), "typed", { scope: "my:" + j.uid, by: j.uid, byName: "Habit" }); j.file = it.id; } catch (e) { }
+        j.state = "ready"; j.reply = String(p.reply || "").slice(0, 2000); j.actions = (p.actions || []).slice(0, 4); j.doneAt = Date.now(); db.stats.written++;
+        console.log("Big jobs: wrote “" + j.asked.slice(0, 50) + "” after " + j.tries + " tries"); save();
+      }
+    } finally { busy = false; }
+  }
+  setInterval(() => tick().catch(() => {}), 3 * 60e3).unref();
+  function ready(uid) { const out = db.jobs.filter(j => j.uid === uid && j.state === "ready"); for (const j of out) j.state = "given"; if (out.length) save(); return out; }
+  const waiting = () => db.jobs.filter(j => j.state === "waiting").length;
+  const stats = () => Object.assign({ waiting: waiting(), ready: db.jobs.filter(j => j.state === "ready").length }, db.stats, { last: db.jobs.slice(-5).map(j => ({ asked: j.asked.slice(0, 60), state: j.state, tries: j.tries })) });
+  return { add, tick, ready, waiting, stats };
+};

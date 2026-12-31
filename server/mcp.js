@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -238,6 +238,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         // "exam-files-clear" empties them; "ask-chain:<json [{role,content},…]>" asks a follow-up with the talk so far
         if (id.startsWith("exam-file:") && learn) { const [t, ...rest] = id.slice(10).split("::"); const text = rest.join("::"); if (text.length < 40) return "text too short";
           const it = learn.addKnowledge(t.trim() || "test paper", "my:exam", text.slice(0, 200000), "typed", { scope: "my:claude-exam", by: "claude-exam", byName: "Exam" }); return "Kept in the test person's files: " + it.id + " (" + it.chars + " chars)"; }
+        if (id === "big-jobs" && bigJobs) return JSON.stringify(bigJobs.stats(), null, 1);
+        if (id === "big-jobs-tick" && bigJobs) { await bigJobs.tick(); return JSON.stringify(bigJobs.stats(), null, 1); }
         if (id === "exam-files-clear" && learn) { let n = 0; for (const i of learn.listKnowledge(true).filter(i => i.scope === "my:claude-exam")) { try { learn.removeKnowledge(i.id); n++; } catch (e) { } } return "Removed " + n; }
         if (id.startsWith("ask-chain:") && examAsk) { try { const all = JSON.parse(id.slice(10)); const last = all.pop(); return JSON.stringify(await examAsk(last.content, "auto", all.slice(-8)), null, 1); } catch (e) { return "Couldn't: " + e.message; } }
         if (id.startsWith("ask:") && examAsk) { try { return JSON.stringify(await examAsk(id.slice(4), "auto"), null, 1); } catch (e) { return "Couldn't: " + e.message; } }   // 🎓 Claude's exam (also habit_ask)

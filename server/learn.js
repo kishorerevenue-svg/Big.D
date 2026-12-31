@@ -589,6 +589,13 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         try { const out = await callGemini(og, !!o.bulk); stats.gemini++; console.log(why1 + ", Gemini answered"); return out; }
         catch (e) {
           console.error("AI: Gemini backup failed:", e.status || "", e.message);
+          // (31 Dec, the exam: a court-case request found Gemini's per-minute share full — the background had used the
+          // minute — and the smallest brain wrote nonsense.) Serious work (o.patient) waits for the minute to turn over
+          // while its deadline allows, instead of giving up at the first "busy this minute"
+          if (o.patient && e.gemBudget && gem.used < GEM_DAILY() && t < 2) {
+            const now = Date.now(), turn = Math.max(gem.pausedUntil - now, gem.minute.length ? gem.minute[0] + 61000 - now : 0, 2000);
+            if (turn < 40000 && (!o.deadline || o.deadline - now > turn + 15000)) { console.log("AI: serious work waits " + Math.round(turn / 1000) + " s for Gemini's minute"); await new Promise(r => setTimeout(r, turn)); continue; }
+          }
           if (!(e.status === 503 || /high demand|overloaded|timeout/i.test(String(e.message)))) break;
           await new Promise(r => setTimeout(r, /timeout/i.test(String(e.message)) && o.patient ? 300 : 4000));
         }
