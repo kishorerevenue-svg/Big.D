@@ -4,8 +4,11 @@
 // Only for Telugu text (Telugu letters are most of the Indian letters in it), so a Hindi or Tamil translation that was
 // asked for is left alone. (A Chinese letter inside a Telugu word is left as it is: dropping it would make a wrong word.)
 const INDIC_OTHER = /[\u0900-\u0BFF\u0C80-\u0D7F]/g;
+// (31 Dec, the principal's Shorts check: a Short said "ఈన్‌అడు" for the paper ఈనాడు) names the brains keep misspelling
+const SPELL = [[/ఈన్[\u200C\u200D]?అడు/g, "ఈనాడు"]];
 function mendScript(text) {
   if (typeof text !== "string" || text.length < 2) return text;
+  for (const [a, b] of SPELL) text = text.replace(a, b);
   const te = (text.match(/[\u0C00-\u0C7F]/g) || []).length;
   if (te < 12) return text;
   const other = (text.match(INDIC_OTHER) || []).length;

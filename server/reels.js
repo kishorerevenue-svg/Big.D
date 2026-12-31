@@ -179,7 +179,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   const POLITICAL = /\b(politic\w*|party|labour|labor|congress|bjp|tdp|ysrcp|brs|minister|mla|mp|td|senator|parliament\w*|election\w*|campaign\w*|candidate|government|govt|president|governor|mayor|council\w*|protest\w*|rally|cabinet|leader|democrat\w*|republican\w*|conservative\w*|liberal\w*|socialist\w*|fianna|fine gael|sinn)\b/;
   async function openverse(q, strict) {
     const c = st.ov && st.ov[q + (strict ? "|s" : "")];
-    if (c && c.v === 4 && Date.now() - c.at < 3 * 86400e3) return c.list;
+    if (c && c.v === 5 && Date.now() - c.at < 3 * 86400e3) return c.list;
     const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`,
       { headers: { "User-Agent": "Habit-AI/1.0 (+https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("Openverse said " + r.status);
@@ -195,9 +195,9 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const need = strict ? words.length : 1;
     const fits = x => { const t = (String(x.title || "") + " " + (x.tags || []).map(g => g && g.name || "").join(" ") + " " + String(x.creator || "")).toLowerCase();
       return !words.length || subj.filter(w => t.includes(w)).length >= need && !/\b(ipl|boxing|wwe|logo|poster|banner|screenshot|meme|wallet|credit card|driving licen[cs]e)\b/.test(t) && !POLITICAL.test(t) || false; };
-    const list = (j.results || []).filter(x => x.url && (!x.width || (x.width >= 700 && x.width >= (x.height || 0))) && fits(x)).map(x => ({ id: x.id, url: x.url,
+    const list = (j.results || []).filter(x => x.url && (!x.width || (x.width >= 700 && x.width >= (x.height || 0))) && fits(x)).map(x => ({ id: x.id, url: x.url, title: String(x.title || "") + " " + (x.tags || []).map(g => g && g.name || "").join(" "),
       credit: "📷 " + String(x.creator || "").slice(0, 30) + " · CC " + String(x.license || "").toUpperCase() + (x.license_version ? " " + x.license_version : "") }));
-    st.ov = st.ov || {}; st.ov[q + (strict ? "|s" : "")] = { at: Date.now(), v: 4, list };
+    st.ov = st.ov || {}; st.ov[q + (strict ? "|s" : "")] = { at: Date.now(), v: 5, list };
     for (const k of Object.keys(st.ov)) if (Date.now() - st.ov[k].at > 7 * 86400e3) delete st.ov[k];
     saveSt();
     return list;
@@ -238,6 +238,17 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     // no device or vehicle at all in the free photos of a launch (every archive phone/car is an old one)
     if (launch) qs = qs.filter(q => !BRANDY.test(q) && !/phone|mobile|smartphone|car\b|cars\b|bike|motor|suv|scooter|laptop|gadget|iphone|robot/i.test(q)).concat(item.cat === "cars" ? ["auto show lights", "highway night traffic", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro", "city night lights"] : []);
     qs = [...new Set(qs)].slice(0, 6);
+    // (31 Dec, the principal's check: an India cricket Short showed the CAMBODIA cricket team) a photo naming a country or
+    // national team the story doesn't speak of is someone else's — dropped
+    const storyText = (String(item.title || "") + " " + String(item.body || "") + " " + named.join(" ")).toLowerCase();
+    const LANDS = [["pakistan", "పాకిస్తాన్|పాక్"], ["australia", "ఆస్ట్రేలియా"], ["england", "ఇంగ్లాండ్|ఇంగ్లండ్"], ["south africa", "దక్షిణాఫ్రికా|సౌతాఫ్రికా"],
+      ["new zealand", "న్యూజిలాండ్|కివీస్"], ["sri lanka", "శ్రీలంక"], ["bangladesh", "బంగ్లాదేశ్|బంగ్లా"], ["afghanistan", "ఆఫ్ఘనిస్తాన్|అఫ్గా"],
+      ["west indies", "వెస్టిండీస్|విండీస్"], ["zimbabwe", "జింబాబ్వే"], ["ireland", "ఐర్లాండ్"], ["scotland", "స్కాట్లాండ్"], ["netherlands", "నెదర్లాండ్స్"],
+      ["nepal", "నేపాల్"], ["cambodia", "కంబోడియా"], ["oman", "ఒమన్"], ["kenya", "కెన్యా"], ["namibia", "నమీబియా"], ["uganda", "ఉగాండా"],
+      ["canada", "కెనడా"], ["hong kong", "హాంకాంగ్"], ["malaysia", "మలేషియా"], ["thailand", "థాయ్"], ["singapore", "సింగపూర్"], ["china", "చైనా"],
+      ["japan", "జపాన్"], ["germany", "జర్మనీ"], ["france", "ఫ్రాన్స్"], ["italy", "ఇటలీ"], ["spain", "స్పెయిన్"], ["brazil", "బ్రెజిల్"],
+      ["argentina", "అర్జెంటీనా"], ["russia", "రష్యా"], ["ukraine", "ఉక్రెయిన్"], ["papua", "పాపువా"], ["uae", "యూఏఈ|దుబాయ్"], ["usa", "అమెరికా|యూఎస్"]];
+    const foreign = t => { t = String(t || "").toLowerCase(); return LANDS.some(([en, te]) => new RegExp("\\b" + en + "\\b").test(t) && !storyText.includes(en) && !new RegExp(te).test(storyText)); };
     const out = [];
     // first: photos of THIS news event from other papers' pages (found by ytchannels.js), in order
     for (const u of (item.moreImgs || []).slice(0, 3)) {
@@ -250,7 +261,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat((await commons(q)).filter(x => !names.includes(q) || q.toLowerCase().split(/\s+/).filter(w => w.length >= 4).every(w => String(x.title || "").toLowerCase().includes(w)))); } catch (e) { lastError = "Commons: " + e.message; } }
       for (const x of list) {
         if (out.length >= want) break;
-        if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id)) continue;
+        if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id) || foreign(x.title)) continue;
         const f = base + ".ph" + out.length + ".img";
         if (await picture(x.url, f)) { out.push({ id: x.id, file: f, credit: x.credit }); PHOTO_SEEN.push(x.id); if (PHOTO_SEEN.length > 300) PHOTO_SEEN.shift(); }
       }
