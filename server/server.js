@@ -731,6 +731,16 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     delete p.missingFile;
   }
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
+  // 📄 (31 Dec, the exam: "I read the papers, I'm preparing the file" — and no document came) a serious document asked
+  // for must BE in the answer: asked once more for the whole of it; if it still doesn't come, it goes to the queue below
+  const hasDoc = x => x && ((x.actions || []).some(a => (a.type === "show_text" && String(a.text || "").length > 300) || (a.type === "make_file" && a.content)) || String(x.reply || "").length > 1200);
+  try {
+    if (p && ctx.thinkFirst && !p.own && !ownOnly && !hasDoc(p)) {
+      console.log("Honest: a serious document was asked for but not written — asked again");
+      const again = await askPetRaw(messages.concat([{ role: "assistant", content: String(p.reply || "") }, { role: "user", content: lastText + "\n\n(You did not write the document. Write it NOW, in full: first fill \"plan\", then give the whole document in a show_text action — or make_file if they asked for a Word/PDF file. Use every finding of the cross-check.)" }]), lang, ctx, false);
+      if (hasDoc(again) && !again.own) p = honest(again, lang); else p.own = true;   // still nothing: the queue takes it
+    }
+  } catch (e) { }
   // ⏳ (31 Dec, the exam: a court-case request at a busy minute got the smallest brain's nonsense, after 111 s) serious
   // work is NEVER written by the small brain: it waits in the queue, is written when a big brain is free, kept in their
   // own files, and given to them with their next message
@@ -886,7 +896,9 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   }
   const geminiOn = learn.aiStatus().gemini !== "off" || learn.open.on();   // (or the big open brains)
   if (!ownOnly && (!ownBrain.skipClaude() || geminiOn)) {             // (Claude resting: Gemini answers through the same call)
-    const model = pickModel(q, hasImage);
+    // (31 Dec, the exam: the light model answered a court-case request with "I'm preparing the file" and wrote nothing)
+    // serious documents go to the deep (writing) model
+    const model = ctx.thinkFirst && !hasImage ? SMART_MODEL : pickModel(q, hasImage);
     try {
       // today's facts (date and panchangam, live weather, prices/scores/results, govt schemes): Gemini has no web search, so it needs these
       let today = "";

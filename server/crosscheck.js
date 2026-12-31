@@ -115,6 +115,52 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     return { flags: [...new Set(flags)].slice(0, 20), rows: rows.slice(0, 30) };
   }
 
+  // ---- the CHALLENGED PAPER (31 Dec, the exam with Shaik Bibi's case: the petition says the notice is about their houses
+  // in Sy.No.349/1, but the notice itself is about a mutton shop in the tank bed of Sy.No.362 — the code compared lists and
+  // extents, and missed it). A petition attacks a paper (a notice, an order, proceedings) by its number; when that paper is
+  // among their papers, what it REALLY says is set beside what the petition SAYS it says: its land, the person it is
+  // addressed to, the land's classification. Also: a petitioner who wrote that they never agreed to the case. Done on the
+  // raw text by rules: no brain needed, so it works even when every brain is busy.
+  const REF = /\b(?:Rc|R\.C|Roc|Proc|Lr|Ref|File|Endt|D\.Dis|C\.No|O\.A|Notice)\.?\s*No\.?\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-.()]{2,30}[A-Z0-9)])/gi;
+  const SY = /(?:Sy\.?\s*No\.?|S\.\s*No\.?|R\.?S\.?\s*No\.?|survey\s*(?:no\.?|number)|సర్వే\s*(?:నెం\.?|నంబరు|నంబర్|నెంబర్)?)\s*[:.]?\s*(\d{1,4}(?:\s*\/\s*[0-9A-Z]{1,4}){0,3})/gi;
+  const normRef = r => String(r).toUpperCase().replace(/[^A-Z0-9\/]/g, "").replace(/\/+$/, "");
+  const sysOf = t => [...new Set([...String(t).matchAll(SY)].map(m => m[1].replace(/\s+/g, "")))];
+  const PETN = /writ petition|petitioner|affidavit|పిటిషనర్|రిట్ పిటిషన్|అఫిడవిట్/i;
+  const WATER = /\b(tank|cheruvu|kunta|vagu|vanka|canal|river|stream|water ?body|lake|poramboke|government land|kancha|gayalu|forest)\b|చెరువు|కుంట|వాగు|వంక|కాలువ|పోరంబోకు|ప్రభుత్వ భూమి|అటవీ/i;
+  const NOCONSENT = /never (gave|given|signed)[^.]{0,40}(consent|vakalat|authori)|without (our|my|his|her) (knowledge|consent)|not authori[sz]ed|did not (sign|authori)|names were included|మాకు తెలియకుండా|సంతకం చేయలేదు|అనుమతి ఇవ్వలేదు/i;
+  function petitionersOf(t) { const head = String(t).split(/\.{2,}\s*Petitioners|Petitioner\(s\)|…\s*Petitioners/i)[0];
+    return [...head.matchAll(/^\s*\d{1,2}[.)]\s*((?:Smt|Sri|Kum|Shri|Mr|Mrs|Ms)\.?\s*[A-Z][A-Za-z. ]{2,40}?|[A-Z][A-Za-z. ]{2,40}?)\s*,\s*(?:W\/o|S\/o|D\/o|H\/o|aged)/gim)].map(m => m[1].replace(/^(Smt|Sri|Kum|Shri|Mr|Mrs|Ms)\.?\s*/i, "").trim()); }
+  const short = n => String(n).toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => w.length > 2);
+  function challenged(docs) {
+    const flags = [];
+    const petitions = docs.filter(d => PETN.test(d.text.slice(0, 3000)));
+    for (const pt of petitions) {
+      const claimed = sysOf(pt.text), names = petitionersOf(pt.text);
+      for (const m of pt.text.matchAll(REF)) {
+        const ref = normRef(m[1]); if (ref.length < 4 || !/\d/.test(ref)) continue;
+        for (const d of docs) {
+          if (d === pt) continue;
+          const at = d.text.toUpperCase().replace(/[^A-Z0-9\/\n]/g, "").indexOf(ref); if (at < 0) continue;
+          // the challenged paper's own part (a file can hold more than one paper: stop at the next heading)
+          const i0 = Math.max(0, d.text.search(new RegExp(m[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 8), "i")) - 300);
+          let seg = d.text.slice(i0, i0 + 2500); const cut = seg.slice(250).search(/\n\s*(LETTER|FROM\s*:|ORDER|PROCEEDINGS OF|ENDORSEMENT|REPRESENTATION)\b/i); if (cut > 0) seg = seg.slice(0, 250 + cut);
+          const its = sysOf(seg);
+          const tag = "“" + d.title + "” (" + m[0].trim() + ", the paper the petition attacks)";
+          if (its.length && claimed.length && !its.some(x => claimed.includes(x)))
+            flags.push(`THE ATTACKED PAPER IS ABOUT OTHER LAND: the petition claims Sy.No ${claimed.join(", ")} and says ${m[0].trim()} is against it, but ${tag} itself speaks only of Sy.No ${its.join(", ")} — so the paper is not about the petitioners' claimed land at all. Say this first: no action was taken against the land they claim.`);
+          const to = (seg.match(/\bTo\b\s*[:,]?\s*\n?\s*((?:Sri|Smt|Kum|Shri|M\/s)\.?\s*[A-Z][A-Za-z. ]{2,50})/) || [])[1];
+          if (to && names.length > 1) { const tw = short(to); const hit = names.filter(n => short(n).some(w => tw.includes(w)) && short(n).filter(w => tw.includes(w)).length >= Math.min(2, short(n).length));
+            const others = names.filter(n => !hit.includes(n));
+            if (others.length) flags.push(`${tag} is addressed only to ${to.trim()}; it is not addressed to ${others.join(", ")} — they are not affected by it and have no cause of action on it.`); }
+          const cls = seg.match(WATER); if (cls) flags.push(`${tag} says the land in it is “${cls[0]}” — a water body / Government land: say its classification and that it cannot be regularised or claimed.`);
+        }
+      }
+    }
+    for (const d of docs) { const n = d.text.match(NOCONSENT); if (n) { const fm = [...d.text.slice(Math.max(0, n.index - 600), n.index).matchAll(/(?:^|\n)\s*From\s*:?\s*([^\n]{4,90})/gi)].pop(), from = fm ? fm[1] : "";
+      flags.push(`In “${d.title}”${from ? " " + from.trim() : " some petitioners"} wrote: “${d.text.slice(n.index, n.index + 110).replace(/\s+/g, " ").trim()}…” — they did not authorise the case: point it out (the petition is not maintainable for them; ask the GP to bring it to the Court's notice).`); } }
+    return [...new Set(flags)];
+  }
+
   /** Reads the papers, compares them and gives the findings as text for the brain (and the numbers for the monitor). */
   async function run(docs, why = "") {
     const t0 = Date.now();
@@ -123,6 +169,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     res.forEach(r => { if (r.status === "fulfilled") papers.push(r.value); });
     if (papers.length < 1) return null;
     const c = compare(papers);
+    try { c.flags = challenged(docs.slice(0, 8).filter(d => d && d.text)).concat(c.flags); } catch (e) { console.error("Cross-check (attacked paper):", e.message); }
     const text = "CROSS-CHECK OF THEIR PAPERS (done by code, side by side — these findings are exact; say them first, plainly, even if they did not ask):\n" +
       (c.flags.length ? c.flags.map((f, i) => (i + 1) + ". " + f).join("\n") : "No mismatch found between the papers in survey numbers, people, extents or lists.") +
       "\n\nTHE SURVEY NUMBERS IN EACH PAPER:\n" + (c.rows.join("\n") || "(none found)") +
@@ -143,5 +190,5 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     return { ok: !!ok, flags: r ? r.flags : [], note: ok ? "found the planted 22A mismatch and the extent difference" : "MISSED the planted mismatch" };
   }
   const stats = () => ({ runs: st.runs.length, last: st.runs.slice(0, 5) });
-  return { run, compare, selfTest, stats };
+  return { run, compare, challenged, selfTest, stats };
 };
