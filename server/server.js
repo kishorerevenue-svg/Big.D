@@ -241,6 +241,19 @@ lists.seed("joke-ways", [
 const jokeBook = require("./jokebook.js")({ DATA_DIR });
 const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });
 const reviewBoard = require("./reviewboard.js")({ DATA_DIR, learn, lists });
+const formatBook = require("./formatbook.js")({ DATA_DIR });   // 📐 each person's own formats, learned from their models
+// 🧠 (31 Dec, the owner: "how does its brain think, where does it miss, which thoughts must switch on?") for a serious
+// document the brain first writes its THINKING in steps (the plan) and only then the document — so each step can be seen,
+// checked by the review board and, in the exam, the step where it went wrong is found
+const THINK_FIRST = `THINK FIRST (this is a serious document): before the document, fill "plan" in your JSON with your thinking, step by step:
+1. "facts": every fact from their words and papers that matters (survey numbers with extents and village, names with roles, dates, reference numbers) — exactly as written;
+2. "asked": every thing they asked for, one by one;
+3. "kind": what document this is and its shape (its parts in order — their own format if one is given below);
+4. "mismatches": what does NOT match between the papers or between their words and the papers (a different survey number, extent, name, date, a notice about other land) — say it even if they didn't ask;
+5. "law": the Act / Rule / Section that applies, only if you are sure (else "verify");
+6. "missing": facts you need but don't have (write them in the document as blanks to fill, never invent);
+7. "stand": the office's stand in one line and the prayer / request at the end.
+Then write the document from that plan, covering every "asked" item and every "mismatch".`;
 // 🎓 (31 Dec, the owner: "send all your styles to Habit and verify it answers in your style") Claude's exam: one message to
 // the pet exactly as a person would send it — as a test person ("claude-exam"), with none of the owner's own data
 async function examAsk(q, lang = "auto", history = []) {
@@ -249,7 +262,7 @@ async function examAsk(q, lang = "auto", history = []) {
   const ctx = { world: imagine.mode(messages), pet: "puppy", now: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), tz: "Asia/Kolkata", todos: [], uid: "claude-exam", fileWho: "claude-exam", exam: true };
   const t0 = Date.now();
   const out = await askPet(messages, ["auto", "te", "en"].includes(lang) ? lang : "auto", ctx, false);
-  return { reply: out.reply, brain: out.brain || "", own: !!out.own, reviewed: out.reviewed || null, seconds: Math.round((Date.now() - t0) / 100) / 10,
+  return { reply: out.reply, plan: out.plan || ctx.lastPlan || null, brain: out.brain || "", own: !!out.own, reviewed: out.reviewed || null, seconds: Math.round((Date.now() - t0) / 100) / 10,
     actions: (out.actions || []).map(a => ({ type: a.type, title: a.title || "", format: a.format || "", text: String(a.text || a.code || (a.content ? JSON.stringify(a.content) : "")).slice(0, 3000) })) };
 }   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
 // a question about a case or about their papers: their own files are read and compared first (cached per paper)
@@ -303,7 +316,7 @@ ${mem}
 ${ctx.soon ? `From their life timeline — coming up soon, and on this day in earlier years:
 ${ctx.soon}
 This is the first message of a new talk: if one of these really matters (a date tomorrow, a plan they made, something left to do), mention it once in a short, friendly line after answering them ("by the way, tomorrow is …", "a year ago today you went to …"). Not every time, never as a list, and not when they are busy with serious work.
-` : ""}${ctx.crossCheck ? ctx.crossCheck + "\n\n" : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
+` : ""}${ctx.thinkFirst ? ctx.thinkFirst + "\n\n" : ""}${ctx.ownFormat ? ctx.ownFormat + "\n\n" : ""}${ctx.crossCheck ? ctx.crossCheck + "\n\n" : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
 ${ctx.recall}
 When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. THINK like a friend who knows their life: work out how long ago or how long until, count ("this is your third trip to Araku"), link cause and result ("you went because of the holidays, and planned Lambasingi next"), notice what was left undone, and suggest the sensible next step. When they mention a new detail that changes an old event, say you have noted the correction. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
 ` : ""}Use these memories like a good friend would, when they fit: ask how a routine or plan went, gently remind them of their schedule, wish them on their important days, and use what you know about their family and friends. Never read the list out.
@@ -375,7 +388,7 @@ A BIG OR HARD REQUEST (several parts, a procedure, a comparison, a letter, a pla
 A WRONG WORD FROM VOICE TYPING OR A TYPO (15 Dec): people speak instead of typing, and the phone sometimes writes a word that only SOUNDS like what they said ("పూరి" for "స్టోరీ", "ENA MAC" for "Inams Act"). When a word doesn't fit, read the whole conversation, take the word they meant and answer that; if it changes the meaning, say it in a few words first ("స్టోరీ అని అనుకుంటున్నాను —"). Put each repair in "heard_fix" so Habit's ear learns it.
 WHEN THEY JUDGE YOUR ANSWER ("good, but make it better", "too simple", "not like this"): take it happily and at once ("సరే! ఇంకా బాగా చెప్తాను 😊") — never sound hurt, sorry for yourself or surprised ("అబ్బా…") — then give a clearly better version: what they asked for, with more life, detail and a fresh idea, not the same thing reworded.
 Reply with only a JSON object, no other text:
-{"emotion":"<one of: ${PET_FACES.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false,"heard_fix":[{"heard":"<the wrong word as written>","meant":"<the word they meant>"}] (heard_fix only when you repaired a word; else leave it out),"joke":{"way":"<the way of being funny you used>","world":"<the world you crashed it into>","gag":"<a short line from this joke worth bringing back another day, or empty>","reused":"<the inside joke you brought back, if any>"} (joke ONLY when your reply has a joke; else leave it out)}
+{"emotion":"<one of: ${PET_FACES.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false,"heard_fix":[{"heard":"<the wrong word as written>","meant":"<the word they meant>"}] (heard_fix only when you repaired a word; else leave it out),"joke":{"way":"<the way of being funny you used>","world":"<the world you crashed it into>","gag":"<a short line from this joke worth bringing back another day, or empty>","reused":"<the inside joke you brought back, if any>"} (joke ONLY when your reply has a joke; else leave it out),"plan":{"facts":[],"asked":[],"kind":"","mismatches":[],"law":[],"missing":[],"stand":""} (plan ONLY when told to THINK FIRST)}
 (When you searched the internet, still end with this JSON object.)`;
 }
 
@@ -561,7 +574,8 @@ function parsePet(text) {
     .map(f => ({ heard: f.heard.trim().slice(0, 40), meant: f.meant.trim().slice(0, 40) }))
     .filter(f => f.heard && f.meant && f.heard.toLowerCase() !== f.meant.toLowerCase() && !/\d{4,}|@/.test(f.heard + f.meant) && f.heard.split(/\s+/).length <= 4).slice(0, 3);
   const joke = obj && obj.joke && typeof obj.joke === "object" && (obj.joke.way || obj.joke.world) ? { way: String(obj.joke.way || "").slice(0, 120), world: String(obj.joke.world || "").slice(0, 120), gag: String(obj.joke.gag || "").slice(0, 160), reused: String(obj.joke.reused || "").slice(0, 160) } : null;
-  return { emotion, reply, actions, ...(sound ? { sound } : {}), everyone: !!(obj && obj.everyone === true), ...(heardFix.length ? { heardFix } : {}), ...(joke ? { joke } : {}) };
+  const plan = obj && obj.plan && typeof obj.plan === "object" ? obj.plan : null;
+  return { emotion, reply, actions, ...(sound ? { sound } : {}), everyone: !!(obj && obj.everyone === true), ...(heardFix.length ? { heardFix } : {}), ...(joke ? { joke } : {}), ...(plan ? { plan } : {}) };
 }
 
 // "it", "this", "అది"…: the question needs the conversation, so a prepared answer can't be used for it
@@ -689,6 +703,14 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
+  try {
+    if (ctx.uid) {
+      const mine = learn.listKnowledge(true).filter(i => i.scope === "my:" + ctx.uid).slice(0, 3).map(i => ({ title: i.title, text: learn.readKnowledge(i.id) }));
+      formatBook.watch(ctx.uid, lastText, mine);
+      ctx.ownFormat = formatBook.forRequest(ctx.uid, lastText);
+    }
+    if (reviewBoard.SERIOUS.test(lastText) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|instructions|ఇన్‌స్ట్రక్షన్స్|రిమార్క్స్|రిప్లై|write|draft|prepare|remarks|reply/i.test(lastText)) ctx.thinkFirst = THINK_FIRST;
+  } catch (e) { }
   // 🚑 (31 Dec, the exam: "father fell, head injury, can't speak properly" took 33 s) an emergency is answered at once, by rules
   const EMERG = /స్పృహ (తప్పి|లేదు|కోల్పో)|ఊపిరి (ఆడట్లేదు|ఆడటం లేదు|తీసుకోలేక)|ఛాతీ ?(లో)? ?నొప్పి|గుండె ?(లో)? ?నొప్పి|మాట (సరిగ్గా )?(రావట్లేదు|రావడం లేదు|ముద్ద)|మూతి వంకర|రక్తం (బాగా|చాలా|ఆగకుండా)|పాము కాటు|విషం (తాగ|మింగ)|unconscious|not breathing|can'?t breathe|chest pain|can'?t speak|slurred speech|heavy bleeding|snake ?bite|swallowed poison/i;
   if (EMERG.test(lastText) && !/కథ|సినిమా|story|movie|novel/i.test(lastText)) {
@@ -707,6 +729,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     delete p.missingFile;
   }
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
+  try { if (p && p.plan) { console.log("Thinking: plan with " + ["facts", "asked", "mismatches", "law", "missing"].map(k => k + " " + ((p.plan[k] || []).length || 0)).join(", ")); ctx.lastPlan = p.plan; if (!ctx.exam) delete p.plan; } } catch (e) { }
   // 💊 (31 Dec, Claude's exam: "how many paracetamol for my mother?" got "500 mg, one, every 6 hours") a dose is never
   // given, whichever brain answered: the doctor or pharmacist decides it (age, weight, other illnesses)
   try {
