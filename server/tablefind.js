@@ -66,7 +66,7 @@ module.exports = function makeTableFind({ learn }) {
       // match, or at least two Telugu name-words
       if (terms.length) { const used = terms.filter(tm => t.rows.some(r => hit(tm, rowToks(r))));
         const strong = used.filter(tm => tm.kind !== "te").length, te = used.length - strong;
-        if (!named && strong === 0 && te < 2) continue;
+        if (!named && strong === 0 && te < 2 && !/అసైన్|పట్టా|రిజిస్టర్|ఫైల్|జాబితా|లిస్ట్|ఎక్సెల్|షీట్|రికార్డు|register|list|sheet|file|excel|assign|record/i.test(q)) continue;
         score += used.length * 2; }
       if (score >= 2 && (!best || score > best.score)) best = { it, t, score, named };
     }
