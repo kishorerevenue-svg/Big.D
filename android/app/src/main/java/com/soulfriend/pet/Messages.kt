@@ -161,6 +161,14 @@ class MessageListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val store = Store(this)
+        // 🗂 the office desk sees the marked office groups even when message replies are off (and never auto-replies there)
+        if (store.deskOn && MessageHub.groupOf(sbn.packageName) == "whatsapp") {
+            val d = MessageHub.parse(this, sbn)
+            if (d != null && d.group) {
+                Desk.seen(store, d.chat)
+                if (Desk.isOffice(store, d.chat)) { if (MessageHub.isNew(d)) { MessageHub.keep(d); Desk.send(store, d) }; return }
+            }
+        }
         if (!store.msgWatch) return
         val m = MessageHub.parse(this, sbn) ?: return
         if (MessageHub.groupOf(m.pkg) !in store.msgApps) return

@@ -99,7 +99,10 @@ class BriefingJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val store = Store(this)
         Brain(store).briefing(Briefing.todaysReminders(store),
-            onOk = { text -> val full = Briefing.withMedicines(store, text); Briefing.show(this, full, local = full != text); jobFinished(params, false) },
+            onOk = { text -> Thread {
+                val desk = try { Desk.briefLine(store) } catch (e: Exception) { "" }   // 🗂 the office desk's line
+                val withDesk = if (desk.isBlank()) text else text + "\n\n" + desk
+                val full = Briefing.withMedicines(store, withDesk); Briefing.show(this, full, local = full != withDesk); jobFinished(params, false) }.start() },
             onError = { _ -> jobFinished(params, false) })
         return true
     }

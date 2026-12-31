@@ -101,6 +101,7 @@ class MainActivity : Activity() {
     private var familyPage: FamilyPage? = null
     internal val family: FamilyPage get() = familyPage ?: FamilyPage(this).also { familyPage = it }
     internal val govt by lazy { GovtPage(this) }
+    internal val desk by lazy { DeskPage(this) }
 
     companion object {
         private const val REQ_PHOTO = 4402
@@ -131,7 +132,7 @@ class MainActivity : Activity() {
         const val REQ_NOTIFY = 23
         /** Pages opened from Home (not in the bottom bar). Back and the Home tab return to Home. */
         /** Pages opened from Home (Back and the ← arrow go Home; the Home tab stays lit). To-dos & reminders are one of them. */
-        val TOOL_PAGES = setOf("translate", "family", "govt", "pet", "vault", "tasks")
+        val TOOL_PAGES = setOf("translate", "family", "govt", "desk", "pet", "vault", "tasks")
         /** Pages opened from Chats › Updates (Back returns there). */
         val CHAT_PAGES = setOf("safety", "channel")
         /** The bottom bar: three tabs, the round Talk button, two tabs (the Vault left the bar; old Vault items open from Home). */
@@ -426,6 +427,7 @@ class MainActivity : Activity() {
             "translate" -> translate.build()
             "family" -> family.build()
             "govt" -> govt.build()
+            "desk" -> desk.build()
             else -> homePage()
         }
         applyBottomBar()
@@ -733,6 +735,7 @@ class MainActivity : Activity() {
                 addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     row.forEachIndexed { i, v -> addView(v, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(9) }) }
+                    for (i in row.size until 3) addView(View(this@MainActivity), LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(9) })   // a short last row keeps the tiles' size
                 }, LinearLayout.LayoutParams(-1, -2).apply { if (r > 0) topMargin = dp(9) })
             }
         }
@@ -752,7 +755,8 @@ class MainActivity : Activity() {
             action(R.drawable.ic_bank, AppLook.TINT2, t("Govt services", "ప్రభుత్వ సేవలు")) { go("govt") },
             action(R.drawable.ic_pill, AppLook.TINT3, t("Medicine", "మందులు")) { family.focus = "medicine"; go("family") },
             action(R.drawable.ic_media, soft, t("News & Media", "వార్తలు & మీడియా")) { go("feedback") },
-            action(R.drawable.ic_code, AppLook.TINT2, t("Code School", "కోడ్ స్కూల్")) { SchoolActivity.open(this) }), 10)
+            action(R.drawable.ic_code, AppLook.TINT2, t("Code School", "కోడ్ స్కూల్")) { SchoolActivity.open(this) },
+            action(R.drawable.ic_briefcase, soft, t("Office desk", "ఆఫీస్ డెస్క్")) { go("desk") }), 10)
 
         val tips = listOfNotNull(
             "Say \"remind me to take medicine every day at 8 am\"",

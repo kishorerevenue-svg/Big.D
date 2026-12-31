@@ -285,6 +285,27 @@ class Store(context: Context) {
         get() = p.getString("city", "") ?: ""
         set(v) { p.edit().putString("city", v.trim()).apply() }
 
+    // ---- 🗂 office desk: the WhatsApp groups that are office groups ----
+    /** Send the messages of the marked office groups to the desk (instructions, pending list, daily notebook). */
+    var deskOn: Boolean
+        get() = p.getBoolean("deskOn", false)
+        set(v) { p.edit().putBoolean("deskOn", v).apply() }
+    /** {"group name": "office" | "higher" | "legal" | "vro" | "other"} */
+    var deskGroups: String
+        get() = p.getString("deskGroups", "{}") ?: "{}"
+        set(v) { p.edit().putString("deskGroups", v).apply() }
+    /** Group chats seen lately (to pick office groups from), newest first, as a JSON list of names. */
+    var deskSeen: String
+        get() = p.getString("deskSeen", "[]") ?: "[]"
+        set(v) { p.edit().putString("deskSeen", v).apply() }
+    /** Office messages not yet sent (no internet), as a JSON list. */
+    var deskQueue: String
+        get() = p.getString("deskQueue", "[]") ?: "[]"
+        set(v) { p.edit().putString("deskQueue", v).apply() }
+    var deskCheck: Boolean
+        get() = p.getBoolean("deskCheck", false)
+        set(v) { p.edit().putBoolean("deskCheck", v).apply() }
+
     // ---- message replies (WhatsApp, SMS, ...) ----
     /** Watch new chat-app notifications and suggest replies. */
     var msgWatch: Boolean
