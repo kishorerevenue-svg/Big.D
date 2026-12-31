@@ -1298,6 +1298,8 @@ const social = require("./social.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, medi
 const push = require("./push.js")({ DATA_DIR });
 // Offices: each office's own private space (its staff join with a code; its old files kept only as text)
 const offices = require("./offices.js")({ DATA_DIR, formats, ownBrain, h: { send, readBody, allowed, clientIp } });
+// 🗂 Office desk: instructions from the person's office WhatsApp groups, the pending list and the daily notebook (no cloud brain)
+const desk = require("./officedesk.js")({ DATA_DIR, h: { send, readBody, allowed, clientIp }, homeRelay, ownBrain });
 // 📚 the public library (anyone logged in adds, everyone reads, the pet answers from it) and 📁 each person's own files
 const library = require("./library.js")({ learn, formats, social, MODEL, h: { send, readBody, allowed, clientIp } });
 const chat = require("./chat.js")({ DATA_DIR, social, push, h: { send, readBody, allowed, clientIp, baseUrl } });
@@ -1386,7 +1388,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, explainer, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, explainer, desk, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -1475,6 +1477,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (await offices.handle(req, res, url, origin)) return;
+  if (await desk.handle(req, res, url, origin)) return;
   if (await library.handle(req, res, url, origin)) return;
   if (!extras) extras = require("./extras.js")({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, skills, formats, isOwner: req => isOwner(req) || officeAllowed(req), ownBrain, offices, shelf, skillBook,
     adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, dailyCheck, clientIp, baseUrl } });
