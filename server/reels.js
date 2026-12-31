@@ -113,7 +113,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   // 🎥 (31 Dec: Pexels stopped giving new keys) Pixabay's free videos: free for any use, no credit needed; free key
   const PIXABAY = () => process.env.PIXABAY_API_KEY || "";
   async function pixabay(q) {
-    delete st.pb;   // (the old unchecked lists)
+    delete st.pb; if (st.pb2 && !st.pb2._v3) st.pb2 = { _v3: { at: Date.now(), list: [] } };   // (the old, looser lists)
     st.pb2 = st.pb2 || {};
     const c = st.pb2[q];
     if (c && Date.now() - c.at < 3 * 86400e3) return c.list;
@@ -124,7 +124,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     // query: its tags share a real word with it, and animals/insects/music things only when the query asks for them
     const qw = String(q).toLowerCase().split(/\s+/).filter(w => w.length >= 4 && !/^(with|from|india|indian|people|closeup|night|lights?)$/.test(w));
     const BAN = /\b(insect|bug|grasshopper|cricket insect|beetle|spider|ant|cockroach|locust|music|musical|instrument|stand)\b/;
-    const fits = v => { const tags = String(v.tags || "").toLowerCase(); return (!qw.length || qw.some(w => tags.includes(w))) && (!BAN.test(tags) || BAN.test(String(q).toLowerCase())) && !(/cricket/.test(q) && /insect|bug|grasshopper|animal|macro|nature/.test(tags)); };
+    const fits = v => { const tags = String(v.tags || "").toLowerCase(); return (!qw.length || tags.includes(qw[0])) && (!BAN.test(tags) || BAN.test(String(q).toLowerCase())) && !(/cricket/.test(q) && /insect|bug|grasshopper|animal|macro|nature/.test(tags)); };
     const list = (j.hits || []).filter(v => (v.duration || 0) >= 4 && fits(v)).map(v => { const f = (v.videos || {}).medium || (v.videos || {}).small || (v.videos || {}).large; return f && f.url && { id: 7e9 + Number(v.id), user: String(v.user || "").slice(0, 40) + " · Pixabay", link: f.url, pb: true }; }).filter(Boolean);
     st.pb2[q] = { at: Date.now(), list };
     for (const k of Object.keys(st.pb2)) if (Date.now() - st.pb2[k].at > 7 * 86400e3) delete st.pb2[k];
