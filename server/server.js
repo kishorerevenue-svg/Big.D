@@ -1283,6 +1283,7 @@ const youtube = require("./youtube.js")({ DATA_DIR, media, ownBrain, h: { send, 
 // profiles, posts with photos and links, comments, likes, follows (the Media tab works like X)
 // short news videos to share (WhatsApp status…), made in the background with ffmpeg
 const reels = require("./reels.js")({ DATA_DIR, media, voice, freeVoice });
+const explainer = require("./explainer.js")({ DATA_DIR, learn, reels });   // 🎬 explainer videos: a picture of its own for every sentence
 const storyShorts = require("./storyshorts.js")({ DATA_DIR, learn, reels, yt: ytUpload });   // 📖 painted story Shorts
 const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain, learn, stories: storyShorts });
 // 📖 the owner said "Kaggle stories OK" (31 Dec): when 2+ stories wait for their pictures, the painting run is queued
@@ -1385,7 +1386,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, explainer, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
@@ -2210,6 +2211,11 @@ Reply with JSON only: {"text":"the fixed message"}`;
 
   if (req.method === "GET" && web.serve(url, res)) return;          // 🌐 a website's picture for its person (30 minutes; /files/web/…, before the files)
   if (req.method === "GET" && files.serve(url, res)) return;
+  // 🎬 an explainer video Habit made (the name is long and random: only those given the link see it)
+  if (req.method === "GET" && /^\/explainer\/explainer-\d{10,16}\.mp4$/.test(url.pathname)) {
+    const f = path.join(DATA_DIR, "explainer", path.basename(url.pathname));
+    if (fs.existsSync(f)) { res.writeHead(200, { "content-type": "video/mp4", "content-length": fs.statSync(f).size }); return fs.createReadStream(f).pipe(res); }
+  }
 
   // public pages: privacy policy, delete-data page, web version of the app
   if (req.method === "GET") {

@@ -1,0 +1,174 @@
+// 🎬 Explainer videos (31 Dec, the owner sent an example: a Telugu explainer where EVERY sentence has its own picture —
+// the real photo of the person or place named, a map with the route drawn dot by dot, a number that counts up, chapter
+// cards "01 / 02 / 03", two or three photos side by side, a calendar for a date — and a short key phrase on screen in an
+// orange box, all in one branded look. "Why can't Habit make this?")
+// The way it is made (the same way a careful editor works, now Habit's own method):
+//   1. the brain writes the SCRIPT as scenes — for each sentence: what is said, the 1-3 key words for the screen, and
+//      WHICH KIND of picture explains it best (photo / split / counter / chapter / map / calendar / statement);
+//   2. code finds the real photos (by the names), draws the maps, counters, chapters and calendars itself;
+//   3. one voice reads the script, each scene lasts as long as its words;
+//   4. the scenes are joined with quick moves, music under the voice.
+const fs = require("fs"), path = require("path");
+const { execFile } = require("child_process");
+module.exports = function makeExplainer({ DATA_DIR, learn, reels }) {
+  const DIR = path.join(DATA_DIR, "explainer"); try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
+  const FONTS = path.join(__dirname, "fonts"), FFMPEG = "ffmpeg", FPS = 30;
+  const run = (cmd, args, ms = 600000) => new Promise((res, rej) => execFile(cmd, args, { timeout: ms, maxBuffer: 1 << 26 }, (e, out, err) => e ? rej(new Error(String(err || e.message).slice(-400))) : res(String(out))));
+  const KINDS = ["photo", "split", "counter", "chapter", "map", "calendar", "statement"];
+  const SYS = `You write the SCRIPT of a Telugu explainer video, scene by scene, like the best Telugu explainer channels: a hook question first, then the story in chapters, numbers that matter, and a clear ending. Use ONLY the facts given (never invent a number, date or name). Spoken Telugu, simple and lively; each "say" is 1-2 short sentences (8-30 words).
+For EVERY scene choose the picture that explains that sentence best:
+- "photo": a real photo of the person / place / thing named — give "q": 2-4 English words to search it (the name itself, e.g. "Jordan Aqaba port");
+- "split": two or three things compared or listed — "qs": 2-3 English searches;
+- "counter": a number that matters — "n" (digits only), "unit" (Telugu, e.g. "కి.మీ.", "శాతం", "కోట్ల రూపాయలు"), "q" for a photo beside it;
+- "chapter": the start of a part — "no" (1, 2, 3…), "title" (Telugu, 1-3 words), "q";
+- "map": a route or places in order — "places": [{"en": "English name", "te": "Telugu name"}…] (2-6);
+- "calendar": a date or month — "date" (Telugu, e.g. "ఫిబ్రవరి 2018"), "q";
+- "statement": a strong line or a question with no picture of its own — "q" for a background photo.
+"label": the 1-3 Telugu words for the screen (the key words of that sentence, like "ఒకే దారి!", "మూడు చోట్ల ఎందుకు?", "1,700 కి.మీ."), never a whole sentence.
+14 to 24 scenes. Answer JSON only: {"title": "Telugu title", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
+
+  async function plan(topic, facts = "", n = 18) {
+    const out = await learn.callClaude({ patient: true, search: false, maxTokens: 6000, system: SYS,
+      messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." }] });
+    const t = String(out.text || ""); let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
+    if (!j || !Array.isArray(j.scenes) || j.scenes.length < 4) throw new Error("the script didn't come");
+    j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), visual: Object.assign({ type: "statement" }, s.visual || {}) }))
+      .map(s => (KINDS.includes(s.visual.type) ? s : Object.assign(s, { visual: Object.assign(s.visual, { type: "statement" }) })));
+    return j;
+  }
+
+  // ---------- drawing (ASS: the words, boxes, maps, counters — libass shapes Telugu correctly) ----------
+  const esc = t => String(t || "").replace(/[{}\\]/g, "").replace(/\n/g, " ");
+  const ts = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = (s % 60).toFixed(2).padStart(5, "0"); return `${h}:${String(m).padStart(2, "0")}:${x}`; };
+  const ORANGE = "&H0030A0F5&", NAVY = "&H00331A0B&", WHITE = "&H00FFFFFF&";
+  function assHead(W, H) {
+    return `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
+      `Style: Label,Hind Guntur,${Math.round(H * 0.072)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.018)},0,2,40,40,${Math.round(H * 0.11)},1\n` +
+      `Style: Big,Hind Guntur,${Math.round(H * 0.15)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.022)},0,5,40,40,40,1\n` +
+      `Style: Small,Hind Guntur,${Math.round(H * 0.058)},&H00FFFFFF,&H00FFFFFF,&H00331A0B,&H00331A0B,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.01)},0,5,10,10,10,1\n` +
+      `Style: Draw,Hind Guntur,20,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n` +
+      `Style: Brand,Hind Guntur,${Math.round(H * 0.032)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.008)},0,9,24,24,20,1\n\n` +
+      `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+  }
+  const ev = (a, b, style, text, layer = 1) => `Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}\n`;
+  const rect = (x, y, w, h) => `m ${x} ${y} l ${x + w} ${y} ${x + w} ${y + h} ${x} ${y + h}`;
+  // the frame of the brand look: an orange bar on the left, a navy band at the bottom with a moving tick strip
+  function frame(W, H, d) {
+    let s = ev(0, d, "Draw", `{\\an7\\pos(0,0)\\1c${ORANGE}\\bord0\\shad0\\p1}${rect(0, 0, Math.round(W * 0.012), H)}{\\p0}`, 0);
+    s += ev(0, d, "Draw", `{\\an7\\pos(0,0)\\1c${NAVY}\\1a&H30&\\bord0\\shad0\\p1}${rect(0, H - Math.round(H * 0.05), W, Math.round(H * 0.05))}{\\p0}`, 0);
+    for (let i = 0; i < 26; i++) { const x = Math.round(i * W / 24); s += ev(0, d, "Draw", `{\\an7\\move(${x},${H - Math.round(H * 0.035)},${x - Math.round(W / 24)},${H - Math.round(H * 0.035)})\\1c${ORANGE}\\1a&H60&\\bord0\\shad0\\p1}${rect(0, 0, Math.round(W * 0.012), Math.round(H * 0.018))}{\\p0}`, 0); }
+    return s;
+  }
+  const pop = `{\\fscx70\\fscy70\\t(0,180,\\fscx105\\fscy105)\\t(180,280,\\fscx100\\fscy100)}`;
+  function sceneAss(sc, W, H, d, brand) {
+    let s = assHead(W, H) + frame(W, H, d) + (brand ? ev(0, d, "Brand", esc(brand)) : "");
+    const v = sc.visual || {}, lab = esc(sc.label);
+    if (v.type === "counter") {
+      const n = Number(String(v.n || "").replace(/[^\d.]/g, "")) || 0, steps = 24, dur = Math.min(1.6, d * 0.5);
+      const fmt = x => (n % 1 ? x.toFixed(1) : Math.round(x).toLocaleString("en-IN"));
+      for (let i = 0; i <= steps; i++) { const a = dur * i / steps, b = i === steps ? d : dur * (i + 1) / steps; s += ev(a, b, "Big", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.42)})}${fmt(n * (1 - Math.pow(1 - i / steps, 3)))}`); }
+      if (v.unit) s += ev(0.3, d, "Small", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.62)})}${pop}${esc(v.unit)}`);
+      if (lab && lab.replace(/\D/g, "") !== String(v.n).replace(/\D/g, "")) s += ev(0.5, d, "Label", pop + lab);
+    } else if (v.type === "chapter") {
+      s += ev(0, d, "Big", `{\\an5\\move(${Math.round(-W * 0.1)},${Math.round(H * 0.4)},${Math.round(W * 0.27)},${Math.round(H * 0.4)},0,350)}${String(v.no || 1).padStart(2, "0")}`);
+      s += ev(0.25, d, "Small", `{\\an5\\pos(${Math.round(W * 0.27)},${Math.round(H * 0.62)})}${pop}${esc(v.title || sc.label)}`);
+    } else if (v.type === "map") {
+      const P = (Array.isArray(v.places) ? v.places : []).slice(0, 6); const k = Math.max(2, P.length);
+      const pts = P.map((p, i) => [Math.round(W * (0.12 + 0.76 * i / (k - 1))), Math.round(H * (i % 2 ? 0.36 : 0.56))]);
+      const seg = Math.max(0.35, Math.min(0.9, (d - 0.8) / k));
+      for (let i = 0; i < pts.length; i++) {
+        const [x, y] = pts[i], t0 = i * seg;
+        if (i) { const [x0, y0] = pts[i - 1];   // the line drawn from the last place to this one
+          s += ev(t0 - seg * 0.9, d, "Draw", `{\\an7\\pos(0,0)\\1c${ORANGE}\\bord0\\shad0\\clip(${Math.min(x0, x)},0,${Math.min(x0, x) + 1},${H})\\t(${Math.round((t0 - seg * 0.9) * 0 + 0)},${Math.round(seg * 900)},\\clip(${Math.min(x0, x)},0,${Math.max(x0, x)},${H}))\\p1}m ${x0} ${y0 - 3} l ${x} ${y - 3} ${x} ${y + 3} ${x0} ${y0 + 3}{\\p0}`); }
+        s += ev(t0, d, "Draw", `{\\an5\\pos(${x},${y})\\1c${ORANGE}\\3c${WHITE}\\bord4\\shad0\\fscx0\\fscy0\\t(0,200,\\fscx100\\fscy100)\\p1}m -14 0 b -14 -19 14 -19 14 0 b 14 19 -14 19 -14 0{\\p0}`);
+        s += ev(t0 + 0.1, d, "Small", `{\\an5\\pos(${x},${y + (i % 2 ? -Math.round(H * 0.07) : Math.round(H * 0.07))})}${esc(P[i].te || P[i].en)}`);
+      }
+      if (lab) s += ev(Math.min(d - 0.5, k * seg), d, "Label", pop + lab);
+    } else if (v.type === "calendar") {
+      const cx = Math.round(W * 0.27), cy = Math.round(H * 0.45), cw = Math.round(W * 0.26), ch = Math.round(H * 0.42);
+      s += ev(0, d, "Draw", `{\\an7\\pos(${cx - cw / 2},${cy - ch / 2})\\1c${WHITE}\\bord0\\shad0\\p1}${rect(0, 0, cw, ch)}{\\p0}`);
+      s += ev(0, d, "Draw", `{\\an7\\pos(${cx - cw / 2},${cy - ch / 2})\\1c${ORANGE}\\bord0\\shad0\\p1}${rect(0, 0, cw, Math.round(ch * 0.3))}{\\p0}`);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) s += ev(0.2 + (r * 6 + c) * 0.02, d, "Draw", `{\\an7\\pos(${cx - cw / 2 + 14 + c * Math.round((cw - 28) / 6)},${cy - ch / 2 + Math.round(ch * 0.38) + r * Math.round(ch * 0.2)})\\1c&H00E0D6CC&\\bord0\\shad0\\p1}${rect(0, 0, Math.round((cw - 28) / 6) - 8, Math.round(ch * 0.14))}{\\p0}`);
+      s += ev(0.2, d, "Small", `{\\an5\\pos(${cx},${cy - ch / 2 + Math.round(ch * 0.15)})\\3c${ORANGE}}${pop}${esc(v.date || sc.label)}`);
+      if (lab && lab !== esc(v.date)) s += ev(0.5, d, "Label", pop + lab);
+    } else if (v.type === "statement") {
+      s += ev(0.1, d, "Big", `{\\an5\\pos(${Math.round(W / 2)},${Math.round(H * 0.46)})\\fs${Math.round(H * 0.09)}}${pop}${lab || esc(sc.say).slice(0, 40)}`);
+    } else if (lab) s += ev(0.25, d, "Label", pop + lab);
+    return s;
+  }
+
+  // ---------- one scene → a short video (no sound) ----------
+  async function sceneClip(sc, i, photos, W, H, d, work, brand) {
+    const ass = path.join(work, "s" + i + ".ass"), out = path.join(work, "s" + i + ".mp4");
+    fs.writeFileSync(ass, sceneAss(sc, W, H, d, brand));
+    const v = sc.visual || {}, n = Math.ceil(d * FPS);
+    const assArg = `ass=${ass.replace(/[:\\']/g, m => "\\" + m)}:fontsdir=${FONTS.replace(/[:\\']/g, m => "\\" + m)}:shaping=complex`;
+    const args = ["-y", "-v", "error", "-f", "lavfi", "-i", `gradients=s=${W}x${H}:c0=0x0B1A33:c1=0x163A6B:x0=0:y0=0:x1=${W}:y1=${H}:d=${d.toFixed(2)}:speed=0.02:r=${FPS}`];
+    photos.forEach(p => args.push("-f", "image2pipe", "-framerate", String(FPS), "-i", p));
+    const zoom = (k, w, h, dir) => `[${k}:v]scale=${w * 2}:${h * 2}:force_original_aspect_ratio=increase,crop=${w * 2}:${h * 2},zoompan=z='${dir ? "min(zoom+0.0012,1.2)" : "if(eq(on,0),1.2,max(zoom-0.0012,1.0))"}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${n}:s=${w}x${h}:fps=${FPS},setsar=1`;
+    let fc = "", last = "[0:v]";
+    const P = photos.length;
+    if (v.type === "photo" && P) { fc += zoom(1, W, H, i % 2) + ",eq=brightness=-0.05[p1];" + `${last}[p1]overlay=0:0[b];`; last = "[b]"; }
+    else if (v.type === "split" && P) {
+      const m = Math.round(W * 0.025), w = Math.round((W - m * (P + 1)) / P), h = Math.round(H * 0.68);
+      photos.forEach((p, k) => { fc += zoom(k + 1, w, h, k % 2) + `,pad=${w + 8}:${h + 8}:4:4:color=0xF5A030[p${k}];`; });
+      photos.forEach((p, k) => { fc += `${last}[p${k}]overlay=${m + k * (w + m) - 4}:${Math.round(H * 0.08)}[b${k}];`; last = `[b${k}]`; });
+    } else if (P) {   // a photo beside the drawing (counter, chapter, calendar), or a dimmed one behind (map, statement)
+      if (v.type === "map" || v.type === "statement") { fc += zoom(1, W, H, 1) + ",boxblur=14:2,eq=brightness=-0.38:saturation=0.8[p1];" + `${last}[p1]overlay=0:0[b];`; }
+      else { const w = Math.round(W * 0.48), h = Math.round(H * 0.8); fc += zoom(1, w, h, i % 2) + `,pad=${w + 8}:${h + 8}:4:4:color=0xF5A030[p1];` + `${last}[p1]overlay=${Math.round(W * 0.5)}:${Math.round(H * 0.07)}[b];`; }
+      last = "[b]";
+    }
+    fc += `${last}${assArg},format=yuv420p[v]`;
+    args.push("-filter_complex", fc, "-map", "[v]", "-t", d.toFixed(2), "-r", String(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", out);
+    await run(FFMPEG, args);
+    return out;
+  }
+
+  /** the whole video from a script: { file, seconds, scenes } */
+  async function render(script, { W = 1280, H = 720, brand = "Habit", voiceFile = "", music = "", work } = {}) {
+    work = work || fs.mkdtempSync(path.join(DIR, "w-"));
+    const scenes = script.scenes;
+    // each scene lasts as long as its words (the voice's length shared by the letters of each "say")
+    let total = 0; if (voiceFile) { try { total = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", voiceFile], 30000)).trim()) || 0; } catch (e) { } }
+    const chars = scenes.map(s => Math.max(12, s.say.length)), sum = chars.reduce((a, b) => a + b, 0);
+    const durs = scenes.map((s, i) => total ? Math.max(1.6, total * chars[i] / sum) : Math.max(2.2, Math.min(6, chars[i] / 14)));
+    const XF = 0.35, clips = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const sc = scenes[i], v = sc.visual || {};
+      const qs = v.type === "split" ? (v.qs || []).slice(0, 3) : v.type === "map" ? [((v.places || [])[0] || {}).en].filter(Boolean) : [v.q].filter(Boolean);
+      const photos = [];
+      for (const q of qs) { try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)); if (got) photos.push(got); } catch (e) { } }
+      clips.push(await sceneClip(sc, i, photos, W, H, durs[i] + (i < scenes.length - 1 ? XF : 0), work, brand));
+    }
+    // join with quick moves
+    const out = path.join(DIR, "explainer-" + Date.now() + ".mp4");
+    const args = ["-y", "-v", "error"]; clips.forEach(c => args.push("-i", c));
+    if (voiceFile) args.push("-i", voiceFile); if (music) args.push("-stream_loop", "-1", "-i", music);
+    const tr = ["slideleft", "smoothup", "wipeleft", "slideright", "circleopen", "smoothleft"];
+    let fc = "", last = "[0:v]", off = 0;
+    for (let i = 1; i < clips.length; i++) { off += durs[i - 1]; fc += `${last}[${i}:v]xfade=transition=${tr[(i - 1) % tr.length]}:duration=${XF}:offset=${off.toFixed(2)}[x${i}];`; last = `[x${i}]`; }
+    const len = durs.reduce((a, b) => a + b, 0);
+    fc += `${last}format=yuv420p[v]`;
+    const vi = clips.length, mi = clips.length + (voiceFile ? 1 : 0);
+    if (voiceFile && music) fc += `;[${mi}:a]volume=0.10[m];[${vi}:a][m]amix=inputs=2:duration=first:dropout_transition=0[a]`;
+    else if (voiceFile) fc += `;[${vi}:a]anull[a]`;
+    else if (music) fc += `;[${mi}:a]volume=0.25[a]`;
+    args.push("-filter_complex", fc, "-map", "[v]");
+    if (voiceFile || music) args.push("-map", "[a]", "-c:a", "aac", "-b:a", "128k");
+    args.push("-t", len.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", out);
+    await run(FFMPEG, args, 1200000);
+    try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
+    return { file: out, seconds: Math.round(len), scenes: scenes.length };
+  }
+
+  /** topic (+ facts) → script → voice → video */
+  async function make(topic, facts = "", opt = {}) {
+    const script = opt.script || await plan(topic, facts, opt.n || 18);
+    const work = fs.mkdtempSync(path.join(DIR, "w-"));
+    let voiceFile = "";
+    try { if (reels.gtts && reels.gtts.ready()) { const wav = path.join(work, "voice.wav"); await reels.gtts.speak(script.scenes.map(s => s.say).join(" "), wav, { voice: "Puck", style: "Read this Telugu explainer like a confident news explainer presenter: clear, lively, small pauses between sentences." }); if (fs.existsSync(wav)) voiceFile = wav; } } catch (e) { }
+    const r = await render(script, Object.assign({}, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
+    return Object.assign(r, { title: script.title, script, voice: voiceFile ? "gemini" : "none" });
+  }
+  return { plan, render, make, KINDS };
+};

@@ -651,5 +651,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
   function stats() { return { on: ok === true, today: st.day === today() ? st.made : 0, daily: DAILY, voice: !!(voice && voice.enabled) || !!(freeVoice && freeVoice.ok()), voiceGemini: gtts ? gtts.status() : null, scenes: (PEXELS() ? "pexels + " : PIXABAY() ? "pixabay videos + " : "") + "free photos (Openverse, Wikimedia Commons)", lastError }; }
 
-  return { handle, stats, has, make, tick, file };
+  // 🎬 for the explainer maker: one real, free photo for a search (Wikimedia Commons first, then Openverse), whose title
+  // names the search words; the same photo is not used twice in one video
+  const usedPh = new Map();
+  async function photoFor(q, base) {
+    q = String(q || "").trim(); if (q.length < 3) return "";
+    const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
+    const lists = [];
+    try { lists.push(...(await commons(q))); } catch (e) { }
+    if (lists.length < 2) { try { lists.push(...(await openverse(q, false))); } catch (e) { } }
+    const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);
+    for (const x of lists.filter(x => !words.length || words.some(w => String(x.title || "").toLowerCase().includes(w))).slice(0, 6)) {
+      if (usedPh.has(x.url)) continue;
+      const out = base + ".img";
+      if (await picture(x.url, out)) { usedPh.set(x.url, now); return out; }
+    }
+    return "";
+  }
+  return { handle, stats, has, make, tick, file, photoFor, gtts, musicFile: cat => musicFor({ cat }) };
 };

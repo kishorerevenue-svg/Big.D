@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, pushInfo }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, pushInfo, explainer }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -244,6 +244,17 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("file-read:") && learn) { const [fid, off] = id.slice(10).split(":"); const o = Number(off || 0) || 0; const t = learn.readKnowledge(fid); return t ? t.slice(o, o + 12000) + (t.length > o + 12000 ? "\n…(" + t.length + " chars in all; next: file-read:" + fid + ":" + (o + 12000) + ")" : "") : "no such file"; }
         if (id.startsWith("exam-copy:") && learn) { const it = learn.listKnowledge(true).find(i => i.id === id.slice(10)); const t = it && learn.readKnowledge(it.id); if (!t) return "no such file";
           const c = learn.addKnowledge(it.title, "my:exam", t.slice(0, 400000), "typed", { scope: "my:claude-exam", by: "claude-exam", byName: "Exam", ...(it.kind ? { kind: it.kind } : {}) }); return "Copied for the exam person: " + c.id + " (" + c.chars + " chars)"; }
+        // 🎬 "explainer:<topic>" makes an explainer video in the background (facts from Wikipedia); "explainer-last" shows it
+        if (id.startsWith("explainer:") && explainer) { if (global.__exJob && global.__exJob.state === "making") return "One is being made already."; const topic = id.slice(10).trim();
+          global.__exJob = { state: "making", topic, at: Date.now() };
+          (async () => { let facts = ""; try { const r = await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&explaintext=1&redirects=1&titles=" + encodeURIComponent(topic), { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) }); const j = await r.json(); facts = Object.values((j.query || {}).pages || {}).map(p => p.extract || "").join("\n").slice(0, 9000); } catch (e) { }
+            const r = await explainer.make(topic, facts); const sheet = r.file + ".jpg";
+            await new Promise(res => require("child_process").execFile("ffmpeg", ["-v", "error", "-y", "-i", r.file, "-vf", "fps=" + (12 / Math.max(12, r.seconds)).toFixed(3) + ",scale=427:-1,tile=4x3", "-frames:v", "1", sheet], () => res()));
+            global.__exJob = Object.assign(global.__exJob, { state: "ready", url: BASE() + "/explainer/" + require("path").basename(r.file), seconds: r.seconds, scenes: r.scenes, title: r.title, voice: r.voice, kinds: r.script.scenes.map(s => s.visual.type).join(","), sheet }); })()
+            .catch(e => { global.__exJob = Object.assign(global.__exJob, { state: "failed", why: String(e.message || e).slice(0, 300) }); });
+          return "Started: ask with id explainer-last in 3-6 minutes."; }
+        if (id === "explainer-last") { const j = global.__exJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;
+          return { _content: [{ type: "text", text: JSON.stringify(t, null, 1) }, ...(img ? [{ type: "image", data: img, mimeType: "image/jpeg" }] : [])] }; }
         if (id === "push-status" && pushInfo) return JSON.stringify(pushInfo(), null, 1);
         if (id === "big-jobs" && bigJobs) return JSON.stringify(bigJobs.stats(), null, 1);
         if (id === "big-jobs-tick" && bigJobs) { await bigJobs.tick(); return JSON.stringify(bigJobs.stats(), null, 1); }
