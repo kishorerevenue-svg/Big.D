@@ -249,6 +249,10 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       ["japan", "జపాన్"], ["germany", "జర్మనీ"], ["france", "ఫ్రాన్స్"], ["italy", "ఇటలీ"], ["spain", "స్పెయిన్"], ["brazil", "బ్రెజిల్"],
       ["argentina", "అర్జెంటీనా"], ["russia", "రష్యా"], ["ukraine", "ఉక్రెయిన్"], ["papua", "పాపువా"], ["uae", "యూఏఈ|దుబాయ్"], ["usa", "అమెరికా|యూఎస్"]];
     const foreign = t => { t = String(t || "").toLowerCase(); return LANDS.some(([en, te]) => new RegExp("\\b" + en + "\\b").test(t) && !storyText.includes(en) && !new RegExp(te).test(storyText)); };
+    // (31 Dec, the next test: an Irish batsman at Lord's for India's cricket year) an India cricket story with no names found
+    // (the free brains were busy) shows only photos that name India
+    const indiaCricket = /భారత|టీమిండియా|టీమ్ ఇండియా|ఇండియా|\bindia/.test(storyText) && /క్రికెట్|\bcricket/.test(storyText);
+    const wrongTeam = t => indiaCricket && !/\b(india|indian|bcci|team india)\b/i.test(String(t || ""));
     const out = [];
     // first: photos of THIS news event from other papers' pages (found by ytchannels.js), in order
     for (const u of (item.moreImgs || []).slice(0, 3)) {
@@ -261,7 +265,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat((await commons(q)).filter(x => !names.includes(q) || q.toLowerCase().split(/\s+/).filter(w => w.length >= 4).every(w => String(x.title || "").toLowerCase().includes(w)))); } catch (e) { lastError = "Commons: " + e.message; } }
       for (const x of list) {
         if (out.length >= want) break;
-        if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id) || foreign(x.title)) continue;
+        if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id) || foreign(x.title) || wrongTeam(x.title)) continue;
         const f = base + ".ph" + out.length + ".img";
         if (await picture(x.url, f)) { out.push({ id: x.id, file: f, credit: x.credit }); PHOTO_SEEN.push(x.id); if (PHOTO_SEEN.length > 300) PHOTO_SEEN.shift(); }
       }
