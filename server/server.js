@@ -251,7 +251,7 @@ const THINK_FIRST = `THINK FIRST (this is a serious document): before the docume
 1. "facts": every fact from their words and papers that matters (survey numbers with extents and village, names with roles, dates, reference numbers) — exactly as written;
 2. "asked": every thing they asked for, one by one;
 3. "kind": what document this is and its shape (its parts in order — their own format if one is given below);
-4. "mismatches": what does NOT match between the papers or between their words and the papers (a different survey number, extent, name, date, a notice about other land) — say it even if they didn't ask;
+4. "mismatches": what does NOT match between the papers or between their words and the papers (a different survey number, extent, name, date, a notice about other land) — say it even if they didn't ask. Keep each land and each paper SEPARATE: what is true of one survey number (its classification, a notice, an order) is never said of another unless a paper says so — if a fact about the other land is not known, it goes to "missing";
 5. "law": the Act / Rule / Section that applies, only if you are sure (else "verify");
 6. "missing": facts you need but don't have (write them in the document as blanks to fill, never invent);
 7. "stand": the office's stand in one line and the prayer / request at the end.
@@ -712,7 +712,10 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
       formatBook.watch(ctx.uid, lastText, mine);
       ctx.ownFormat = formatBook.forRequest(ctx.uid, lastText);
     }
-    if (reviewBoard.SERIOUS.test(lastText) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|instructions|ఇన్‌స్ట్రక్షన్స్|రిమార్క్స్|రిప్లై|write|draft|prepare|remarks|reply/i.test(lastText)) ctx.thinkFirst = THINK_FIRST;
+    // (31 Dec, the exam: a follow-up "what points should I tell the GP? write them point-wise" didn't name the case
+    // again, so it wasn't treated as serious) the talk so far decides, not the last line alone
+    const recentUser = ctx.recentUser = messages.slice(-5).filter(m => m.role === "user").map(m => typeof m.content === "string" ? m.content : "").join("\n");
+    if (reviewBoard.SERIOUS.test(recentUser) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|instructions|ఇన్‌స్ట్రక్షన్స్|రిమార్క్స్|రిప్లై|write|draft|prepare|remarks|reply/i.test(lastText)) ctx.thinkFirst = THINK_FIRST;
   } catch (e) { }
   // ⚖️ (31 Dec, the owner: "you're still drawing only what I told you — think how it must work everywhere". The exam:
   // court written instructions asked in the CHAT came out as 5 headings, not the 14-point proforma, with an invented Act —
@@ -819,7 +822,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   // 🧑‍⚖️ a case, a letter, a reply, a report: the draft goes through the review board before it goes out
   try {
     // (31 Dec, the exam: a joke about "letters" went through the board) only a real request for a document or a check
-    if (p && !ownOnly && reviewBoard.SERIOUS.test(lastText) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|చెక్ చేయి|సరిచూడు|వెరిఫై|రిమార్క్స్|రిప్లై|write|draft|prepare|check|verify|remarks|reply|instructions/i.test(lastText)) {
+    if (p && !ownOnly && reviewBoard.SERIOUS.test(ctx.recentUser || lastText) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|చెక్ చేయి|సరిచూడు|వెరిఫై|రిమార్క్స్|రిప్లై|write|draft|prepare|check|verify|remarks|reply|instructions/i.test(lastText)) {
       const doc = (p.actions || []).find(a => a.type === "show_text" && String(a.text || "").length > 200);
       const fileAct = (p.actions || []).find(a => a.type === "make_file" && a.content);
       const fileText = fileAct ? JSON.stringify(fileAct.content).replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\b(blocks|right|head|h|sub|p|table|center|sheets|rows|columns|name|title)\s*:/g, " ").replace(/\s+/g, " ") : "";
