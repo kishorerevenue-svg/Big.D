@@ -177,11 +177,16 @@ For EVERY scene choose the picture that explains that sentence best:
     try { if (reels.gtts && reels.gtts.ready()) { const wav = path.join(work, "voice.wav"); await reels.gtts.speak(script.scenes.map(s => s.say).join(" "), wav, { voice: "Puck", style: "Read this Telugu explainer like a confident news explainer presenter: clear, lively, small pauses between sentences." }); if (fs.existsSync(wav)) { voiceFile = wav; by = "gemini"; } } } catch (e) { }
     // (31 Dec, the first real one came out silent: Google's voice was used up for the day) our own free Telugu voice reads
     // each scene, and each scene lasts exactly as long as its words
+    if (!voiceFile && !(freeVoice && freeVoice.ok && freeVoice.ok())) console.error("Explainer: no voice — Google's is used up and our free voice isn't ready");
     if (!voiceFile && freeVoice && freeVoice.ok && freeVoice.ok()) {
       try {
         const parts = [];
-        for (let i = 0; i < script.scenes.length; i++) { const w = path.join(work, "v" + i + ".wav"); try { await freeVoice.speak(script.scenes[i].say, "teacher", w); } catch (e) { }
+        let failed = 0;
+        for (let i = 0; i < script.scenes.length; i++) { const w = path.join(work, "v" + i + ".wav"); try { await freeVoice.speak(script.scenes[i].say, "teacher", w); } catch (e) { failed++; console.error("Explainer voice, scene " + (i + 1) + ":", String(e.message).slice(0, 120)); }
+          // a scene the voice couldn't read gets a quiet gap as long as its words (one bad line never makes the whole video silent)
+          if (!fs.existsSync(w)) { try { await run(FFMPEG, ["-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-t", String(Math.max(1.6, script.scenes[i].say.length / 14)), w]); } catch (e) { } }
           if (fs.existsSync(w)) { script.scenes[i]._sec = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", w], 20000)).trim()) || 0; parts.push(w); } else { script.scenes[i]._sec = 0; } }
+        if (failed > script.scenes.length / 2) { parts.length = 0; console.error("Explainer: our free voice failed for " + failed + " scenes"); }
         if (parts.length === script.scenes.length) {
           const list = path.join(work, "v.txt"); fs.writeFileSync(list, script.scenes.map((s, i) => "file '" + path.join(work, "v" + i + ".wav") + "'\n" + "file '" + path.join(work, "gap.wav") + "'").join("\n"));
           await run(FFMPEG, ["-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-t", "0.25", path.join(work, "gap.wav")]);
