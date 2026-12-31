@@ -1385,7 +1385,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, pushInfo }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -244,6 +244,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("file-read:") && learn) { const [fid, off] = id.slice(10).split(":"); const o = Number(off || 0) || 0; const t = learn.readKnowledge(fid); return t ? t.slice(o, o + 12000) + (t.length > o + 12000 ? "\n…(" + t.length + " chars in all; next: file-read:" + fid + ":" + (o + 12000) + ")" : "") : "no such file"; }
         if (id.startsWith("exam-copy:") && learn) { const it = learn.listKnowledge(true).find(i => i.id === id.slice(10)); const t = it && learn.readKnowledge(it.id); if (!t) return "no such file";
           const c = learn.addKnowledge(it.title, "my:exam", t.slice(0, 400000), "typed", { scope: "my:claude-exam", by: "claude-exam", byName: "Exam", ...(it.kind ? { kind: it.kind } : {}) }); return "Copied for the exam person: " + c.id + " (" + c.chars + " chars)"; }
+        if (id === "push-status" && pushInfo) return JSON.stringify(pushInfo(), null, 1);
         if (id === "big-jobs" && bigJobs) return JSON.stringify(bigJobs.stats(), null, 1);
         if (id === "big-jobs-tick" && bigJobs) { await bigJobs.tick(); return JSON.stringify(bigJobs.stats(), null, 1); }
         if (id === "exam-files-clear" && learn) { let n = 0; for (const i of learn.listKnowledge(true).filter(i => i.scope === "my:claude-exam")) { try { learn.removeKnowledge(i.id); n++; } catch (e) { } } return "Removed " + n; }
