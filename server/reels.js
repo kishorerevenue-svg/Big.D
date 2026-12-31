@@ -88,7 +88,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"], [/rain|వర్ష/i, "rain clouds"],
     [/gold|బంగారం/i, "gold jewellery"], [/temple|ఆలయ|గుడి/i, "temple"], [/farmer|రైతు|పంట/i, "farmer field"], [/school|పాఠశాల|students|విద్యార్థ/i, "students classroom"]];
   const queries = item => { const txt = String(item.title || "") + " " + String(item.body || "").slice(0, 300);
-    return [...new Set([item.scene, ...HINTS.filter(([re]) => re.test(txt)).map(h => h[1]), ...(SCENES.issue[item.issue] || []), ...(SCENES.cat[item.cat] || []), "india city", "people walking"].filter(Boolean).map(x => String(x).toLowerCase().trim().slice(0, 60)))]; };
+    return [...new Set([item.scene, ...HINTS.filter(([re]) => re.test(txt)).map(h => h[1]), ...(SCENES.issue[item.issue] || []), ...(SCENES.cat[item.cat] || []), ...(item._noGeneric ? [] : ["india city", "people walking"])].filter(Boolean).map(x => String(x).toLowerCase().trim().slice(0, 60)))]; };
   /** A landscape MP4 of about 1280x720 (not 4K: smaller to download, and the band is 720 wide). */
   function pickFile(files) {
     const mp4 = (files || []).filter(f => /mp4/.test(f.file_type || "") && f.width && f.height && f.width >= f.height && f.width <= 1920 && /^https?:\/\//.test(f.link || ""));
@@ -436,6 +436,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // a site's logo or a tiny picture is no news photo (29 Dec: "ThePrint" logo filled a Short)
     if (hasPic) { try { const wh = (await run(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", pic], 20000)).trim().split(",").map(Number);
       if (!(wh[0] >= 480 && wh[1] >= 270 && wh[0] / wh[1] < 3.2)) hasPic = false; } catch (e) { } }
+    if (item.layout === "short" && hasPic) item._noGeneric = true;     // with the story's own photo, no "any city / any people" fillers
     const wantScenes = item.layout === "short" ? (hasPic ? 5 : 6) : hasPic ? 2 : 3;   // (Shorts: a new picture every ~6 s, like the good reels)   // (Shorts: more free scenes, livelier)
     const clips = item.images && item.images.length ? [] : await scenes(item, wantScenes);
     let photos = [];
@@ -480,6 +481,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const go = async (withPic, withClips) => {
       const sc = [...(withPic ? [{ kind: "pic", file: pic, credit: "" }] : []), ...photos.map(p => ({ kind: "pic", file: p.file, credit: p.credit })),
         ...withClips.map(c => ({ kind: "clip", file: c.file, credit: c.pb ? `🎥 ${c.user}` : c.user ? `🎥 ${c.user} · Pexels` : "🎥 Pexels" }))];
+      // (31 Dec, the owner: "one picture doesn't match") better the story's own photo again, closer and moving another way,
+      // than a picture of something else: the real photo fills the empty places, spread between the others
+      if (item.layout === "short" && withPic && !item.images) { const want = item.story ? 0 : 5; let k = 2; while (sc.length < want) { sc.splice(Math.min(k, sc.length), 0, { kind: "pic", file: pic, credit: "" }); k += 2; } }
       const full = item.layout === "short" && sc.length > 0;
       const dur = full ? writeShortAss(item, ass, voiceSec, sc.map(x => x.credit)) : writeAss(item, ass, sc.length > 0, voiceSec, sc.map(x => x.credit));
       const assArg = `ass=${ass.replace(/[:\\']/g, m => "\\" + m)}:fontsdir=${FONTS.replace(/[:\\']/g, m => "\\" + m)}:shaping=complex`;
