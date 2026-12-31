@@ -1,5 +1,14 @@
 package com.soulfriend.pet
 
+import android.app.AlertDialog
+import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.Base64
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -66,12 +75,23 @@ class DeskPage(private val m: MainActivity) {
     private var pendCount = ""
     private var showGroups = false
     private val open = HashSet<String>()
+    // 📊 an Excel file being filled (part 2)
+    private var xl: JSONObject? = null
+    private val xlRemarks = HashMap<Int, String>()          // Excel row → remark
+    private var xlSay = ""
+    private var xlBusy = false
+    private var xlTask = ""
+    /** A file shared to Habit from WhatsApp (Share › Habit) while the desk is on. */
+    var pendingXlsx: Uri? = null
     private fun LinearLayout.put(v: View, top: Int = 10) = addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(top) })
 
     fun build() {
         if (!loading && System.currentTimeMillis() - loadedAt > 60_000) load()
         m.pageHeader("Office desk · ఆఫీస్ డెస్క్", "ఆఫీస్ గ్రూపుల్లోని ఆదేశాలు, పెండింగ్ పనులు, రోజువారీ నోట్‌బుక్")
+        pendingXlsx?.let { pendingXlsx = null; onXlsx(it) }
+        if (xl != null || xlBusy) { xlsxView(); return }
         if (BuildConfig.MESSAGE_REPLIES) setupCard()
+        m.add(ui.button("📊 Excel ఫైల్‌లో remarks రాయండి", "sun") { pickXlsx("") }, 12)
         if (error.isNotEmpty()) m.add(ui.card(Ui.DANGER_SOFT).apply { addView(ui.text(error, 14.5f, Ui.DANGER)) }, 10)
         val d = data
         if (d == null) { m.add(ui.text(if (loading) "తెస్తున్నాను…" else "ఇంకా ఏమీ లేదు.", 14.5f, Ui.MUTED), 12); addBox(); return }
@@ -149,8 +169,18 @@ class DeskPage(private val m: MainActivity) {
         if (t.optBoolean("wip")) put(ui.text("⏳ చేస్తున్నాం" + (t.optString("note").let { if (it.isNotBlank()) ": $it" else "" }), 13f, Ui.TEAL_DARK), 4)
         if (id in open) put(ui.text(t.optString("full"), 14f, Ui.INK).apply { setTextIsSelectable(true) }, 8)
         setOnClickListener { if (!open.add(id)) open.remove(id); m.render() }
+        t.optJSONObject("ask")?.let { ask ->
+            val rep = t.optJSONObject("replies"); val got = rep?.keys()?.asSequence()?.toList() ?: emptyList()
+            val wait = t.optJSONArray("waiting")?.let { w -> (0 until w.length()).map { w.optString(it) } } ?: emptyList()
+            put(ui.text("📣 ${ask.optString("chat")} లో అడిగాం (${ask.optInt("times", 1)})" +
+                (if (got.isNotEmpty()) "\n✅ పంపినవారు ${got.size}: " + got.joinToString(", ") else "") +
+                (if (wait.isNotEmpty()) "\n⏳ ఇంకా ${wait.size}: " + wait.joinToString(", ") else ""), 13f, Ui.TEAL_DARK), 6)
+        }
+        if (t.optString("note").startsWith("📊")) put(ui.text(t.optString("note"), 13f, Ui.MUTED), 4)
         val b = listOf(
             ui.button("✅ పూర్తైంది", "primary") { setTask(id, "done") },
+            ui.button(if (t.has("ask")) "🔔 గుర్తుచేయండి" else "📣 VROలను అడగండి") { askVros(id, t.has("ask")) },
+            ui.button("📊 Excel") { pickXlsx(id) },
             ui.button("⏳ చేస్తున్నాం") { setTask(id, "wip") },
             ui.button("❌ చేయలేం", "ghost") { setTask(id, "cant") },
             ui.button("ఆదేశం కాదు", "ghost") { setTask(id, null, notTask = true) })
@@ -190,6 +220,180 @@ class DeskPage(private val m: MainActivity) {
             }, 8)
         }, 16)
     }
+
+    // ================= 📣 part 3: asking the VRO group, and who has sent it =================
+    private fun askVros(id: String, remind: Boolean) {
+        m.io.execute {
+            val r = Net.post(store, "/api/desk/askdraft", JSONObject().put("id", id).put("remind", remind), timeoutMs = 20_000)
+            m.runOnUiThread { if (r.ok) askDialog(id, r.json.optString("chat"), r.json.optString("text")) else m.toast(r.error("ఇప్పుడు కాలేదు.")) }
+        }
+    }
+
+    private fun askDialog(id: String, chat0: String, text0: String) {
+        val g = Desk.groups(store)
+        val vro = g.keys().asSequence().toList().sortedBy { if (g.optString(it) == "vro") 0 else 1 }
+        if (vro.isEmpty()) { m.toast("ముందు ఆఫీస్ గ్రూపులు ఎంచుకోండి (VROల గ్రూపు)."); showGroups = true; m.render(); return }
+        var chat = if (chat0 in vro) chat0 else vro.first()
+        val box = ui.input("మెసేజ్", text0, multi = true)
+        val wrap = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(m.dp(18), m.dp(8), m.dp(18), 0) }
+        val chips = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
+        fun drawChips() { chips.removeAllViews(); vro.forEachIndexed { i, n -> chips.addView(ui.chip(n, n == chat) { chat = n; drawChips() }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) }) } }
+        drawChips()
+        wrap.addView(HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
+        wrap.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+        wrap.addView(ui.text("మీ పేరుతో గ్రూపుకి వెళ్తుంది. చదివి, అవసరమైతే మార్చి, పంపండి నొక్కండి.", 12.5f, Ui.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(8) })
+        AlertDialog.Builder(m).setTitle("📣 VRO గ్రూపుకి మెసేజ్").setView(wrap)
+            .setPositiveButton("పంపండి") { _, _ -> sendToGroup(id, chat, box.text.toString().trim()) }
+            .setNegativeButton("వద్దు", null).show()
+    }
+
+    /** Through that group's own notification Reply button when Habit has one; otherwise WhatsApp opens with the words ready. */
+    private fun sendToGroup(id: String, chat: String, text: String) {
+        if (text.length < 5) { m.toast("మెసేజ్ రాయండి."); return }
+        val inc = MessageHub.recentGroup(chat)
+        val sent = inc != null && MessageHub.send(m, inc, text)
+        if (sent) m.toast("✅ \"$chat\" కి పంపాను.")
+        else {
+            m.toast("WhatsApp తెరుస్తున్నాను: \"$chat\" ఎంచుకుని పంపండి.")
+            m.leavingForSystemScreen = true
+            val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            try { m.startActivity(Intent(i).setPackage("com.whatsapp")) } catch (e: Exception) {
+                try { m.startActivity(Intent(i).setPackage("com.whatsapp.w4b")) } catch (e2: Exception) { m.startActivity(Intent.createChooser(i, "Send")) } }
+        }
+        post("/api/desk/asked", JSONObject().put("id", id).put("chat", chat).put("text", text)) {}
+    }
+
+    // ================= 📊 part 2: remarks in their own Excel file =================
+    private fun pickXlsx(task: String) {
+        xlTask = task
+        m.leavingForSystemScreen = true
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/octet-stream"))
+        try { m.startActivityForResult(i, MainActivity.REQ_DESK_XLSX) } catch (e: Exception) { m.toast("ఫైల్స్ తెరవలేకపోయాను.") }
+    }
+
+    fun onXlsx(uri: Uri) {
+        var name = "file.xlsx"
+        try { m.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0)?.let { name = it } } } catch (e: Exception) { }
+        if (name.lowercase().endsWith(".xls")) { m.toast("ఇది పాత .xls ఫైల్. Excel / Google Sheets లో తెరిచి .xlsx గా సేవ్ చేసి మళ్ళీ ఇవ్వండి."); return }
+        xlBusy = true; xl = null; xlRemarks.clear(); xlSay = ""; m.render()
+        m.io.execute {
+            val bytes = try { m.contentResolver.openInputStream(uri)?.use { inp -> val o = java.io.ByteArrayOutputStream(); val buf = ByteArray(65536); var n = 0
+                while (true) { val r = inp.read(buf); if (r < 0) break; n += r; if (n > 10_000_000) throw IllegalStateException("big"); o.write(buf, 0, r) }; o.toByteArray() } } catch (e: Exception) { null }
+            if (bytes == null) { m.runOnUiThread { xlBusy = false; m.toast("ఫైల్ చదవలేకపోయాను (10 MB కంటే పెద్దదా?)."); m.render() }; return@execute }
+            val body = JSONObject().put("name", name).put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("task", xlTask)
+            val r = Net.post(store, "/api/desk/xlsx/open", body, timeoutMs = 90_000)
+            m.runOnUiThread { xlBusy = false; if (r.ok) { xl = r.json; takeRemarks(r.json) } else m.toast(r.error("ఫైల్ తెరవలేకపోయాను.")); if (m.tab == "desk") m.render() }
+        }
+    }
+    private fun takeRemarks(j: JSONObject) { val a = j.optJSONArray("rows") ?: return; for (i in 0 until a.length()) a.optJSONObject(i)?.let { if (it.optString("remark").isNotBlank()) xlRemarks[it.optInt("r")] = it.optString("remark") } }
+    private fun openSheet(ix: Int) {
+        val f = xl ?: return; xlBusy = true; m.render()
+        m.io.execute {
+            val r = Net.post(store, "/api/desk/xlsx/open", JSONObject().put("fid", f.optString("fid")).put("sheet", ix), timeoutMs = 60_000)
+            m.runOnUiThread { xlBusy = false; if (r.ok) { xl = r.json; xlRemarks.clear(); takeRemarks(r.json) } else m.toast(r.error("తెరవలేకపోయాను.")); m.render() }
+        }
+    }
+
+    private fun xlsxView() {
+        val f = xl
+        m.add(ui.button("← ఆఫీస్ డెస్క్", "ghost") { xl = null; xlBusy = false; m.render() }, 10)
+        if (f == null) { m.add(ui.text("📊 ఫైల్ తెరుస్తున్నాను…", 15f, Ui.MUTED), 12); return }
+        val rows = f.optJSONArray("rows") ?: JSONArray()
+        m.add(ui.card(Ui.TEAL_SOFT).apply {
+            addView(ui.text("📊 " + f.optString("name"), 16f, Ui.INK, bold = true))
+            put(ui.text("Remarks column: ${f.optString("colName")} (${f.optString("colHead")})" + (if (f.optBoolean("isNew")) " — కొత్తగా చేరుస్తాను" else "") +
+                " · వరుసలు ${rows.length()}" + (if (f.optInt("more") > 0) " (+${f.optInt("more")})" else ""), 13.5f, Ui.MUTED), 4)
+            val sheets = f.optJSONArray("sheets")
+            if (sheets != null && sheets.length() > 1) {
+                val row = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
+                for (i in 0 until sheets.length()) row.addView(ui.chip(sheets.optString(i), f.optInt("sheet") == i) { openSheet(i) }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = m.dp(6) })
+                put(HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(row) }, 8)
+            }
+        }, 10)
+        m.add(ui.section("🎤 చెప్పండి లేదా రాయండి", "ఉదా: \"1 నుండి 5 చేస్తాం, 6, 8 చేయలేం - కోర్టు స్టే ఉంది, మిగతావి పూర్తైంది\"").apply {
+            val box = ui.input("వరుస నంబర్లు + remark", xlSay, multi = true); box.onText { xlSay = it }
+            put(box, 10)
+            put(ui.button("అర్థం చేసుకో", "primary") {
+                if (xlSay.isBlank()) return@button
+                m.io.execute {
+                    val r = Net.post(store, "/api/desk/xlsx/say", JSONObject().put("fid", f.optString("fid")).put("sheet", f.optInt("sheet")).put("text", xlSay), timeoutMs = 30_000)
+                    m.runOnUiThread {
+                        val o = r.json.optJSONObject("remarks")
+                        if (r.ok && o != null && o.length() > 0) { o.keys().forEach { k -> xlRemarks[k.toInt()] = o.optString(k) }; xlSay = ""; m.toast("${o.length()} వరుసలకు రాశాను. కింద చూసి సేవ్ చేయండి.") }
+                        else m.toast("వరుస నంబర్లు అర్థం కాలేదు. ఉదా: \"1 నుండి 3 చేస్తాం\"")
+                        m.render()
+                    }
+                }
+            }, 8)
+            val all = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
+            all.addView(ui.text("అన్నిటికీ: ", 13.5f, Ui.MUTED))
+            listOf("చేస్తాం", "చేయలేం", "పూర్తైంది").forEach { w -> all.addView(ui.chip(w, false) { for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { xlRemarks[it.optInt("r")] = w }; m.render() }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = m.dp(6) }) }
+            put(HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(all) }, 10)
+        }, 12)
+        val done = rows.length().let { n -> (0 until n).count { rows.optJSONObject(it)?.let { r -> !xlRemarks[r.optInt("r")].isNullOrBlank() } == true } }
+        m.add(ui.row(ui.button("💾 సేవ్ చేసి WhatsApp లో పంపండి", "primary") { saveXlsx(true) }, ui.button("సేవ్ మాత్రమే", "ghost") { saveXlsx(false) }), 12)
+        m.add(ui.text("remarks రాసినవి: $done / ${rows.length()}", 13.5f, Ui.MUTED), 6)
+        for (i in 0 until minOf(rows.length(), 200)) {
+            val r = rows.optJSONObject(i) ?: continue
+            val er = r.optInt("r"); val cur = xlRemarks[er].orEmpty()
+            m.add(ui.card(if (cur.isBlank()) Ui.SURFACE else Ui.TEAL_SOFT).apply {
+                addView(ui.text("${r.optInt("n")}. ${r.optString("text")}", 14f, Ui.INK))
+                if (cur.isNotBlank()) put(ui.text("✎ $cur", 14f, Ui.TEAL_DARK, bold = true), 4)
+                val ch = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
+                (listOf("చేస్తాం", "చేయలేం", "పూర్తైంది", "✎")).forEachIndexed { k, w ->
+                    ch.addView(ui.chip(w, cur == w) { if (w == "✎") editRemark(er, cur) else { xlRemarks[er] = if (cur == w) "" else w; m.render() } }, LinearLayout.LayoutParams(-2, -2).apply { if (k > 0) marginStart = m.dp(6) })
+                }
+                put(HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(ch) }, 8)
+            }, 6)
+        }
+        if (rows.length() > 200) m.add(ui.text("మొదటి 200 వరుసలు చూపించాను. మిగతావాటికి పైన \"మిగతావి …\" అని చెప్పండి.", 12.5f, Ui.MUTED), 8)
+    }
+
+    private fun editRemark(er: Int, cur: String) {
+        val box = ui.input("remark", cur, multi = true)
+        val wrap = LinearLayout(m).apply { setPadding(m.dp(18), m.dp(8), m.dp(18), 0); addView(box, LinearLayout.LayoutParams(-1, -2)) }
+        AlertDialog.Builder(m).setTitle("Remark").setView(wrap).setPositiveButton("సరే") { _, _ -> xlRemarks[er] = box.text.toString().trim(); m.render() }.setNegativeButton("వద్దు", null).show()
+    }
+
+    private fun saveXlsx(share: Boolean) {
+        val f = xl ?: return
+        val rem = JSONObject(); xlRemarks.forEach { (k, v) -> rem.put(k.toString(), v) }
+        if (rem.length() == 0) { m.toast("ముందు remarks రాయండి."); return }
+        val body = JSONObject().put("fid", f.optString("fid")).put("sheet", f.optInt("sheet")).put("col", f.optInt("col")).put("remarks", rem)
+        if (f.optBoolean("isNew")) body.put("header", f.optString("colHead")).put("headerRow", f.optInt("headerRow"))
+        m.toast("సేవ్ చేస్తున్నాను…")
+        m.io.execute {
+            val r = Net.post(store, "/api/desk/xlsx/save", body, timeoutMs = 90_000)
+            val name = r.json.optString("name", "remarks.xlsx").replace(Regex("[^\\p{L}\\p{N} ._-]"), "_")
+            val bytes = if (r.ok) try { Base64.decode(r.json.optString("data"), Base64.DEFAULT) } catch (e: Exception) { null } else null
+            if (bytes == null) { m.runOnUiThread { m.toast(r.error("సేవ్ కాలేదు.")) }; return@execute }
+            val saved = saveDownload(name, bytes)
+            val shareFile = java.io.File(ShareFiles.dir(m), name).apply { writeBytes(bytes) }
+            m.runOnUiThread {
+                f.put("isNew", false)                     // the column is there now
+                m.toast(if (saved) "✅ Downloads › Habit AI › Office లో సేవ్ అయింది." else "✅ సిద్ధం.")
+                if (share) {
+                    m.leavingForSystemScreen = true
+                    val i = Intent(Intent.ACTION_SEND).setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                        .putExtra(Intent.EXTRA_STREAM, ShareFiles.uri(m, shareFile.name)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    try { m.startActivity(Intent(i).setPackage("com.whatsapp")) } catch (e: Exception) { try { m.startActivity(Intent.createChooser(i, "Send")) } catch (e2: Exception) { } }
+                }
+                load()
+            }
+        }
+    }
+
+    private fun saveDownload(name: String, bytes: ByteArray): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val v = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Habit AI/Office")
+            }
+            val u = m.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw Exception("no place")
+            m.contentResolver.openOutputStream(u)?.use { it.write(bytes) }; true
+        } else { val d = java.io.File(m.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Office").apply { mkdirs() }; java.io.File(d, name).writeBytes(bytes); true }
+    } catch (e: Exception) { false }
 
     private fun setTask(id: String, status: String?, notTask: Boolean = false) {
         val b = JSONObject().put("id", id); if (status != null) b.put("status", status); if (notTask) b.put("notTask", true)

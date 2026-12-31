@@ -54,6 +54,8 @@ object MessageHub {
     private val recentList = ArrayList<Incoming>()
     @Synchronized fun keep(m: Incoming) { recentList.removeAll { it.id == m.id }; recentList.add(m); while (recentList.size > 30) recentList.removeAt(0) }
     @Synchronized fun recent(id: String): Incoming? = recentList.lastOrNull { it.id == id }
+    /** The newest message of this group (office desk) that still has a Reply button, from the last day. */
+    @Synchronized fun recentGroup(chat: String): Incoming? = recentList.lastOrNull { it.action != null && it.group && it.chat == chat && System.currentTimeMillis() - it.at < 24 * 3600_000L }
     /** The newest message from a person or chat with this name that still has a Reply button. */
     @Synchronized fun recentFrom(name: String): Incoming? {
         val q = name.trim().lowercase(); if (q.length < 2) return null

@@ -120,6 +120,7 @@ class MainActivity : Activity() {
         const val REQ_LIFE_PHOTOS = 4481          // 📅 photos for a timeline event
         const val REQ_VAULT_CARDS = 4413
         const val REQ_OFFICE_FILES = 4414
+        const val REQ_DESK_XLSX = 4491            // 🗂 Office desk: their Excel file, for our remarks
         const val REQ_CAM_INTENT = 24
         const val REQ_CAM_MIRROR = 25
         const val REQ_CAM_DAILY = 61
@@ -236,6 +237,10 @@ class MainActivity : Activity() {
         if (i.component?.className?.endsWith(".GiveToHabit") == true && (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE)) {
             // Share › "Give to Habit": a PDF, Word file, text file or a photo of a paper, for the library
             val files = sharedImages(i)
+            // 🗂 an Excel file from an office group while the Office desk is on: straight to the desk, for the remarks
+            val excel = files.size == 1 && (i.type?.contains("spreadsheet") == true || i.type?.contains("excel") == true ||
+                (try { contentResolver.query(files[0], arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else "" } } catch (e: Exception) { "" } ?: "").lowercase().endsWith(".xlsx"))
+            if (excel && store.deskOn) { tab = "desk"; desk.pendingXlsx = files[0]; i.action = Intent.ACTION_MAIN; return }
             if (files.isNotEmpty()) { tab = "files"; pendingGive = files }
             i.action = Intent.ACTION_MAIN
             return
@@ -2681,6 +2686,7 @@ class MainActivity : Activity() {
             REQ_MSG_CAMERA -> { if (resultCode == RESULT_OK) messages.onCamera() }
             REQ_MSG_PHOTO -> { if (resultCode == RESULT_OK) data?.data?.let { messages.onPicture(it) } }
             REQ_LIFE_PHOTOS -> { if (resultCode == RESULT_OK) LifePage(this).onPhotos(data) }
+            REQ_DESK_XLSX -> { if (resultCode == RESULT_OK) data?.data?.let { desk.onXlsx(it) } }
             REQ_VAULT_CARDS -> {
                 if (resultCode != RESULT_OK || data == null) { render(); return }
                 val list = ArrayList<Uri>()
