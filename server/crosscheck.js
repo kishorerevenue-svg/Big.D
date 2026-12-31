@@ -1,0 +1,125 @@
+// 🔍 THE CROSS-CHECK (31 Dec, the owner: "in the court case you checked the survey number, then the documents, then the papers
+// I gave — and without being told you found that the 22A list has a different survey number than the one he claims. Habit
+// must think like that"). That kind of finding is not luck: it is a METHOD, so Habit does it in code, the same way every time:
+//   1. every paper is read on its own and its facts are taken out as they are written (survey numbers with village, extent and
+//      whose; people with their role; lists such as the 22A / prohibited list; dates; reference numbers; what is claimed/ordered);
+//   2. the CODE then puts all papers side by side and looks for what does not match — a claimed survey number that is not the
+//      one in the list, one person tied to different numbers, different extents or villages for the same number, a number only
+//      one paper mentions, dates out of order;
+//   3. the brain writes its answer with those findings in front of it (it is told they were checked by code).
+// The small brains can't be trusted to "notice"; the checking is done for them. Extraction is cached per paper.
+const fs = require("fs");
+const path = require("path");
+
+module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
+  const F = path.join(DATA_DIR, "crosscheck.json");
+  let st = { cache: {}, runs: [] };
+  try { st = Object.assign(st, JSON.parse(fs.readFileSync(F, "utf8"))); } catch (e) { }
+  const save = () => { try { fs.writeFileSync(F + ".tmp", JSON.stringify(st)); fs.renameSync(F + ".tmp", F); } catch (e) { } };
+
+  const EXTRACT = "You read ONE paper (an office or court paper, a land record, a list, a petition). Take out ONLY what is written in it — never guess, never add. " +
+    "Answer JSON only: {\"kind\": \"what paper this is\", \"date\": \"its date as written or empty\", \"refs\": [\"reference / case / file numbers\"], " +
+    "\"people\": [{\"name\": \"as written\", \"role\": \"petitioner / respondent / owner / claimant / officer / buyer / seller / other\"}], " +
+    "\"survey\": [{\"no\": \"survey number with sub-division as written\", \"village\": \"\", \"extent\": \"with its unit, as written\", \"whose\": \"the name tied to it, or empty\", \"what\": \"claimed / owned / in list / sold / ordered / mentioned\"}], " +
+    "\"lists\": [{\"name\": \"e.g. 22A prohibited list, assignment register\", \"survey\": [\"numbers in that list\"]}], " +
+    "\"claims\": [\"what someone asks for or says, one line each\"], \"orders\": [\"what was ordered or decided, one line each\"]}";
+
+  const norm = s => String(s || "").toLowerCase().replace(/sy\.?\s*no\.?|survey\s*(no\.?|number)|సర్వే\s*(నెం\.?|నంబర్|నెంబర్)?/gi, "").replace(/\s+/g, "").replace(/[–—]/g, "-").replace(/^[^0-9a-z]+|[^0-9a-z/.-]+$/g, "");
+  const nname = s => String(s || "").toLowerCase().replace(/\b(sri|smt|shri|kum|late|s\/o|w\/o|d\/o)\b\.?/g, "").replace(/[^\p{L}\p{M}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const extentNum = s => { const m = String(s || "").replace(/,/g, "").match(/(\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
+
+  async function extract(doc) {
+    const key = doc.id ? "k:" + doc.id : "t:" + require("crypto").createHash("sha1").update(String(doc.text).slice(0, 20000)).digest("hex");
+    if (st.cache[key]) return Object.assign({ title: doc.title }, st.cache[key]);
+    const out = await learn.callClaude({ bulk: true, patient: true, search: false, maxTokens: 1800, system: EXTRACT,
+      messages: [{ role: "user", content: "PAPER: " + doc.title + "\n\n" + String(doc.text).slice(0, 14000) }] });
+    const t = String((out && out.text) || ""); let j = null;
+    try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
+    if (!j) throw new Error("couldn't read " + doc.title);
+    st.cache[key] = j; const ks = Object.keys(st.cache); if (ks.length > 400) for (const k of ks.slice(0, ks.length - 400)) delete st.cache[k];
+    save();
+    return Object.assign({ title: doc.title }, j);
+  }
+
+  /** The side-by-side comparison, done by code. */
+  function compare(papers) {
+    const flags = [], rows = [];
+    const bySy = new Map();                                   // survey no -> [{paper, village, extent, whose, what}]
+    const byPerson = new Map();                               // person -> Set(survey nos) per paper
+    const lists = [];
+    papers.forEach((p, pi) => {
+      for (const s of p.survey || []) {
+        const no = norm(s.no); if (!no) continue;
+        if (!bySy.has(no)) bySy.set(no, []);
+        bySy.get(no).push({ pi, raw: String(s.no).replace(/^\s*(sy\.?\s*no\.?|survey\s*(no\.?|number)|సర్వే\s*(నెం\.?|నంబర్|నెంబర్)?)\s*/i, "").trim(), village: String(s.village || "").trim(), extent: String(s.extent || "").trim(), whose: String(s.whose || "").trim(), what: String(s.what || "").trim() });
+        if (s.whose) { const n = nname(s.whose); if (n) { if (!byPerson.has(n)) byPerson.set(n, { raw: s.whose, by: new Map() }); const m = byPerson.get(n).by; if (!m.has(pi)) m.set(pi, new Set()); m.get(pi).add(no); } }
+      }
+      for (const l of p.lists || []) lists.push({ pi, name: String(l.name || "a list"), nos: (l.survey || []).map(norm).filter(Boolean), raw: l.survey || [] });
+    });
+    const P = i => "“" + papers[i].title + "”";
+    // 1) a claimed / owned number that is not in the list the papers point to (the 22A kind of finding)
+    for (const l of lists) {
+      for (const [no, uses] of bySy) {
+        const claimed = uses.filter(u => u.pi !== l.pi && /claim|own|sold|petition|ask|కోరు|క్లెయిమ్/i.test(u.what + " " + papers[u.pi].kind));
+        if (claimed.length && !l.nos.includes(no)) {
+          const near = l.nos.filter(x => x.split("/")[0] === no.split("/")[0] || x.replace(/\D/g, "").split("").sort().join("") === no.replace(/\D/g, "").split("").sort().join(""));
+          flags.push(`Sy.No ${claimed[0].raw} is claimed in ${P(claimed[0].pi)}, but the ${l.name} in ${P(l.pi)} has ${l.raw.join(", ") || "no such number"}${near.length ? " — a similar number (" + near.join(", ") + ") is there: check whether it is the same land or a different one" : ""}.`);
+        }
+      }
+    }
+    // 2) one person tied to different survey numbers in different papers
+    for (const [, v] of byPerson) {
+      if (v.by.size < 2) continue;
+      const sets = [...v.by.entries()];
+      const all = new Set(sets.flatMap(([, s]) => [...s]));
+      const common = [...all].filter(no => sets.every(([, s]) => s.has(no)));
+      if (!common.length) flags.push(`${v.raw} is tied to different survey numbers: ` + sets.map(([pi, s]) => P(pi) + " → " + [...s].join(", ")).join("; ") + ".");
+    }
+    // 3) the same survey number with a different extent or village
+    for (const [no, uses] of bySy) {
+      const ex = [...new Set(uses.map(u => extentNum(u.extent)).filter(x => x !== null))];
+      if (ex.length > 1) flags.push(`Sy.No ${uses[0].raw}: the extent is not the same in every paper — ` + uses.filter(u => u.extent).map(u => P(u.pi) + " " + u.extent).join("; ") + ".");
+      const vi = [...new Set(uses.map(u => u.village.toLowerCase()).filter(Boolean))];
+      if (vi.length > 1) flags.push(`Sy.No ${uses[0].raw} is in different villages in different papers: ` + uses.filter(u => u.village).map(u => P(u.pi) + " " + u.village).join("; ") + ".");
+      const whose = [...new Set(uses.map(u => nname(u.whose)).filter(Boolean))];
+      if (whose.length > 1) flags.push(`Sy.No ${uses[0].raw} is tied to different people: ` + uses.filter(u => u.whose).map(u => P(u.pi) + " " + u.whose).join("; ") + ".");
+      rows.push(`Sy.No ${uses[0].raw}: ` + uses.map(u => P(u.pi) + (u.what ? " (" + u.what + ")" : "") + (u.extent ? " " + u.extent : "") + (u.whose ? " · " + u.whose : "")).join(" | "));
+    }
+    // 4) a number only one paper speaks of (when there are 3+ papers)
+    if (papers.length >= 3) for (const [, uses] of bySy) if (new Set(uses.map(u => u.pi)).size === 1 && !lists.some(l => l.pi === uses[0].pi)) flags.push(`Sy.No ${uses[0].raw} appears only in ${P(uses[0].pi)} — no other paper supports it.`);
+    // 5) dates
+    const now = Date.now();
+    for (const p of papers) { const d = Date.parse(String(p.date || "").replace(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/, "$3-$2-$1")); if (d && d > now + 86400e3) flags.push(`${"“" + p.title + "”"} has a date in the future (${p.date}).`); }
+    return { flags: [...new Set(flags)].slice(0, 20), rows: rows.slice(0, 30) };
+  }
+
+  /** Reads the papers, compares them and gives the findings as text for the brain (and the numbers for the monitor). */
+  async function run(docs, why = "") {
+    const t0 = Date.now();
+    const papers = [];
+    const res = await Promise.allSettled(docs.slice(0, 8).map(d => extract(d)));
+    res.forEach(r => { if (r.status === "fulfilled") papers.push(r.value); });
+    if (papers.length < 1) return null;
+    const c = compare(papers);
+    const text = "CROSS-CHECK OF THEIR PAPERS (done by code, side by side — these findings are exact; say them first, plainly, even if they did not ask):\n" +
+      (c.flags.length ? c.flags.map((f, i) => (i + 1) + ". " + f).join("\n") : "No mismatch found between the papers in survey numbers, people, extents or lists.") +
+      "\n\nTHE SURVEY NUMBERS IN EACH PAPER:\n" + (c.rows.join("\n") || "(none found)") +
+      "\n\nPapers read: " + papers.map(p => "“" + p.title + "” (" + (p.kind || "?") + (p.date ? ", " + p.date : "") + ")").join("; ");
+    st.runs.unshift({ at: Date.now(), why: String(why).slice(0, 80), papers: papers.length, flags: c.flags.length, ms: Date.now() - t0 }); st.runs = st.runs.slice(0, 100); save();
+    console.log("Cross-check: " + papers.length + " paper(s), " + c.flags.length + " finding(s) in " + Math.round((Date.now() - t0) / 1000) + " s");
+    return { text, flags: c.flags, rows: c.rows, papers: papers.length };
+  }
+
+  // ---- the test that proves the method (a made-up case with a planted mismatch, like the 22A one) ----
+  const TEST = [
+    { title: "Writ petition (test)", text: "IN THE HIGH COURT. W.P.No. 1234 of 2026. Sri K. Ramana, petitioner, claims that he is the owner of land in Sy.No. 45/2, extent Ac.2.00, of Chinnapuram village, and prays that the land be removed from the prohibited list under Section 22A." },
+    { title: "22A prohibited list (test)", text: "Prohibited properties list under Section 22A of the Registration Act, Chinnapuram village: Sy.No. 54/2 extent Ac.2.00 (Government land), Sy.No. 101 extent Ac.5.10." },
+    { title: "Adangal extract (test)", text: "Adangal 1-B, Chinnapuram village. Sy.No. 45/2, extent Ac.1.50, pattadar K. Ramana. Sy.No. 54/2, Ac.2.00, Government (poramboke)." }];
+  async function selfTest() {
+    const r = await run(TEST, "self-test");
+    const ok = r && r.flags.some(f => /45\/2/.test(f) && /54\/2|22A/i.test(f)) && r.flags.some(f => /extent/i.test(f));
+    return { ok: !!ok, flags: r ? r.flags : [], note: ok ? "found the planted 22A mismatch and the extent difference" : "MISSED the planted mismatch" };
+  }
+  const stats = () => ({ runs: st.runs.length, last: st.runs.slice(0, 5) });
+  return { run, compare, selfTest, stats };
+};

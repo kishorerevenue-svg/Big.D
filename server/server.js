@@ -238,7 +238,23 @@ lists.seed("joke-ways", [
   "word play (శ్లేష): one word with two meanings, or two words that sound alike",
   "a dialect wink: one friendly word from their region at the right moment"],
   "ways to make a kind joke (the trick, not the topic) — combine with a joke world; never about caste, religion, body, gender, region or real people");
-const jokeBook = require("./jokebook.js")({ DATA_DIR });   // 😂 each person's humour, learned from their reactions
+const jokeBook = require("./jokebook.js")({ DATA_DIR });
+const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });   // 🔍 their papers side by side, mismatches found by code
+// a question about a case or about their papers: their own files are read and compared first (cached per paper)
+const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|case|court|writ|counter|affidavit|petition|survey|document|papers|verify|cross ?check|mismatch/i;
+async function crossCheckFor(q, ctx) {
+  if (!CASE_Q.test(q) || !ctx.uid) return "";
+  try {
+    const mine = learn.listKnowledge(true).filter(i => i.scope === "my:" + ctx.uid);
+    if (!mine.length) return "";
+    const hits = new Set(); try { for (const h of learn.searchKnowledge(q, 30, !!ctx.admin, ctx.uid, 1.2)) hits.add(h.id); } catch (e) { }
+    const pick = mine.filter(i => hits.has(i.id)).concat(mine).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
+    if (pick.length < 1) return "";
+    const docs = pick.map(i => ({ id: i.id, title: i.title, text: learn.readKnowledge(i.id) })).filter(d => d.text && d.text.length > 80);
+    const r = await Promise.race([crossCheck.run(docs, q.slice(0, 60)), new Promise(res => setTimeout(() => res(null), 30000))]);
+    return r ? r.text : "";
+  } catch (e) { return ""; }
+}   // 😂 each person's humour, learned from their reactions
 function jokeWays() { const a = lists.all("joke-ways").slice().sort(() => Math.random() - 0.5).slice(0, 6); return a.join("; "); }
 function jokeWorlds() { const a = lists.all("joke-worlds").slice().sort(() => Math.random() - 0.5).slice(0, 8); return a.join(", "); }
 function petPrompt(lang, ctx) {
@@ -274,7 +290,7 @@ ${mem}
 ${ctx.soon ? `From their life timeline — coming up soon, and on this day in earlier years:
 ${ctx.soon}
 This is the first message of a new talk: if one of these really matters (a date tomorrow, a plan they made, something left to do), mention it once in a short, friendly line after answering them ("by the way, tomorrow is …", "a year ago today you went to …"). Not every time, never as a list, and not when they are busy with serious work.
-` : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
+` : ""}${ctx.crossCheck ? ctx.crossCheck + "\n\n" : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
 ${ctx.recall}
 When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. THINK like a friend who knows their life: work out how long ago or how long until, count ("this is your third trip to Araku"), link cause and result ("you went because of the holidays, and planned Lambasingi next"), notice what was left undone, and suggest the sensible next step. When they mention a new detail that changes an old event, say you have noted the correction. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
 ` : ""}Use these memories like a good friend would, when they fit: ask how a routine or plan went, gently remind them of their schedule, wish them on their important days, and use what you know about their family and friends. Never read the list out.
@@ -656,6 +672,7 @@ function honest(p, lang) {
 async function askPet(messages, lang, ctx, ownOnly = false) {
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
+  try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
   const p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
   // 🧮 our own small brains sometimes say another number than the one worked out for them: the exact one is added
@@ -1185,7 +1202,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
