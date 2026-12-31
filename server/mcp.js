@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -234,6 +234,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id === "pc-model-status" && homeRelay) { try { const r = await homeRelay.ask("/habit/model-status", "{}", 60e3); return String(r.body || r).slice(0, 1500); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "kaggle" && kaggle) { await Promise.race([kaggle.watch().catch(() => {}), new Promise(r => setTimeout(r, 90e3))]); return kaggle.report(); }
         if (id.startsWith("kaggle-queue:") && kaggle) { kaggle.queue(id.slice(13), "Claude (queued)"); await kaggle.watch().catch(() => {}); return kaggle.report(); }
+        if (id === "review-board" && reviewBoard) return JSON.stringify(reviewBoard.stats(), null, 1);
+        if (id === "review-test" && reviewBoard) { const r = await reviewBoard.review({ q: "Write the para-wise remarks for W.P.No.1234/2026: the petitioner claims Sy.No.45/2 of Chinnapuram is wrongly in the 22A list. Also say which Act applies.", draft: "Para-wise remarks. Para 1: The petitioner claims Sy.No.77/1 extent Ac.2.00. It is submitted that the land is government land. The writ petition may be dismissed. Sri K. Ramana, phone 9876543210.", papers: "Sy.No. 45/2 Ac.2.00 claimed. 22A list: Sy.No. 54/2 Ac.2.00. Adangal: Sy.No. 45/2 Ac.1.50 pattadar K. Ramana.", deadline: Date.now() + 45000 }); return JSON.stringify(r, null, 1); }
         if (id === "crosscheck-test" && crossCheck) { const r = await crossCheck.selfTest(); return JSON.stringify(r, null, 1) + "\n" + JSON.stringify(crossCheck.stats()); }
         if (id === "kaggle-stories" && kaggle) { const r = await kaggle.start("Claude (owner OK 31 Dec)", null, "stories"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id.startsWith("kaggle-run") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test --phone no" : "--full --phone no", "gemma"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }

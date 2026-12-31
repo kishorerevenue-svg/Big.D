@@ -239,7 +239,8 @@ lists.seed("joke-ways", [
   "a dialect wink: one friendly word from their region at the right moment"],
   "ways to make a kind joke (the trick, not the topic) — combine with a joke world; never about caste, religion, body, gender, region or real people");
 const jokeBook = require("./jokebook.js")({ DATA_DIR });
-const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });   // 🔍 their papers side by side, mismatches found by code
+const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });
+const reviewBoard = require("./reviewboard.js")({ DATA_DIR, learn, lists });   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
 // a question about a case or about their papers: their own files are read and compared first (cached per paper)
 const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|case|court|writ|counter|affidavit|petition|survey|document|papers|verify|cross ?check|mismatch/i;
 async function crossCheckFor(q, ctx) {
@@ -251,6 +252,7 @@ async function crossCheckFor(q, ctx) {
     const pick = mine.filter(i => hits.has(i.id)).concat(mine).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
     if (pick.length < 1) return "";
     const docs = pick.map(i => ({ id: i.id, title: i.title, text: learn.readKnowledge(i.id) })).filter(d => d.text && d.text.length > 80);
+    ctx.papersRaw = docs.map(d => d.text).join("\n\n").slice(0, 60000);
     const r = await Promise.race([crossCheck.run(docs, q.slice(0, 60)), new Promise(res => setTimeout(() => res(null), 30000))]);
     return r ? r.text : "";
   } catch (e) { return ""; }
@@ -675,6 +677,22 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
   const p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
+  // 🧑‍⚖️ a case, a letter, a reply, a report: the draft goes through the review board before it goes out
+  try {
+    if (p && !ownOnly && reviewBoard.SERIOUS.test(lastText)) {
+      const doc = (p.actions || []).find(a => a.type === "show_text" && String(a.text || "").length > 200);
+      const draft = doc ? doc.text : p.reply;
+      const r = await reviewBoard.review({ q: lastText, draft, papers: [ctx.crossCheck, ctx.papersRaw].filter(Boolean).join("\n\n"), deadline: Date.now() + 40000 });
+      if (r) {
+        const te = lang === "te";
+        if (r.revised) { if (doc) doc.text = r.revised; else p.reply = r.revised; }
+        const head = te ? `\n\n🧑‍⚖️ ${r.checks.length} రకాలుగా సరిచూశాను` : `\n\n🧑‍⚖️ Checked ${r.checks.length} ways`;
+        const tail = r.findings.length ? (r.revised ? (te ? ` — ${r.findings.length} విషయాలు సరిచేశాను.` : ` — fixed ${r.findings.length} things.`) : (te ? ` — ఇవి చూడండి:\n` : ` — please look at:\n`) + r.findings.slice(0, 4).map(f => "• " + f).join("\n")) : (te ? " — తేడాలు ఏమీ కనిపించలేదు." : " — nothing wrong found.");
+        if (doc) p.reply = String(p.reply || "") + head + tail; else p.reply = String(p.reply || "") + head + tail;
+        p.reviewed = { checks: r.checks, found: r.findings.length, revised: !!r.revised };
+      }
+    }
+  } catch (e) { }
   // 🧮 our own small brains sometimes say another number than the one worked out for them: the exact one is added
   const last = messages[messages.length - 1].content;
   if (p && p.own && typeof last === "string" && typeof p.reply === "string") { const m = calc.missing(last, p.reply, lang); if (m) { p.reply += m; console.log("Calculator: a brain's reply didn't have the exact figure; added it"); } }
@@ -1202,7 +1220,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {
