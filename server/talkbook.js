@@ -42,7 +42,7 @@ module.exports = function makeTalkBook({ DATA_DIR }) {
     if (!scored.length) return "";
     const day = ms => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
     return "EARLIER TALKS WITH THIS PERSON (kept by Habit; the question points back to them). They are BACKGROUND only: answer exactly what they ask NOW, using these facts — don't repeat or rewrite the earlier answer or document unless they ask for it again:\n" +
-      scored.sort((x, y) => x.t.at - y.t.at).map(({ t }) => `[${day(t.at)}] They said: ${t.u.slice(0, 2500)}\nYou answered: ${t.r.slice(0, 1200)}${t.d.length ? "\nThe document you made then: " + t.d[0].slice(0, 1800) : ""}`).join("\n\n");
+      scored.sort((x, y) => x.t.at - y.t.at).map(({ t }) => `[${day(t.at)} — EARLIER, already answered] They asked then: ${t.u.slice(0, 2500)}\nYou answered then: ${t.r.slice(0, 1200)}${t.d.length ? "\nThe document you made then: " + t.d[0].slice(0, 1800) : ""}`).join("\n\n");
   }
   function forget(uid) { cache.set(uid, []); try { fs.rmSync(file(uid), { force: true }); } catch (e) { } }
   const stats = uid => ({ turns: load(uid).length });

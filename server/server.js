@@ -251,7 +251,7 @@ const bigJobs = require("./bigjobs.js")({ DATA_DIR, learn, run: (m, l, uid) => a
 // checked by the review board and, in the exam, the step where it went wrong is found
 const THINK_FIRST = `THINK FIRST (this is a serious document): before the document, fill "plan" in your JSON with your thinking, step by step:
 1. "facts": every fact from their words and papers that matters (survey numbers with extents and village, names with roles, dates, reference numbers) — exactly as written;
-2. "asked": every thing they asked for, one by one;
+2. "asked": every thing their LAST message asks for, one by one (earlier talks are background: what was asked and answered before is not asked again unless the last message says so);
 3. "kind": what document this is and its shape (its parts in order — their own format if one is given below);
 4. "mismatches": what does NOT match between the papers or between their words and the papers (a different survey number, extent, name, date, a notice about other land) — say it even if they didn't ask. Keep each land and each paper SEPARATE: what is true of one survey number (its classification, a notice, an order) is never said of another unless a paper says so — if a fact about the other land is not known, it goes to "missing";
 5. "law": the Act / Rule / Section that applies, only if you are sure (else "verify");
