@@ -109,7 +109,7 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     return JSON.stringify({ cells: [cell(lines)], metadata: { kernelspec: { name: "python3", display_name: "Python 3", language: "python" }, language_info: { name: "python" } }, nbformat: 4, nbformat_minor: 4 }, null, 1);
   }
   let starting = false;
-  async function start(why = "owner", args, job = "gemma") {
+  async function start(why = "owner", args, job = "gemma", force = false) {
     const spec = JOBS[job]; if (!spec) return { error: "unknown job " + job };
     args = args || spec.args;
     if (starting) return { error: "already starting" };
@@ -119,7 +119,11 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
       for (const other of Object.keys(JOBS)) {
         const o = J(other); if (!o.ref) continue;
         const sx = await py(["status", o.ref]);
-        if (/running|queued/.test(sx.status || "")) return { error: JOBS[other].name + " is running on Kaggle now (" + sx.status + "): one job at a time" };
+        // (31 Dec: the weekly run of 26 Dec stayed "queued" for 5 days and never started — every new run was refused)
+        // a run "queued" for more than a day is stale: with force, a new version replaces it
+        const lastRun = (o.runs || []).slice(-1)[0];
+        const stale = force && sx.status === "queued" && lastRun && Date.now() - lastRun.at > 24 * 3600e3;
+        if (/running|queued/.test(sx.status || "") && !stale) return { error: JOBS[other].name + " is running on Kaggle now (" + sx.status + "): one job at a time" };
       }
       const nb = await notebook(job); if (nb.error) return nb;
       const dir = path.join(DATA_DIR, "kaggle-push-" + job); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
