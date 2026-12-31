@@ -722,6 +722,17 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   if (ctx.thinkFirst && !ownOnly && COURT_ASK.test(lastText) && extras && extras._courtDraftForTest) {
     try {
       const docs = ctx.papersDocs || [];
+      // (31 Dec, the exam: with NO papers and no facts it still filled a proforma — 12 blanks and grounds made up from
+      // nothing.) A careful assistant first asks for what it needs, point by point; a blank proforma only when asked
+      const said = messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").join(" ");
+      const factsSaid = (said.match(/sy\.?\s*no|సర్వే|w\.?\s?p\.?\s?(no\.?)?\s*\d|రిట్.{0,12}\d|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|ac\.?\s*\d|ఎకరా|సెంట్లు|cents|notice|నోటీసు|order|ఆర్డర్/gi) || []).length;
+      if (!docs.length && factsSaid < 3 && !/ఖాళీ|blank|empty|నమూనా ప్రొఫార్మా|just the proforma/i.test(lastText)) {
+        const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+        console.log("Court instructions: no papers and no facts — asked for them first");
+        return { emotion: "thinking", brain: "rules", own: false, plan: { asked: ["written instructions"], missing: ["the WP copy and affidavit", "the notice/order attacked", "land records", "office action", "possession"] },
+          reply: te ? "ఈ కేసు పేపర్లు నా దగ్గర లేవు — ఊహించి రాస్తే GP గారికి తప్పు సమాచారం వెళ్తుంది. సరిగ్గా రాయాలంటే ఇవి కావాలి:\n1. రిట్ పిటిషన్ + అఫిడవిట్ కాపీ (W.P. నంబర్‌తో), వాళ్ళ ప్రేయర్\n2. వాళ్ళు సవాలు చేస్తున్న నోటీసు / ఆర్డర్ కాపీ\n3. భూమి రికార్డులు — అడంగల్/పహాణీ, RSR/SFA, FMB, వెబ్‌ల్యాండ్, 22-A లిస్ట్\n4. మీ ఆఫీసు ఇప్పటివరకు చేసిన చర్యలు (నోటీసులు, ఎంక్వైరీ రిపోర్ట్, ఆర్డర్లు)\n5. భూమి ఇప్పుడు ఎవరి స్వాధీనంలో ఉంది\nఇవి 'నా ఫైళ్లు'లో పెట్టి మళ్ళీ అడగండి — లేదా ముఖ్య వివరాలు ఇక్కడే చెప్పండి (సర్వే నంబర్, నోటీసు నంబర్, ఏమి జరిగింది). పేపర్లు చదివి, అవి ఒకదానితో ఒకటి సరిపోతున్నాయో చూసి, 14 పాయింట్ల ప్రొఫార్మాలో రాస్తాను. ఖాళీ ప్రొఫార్మా మాత్రమే కావాలంటే 'ఖాళీ ప్రొఫార్మా ఇవ్వు' అనండి."
+            : "I don't have this case's papers — writing from guesses would send wrong facts to the GP. To write it properly I need:\n1. The writ petition + affidavit (with the W.P. number) and its prayer\n2. The notice / order they challenge\n3. The land records — Adangal/Pahani, RSR/SFA, FMB, Webland, the 22-A list\n4. What your office has done so far (notices, enquiry report, orders)\n5. Who is in possession of the land now\nPut them in 'My files' and ask again — or tell me the main facts here (survey number, notice number, what happened). I'll read the papers, check them against each other and write it in the 14-point proforma. For just a blank proforma, say 'give the blank proforma'.", actions: [] };
+      }
       const words = messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").filter(Boolean).join("\n") + (ctx.crossCheck ? "\n\n" + ctx.crossCheck : "");
       const body = { mode: "office", lang, docType: "written instructions to the Government Pleader", request: words.slice(0, 7900),
         docs: docs.slice(0, 6).map(d => ({ name: String(d.title || "paper").slice(0, 60) + ".txt", mediaType: "text/plain", data: Buffer.from(String(d.text || "").slice(0, 60000)).toString("base64") })),
@@ -731,7 +742,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
         const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
         console.log("Court instructions: written in the chat with the 14-point proforma (" + docs.length + " paper(s))");
         return { emotion: "happy", brain: "court", own: false, plan: { facts: r.court && r.court.facts, checks: r.checks || [], crossCheck: ctx.crossCheck ? ctx.crossCheck.split("\n").filter(l => /^\d+\. /.test(l)) : [] },
-          reply: (te ? "⚖️ మీ పేపర్లు చదివి 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను." + (docs.length ? "" : " (పేపర్లు దొరకలేదు — మీ మాటల నుంచి మాత్రమే రాశాను; పిటిషన్, భూమి రికార్డులు 'నా ఫైళ్లు'లో పెడితే బలంగా రాస్తాను.)") + " సంతకం చేసే ముందు ఇవి చూడండి:\n" : "") + String(r.say || "").replace(/^⚖️[^\n]*\n?/, te ? "" : "$&"),
+          reply: (te ? (docs.length ? "⚖️ మీ " + docs.length + " పేపర్లు చదివి, ఒకదానితో ఒకటి పోల్చి, 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను." : "⚖️ మీరు చెప్పిన వివరాలతో 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను (పేపర్లు లేవు — పిటిషన్, భూమి రికార్డులు 'నా ఫైళ్లు'లో పెడితే పోల్చి బలంగా రాస్తాను).") + " సంతకం చేసే ముందు ఇవి చూడండి:\n" : "") + String(r.say || "").replace(/^⚖️[^\n]*\n?/, te ? "" : "$&"),
           actions: [{ type: "make_file", title: r.title, format: r.format || "docx", content: r.content }] };
       }
       console.log("Court instructions: the maker didn't finish in time — the queue takes it");
