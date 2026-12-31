@@ -10,7 +10,7 @@
 //   4. the scenes are joined with quick moves, music under the voice.
 const fs = require("fs"), path = require("path");
 const { execFile } = require("child_process");
-module.exports = function makeExplainer({ DATA_DIR, learn, reels }) {
+module.exports = function makeExplainer({ DATA_DIR, learn, reels, freeVoice = null }) {
   const DIR = path.join(DATA_DIR, "explainer"); try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
   const FONTS = path.join(__dirname, "fonts"), FFMPEG = "ffmpeg", FPS = 30;
   const run = (cmd, args, ms = 600000) => new Promise((res, rej) => execFile(cmd, args, { timeout: ms, maxBuffer: 1 << 26 }, (e, out, err) => e ? rej(new Error(String(err || e.message).slice(-400))) : res(String(out))));
@@ -125,19 +125,26 @@ For EVERY scene choose the picture that explains that sentence best:
   }
 
   /** the whole video from a script: { file, seconds, scenes } */
-  async function render(script, { W = 1280, H = 720, brand = "Habit", voiceFile = "", music = "", work } = {}) {
+  async function render(script, opt = {}) {
+    let { W = 1280, H = 720, brand = "Habit", voiceFile = "", music = "", work } = opt;
     work = work || fs.mkdtempSync(path.join(DIR, "w-"));
     const scenes = script.scenes;
     // each scene lasts as long as its words (the voice's length shared by the letters of each "say")
     let total = 0; if (voiceFile) { try { total = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", voiceFile], 30000)).trim()) || 0; } catch (e) { } }
     const chars = scenes.map(s => Math.max(12, s.say.length)), sum = chars.reduce((a, b) => a + b, 0);
-    const durs = scenes.map((s, i) => total ? Math.max(1.6, total * chars[i] / sum) : Math.max(2.2, Math.min(6, chars[i] / 14)));
+    const durs = scenes.map((s, i) => s._sec ? Math.max(1.6, s._sec + 0.25) : total ? Math.max(1.6, total * chars[i] / sum) : Math.max(2.2, Math.min(6, chars[i] / 14)));
     const XF = 0.35, clips = [];
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i], v = sc.visual || {};
       const qs = v.type === "split" ? (v.qs || []).slice(0, 3) : v.type === "map" ? [((v.places || [])[0] || {}).en].filter(Boolean) : [v.q].filter(Boolean);
       const photos = [];
-      for (const q of qs) { try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)); if (got) photos.push(got); } catch (e) { } }
+      // (31 Dec, the first real one: a London warehouse for "the port's fame", empty screens for "Dolphin's Nose") a search
+      // carries the video's subject ("… Visakhapatnam"); nothing found → a photo of the subject itself; never an empty photo scene
+      const anchor = String(opt.anchor || "").trim();
+      for (const q0 of qs) { const q = anchor && !q0.toLowerCase().includes(anchor.toLowerCase().split(/\s+/)[0]) ? q0 + " " + anchor.split(/\s+/)[0] : q0;
+        try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
+      if (!photos.length && anchor && v.type !== "map") { try { const got = await reels.photoFor(anchor, path.join(work, "pa" + i)); if (got) photos.push(got); } catch (e) { } }
+      if (!photos.length && v.type === "photo") v.type = "statement";
       clips.push(await sceneClip(sc, i, photos, W, H, durs[i] + (i < scenes.length - 1 ? XF : 0), work, brand));
     }
     // join with quick moves
@@ -166,9 +173,25 @@ For EVERY scene choose the picture that explains that sentence best:
     const script = opt.script || await plan(topic, facts, opt.n || 18);
     const work = fs.mkdtempSync(path.join(DIR, "w-"));
     let voiceFile = "";
-    try { if (reels.gtts && reels.gtts.ready()) { const wav = path.join(work, "voice.wav"); await reels.gtts.speak(script.scenes.map(s => s.say).join(" "), wav, { voice: "Puck", style: "Read this Telugu explainer like a confident news explainer presenter: clear, lively, small pauses between sentences." }); if (fs.existsSync(wav)) voiceFile = wav; } } catch (e) { }
-    const r = await render(script, Object.assign({}, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
-    return Object.assign(r, { title: script.title, script, voice: voiceFile ? "gemini" : "none" });
+    let by = "none";
+    try { if (reels.gtts && reels.gtts.ready()) { const wav = path.join(work, "voice.wav"); await reels.gtts.speak(script.scenes.map(s => s.say).join(" "), wav, { voice: "Puck", style: "Read this Telugu explainer like a confident news explainer presenter: clear, lively, small pauses between sentences." }); if (fs.existsSync(wav)) { voiceFile = wav; by = "gemini"; } } } catch (e) { }
+    // (31 Dec, the first real one came out silent: Google's voice was used up for the day) our own free Telugu voice reads
+    // each scene, and each scene lasts exactly as long as its words
+    if (!voiceFile && freeVoice && freeVoice.ok && freeVoice.ok()) {
+      try {
+        const parts = [];
+        for (let i = 0; i < script.scenes.length; i++) { const w = path.join(work, "v" + i + ".wav"); try { await freeVoice.speak(script.scenes[i].say, "teacher", w); } catch (e) { }
+          if (fs.existsSync(w)) { script.scenes[i]._sec = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", w], 20000)).trim()) || 0; parts.push(w); } else { script.scenes[i]._sec = 0; } }
+        if (parts.length === script.scenes.length) {
+          const list = path.join(work, "v.txt"); fs.writeFileSync(list, script.scenes.map((s, i) => "file '" + path.join(work, "v" + i + ".wav") + "'\n" + "file '" + path.join(work, "gap.wav") + "'").join("\n"));
+          await run(FFMPEG, ["-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-t", "0.25", path.join(work, "gap.wav")]);
+          const wav = path.join(work, "voice.wav"); await run(FFMPEG, ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-ar", "44100", wav]);
+          if (fs.existsSync(wav)) { voiceFile = wav; by = "habit (free voice)"; }
+        } else script.scenes.forEach(s => delete s._sec);
+      } catch (e) { script.scenes.forEach(s => delete s._sec); }
+    }
+    const r = await render(script, Object.assign({ anchor: opt.anchor || topic }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
+    return Object.assign(r, { title: script.title, script, voice: by });
   }
   return { plan, render, make, KINDS };
 };

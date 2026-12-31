@@ -1283,7 +1283,7 @@ const youtube = require("./youtube.js")({ DATA_DIR, media, ownBrain, h: { send, 
 // profiles, posts with photos and links, comments, likes, follows (the Media tab works like X)
 // short news videos to share (WhatsApp status…), made in the background with ffmpeg
 const reels = require("./reels.js")({ DATA_DIR, media, voice, freeVoice });
-const explainer = require("./explainer.js")({ DATA_DIR, learn, reels });   // 🎬 explainer videos: a picture of its own for every sentence
+const explainer = require("./explainer.js")({ DATA_DIR, learn, reels, freeVoice });   // 🎬 explainer videos: a picture of its own for every sentence
 const storyShorts = require("./storyshorts.js")({ DATA_DIR, learn, reels, yt: ytUpload });   // 📖 painted story Shorts
 const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain, learn, stories: storyShorts });
 // 📖 the owner said "Kaggle stories OK" (31 Dec): when 2+ stories wait for their pictures, the painting run is queued
