@@ -13,7 +13,7 @@ module.exports = function makeTalkBook({ DATA_DIR }) {
   const { skelTe, skelEn } = require("./tablefind.js")({ learn: {} });   // Telugu names matched to English ones by consonants
   function load(uid) { if (cache.has(uid)) return cache.get(uid); let a = []; try { a = JSON.parse(fs.readFileSync(file(uid), "utf8")); } catch (e) { } cache.set(uid, a); return a; }
   function save(uid) { try { fs.writeFileSync(file(uid), JSON.stringify(load(uid))); } catch (e) { } }
-  const toks = t => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N}\/.-]+/gu, " ").split(/\s+/).filter(w => w.length >= 3 || /\d/.test(w)));
+  const toks = t => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{M}\p{N}\/.-]+/gu, " ").split(/\s+/).filter(w => w.length >= 3 || /\d/.test(w)));
   const STRONG = w => /\d/.test(w) || /^[a-z]{4,}$/.test(w) && !/^(this|that|what|with|from|have|they|there|about|please|write|make|give|tell)$/.test(w);
   function add(uid, user, reply, docs = []) {
     if (!uid || !String(user || "").trim()) return;
