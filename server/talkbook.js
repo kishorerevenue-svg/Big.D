@@ -38,7 +38,7 @@ module.exports = function makeTalkBook({ DATA_DIR }) {
       else if (/[\u0C00-\u0C7F]/.test(w)) { const k = skelTe(w.replace(/(లో|కి|కు|ని|ను|గారి|గారు|కేసు|కేసులో)$/, "")).replace(/[yv]/g, ""); if (k.length >= 2 && [...tt].some(x => /^[a-z]{4,}/.test(x) && skelEn(x).replace(/[yv]/g, "") === k)) s += 3; }
       if (back) s += (i / a.length);           // the more recent, the likelier
       return { t, s };
-    }).filter(x => x && x.s >= (back ? 2 : 6)).sort((x, y) => y.s - x.s).slice(0, 3);
+    }).filter(x => x && x.s >= (back ? 1.5 : 6)).sort((x, y) => y.s - x.s).slice(0, 3);
     if (!scored.length) return "";
     const day = ms => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
     return "EARLIER TALKS WITH THIS PERSON (kept by Habit; the question points back to them — use them as what was said before, and say so if something has changed):\n" +
