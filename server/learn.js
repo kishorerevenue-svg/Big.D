@@ -363,7 +363,9 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     // (16 Dec: the junior — the Lab's hands — got NO brain time all morning: background stopped at 60% of the day but the
     // junior at 50%, so feeds and lists ate its share first.) Order now: background up to 45%, the junior up to 75%, the rest people's.
     const people = gem.used - gem.bulk, keep = Math.max(GEM_DAILY() * (PAID() ? 0.15 : 0.55), people * 2 + 20);
-    if (bulk && (gem.used + keep >= GEM_DAILY() || now < gem.bgOffUntil)) return false;
+    // (31 Dec, the exam: a court-case request found all 12 of the minute's calls used by feeds, stories and the Lab, and
+    // waited 89 s) background leaves the last 4 calls of every minute for people
+    if (bulk && (gem.used + keep >= GEM_DAILY() || now < gem.bgOffUntil || gem.minute.length >= GEM_RPM() - 4)) return false;
     gem.minute.push(now); gem.used++; if (bulk) gem.bulk++;
     return true;
   }
