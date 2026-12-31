@@ -86,6 +86,10 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     [/team ?india|టీమిండియా|టీమ్ ఇండియా|భారత క్రికెట్|india cricket/i, "cricket stadium crowd"], [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket match stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
     [/space|isro|ఇస్రో|nasa|rocket|రాకెట్|ఉపగ్రహ|satellite/i, "rocket launch"], [/\bai\b|కృత్రిమ మేధ|robot|రోబో/i, "robot technology"], [/movie|సినిమా|film|trailer|ట్రైలర్/i, "cinema theatre"],
     [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"], [/rain|వర్ష/i, "rain clouds"],
+    // (31 Dec, the principal's check: a ration-shop dal Short showed bitter gourds and a Rajasthan vegetable market) food and
+    // ration news shows that very food
+    [/కందిపప్పు|కంది పప్పు|పప్పు|\b(dal|lentils?|pulses|toor)\b/i, "lentils dal"], [/బియ్యం|\brice\b/i, "rice grains"], [/పామాయిల్|వంట ?నూనె|palm oil|cooking oil/i, "cooking oil"],
+    [/గోధుమ|wheat|atta/i, "wheat flour"], [/చక్కెర|పంచదార|\bsugar\b/i, "sugar"], [/టమోటా|టమాట|tomato/i, "tomatoes"], [/ఉల్లి|onion/i, "onions"], [/గుడ్లు|\beggs?\b/i, "eggs"],
     [/gold|బంగారం/i, "gold jewellery"], [/temple|ఆలయ|గుడి/i, "temple"], [/farmer|రైతు|పంట/i, "farmer field"], [/school|పాఠశాల|students|విద్యార్థ/i, "students classroom"]];
   const queries = item => { const txt = String(item.title || "") + " " + String(item.body || "").slice(0, 300);
     // (31 Dec) the post writer's own scene words gave fireworks, a Christmas fireplace and the Statue of Liberty for cricket
@@ -236,7 +240,9 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     const names = [...new Set([...named, ...(launch ? [] : latin.filter(w => w.length >= 4 && !/^(the|and|with|from|this|that)$/i.test(w)).slice(0, 2))])];
     let qs = [...new Set([...names, ...(ent.event ? [String(ent.event)] : []), ...queries(item)])];
     // no device or vehicle at all in the free photos of a launch (every archive phone/car is an old one)
-    if (launch) qs = qs.filter(q => !BRANDY.test(q) && !/phone|mobile|smartphone|car\b|cars\b|bike|motor|suv|scooter|laptop|gadget|iphone|robot/i.test(q)).concat(item.cat === "cars" ? ["auto show lights", "highway night traffic", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro", "city night lights"] : []);
+    // (31 Dec, the principal's test: a new-Mercedes Short filled with old American highway traffic) with the story's own photo,
+    // a launch gets no general fillers at all: its real photo repeats (closer, moving another way) instead
+    if (launch) qs = qs.filter(q => !BRANDY.test(q) && !/phone|mobile|smartphone|car\b|cars\b|bike|motor|suv|scooter|laptop|gadget|iphone|robot/i.test(q)).concat(item._noGeneric ? [] : item.cat === "cars" ? ["auto show lights", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro"] : []);
     qs = [...new Set(qs)].slice(0, 6);
     // (31 Dec, the principal's check: an India cricket Short showed the CAMBODIA cricket team) a photo naming a country or
     // national team the story doesn't speak of is someone else's — dropped
@@ -472,7 +478,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (Array.isArray(item.images) && item.images.length) {     // 📖 a painted story: its own scenes, in order (copied: the cleanup removes photos)
       photos = item.images.map((f, i) => { const c = base + ".st" + i + ".img"; try { fs.copyFileSync(f, c); return { id: "st" + i, file: c, credit: i === 0 ? "🤖 AI-made" : "" }; } catch (e) { return null; } }).filter(Boolean);
     } else if (item.layout === "short") { try { photos = await freePhotos(item, Math.max(0, wantScenes - 1), base); } catch (e) { photos = []; } }
-    const clips = item.images && item.images.length ? [] : await scenes(item, Math.max(item.layout === "short" ? 1 : 0, wantScenes - photos.length));
+    // a launch Short with its own photo: no stock clips either (stock cars/phones are old models)
+    const ownOnly = item.layout === "short" && hasPic && /^(cars|tech)$/.test(item.cat) && /లాంచ్|విడుదల|కొత్త|రానున్న|త్వరలో|\b(launch|new|upcoming|unveil)\b/i.test(String(item.title || ""));
+    const clips = item.images && item.images.length || ownOnly ? [] : await scenes(item, Math.max(item.layout === "short" ? 1 : 0, wantScenes - photos.length));
     if (!(item.layout === "short") && !(item.images && item.images.length)) { try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; } }
     // nothing free found at all: the paper's own picture after all (better than a plain colour)
     if (!hasPic && !clips.length && !photos.length && item.img && item.noPic) hasPic = await picture(item.img, pic);

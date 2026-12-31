@@ -170,7 +170,7 @@ Today's date: ${istNow().toISOString().slice(0, 10)}.
 Write ${n} different posts in ${TELUGU}.
 ${research ? `Use ONLY the facts in the research notes you are given, written fully in your own words. For each post set "src" to the number of the page (from the numbered page list) that the facts came from; use a different page for each post. If the list has an official YouTube video for that post (an official trailer, or a news channel's own video), set "video" to its number, otherwise 0.${c.free ? ` You may also write a simple story or good thought that needs no facts from the notes: for those, set "src" to 0.` : ""}`
   : `Write original content, not copied from anywhere. Set "src" and "video" to 0.`}
-${SAFE}
+${SAFE}${research ? " Do not name the newspaper, TV channel or website in the text (no \"according to ...\"), and use no number that is not in the notes." : ""}
 Do not repeat these recent posts: ${recent.length ? recent.join(" | ") : "(none yet)"}
 Reply with only a JSON object, no other text:
 {"posts":[{"title":"<Telugu title, at most 12 words>","body":"<Telugu text, 50 to 110 words>","emoji":"<one emoji that fits>","src":<page number or 0>,"video":<page number or 0>,"mood":"<one of: ${MOODS.join(", ")}>","issue":"<what it is mainly about, one of: ${ISSUES.join(", ")}>","scene":"<2-4 English words to find a stock video that fits, no names>"}]}`;
@@ -211,7 +211,7 @@ Reply with only a JSON object, no other text:
     db.calls.n++; save();
     const recent = db.items.filter(i => i.cat === key).sort((a, b) => b.at - a.at).slice(0, 25).map(i => i.title);
 
-    let pages = [], obj = null, info = "";
+    let pages = [], obj = null, info = "", r1Text = "", freeMode = false;
     if (c.search) {
       // (9 Dec: when every paid/limited brain was busy, the whole section stopped with an error; now the free news takes over)
       let r1; try { r1 = await claude(researchPrompt(key, n, recent), `Find ${n + 2} ${c.en} stories for today.`, c.search, 6000); }
@@ -220,6 +220,7 @@ Reply with only a JSON object, no other text:
       // no paid/limited web search left today (Claude's credit out, Gemini's search share used): the free news headlines
       if (!pages.length) { const f = await freeNews(key); if (f.pages.length) { pages = f.pages; r1.text = f.text; r1.stop = "free news"; console.log(`Media: ${key}: web search unavailable, using ${pages.length} free news headlines`); } }
       if (!pages.length || r1.text.length < 40) { console.log(`Media: added 0 ${key} post(s) · the search found nothing (stop: ${r1.stop})`); return 0; }
+      r1Text = r1.text; freeMode = r1.stop === "free news";
       const list = pages.map((p, i) => `${i + 1}. ${p.title} — ${p.url}`).join("\n");
       const r2 = await claude(writePrompt(key, n, recent, true), `Numbered page list:\n${list}\n\nResearch notes:\n${r1.text.slice(0, 12000)}`, 0);
       obj = parseJson(r2.text); info = ` · found ${pages.length} pages`;
@@ -240,6 +241,16 @@ Reply with only a JSON object, no other text:
       const title = str(p && p.title, 140), body = str(p && p.body, 1400);
       if (title.length < 4 || body.length < 30) { why.short++; continue; }
       if (seenTitles.has(title.replace(/\s+/g, ""))) { why.repeat++; continue; }
+      // (31 Dec, the principal's check: a cricket Short said "a 501-run win" — a number no source had; the free brains fill a
+      // bare headline with made-up figures) every number in the post must be in the research notes (for free headlines: in
+      // that story's own line); otherwise the post is dropped, not posted
+      if (c.search && Number(p.src)) {
+        const nums = s => (String(s || "").replace(/(\d),(?=\d)/g, "$1").match(/\d+(?:\.\d+)?/g) || []);
+        const line = r1Text.split("\n").find(l => l.startsWith("[" + Number(p.src) + "]"));
+        const known = new Set(nums(freeMode && line ? line : r1Text).concat(nums(pages[Number(p.src) - 1] && pages[Number(p.src) - 1].title)));
+        const yr = istNow().getUTCFullYear(); [yr - 1, yr, yr + 1].forEach(y => known.add(String(y)));
+        if (nums(title + " " + body).some(x => !known.has(x) && Number(x) > 2)) { why.invented = (why.invented || 0) + 1; continue; }
+      }
       let url = "", source = "", yt = null;
       if (c.search) {
         // the link is picked by number from the pages the search really found, so it can't be made up
@@ -265,7 +276,7 @@ Reply with only a JSON object, no other text:
     prune(); save();
     if (added) setTimeout(fillPictures, 2000);
     console.log(`Media: added ${added} ${key} post(s)${info} · AI wrote ${posts.length}` +
-      (why.link || why.repeat || why.short ? ` · skipped: ${why.link} no source, ${why.repeat} repeat, ${why.short} too short` : ""));
+      (why.link || why.repeat || why.short || why.invented ? ` · skipped: ${why.link} no source, ${why.repeat} repeat, ${why.short} too short, ${why.invented || 0} with numbers no source had` : ""));
     return added;
   }
 
