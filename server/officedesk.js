@@ -9,6 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const xlsx = require("./xlsxedit.js");
 
 const IST = 5.5 * 3600e3;
 const istNow = (t = Date.now()) => new Date(t + IST);                       // read its UTC fields as India time
@@ -58,7 +59,9 @@ function dueOf(text, at = Date.now()) {
   else if (/ఈ\s?రోజు|ఈరోజే|ఇవాళ|నేడు|\btoday\b|\btoday'?s\b|\btonight\b/i.test(t)) { found = true; }
   // "within 2 hours" / "గంటలోగా"
   const hrs = t.match(/(\d{1,2})\s*(?:hours?|hrs?|గంటల(?:లోపు|లోగా|్లో)|గంటల్లో)/i) || (/గంటలోగా|గంటలోపు|గంట\s?లో|within an hour|in an hour/i.test(t) ? [0, "1"] : null);
-  if (hrs && /within|లోపు|లోగా|లో|in\s/i.test(t)) { const e = at + Math.min(12, +hrs[1] || 1) * 3600e3; return { at: e, day: dayKey(e), time: istNow(e).toISOString().slice(11, 16), soft: false }; }
+  // (not "రేపు సాయంత్రం 5 గంటలలోపు": a day or a part of the day before the number makes it a clock time)
+  const clock = found || (hrs && hrs.index != null && /(ఉదయం|ఉ\.|మధ్యాహ్నం|మ\.|సాయంత్రం|సా\.|రాత్రి|రా\.)\s*$/.test(t.slice(0, hrs.index)));
+  if (hrs && !clock && /within|లోపు|లోగా|లో|in\s/i.test(t)) { const e = at + Math.min(12, +hrs[1] || 1) * 3600e3; return { at: e, day: dayKey(e), time: istNow(e).toISOString().slice(11, 16), soft: false }; }
   // a time of day: only when it reads like a deadline (a word for time, am/pm, or "by/before/లోపు")
   let hh = 23, mi = 59, timed = false;
   const tm = [...t.matchAll(new RegExp(TIME.source, "gi"))].find(x => x[1] || x[4]);
@@ -116,8 +119,8 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     const msg = { sig, chat, sender, text, at, kind };
     d.msgs.push(msg);
     // a VRO answering "sent / done" to an open request from us: noted on that task (part 3 builds on this)
-    if (kind === "vro" && DONE_WORDS.test(text) && text.length < 300) {
-      const t = [...d.tasks].reverse().find(x => x.status === "open" && x.ask && x.chat === chat);
+    if (kind === "vro" && (DONE_WORDS.test(text) || /^(📄|📎|📷)|\.(xlsx?|pdf|docx?)\b/i.test(text)) && text.length < 300) {
+      const t = [...d.tasks].reverse().find(x => x.status === "open" && x.ask && x.ask.chat === chat);
       if (t) { t.replies = t.replies || {}; t.replies[sender] = { at, text: text.slice(0, 200) }; }
     }
     const j = judge(text, at);
@@ -138,7 +141,7 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
   /** The daily notebook: what is late, due today, coming, without a date; the pendency counts; a short spoken line. */
   function notebook(id) {
     const d = load(id), now = Date.now(), today = dayKey(now);
-    const open = d.tasks.filter(t => t.status === "open" && !t.notTask);
+    const open = d.tasks.filter(t => t.status === "open" && !t.notTask).map(t => t.ask ? Object.assign({}, t, { waiting: waitingFor(d, t) }) : t);
     const late = open.filter(t => t.due && t.due.at < now).sort((a, b) => a.due.at - b.due.at);
     const todayL = open.filter(t => t.due && t.due.at >= now && t.due.day === today).sort((a, b) => a.due.at - b.due.at);
     const soon = open.filter(t => t.due && t.due.day > today).sort((a, b) => a.due.at - b.due.at);
@@ -195,7 +198,75 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     }
     d.groups = g; if (b.check != null) d.check = !!b.check; save(id); return { groups: d.groups, check: d.check };
   }
-  function wipe(id) { delete cache[id]; try { fs.unlinkSync(file(id)); } catch (e) { } }
+  function wipe(id) { delete cache[id]; try { fs.unlinkSync(file(id)); } catch (e) { } try { for (const f of fs.readdirSync(XDIR)) if (f.startsWith(id + "-")) fs.unlinkSync(path.join(XDIR, f)); } catch (e) { } }
+
+  // ---------- 📣 asking the VROs for a report, and who has sent it (part 3) ----------
+  /** The people who wrote in that group in the last 30 days (its members, as far as Habit can see). */
+  function membersOf(d, chat) { return [...new Set(d.msgs.filter(m => m.chat === chat && m.at > Date.now() - 30 * 86400e3).map(m => m.sender))].filter(x => x && !/^(you|మీరు)$/i.test(x)); }
+  // (the officers who GIVE instructions in that group — whose messages became tasks — are not asked)
+  function waitingFor(d, t) { const got = Object.keys(t.replies || {}); const givers = new Set(d.tasks.filter(x => x.chats.includes(t.ask.chat)).map(x => x.from));
+    return membersOf(d, t.ask.chat).filter(x => !got.includes(x) && x !== t.from && !givers.has(x)); }
+  const dueWords = due => { if (!due) return "వెంటనే"; const today = dayKey(), tom = dayKey(Date.now() + 86400e3);
+    const day = due.day === today ? "ఈరోజు" : due.day === tom ? "రేపు" : due.day.slice(8) + "-" + due.day.slice(5, 7) + " తేదీ";
+    if (!due.time) return day; const [hh, mm] = due.time.split(":").map(Number);
+    const part = hh < 12 ? "ఉదయం" : hh < 16 ? "మధ్యాహ్నం" : hh < 20 ? "సాయంత్రం" : "రాత్రి";
+    return `${day} ${part} ${((hh + 11) % 12) + 1}${mm ? ":" + String(mm).padStart(2, "0") : ""} గంటల`; };
+  /** A message for the VRO group, written by code (no AI): the request, or a reminder naming who hasn't sent it. */
+  function askDraft(id, b) {
+    const d = load(id); const t = d.tasks.find(x => x.id === str(b.id, 20));
+    if (!t) throw Object.assign(new Error("That task is not here any more."), { user: true });
+    const chat = str(b.chat, 120) || (t.ask && t.ask.chat) || Object.keys(d.groups).find(g => d.groups[g].kind === "vro") || "";
+    const what = (t.pcWhat || t.what).replace(/[.।]+$/, "");
+    if (b.remind && t.ask) {
+      const w = waitingFor(d, t);
+      return { chat, text: (w.length ? `ఇంకా పంపనివారు: ${w.join(", ")}. ` : "") + `${what} — దయచేసి ${dueWords(t.due)}లోపు తప్పకుండా పంపండి.`, waiting: w };
+    }
+    return { chat, text: `VRO లు అందరికీ: ${what}. దయచేసి ${dueWords(t.due)}లోపు పంపండి. పంపిన వెంటనే ఈ గ్రూపులో "పంపాను" అని రాయండి.`, members: membersOf(d, chat) };
+  }
+  function asked(id, b) {
+    const d = load(id); const t = d.tasks.find(x => x.id === str(b.id, 20));
+    if (!t) throw Object.assign(new Error("That task is not here any more."), { user: true });
+    const chat = str(b.chat, 120); if (!chat) throw Object.assign(new Error("Choose the group."), { user: true });
+    if (!t.ask || t.ask.chat !== chat) t.replies = {};
+    t.ask = { chat, at: Date.now(), text: str(b.text, 1500), times: ((t.ask && t.ask.chat === chat && t.ask.times) || 0) + 1 };
+    save(id); return Object.assign({}, t, { waiting: waitingFor(d, t) });
+  }
+
+  // ---------- 📊 their Excel file, with our remarks in it (part 2) ----------
+  const XDIR = path.join(DIR, "x"); fs.mkdirSync(XDIR, { recursive: true });
+  const xfile = (id, fid) => path.join(XDIR, id + "-" + String(fid).replace(/[^a-f0-9]/g, "") + ".xlsx");
+  function xclean() { for (const f of fs.readdirSync(XDIR)) { try { const p = path.join(XDIR, f); if (Date.now() - fs.statSync(p).mtimeMs > 7 * 86400e3) fs.unlinkSync(p); } catch (e) { } } }
+  async function xlsxOpen(id, b) {
+    const d = load(id); d.xlsx = d.xlsx || {};
+    let fid = str(b.fid, 20);
+    if (b.data) {
+      const buf = Buffer.from(String(b.data), "base64");
+      if (buf.length < 100) throw Object.assign(new Error("The file is empty."), { user: true });
+      if (buf.length > 10e6) throw Object.assign(new Error("The file is bigger than 10 MB."), { user: true });
+      xclean(); fid = newId(); fs.writeFileSync(xfile(id, fid), buf);
+      d.xlsx[fid] = { name: str(b.name, 120).replace(/[\\/:*?"<>|]/g, "_") || "file.xlsx", at: Date.now(), task: str(b.task, 20) };
+      for (const k of Object.keys(d.xlsx)) if (Date.now() - d.xlsx[k].at > 7 * 86400e3) delete d.xlsx[k];
+      save(id);
+    }
+    if (!fid || !d.xlsx[fid] || !fs.existsSync(xfile(id, fid))) throw Object.assign(new Error("Open the file again."), { user: true });
+    const info = await xlsx.read(fs.readFileSync(xfile(id, fid)), Number.isInteger(b.sheet) ? b.sheet : -1);
+    return Object.assign({ fid, name: d.xlsx[fid].name }, info);
+  }
+  async function xlsxSay(id, b) {
+    const info = await xlsxOpen(id, { fid: b.fid, sheet: b.sheet });
+    return { remarks: xlsx.said(str(b.text, 3000), info.rows) };
+  }
+  async function xlsxSave(id, b) {
+    const d = load(id), fid = str(b.fid, 20), meta = (d.xlsx || {})[fid];
+    if (!meta || !fs.existsSync(xfile(id, fid))) throw Object.assign(new Error("Open the file again."), { user: true });
+    const remarks = {}; for (const [k, v] of Object.entries(b.remarks || {}).slice(0, 5000)) remarks[k] = str(v, 1000);
+    const out = await xlsx.apply(fs.readFileSync(xfile(id, fid)), { sheet: Number(b.sheet), col: Number(b.col), header: str(b.header, 120), headerRow: Number(b.headerRow) || 0, remarks });
+    fs.writeFileSync(xfile(id, fid), out.buf);          // the next change goes on top of this one
+    const t = meta.task && d.tasks.find(x => x.id === meta.task);
+    if (t) { t.note = ("📊 " + meta.name + " లో remarks రాశాను. " + (t.note || "")).slice(0, 500); save(id); }
+    const name = meta.name.replace(/\.xlsx$/i, "") + " - remarks.xlsx";
+    return { name, data: out.buf.toString("base64"), written: out.written };
+  }
 
   // ---------- 🏠 the home PC's brain: a short Telugu summary and a second opinion, in the background ----------
   // (private: the PC is in the owner's house. Slow on today's card, so one task at a time and nobody waits for it.)
@@ -260,7 +331,7 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     try {
       if (req.method === "GET" && p === "/api/desk") return send(200, notebook(id)), true;
       if (req.method !== "POST") return send(404, { error: "Not found" }), true;
-      const b = await h.readBody(req, 128 * 1024);
+      const b = await h.readBody(req, p === "/api/desk/xlsx/open" ? 15 * 1024 * 1024 : 128 * 1024);
       if (p === "/api/desk/msg") {                       // one or many messages: { msgs: [...] } or a single one
         const list = Array.isArray(b.msgs) ? b.msgs.slice(0, 50) : [b];
         const made = list.map(m => take(id, m)).filter(Boolean);
@@ -270,12 +341,17 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
       if (p === "/api/desk/add") return send(200, { task: addTask(id, b) }), true;
       if (p === "/api/desk/pend") return send(200, { pend: setPend(id, b) }), true;
       if (p === "/api/desk/groups") return send(200, setGroups(id, b)), true;
+      if (p === "/api/desk/askdraft") return send(200, askDraft(id, b)), true;
+      if (p === "/api/desk/asked") return send(200, { task: asked(id, b) }), true;
+      if (p === "/api/desk/xlsx/open") return send(200, await xlsxOpen(id, b)), true;
+      if (p === "/api/desk/xlsx/say") return send(200, await xlsxSay(id, b)), true;
+      if (p === "/api/desk/xlsx/save") return send(200, await xlsxSave(id, b)), true;
       if (p === "/api/desk/wipe") { wipe(id); return send(200, { ok: true }), true; }
       return send(404, { error: "Not found" }), true;
     } catch (e) { send(e.user ? 400 : 500, { error: e.user ? e.message : "Couldn't do that now." }); if (!e.user) console.error("Desk:", e.message); return true; }
   }
 
-  return { handle, take, notebook, setTask, addTask, setPend, setGroups, forCheck, checkFix, judge, dueOf, _who: who };
+  return { handle, take, notebook, setTask, addTask, setPend, setGroups, forCheck, checkFix, askDraft, asked, xlsxOpen, xlsxSay, xlsxSave, judge, dueOf, _who: who };
 };
 module.exports.judge = judge;
 module.exports.dueOf = dueOf;

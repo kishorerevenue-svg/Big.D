@@ -34,6 +34,32 @@ if (nb.open !== 1) { bad++; console.log("✗ open should be 1, is", nb.open); }
 desk.setPend(id, { name: "మీసేవ", count: 14 });
 desk.setTask(id, { id: t.id, status: "done" });
 if (desk.notebook(id).open !== 0 || !/మీసేవ 14/.test(desk.notebook(id).say)) { bad++; console.log("✗ notebook", desk.notebook(id).say); }
-fs.rmSync(dir, { recursive: true, force: true });
-console.log(bad ? bad + " wrong" : "all " + (T.length + 4) + " right");
-process.exit(bad ? 1 : 0);
+// 📣 the VROs: asked, two answer "sent", one is still waiting
+for (const [who, txt] of [["VRO Ramu", "సార్ ఈరోజు ఆఫీస్ కి వస్తాను"], ["VRO Sita", "ok sir noted"], ["VRO Babu", "ఈ వారం రిపోర్ట్ సిద్ధం"]]) desk.take(id, { chat: "Mandal VROs", sender: who, text: txt, at: Date.now() });
+const t2 = desk.addTask(id, { text: "రేపు సాయంత్రం 5 గంటలలోపు పంటల నష్టం వివరాలు పంపండి" });
+const dr = desk.askDraft(id, { id: t2.id });
+if (dr.chat !== "Mandal VROs" || !/రేపు సాయంత్రం 5 గంటల/.test(dr.text)) { bad++; console.log("✗ draft", dr); }
+desk.asked(id, { id: t2.id, chat: "Mandal VROs", text: dr.text });
+desk.take(id, { chat: "Mandal VROs", sender: "VRO Ramu", text: "పంపాను సార్", at: Date.now() + 1000 });
+desk.take(id, { chat: "Mandal VROs", sender: "VRO Sita", text: "📄 crop loss.xlsx", at: Date.now() + 2000 });
+const w = (desk.notebook(id).soon.find(x => x.id === t2.id) || {}).waiting || [];
+if (w.join() !== "VRO Babu" && !(w.length === 2 && w.includes("VRO Babu"))) { bad++; console.log("✗ waiting", w); }
+const rem = desk.askDraft(id, { id: t2.id, remind: true });
+if (!/VRO Babu/.test(rem.text) || /VRO Ramu/.test(rem.text)) { bad++; console.log("✗ reminder", rem.text); }
+// 📊 Excel: open, say, save; the remark lands in the file and nothing else moves
+(async () => {
+  const ExcelJS = require("exceljs"); const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet("S");
+  ws.mergeCells("A1:D1"); ws.getCell("A1").value = "Title $& <x>"; ws.addRow(["S.No", "Mandal", "Pending", "Remarks"]).font = { bold: true };
+  for (let i = 1; i <= 5; i++) ws.addRow([i, "M" + i, i * 2, ""]);
+  const data = Buffer.from(await wb.xlsx.writeBuffer()).toString("base64");
+  const o = await desk.xlsxOpen(id, { name: "pend.xlsx", data, task: t2.id });
+  if (o.colName !== "D" || o.rows.length !== 5) { bad++; console.log("✗ xlsx open", o.colName, o.rows.length); }
+  const s1 = await desk.xlsxSay(id, { fid: o.fid, sheet: o.sheet, text: "1, 2 చేస్తాం. 4 చేయలేం - స్టే ఉంది. మిగతావి పూర్తైంది" });
+  const sv = await desk.xlsxSave(id, { fid: o.fid, sheet: o.sheet, col: o.col, remarks: s1.remarks });
+  const wb2 = new ExcelJS.Workbook(); await wb2.xlsx.load(Buffer.from(sv.data, "base64")); const w2 = wb2.getWorksheet("S");
+  const got = [3, 4, 5, 6, 7].map(r => w2.getCell("D" + r).value).join("|");
+  if (got !== "చేస్తాం|చేస్తాం|పూర్తైంది|చేయలేం - స్టే ఉంది|పూర్తైంది" || w2.getCell("A1").value !== "Title $& <x>" || !w2.getCell("A1").isMerged) { bad++; console.log("✗ xlsx save", got); }
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(bad ? bad + " wrong" : "all " + (T.length + 9) + " right");
+  process.exit(bad ? 1 : 0);
+})();
