@@ -112,7 +112,9 @@ module.exports = function makeStoryShorts({ DATA_DIR, learn, reels, yt }) {
       for (const j of st.jobs.filter(j => j.state === "edit").slice(0, 1)) { try { await edit(j); } catch (e) { log("couldn't edit “" + j.title + "”: " + e.message); } }
     } finally { busy = false; }
   }
-  setInterval(() => tick().catch(() => {}), 60 * 60e3).unref();
+  // every 20 minutes while no story waits for its pictures (the free brains are often busy for a while), else hourly
+  let lastTick = 0;
+  setInterval(() => { const waiting = st.jobs.some(j => j.state === "paint"); if (!waiting || Date.now() - lastTick > 60 * 60e3) { lastTick = Date.now(); tick().catch(() => {}); } }, 20 * 60e3).unref();
   setTimeout(() => tick().catch(() => {}), 5 * 60e3).unref();
 
   const ready = () => st.jobs.filter(j => j.state === "ready" && j.video && fs.existsSync(j.video));
