@@ -796,16 +796,16 @@ function showPush({ push: s, phones }) {
   $("pushOff").hidden = !(s.keyFile || s.appFile);
   if (s.ready) say($("pushMsg"), `✅ On (Firebase project ${s.project}). ${phones} phone${phones === 1 ? "" : "s"} can ring now; each phone joins when Habit opens once with this version. ` +
     `Pushes sent: ${s.sent}` + (s.failed ? ` · failed: ${s.failed}` + (s.lastError ? ` (last: ${s.lastError})` : "") : "") +
-    (s.apps.includes("com.kishore.bigd.lite") ? "" : "\n⚠️ The Firebase app's package name isn't com.kishore.bigd.lite. Add an Android app with that name and save the new google-services.json."), s.apps.includes("com.kishore.bigd.lite"));
+    (["com.kishore.bigd", "com.kishore.bigd.lite"].filter(p => !s.apps.includes(p)).length ? "\n⚠️ No notifications yet for: " + ["com.kishore.bigd", "com.kishore.bigd.lite"].filter(p => !s.apps.includes(p)).join(", ") + ". In the Firebase console add an Android app with that package name, download the new google-services.json and save it here (the key file isn't needed again)." : ""), ["com.kishore.bigd", "com.kishore.bigd.lite"].every(p => s.apps.includes(p)));
   else say($("pushMsg"), "Not set up yet: calls ring only when Habit is open on the other phone.", false);
 }
 $("pushSave").onclick = () => {
   const a = $("pushApp").files[0], k = $("pushKey").files[0];
-  if (!a || !k) { say($("pushMsg"), "Choose both files first (google-services.json and the key).", false); return; }
-  if (a.size > 200000 || k.size > 200000) { say($("pushMsg"), "Those files are too big to be Firebase files.", false); return; }
+  if (!a || (!k && $("pushOff").hidden)) { say($("pushMsg"), "Choose both files first (google-services.json and the key).", false); return; }
+  if (a.size > 200000 || (k && k.size > 200000)) { say($("pushMsg"), "Those files are too big to be Firebase files.", false); return; }
   $("pushSave").disabled = true; say($("pushMsg"), "Checking the files with Google…", true);
   (async () => {
-    const r = await api("push/setup", { app: await a.text(), admin: await k.text() });
+    const r = await api("push/setup", { app: await a.text(), admin: k ? await k.text() : "" });
     if (!r.ok) throw new Error(r.error || "Couldn't save.");
     $("pushApp").value = ""; $("pushKey").value = "";
     await loadPush();

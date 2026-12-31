@@ -1,7 +1,24 @@
 {
- "updated": "2026-12-27T10:30+05:30",
+ "updated": "2026-12-31",
  "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
  "todo": [
+  {
+   "who": "you",
+   "prio": "now",
+   "id": "o-firebase-main",
+   "title": "🔔 నోటిఫికేషన్లు రావట్లేదు — Firebase లో మన ప్రధాన యాప్ (com.kishore.bigd) చేర్చాలి · సుమారు 5 నిమిషాలు, ఉచితం",
+   "why": "31 Dec: Firebase లో lite యాప్ మాత్రమే ఉంది. Play Store / plus యాప్ (com.kishore.bigd) కి Firebase ఐడీ లేక నోటిఫికేషన్ అడ్రస్ రావట్లేదు. సర్వర్ తనే చేర్చే ప్రయత్నం safety check ఆపింది — అందుకే మీరు కన్సోల్‌లో ఒకసారి చేర్చాలి.",
+   "steps": [
+    "Chrome లో console.firebase.google.com తెరవండి (habitai7479 Google అకౌంట్‌తో)",
+    "ప్రాజెక్ట్ 'habit-ai-25e93' (Habit AI) నొక్కండి",
+    "ఎడమ పైన ⚙ (Project overview పక్కన) → 'Project settings' నొక్కండి",
+    "'General' ట్యాబ్‌లో కిందకి 'Your apps' దగ్గర 'Add app' → Android బొమ్మ నొక్కండి",
+    "Android package name: com.kishore.bigd (సరిగ్గా ఇలాగే, .lite లేకుండా) · App nickname: Habit AI → 'Register app' నొక్కండి (SHA-1 ఖాళీగా వదలండి)",
+    "'Download google-services.json' నొక్కండి → ఫైల్ Downloads లో వస్తుంది → 'Next' → 'Next' → 'Continue to console'",
+    "bigdai.tech/teach తెరవండి → '🔔 Calls ring' / Push కార్డ్ దగ్గర '1. google-services.json' లో ఇప్పుడు డౌన్‌లోడ్ చేసిన ఫైల్ ఎంచుకోండి (రెండో key ఫైల్ అవసరం లేదు) → 'Save'",
+    "'✅ On' వచ్చి ⚠️ లైన్ పోతే అయిపోయింది — ఫోన్‌లో Habit ఒకసారి మూసి తెరవండి. Claude కి 'firebase done' అని చెప్పండి"
+   ]
+  },
   {
    "id": "o-web-app",
    "who": "you",

@@ -91,6 +91,9 @@ module.exports = function makePush({ DATA_DIR }) {
     let a = null, d = null;
     try { a = parseApp(JSON.parse(String(appText || ""))); } catch (e) { }
     try { d = parseAdmin(JSON.parse(String(adminText || ""))); } catch (e) { }
+    // (31 Dec) a new google-services.json alone (an app added to the same project) keeps the key already saved
+    const keepKey = !String(adminText || "").trim() && !!admin;
+    if (keepKey) d = admin;
     if (!a) return { ok: false, error: "The first file isn't google-services.json (Firebase › Project settings › Your apps › google-services.json)." };
     if (!d) return { ok: false, error: "The second file isn't a service account key (Firebase › Project settings › Service accounts › Generate new private key)." };
     if (a.projectId !== d.projectId) return { ok: false, error: `The two files are from different Firebase projects (${a.projectId} and ${d.projectId}).` };
@@ -99,7 +102,7 @@ module.exports = function makePush({ DATA_DIR }) {
     try { await token(); }
     catch (e) { app = oldApp; admin = oldAdmin; access = { token: "", until: 0 }; return { ok: false, error: "Google didn't accept the key: " + e.message }; }
     fs.writeFileSync(APP_FILE, JSON.stringify(JSON.parse(String(appText))), { mode: 0o600 });
-    fs.writeFileSync(ADMIN_FILE, JSON.stringify(JSON.parse(String(adminText))), { mode: 0o600 });
+    if (!keepKey) fs.writeFileSync(ADMIN_FILE, JSON.stringify(JSON.parse(String(adminText))), { mode: 0o600 });
     try { fs.chmodSync(ADMIN_FILE, 0o600); fs.chmodSync(APP_FILE, 0o600); } catch (e) { }
     return Object.assign({ ok: true }, status());
   }
