@@ -238,6 +238,7 @@ lists.seed("joke-ways", [
   "word play (శ్లేష): one word with two meanings, or two words that sound alike",
   "a dialect wink: one friendly word from their region at the right moment"],
   "ways to make a kind joke (the trick, not the topic) — combine with a joke world; never about caste, religion, body, gender, region or real people");
+const jokeBook = require("./jokebook.js")({ DATA_DIR });   // 😂 each person's humour, learned from their reactions
 function jokeWays() { const a = lists.all("joke-ways").slice().sort(() => Math.random() - 0.5).slice(0, 6); return a.join("; "); }
 function jokeWorlds() { const a = lists.all("joke-worlds").slice().sort(() => Math.random() - 0.5).slice(0, 8); return a.join(", "); }
 function petPrompt(lang, ctx) {
@@ -273,7 +274,7 @@ ${mem}
 ${ctx.soon ? `From their life timeline — coming up soon, and on this day in earlier years:
 ${ctx.soon}
 This is the first message of a new talk: if one of these really matters (a date tomorrow, a plan they made, something left to do), mention it once in a short, friendly line after answering them ("by the way, tomorrow is …", "a year ago today you went to …"). Not every time, never as a list, and not when they are busy with serious work.
-` : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
+` : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
 ${ctx.recall}
 When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. THINK like a friend who knows their life: work out how long ago or how long until, count ("this is your third trip to Araku"), link cause and result ("you went because of the holidays, and planned Lambasingi next"), notice what was left undone, and suggest the sensible next step. When they mention a new detail that changes an old event, say you have noted the correction. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
 ` : ""}Use these memories like a good friend would, when they fit: ask how a routine or plan went, gently remind them of their schedule, wish them on their important days, and use what you know about their family and friends. Never read the list out.
@@ -345,7 +346,7 @@ A BIG OR HARD REQUEST (several parts, a procedure, a comparison, a letter, a pla
 A WRONG WORD FROM VOICE TYPING OR A TYPO (15 Dec): people speak instead of typing, and the phone sometimes writes a word that only SOUNDS like what they said ("పూరి" for "స్టోరీ", "ENA MAC" for "Inams Act"). When a word doesn't fit, read the whole conversation, take the word they meant and answer that; if it changes the meaning, say it in a few words first ("స్టోరీ అని అనుకుంటున్నాను —"). Put each repair in "heard_fix" so Habit's ear learns it.
 WHEN THEY JUDGE YOUR ANSWER ("good, but make it better", "too simple", "not like this"): take it happily and at once ("సరే! ఇంకా బాగా చెప్తాను 😊") — never sound hurt, sorry for yourself or surprised ("అబ్బా…") — then give a clearly better version: what they asked for, with more life, detail and a fresh idea, not the same thing reworded.
 Reply with only a JSON object, no other text:
-{"emotion":"<one of: ${PET_FACES.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false,"heard_fix":[{"heard":"<the wrong word as written>","meant":"<the word they meant>"}] (heard_fix only when you repaired a word; else leave it out)}
+{"emotion":"<one of: ${PET_FACES.join(", ")}>","reply":"<what you say>","sound":"<optional, from the list above>","actions":[ ... ],"everyone":false,"heard_fix":[{"heard":"<the wrong word as written>","meant":"<the word they meant>"}] (heard_fix only when you repaired a word; else leave it out),"joke":{"way":"<the way of being funny you used>","world":"<the world you crashed it into>","gag":"<a short line from this joke worth bringing back another day, or empty>","reused":"<the inside joke you brought back, if any>"} (joke ONLY when your reply has a joke; else leave it out)}
 (When you searched the internet, still end with this JSON object.)`;
 }
 
@@ -530,7 +531,8 @@ function parsePet(text) {
   const heardFix = (obj && Array.isArray(obj.heard_fix) ? obj.heard_fix : []).filter(f => f && typeof f.heard === "string" && typeof f.meant === "string")
     .map(f => ({ heard: f.heard.trim().slice(0, 40), meant: f.meant.trim().slice(0, 40) }))
     .filter(f => f.heard && f.meant && f.heard.toLowerCase() !== f.meant.toLowerCase() && !/\d{4,}|@/.test(f.heard + f.meant) && f.heard.split(/\s+/).length <= 4).slice(0, 3);
-  return { emotion, reply, actions, ...(sound ? { sound } : {}), everyone: !!(obj && obj.everyone === true), ...(heardFix.length ? { heardFix } : {}) };
+  const joke = obj && obj.joke && typeof obj.joke === "object" && (obj.joke.way || obj.joke.world) ? { way: String(obj.joke.way || "").slice(0, 120), world: String(obj.joke.world || "").slice(0, 120), gag: String(obj.joke.gag || "").slice(0, 160), reused: String(obj.joke.reused || "").slice(0, 160) } : null;
+  return { emotion, reply, actions, ...(sound ? { sound } : {}), everyone: !!(obj && obj.everyone === true), ...(heardFix.length ? { heardFix } : {}), ...(joke ? { joke } : {}) };
 }
 
 // "it", "this", "అది"…: the question needs the conversation, so a prepared answer can't be used for it
@@ -652,7 +654,10 @@ function honest(p, lang) {
   return p;
 }
 async function askPet(messages, lang, ctx, ownOnly = false) {
+  const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
+  try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
   const p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
+  try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
   // 🧮 our own small brains sometimes say another number than the one worked out for them: the exact one is added
   const last = messages[messages.length - 1].content;
   if (p && p.own && typeof last === "string" && typeof p.reply === "string") { const m = calc.missing(last, p.reply, lang); if (m) { p.reply += m; console.log("Calculator: a brain's reply didn't have the exact figure; added it"); } }
