@@ -694,6 +694,25 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
     else if (["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mediaType)) block = { type: "image", source: { type: "base64", media_type: mediaType, data: b64 } };
     else throw Object.assign(new Error("Only PDF, photos (JPG, PNG, WEBP) and text files can be added. Save Word files as PDF first."), { user: true });
     const out = await callClaude({ private: true, system: "You turn documents into plain text.", messages: [{ role: "user", content: [block, { type: "text", text: TRANSCRIBE }] }], maxTokens: opt.maxTokens || 16000, search: false, model: opt.model || SMART_MODEL || MODEL });
+    // (31 Dec, Claude's check of the owner's stored files: "Pendurthi Assg." — a 20-page assignment register — kept only
+    // its first 348 rows: the reading stopped at the brain's answer size.) A long PDF that didn't fit is read again in
+    // parts of 3 pages, and the parts are joined: the whole register is kept
+    if (out.truncated && mediaType === "application/pdf" && !opt.part) {
+      try {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "habit-split-")), f = path.join(dir, "in.pdf"); fs.writeFileSync(f, Buffer.from(b64, "base64"));
+        const pages = Number(((await run("qpdf", ["--show-npages", f], 20000)) || "").trim()) || 0;
+        if (pages > 1) {
+          const parts = [];
+          for (let a = 1; a <= Math.min(pages, 120); a += 3) {
+            const o = path.join(dir, "p" + a + ".pdf"); await run("qpdf", [f, "--pages", ".", a + "-" + Math.min(pages, a + 2), "--", o], 30000);
+            if (!fs.existsSync(o)) continue;
+            try { parts.push(await fileToText(name, mediaType, fs.readFileSync(o).toString("base64"), Object.assign({}, opt, { part: true }), true)); } catch (e) { parts.push("[pages " + a + "-" + Math.min(pages, a + 2) + " couldn't be read now]"); }
+          }
+          try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
+          if (parts.join("").length > out.text.length) { console.log("Reading: a long PDF read in " + parts.length + " parts (" + pages + " pages)"); return parts.join("\n\n"); }
+        }
+      } catch (e) { console.error("Reading in parts:", String(e.message).slice(0, 100)); }
+    }
     return out.text + (out.truncated ? "\n\n[The document was very long; only the first part was saved. Split it into smaller files to add the rest.]" : "");
   }
 

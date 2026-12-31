@@ -1,0 +1,92 @@
+// 📋 Whole-file search for TABLES (31 Dec, the owner: "it can't find what is in an Excel or a register — it doesn't read
+// the whole thing and pick out the points that matter"). The library gave the brain only the 4 best-matching pieces of a
+// file, so "how many assignments in Sy.No.122?", "list everything in Teketi's name", "total extent" got half answers.
+// Here CODE reads EVERY row of the table file the question is about, keeps the rows that match the question's names,
+// survey numbers and villages (Telugu names matched to English ones by their consonants), counts them, adds up the
+// extents and flags rows written twice. The brain gets the exact rows and totals — no brain is needed for the reading,
+// so it works the same with Habit's own small brain.
+module.exports = function makeTableFind({ learn }) {
+  const cache = new Map();   // id -> { at, rows, header }
+  // Telugu → rough Latin consonants (enough to match "టేకేటి" with "Teketi", "సాలాపు" with "Salapu")
+  const TE = { "క": "k", "ఖ": "k", "గ": "g", "ఘ": "g", "చ": "c", "ఛ": "c", "జ": "j", "ఝ": "j", "ట": "t", "ఠ": "t", "డ": "d", "ఢ": "d", "ణ": "n", "త": "t", "థ": "t", "ద": "d", "ధ": "d", "న": "n",
+    "ప": "p", "ఫ": "p", "బ": "b", "భ": "b", "మ": "m", "య": "y", "ర": "r", "ఱ": "r", "ల": "l", "ళ": "l", "వ": "v", "శ": "s", "ష": "s", "స": "s", "హ": "h", "ఙ": "n", "ఞ": "n" };
+  const skelTe = w => [...w].map(c => TE[c] || "").join("").replace(/(.)\1+/g, "$1");
+  const skelEn = w => String(w).toLowerCase().replace(/ch/g, "c").replace(/sh/g, "s").replace(/th/g, "t").replace(/dh/g, "d").replace(/ph/g, "p").replace(/bh/g, "b").replace(/kh/g, "k").replace(/gh/g, "g").replace(/w/g, "v")
+    .replace(/[^a-z]/g, "").replace(/[aeiou]/g, "").replace(/(.)\1+/g, "$1");
+  const STOP = new Set("the and for with from what how many much list all show give tell file sheet table register which who whose total extent number numbers name names village survey in of to is are was were a an me my our this that there please details".split(" "));
+  const TE_STOP = /^(ఎన్ని|ఎంత|ఎవరు|ఎవరెవరు|ఎవరెవరి|ఎవరెవరికి|ఎవరి|ఏవి|ఏయే|పేరు|మీద|ఎవరికి|ఏమి|ఏంటి|లిస్ట్|ఫైల్|ఫైలు|మొత్తం|విస్తీర్ణం|సర్వే|నంబర్|నెంబర్|గ్రామం|పేరు|పేర్లు|లో|కి|ఉన్నాయి|ఉంది|చెప్పు|చూపించు|ఇవ్వు|అసైన్|అసైన్‌మెంట్|అసైన్మెంట్లు|ఇచ్చారు|చేశారు|వాళ్ళకి|వారికి|రెండుసార్లు|ఏమైనా)$/;
+
+  /** rows of a table file, or null when the file isn't a table */
+  function tableOf(id) {
+    const it = (learn.listKnowledge(true) || []).find(i => i.id === id); if (!it) return null;
+    const c = cache.get(id); if (c && c.chars === it.chars) return c.t;
+    const text = learn.readKnowledge(id) || "";
+    const lines = text.split(/\n/).map(l => l.replace(/\s+$/, "")).filter(Boolean);
+    const rowRe = /^\s*\d{1,5}[.)]?\s+\S+.*\s\S+/;            // "12 Pendurthi 122-1 0.960 Teketi …" or "1. …"
+    const rows = lines.filter(l => rowRe.test(l) || (l.includes("\t") && l.split("\t").length >= 3) || (l.split("|").length >= 4));
+    const header = lines.find(l => /sl\.?\s*no|s\.?\s*no|క్ర\.?\s*సం/i.test(l)) || "";
+    const t = rows.length >= 8 && rows.length >= lines.length * 0.3 ? { title: it.title, rows, header: header.trim(), scope: it.scope } : null;
+    cache.set(id, { chars: it.chars, t });
+    return t;
+  }
+  const isSy = w => /^\d{1,4}(?:[-\/]\d{0,4}[A-Za-z]?){0,3}$/.test(w);
+  function termsOf(q) {
+    const words = String(q).replace(/[?,.!()"“”]/g, " ").split(/\s+/).filter(Boolean);
+    const out = [];
+    for (let w of words) {
+      if (TE_STOP.test(w)) continue;
+      w = w.replace(/^(sy\.?no\.?|s\.no\.?|సర్వే|నంబర్|నెంబర్)/i, "").replace(/(లో|కి|కు|లోని|గారి|గారికి|వారి)$/, "");
+      if (!w || TE_STOP.test(w)) continue;
+      if (/^\d/.test(w) && isSy(w) && !/^(19|20)\d\d$/.test(w)) out.push({ kind: "sy", v: w.replace(/\//g, "-") });
+      else if (/^[A-Za-z][A-Za-z.]{2,}$/.test(w) && !STOP.has(w.toLowerCase())) out.push({ kind: "en", v: w.toLowerCase().replace(/\.$/, ""), s: skelEn(w) });
+      else if (/[\u0C00-\u0C7F]/.test(w) && !TE_STOP.test(w) && w.length >= 3) { const s = skelTe(w); if (s.length >= 3) out.push({ kind: "te", v: w, s }); }
+    }
+    return out;
+  }
+  const rowToks = r => r.split(/[\s|\t,]+/).filter(Boolean);
+  function hit(term, toks) {
+    if (term.kind === "sy") { const v = term.v; return toks.some(t => { const x = t.replace(/\//g, "-"); return x === v || x === v + "-" || (!v.includes("-") && x.startsWith(v + "-")) || (v.includes("-") && x === v); }); }
+    if (term.kind === "en") return toks.some(t => t.toLowerCase().replace(/[.,]$/, "") === term.v || (term.s.length >= 3 && skelEn(t) === term.s));
+    return toks.some(t => /^[A-Za-z]/.test(t) && skelEn(t).length >= 3 && skelEn(t) === term.s);
+  }
+  /** the table file the question is about: its title named, or the table whose rows match the most terms */
+  function pick(q, uid, owner) {
+    const vis = (learn.listKnowledge(true) || []).filter(i => !i.scope || i.scope === "public" || i.scope === "my:" + uid || (owner && !String(i.scope).startsWith("my:")) || !String(i.scope).startsWith("my:"));
+    const ql = String(q).toLowerCase(), terms = termsOf(q);
+    let best = null;
+    for (const it of vis) {
+      const titleWords = String(it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(w => w.length >= 3);
+      const named = titleWords.length && titleWords.filter(w => ql.includes(w)).length >= Math.min(2, titleWords.length);
+      if (!named && !terms.length) continue;
+      const t = tableOf(it.id); if (!t) continue;
+      let score = named ? 10 : 0;
+      if (terms.length) { const used = terms.filter(tm => t.rows.some(r => hit(tm, rowToks(r)))).length; score += used * 2; }
+      if (score >= 2 && (!best || score > best.score)) best = { it, t, score, named };
+    }
+    return best;
+  }
+  /** the block for the brain (or "" when no table file is about the question) */
+  function forQuestion(q, uid = "", owner = false) {
+    if (!/ఎన్ని|ఎంత|ఎవరు|ఎవరెవరు|ఎవరెవరి|ఎవరికి|ఎవరి |ఏవి|ఏయే|లిస్ట్|మొత్తం|ఏ ఏ|ఏమేమి|రెండుసార్లు|వివరాలు|how many|how much|who|whose|list|total|which|all the|details|twice|duplicate|rows|entries|sheet|excel|register|table|ఎక్సెల్|రిజిస్టర్|పట్టిక|జాబితా/i.test(q)) return "";
+    const b = pick(q, uid, owner); if (!b) return "";
+    // the file's own name is not a filter ("Pendurthi Assg" names the file, not the village Pendurthi)
+    const tw = new Set(String(b.it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(w => w.length >= 3));
+    const terms = termsOf(q).filter(tm => !(b.named && tw.has(String(tm.v).toLowerCase()))).filter(tm => b.t.rows.some(r => hit(tm, rowToks(r))));
+    let rows = terms.length ? b.t.rows.filter(r => { const k = rowToks(r); return terms.every(tm => hit(tm, k)); }) : [];
+    let how = "matching ALL of: " + terms.map(t => t.v).join(", ");
+    if (!rows.length && terms.length > 1) { rows = b.t.rows.filter(r => { const k = rowToks(r); return terms.some(tm => hit(tm, k)); }); how = "matching ANY of: " + terms.map(t => t.v).join(", ") + " (no row has all of them)"; }
+    const ext = r => { const m = rowToks(r).slice(2).find(t => /^\d{1,3}\.\d{1,4}$/.test(t)); return m ? Number(m) : null; };
+    const sum = rows.map(ext).filter(x => x !== null).reduce((a, x) => a + x, 0);
+    const body = rows.map(r => r.replace(/^\s*\d{1,5}[.)]?\s+/, "")).map(r => r.replace(/\s+/g, " "));
+    const dup = [...new Set(body.filter((r, i) => body.indexOf(r) !== i))];
+    const allBody = b.t.rows.map(r => r.replace(/^\s*\d{1,5}[.)]?\s+/, "").replace(/\s+/g, " "));
+    const dupAll = terms.length ? [] : [...new Set(allBody.filter((r, i) => allBody.indexOf(r) !== i))];
+    console.log("Table search: “" + b.it.title + "” — " + b.t.rows.length + " rows read, " + rows.length + " match");
+    return `WHOLE-FILE SEARCH (done by code: EVERY row of the file was read — these counts are exact; use them, don't count again):
+File: “${b.it.title}” — ${b.t.rows.length} rows in all.${b.t.header ? "\nColumns: " + b.t.header : ""}
+${terms.length ? "Rows " + how + ": " + rows.length + (sum ? " · total of the extent column: " + (Math.round(sum * 1000) / 1000) : "") : "(the question names no person/number/village found in the file: answer from the whole list below if it asks for counts)"}
+${rows.slice(0, 70).map(r => "  " + r.replace(/\s+/g, " ").trim()).join("\n")}${rows.length > 70 ? "\n  … and " + (rows.length - 70) + " more rows" : ""}${dup.length ? "\nWRITTEN TWICE (same row repeated): " + dup.slice(0, 8).join(" | ") : ""}${dupAll.length ? "\nRows written twice in the file: " + dupAll.slice(0, 8).join(" | ") : ""}
+Say the number of rows and the total plainly, then the list (name, survey number, extent, DR/order no.) — and point out rows written twice.`;
+  }
+  return { forQuestion, tableOf, termsOf, skelTe, skelEn };
+};

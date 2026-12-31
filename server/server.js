@@ -242,6 +242,7 @@ const jokeBook = require("./jokebook.js")({ DATA_DIR });
 const crossCheck = require("./crosscheck.js")({ DATA_DIR, learn });
 const reviewBoard = require("./reviewboard.js")({ DATA_DIR, learn, lists });
 const formatBook = require("./formatbook.js")({ DATA_DIR });
+const tableFind = require("./tablefind.js")({ learn });   // 📋 every row of a table file read by code (registers, Excel sheets)
 // ⏳ serious work that found no big brain free: kept, written later, delivered (see bigjobs.js)
 const bigJobs = require("./bigjobs.js")({ DATA_DIR, learn, run: (m, l, uid) => askPet(m, l, { world: imagine.mode(m), pet: "puppy", now: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), tz: "Asia/Kolkata", todos: [], uid, fileWho: uid, fromQueue: true }, false) });   // 📐 each person's own formats, learned from their models
 // 🧠 (31 Dec, the owner: "how does its brain think, where does it miss, which thoughts must switch on?") for a serious
@@ -318,7 +319,7 @@ ${mem}
 ${ctx.soon ? `From their life timeline — coming up soon, and on this day in earlier years:
 ${ctx.soon}
 This is the first message of a new talk: if one of these really matters (a date tomorrow, a plan they made, something left to do), mention it once in a short, friendly line after answering them ("by the way, tomorrow is …", "a year ago today you went to …"). Not every time, never as a list, and not when they are busy with serious work.
-` : ""}${ctx.thinkFirst ? ctx.thinkFirst + "\n\n" : ""}${ctx.ownFormat ? ctx.ownFormat + "\n\n" : ""}${ctx.crossCheck ? ctx.crossCheck + "\n\n" : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
+` : ""}${ctx.thinkFirst ? ctx.thinkFirst + "\n\n" : ""}${ctx.ownFormat ? ctx.ownFormat + "\n\n" : ""}${ctx.crossCheck ? ctx.crossCheck + "\n\n" : ""}${ctx.tableHits ? ctx.tableHits + "\n(Give the list in a show_text action; in \"reply\" say the count and the total.)\n\n" : ""}${ctx.jokeTaste ? ctx.jokeTaste + "\n\n" : ""}${ctx.recall ? `From their own diary on this phone (past events and earlier talks that match this question, with dates):
 ${ctx.recall}
 When they ask about the past (when did we go, what did I do, what did we talk about, what was decided, what is left to do), answer from this diary like a friend who remembers: the date (and how long ago), where, who, what happened, why, and what was planned next. Join the pieces in time order. THINK like a friend who knows their life: work out how long ago or how long until, count ("this is your third trip to Araku"), link cause and result ("you went because of the holidays, and planned Lambasingi next"), notice what was left undone, and suggest the sensible next step. When they mention a new detail that changes an old event, say you have noted the correction. If the diary doesn't have it, say so honestly and ask; never invent a date or an event.
 ` : ""}Use these memories like a good friend would, when they fit: ask how a routine or plan went, gently remind them of their schedule, wish them on their important days, and use what you know about their family and friends. Never read the list out.
@@ -706,6 +707,7 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
+  try { ctx.tableHits = tableFind.forQuestion(ctx.recentUserQ || lastText, ctx.uid || "", !!ctx.admin); } catch (e) { console.error("Table search:", e.message); }
   try {
     if (ctx.uid) {
       const mine = learn.listKnowledge(true).filter(i => i.scope === "my:" + ctx.uid).slice(0, 3).map(i => ({ title: i.title, text: learn.readKnowledge(i.id) }));
