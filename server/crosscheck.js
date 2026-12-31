@@ -28,7 +28,29 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   const nname = s => String(s || "").toLowerCase().replace(/\b(sri|smt|shri|kum|late|s\/o|w\/o|d\/o)\b\.?/g, "").replace(/[^\p{L}\p{M}\s]/gu, " ").replace(/\s+/g, " ").trim();
   const extentNum = s => { const m = String(s || "").replace(/,/g, "").match(/(\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
 
+  // without a free brain (all busy) the papers are still read — by rules: survey numbers, their extents, a pattadar/Sri name,
+  // and a 22A / prohibited list or a petition's claim from the paper's own words
+  function byRules(doc) {
+    const t = String(doc.text || "");
+    const isClaim = /petition|petitioner|prays|claims?|w\.?p\.?\s*no|writ|పిటిషన్|కోరుతున్న|క్లెయిమ్/i.test(t);
+    const isList = !isClaim && /22\s*-?\s*\(?a\)?|prohibited|నిషేధ|prohibitory/i.test(t);   // a petition ABOUT the list is not the list
+    const survey = [];
+    const RE = /(?:sy\.?\s*no\.?|s\.\s*no\.?|survey\s*(?:no\.?|number)|సర్వే\s*(?:నెం\.?|నంబర్|నెంబర్)?)\s*:?\s*((?:\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)(?:\s*(?:,|and|&|మరియు)\s*\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)*)/gi;
+    let m;
+    while ((m = RE.exec(t))) {
+      const rest = t.slice(m.index + m[0].length), nextSy = rest.search(/sy\.?\s*no|survey\s*no|సర్వే/i);
+      const after = t.slice(m.index, m.index + m[0].length + (nextSy >= 0 ? Math.min(nextSy, 160) : 160));   // only up to the next survey number
+      const ext = (after.match(/ac\.?\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:acres?|ఎకరాలు|ఎకరం|cents|సెంట్లు|guntas|గుంటలు|sq\.?\s*(?:yds?|yards|ft))/i) || [""])[0];
+      const who = (after.match(/pattadar\s+([A-Z][A-Za-z. ]{2,30}?)(?=[.,;]|$)/) || t.slice(Math.max(0, m.index - 160), m.index).match(/(?:Sri|Smt|Shri)\.?\s+([A-Z][A-Za-z. ]{2,30}?)(?=[,;]| who| is| claims|$)/) || [, ""])[1].trim();
+      for (const no of m[1].split(/\s*(?:,|and|&|మరియు)\s*/)) survey.push({ no: no.replace(/\s+/g, ""), village: "", extent: ext, whose: /govern|poramboke|ప్రభుత్వ/i.test(after) ? "Government" : who, what: isList ? "in list" : isClaim ? "claimed" : "mentioned" });
+    }
+    return { kind: isList ? "22A prohibited list" : isClaim ? "petition / claim" : "record", date: (t.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/) || [""])[0], refs: [], people: [], survey,
+      lists: isList ? [{ name: "22A prohibited list", survey: survey.map(x => x.no) }] : [], claims: [], orders: [], byRules: true };
+  }
   async function extract(doc) {
+    try { return await extractBrain(doc); } catch (e) { return Object.assign({ title: doc.title }, byRules(doc)); }
+  }
+  async function extractBrain(doc) {
     const key = doc.id ? "k:" + doc.id : "t:" + require("crypto").createHash("sha1").update(String(doc.text).slice(0, 20000)).digest("hex");
     if (st.cache[key]) return Object.assign({ title: doc.title }, st.cache[key]);
     const out = await learn.callClaude({ bulk: true, patient: true, search: false, maxTokens: 1800, system: EXTRACT,
