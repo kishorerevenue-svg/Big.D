@@ -1,7 +1,34 @@
 {
- "updated": "2026-12-31",
- "note": "Every item has its steps from the first click. Follow them yourself; ask Claude only when a step doesn't match your screen.",
+ "updated": "2027-01-01",
+ "note": "⭐ మీరు చేయాల్సినవి మిస్ అయినవి 'Your work' పైన విడిగా ఉన్నాయి",
  "todo": [
+  {
+   "id": "o-video-feedback",
+   "who": "you",
+   "prio": "soon",
+   "title": "🎬 Habit తయారు చేసిన మొదటి ఎక్స్‌ప్లెయినర్ వీడియో చూసి ఒక్క లైన్ ఫీడ్‌బ్యాక్ · 3 నిమిషాలు",
+   "why": "మీ ఉదాహరణ శైలిలో 'విశాఖపట్నం పోర్ట్' వీడియో (2 ని., మన ఉచిత తెలుగు వాయిస్).",
+   "steps": [
+    "ఫోన్ బ్రౌజర్‌లో bigdai.tech/explainer/explainer-1798735000911.mp4 తెరవండి (ప్లే అవుతుంది)",
+    "బొమ్మలు, వాయిస్, ఆరెంజ్ పదాలు చూడండి",
+    "ఈ చాట్‌లో ఒక్క లైన్: ఏది బాగుంది, ఏది మార్చాలి"
+   ],
+   "missed": 5
+  },
+  {
+   "id": "o-tabs5-ok",
+   "who": "you",
+   "prio": "now",
+   "title": "📱 కొత్త 5-ట్యాబ్ యాప్ బొమ్మ చూసి 'ok' లేదా మార్పులు చెప్పండి · 3 నిమిషాలు",
+   "why": "31 Dec మీరు 'yes' అన్నారు; బొమ్మ సిద్ధం. మీ 'ok' వచ్చాకే యాప్‌లో మారుస్తాను.",
+   "steps": [
+    "ఫోన్‌లో Claude యాప్ తెరిచి ఈ చాట్‌లో 'Habit యాప్ — 5 ట్యాబ్‌ల కొత్త రూపం' కార్డ్ నొక్కండి (లేదా బ్రౌజర్‌లో claude.ai/artifact/8qZfXttdBogYBTXkd4GubJ తెరవండి)",
+    "5 స్క్రీన్లు పక్కపక్కన కనిపిస్తాయి — వేలితో పక్కకు జరిపి ఒక్కొక్కటి చూడండి",
+    "ఏదైనా పదం మార్చాలంటే దాని మీద రెండుసార్లు నొక్కి టైప్ చేయండి, లేదా Claude కి చాట్‌లో చెప్పండి",
+    "బాగుంటే ఈ చాట్‌లో 'tabs ok' అని పంపండి"
+   ],
+   "missed": 2
+  },
   {
    "id": "o-reupload",
    "who": "you",
@@ -12,7 +39,8 @@
     "Habit యాప్ › నా పని (Work) › ➕ › 'నా ఫైల్ చేర్చు' నొక్కండి",
     "అదే PDF ఫైల్ (Pendurthi Assg.) ఎంచుకోండి",
     "'జోడించబడింది' వస్తే అయిపోయింది — పాత కాపీని తీసేయమంటే Claude కి చెప్పండి"
-   ]
+   ],
+   "missed": 7
   },
   {
    "id": "c-selftest-web",
@@ -48,7 +76,8 @@
     "ఫోన్‌లో: Settings › System › Developer options › 'USB debugging' ఆన్ చేయండి",
     "ఫోన్‌ని USB కేబుల్‌తో PC కి కలపండి → ఫోన్‌లో 'Allow USB debugging?' వస్తే 'Always allow' టిక్ చేసి 'Allow' నొక్కండి",
     "ఈ చాట్‌లో Claude కి 'PC ready' అని చెప్పండి — Claude అనుమతి అడిగి scrcpy పెట్టి మీ ఫోన్ స్క్రీన్ PC లో తెరుస్తాడు"
-   ]
+   ],
+   "missed": 6
   },
   {
    "id": "c-misses",
@@ -128,7 +157,8 @@
     "'Download google-services.json' నొక్కండి → ఫైల్ Downloads లో వస్తుంది → 'Next' → 'Next' → 'Continue to console'",
     "bigdai.tech/teach తెరవండి → '🔔 Calls ring' / Push కార్డ్ దగ్గర '1. google-services.json' లో ఇప్పుడు డౌన్‌లోడ్ చేసిన ఫైల్ ఎంచుకోండి (రెండో key ఫైల్ అవసరం లేదు) → 'Save'",
     "'✅ On' వచ్చి ⚠️ లైన్ పోతే అయిపోయింది — ఫోన్‌లో Habit ఒకసారి మూసి తెరవండి. Claude కి 'firebase done' అని చెప్పండి"
-   ]
+   ],
+   "missed": 1
   },
   {
    "id": "o-web-app",
@@ -141,21 +171,6 @@
     "5. After about 20 minutes open Habit: it shows '⬆️ Update'. Tap it › Install.",
     "Check: 1) open Habit 2) tap the pet 3) say or type: 'వికీపీడియా సైట్ ఓపెన్ చెయ్యి' 4) the page's picture opens by itself, with yellow numbers 5) tap the search box (it has a number) 6) type 'Tenali' › tap 'రాయి' 7) Habit says it wrote it 8) say 'పేజీ చూపించు': the picture shows Tenali in the box 9) tap '💬 చాట్‌కి' to go back.",
     "Not good? Do nothing: the old app stays for everyone. Tell Claude in the chat what looked wrong (a screenshot helps)."
-   ]
-  },
-  {
-   "who": "you",
-   "prio": "now",
-   "why": "26 Dec ప్లాన్: ఒక్కో విషయానికి ఒక్కో ఛానెల్. Vennela News ఇప్పటికే ఉంది. ఇవి అదే Google అకౌంట్ (habitai7479) కింద 'brand' ఛానెల్స్‌గా వస్తాయి; ప్రతిదానికీ Claude ఒక సైన్-ఇన్ లింక్ పంపుతాడు.",
-   "id": "o-pixabay-key",
-   "title": "🎥 (ఉచితం) Pixabay కీ — Shorts లో కదిలే వీడియో సీన్లు (Pexels కొత్త కీలు ఆపేసింది) · సుమారు 5 నిమిషాలు",
-   "steps": [
-    "Chrome లో pixabay.com/accounts/register/ తెరవండి",
-    "ఈమెయిల్, యూజర్‌నేమ్, పాస్‌వర్డ్ ఇచ్చి 'Sign up' నొక్కండి (డబ్బులు అడగదు; అడిగితే ఆపేయండి) → ఈమెయిల్‌లో వచ్చిన లింక్ నొక్కి అకౌంట్ ఆక్టివేట్ చేయండి",
-    "లాగిన్ అయ్యాక pixabay.com/api/docs/ తెరవండి",
-    "పేజీలో 'Parameters' దగ్గర key పక్కన ఆకుపచ్చ బాక్స్‌లో మీ కీ ఉంటుంది — దాన్ని కాపీ చేయండి (ఎవరికీ, Claude కి కూడా పంపకండి)",
-    "సర్వర్ టెర్మినల్‌లో: bash /root/Big.D/server/set-key.sh PIXABAY_API_KEY → Enter → కీ పేస్ట్ → Enter",
-    "'KEY WORKS' / SAVED వస్తే అయిపోయింది ✅ — Claude కి 'pixabay done' అని చెప్పండి"
    ]
   },
   {
@@ -177,7 +192,8 @@
     "మిగతా 4 కి (గీతా సారం → geetha, హాస్య పాత్రలు → haasyam, జాగ్రత్త! → jaagratta, కథల లోకం → kathalu) మళ్ళీ step 2 నుంచి చేయండి",
     "అయిదూ అయ్యాక Claude కి 'channels ready' అని చెప్పండి — ఒక్కో ఛానెల్‌కి ఒక్కో సైన్-ఇన్ లింక్ వస్తుంది; ప్రతిసారి ఆ ఛానెల్ పేరునే ఎంచుకోండి",
     "Vennela News కి ఫోటో ఇప్పటికే పెట్టకపోతే అదే విధంగా Customize చేయవచ్చు (ఐచ్ఛికం)"
-   ]
+   ],
+   "missed": 3
   },
   {
    "id": "o-drop-cards",
@@ -241,7 +257,8 @@
     "8. Open the server terminal › type:  bash /root/Big.D/server/set-key.sh IG_TOKEN  › Enter › paste › Enter (it stays hidden).",
     "9. Tell Claude 'IG key set'. The first post goes up the same evening between 6 and 9 pm; delete any post you don't like straight from Instagram."
    ],
-   "why": "Everything else is ready on the server; only the key is missing."
+   "why": "Everything else is ready on the server; only the key is missing.",
+   "missed": 4
   },
   {
    "id": "c-team-agents",
@@ -596,7 +613,8 @@
     "Type: 'Prepare para-wise instructions for this writ petition' › send",
     "Read the draft › correct it in the chat ('para 3 is wrong because…') › Final copy",
     "Tell Claude it's done: Claude checks it and teaches Habit a lesson from your corrections"
-   ]
+   ],
+   "missed": 8
   },
   {
    "id": "t-backup",
@@ -761,16 +779,6 @@
    ]
   },
   {
-   "id": "t-firebase",
-   "who": "you",
-   "prio": "later",
-   "title": "Free Firebase project (Habit calls ring even when the app is closed)",
-   "why": "Without it, chat messages reach a closed app only every 15 minutes. With it, they come at once (like WhatsApp).",
-   "steps": [
-    "Claude will guide step by step when we start"
-   ]
-  },
-  {
    "id": "t-playstore",
    "who": "you",
    "prio": "later",
@@ -859,6 +867,33 @@
   }
  ],
  "done": [
+  {
+   "id": "t-firebase",
+   "who": "you",
+   "prio": "later",
+   "title": "Free Firebase project (Habit calls ring even when the app is closed)",
+   "why": "Without it, chat messages reach a closed app only every 15 minutes. With it, they come at once (like WhatsApp).",
+   "steps": [
+    "Claude will guide step by step when we start"
+   ],
+   "doneOn": "2027-01-01"
+  },
+  {
+   "who": "you",
+   "prio": "now",
+   "why": "26 Dec ప్లాన్: ఒక్కో విషయానికి ఒక్కో ఛానెల్. Vennela News ఇప్పటికే ఉంది. ఇవి అదే Google అకౌంట్ (habitai7479) కింద 'brand' ఛానెల్స్‌గా వస్తాయి; ప్రతిదానికీ Claude ఒక సైన్-ఇన్ లింక్ పంపుతాడు.",
+   "id": "o-pixabay-key",
+   "title": "🎥 (ఉచితం) Pixabay కీ — Shorts లో కదిలే వీడియో సీన్లు (Pexels కొత్త కీలు ఆపేసింది) · సుమారు 5 నిమిషాలు",
+   "steps": [
+    "Chrome లో pixabay.com/accounts/register/ తెరవండి",
+    "ఈమెయిల్, యూజర్‌నేమ్, పాస్‌వర్డ్ ఇచ్చి 'Sign up' నొక్కండి (డబ్బులు అడగదు; అడిగితే ఆపేయండి) → ఈమెయిల్‌లో వచ్చిన లింక్ నొక్కి అకౌంట్ ఆక్టివేట్ చేయండి",
+    "లాగిన్ అయ్యాక pixabay.com/api/docs/ తెరవండి",
+    "పేజీలో 'Parameters' దగ్గర key పక్కన ఆకుపచ్చ బాక్స్‌లో మీ కీ ఉంటుంది — దాన్ని కాపీ చేయండి (ఎవరికీ, Claude కి కూడా పంపకండి)",
+    "సర్వర్ టెర్మినల్‌లో: bash /root/Big.D/server/set-key.sh PIXABAY_API_KEY → Enter → కీ పేస్ట్ → Enter",
+    "'KEY WORKS' / SAVED వస్తే అయిపోయింది ✅ — Claude కి 'pixabay done' అని చెప్పండి"
+   ],
+   "doneOn": "2027-01-01"
+  },
   {
    "id": "d-31dec-night",
    "who": "claude",
