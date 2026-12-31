@@ -256,9 +256,20 @@ def secret(name):
         return v.strip()
     try:
         from kaggle_secrets import UserSecretsClient
-        return (UserSecretsClient().get_secret(name) or "").strip()
+        v = (UserSecretsClient().get_secret(name) or "").strip()
+        if v:
+            return v
     except Exception:
-        return ""
+        pass
+    # a run the Habit server started itself: it gives the token for this run only (its ticket lasts 16 hours)
+    srv, t = os.environ.get("HABIT_SERVER", ""), os.environ.get("HABIT_TICKET", "")
+    if srv and t:
+        try:
+            import urllib.request
+            return urllib.request.urlopen(f"{srv}/api/kaggle/secret?t={t}&name={name}", timeout=30).read().decode().strip()
+        except Exception:
+            return ""
+    return ""
 
 
 def main():

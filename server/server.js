@@ -1054,7 +1054,11 @@ const youtube = require("./youtube.js")({ DATA_DIR, media, ownBrain, h: { send, 
 // short news videos to share (WhatsApp status…), made in the background with ffmpeg
 const reels = require("./reels.js")({ DATA_DIR, media, voice, freeVoice });
 const storyShorts = require("./storyshorts.js")({ DATA_DIR, learn, reels, yt: ytUpload });   // 📖 painted story Shorts
-const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain, learn, stories: storyShorts });   // 📺 Habit's YouTube channels
+const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain, learn, stories: storyShorts });
+// 📖 the owner said "Kaggle stories OK" (31 Dec): when 2+ stories wait for their pictures, the painting run is queued
+// (one Kaggle job at a time; at most once in 2 days)
+setInterval(() => { try { const w = storyShorts.jobs().length, last = storyShorts.lastPaintAsk || 0;
+  if (w >= 2 && Date.now() - last > 2 * 86400e3 && process.env.KAGGLE_STORIES !== "0") { storyShorts.lastPaintAsk = Date.now(); kaggle.queue("stories", "stories waiting (by itself)"); kaggle.watch().catch(() => {}); } } catch (e) { } }, 3 * 3600e3).unref();   // 📺 Habit's YouTube channels
 const social = require("./social.js")({ DATA_DIR, API_BASE, API_KEY, MODEL, media, reels, ai: learn.anthropic,
   forgetOldFeed: req => (extras && extras.forgetDevice ? extras.forgetDevice(req) : ""),
   adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, clientIp } });

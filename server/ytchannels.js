@@ -135,7 +135,7 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     const j = stories.ready()[0];
     if (!j) return { wait: "no painted story ready yet (Kaggle paints them)" };
     const meta = { title: j.title.slice(0, 95), source: "", needSource: false,
-      description: (j.scenes.map(s => s.say).join(" ") + "\n\n" + j.moral + "\n\n🤖 AI సహాయంతో తయారైన బొమ్మలు · " + ch.name + "\n#TeluguStories #కథలు #Shorts").slice(0, 4900), tags: ["Telugu", "Stories", "కథలు", "Shorts"] };
+      description: (j.scenes.map(s => s.say).join(" ") + "\n\n" + j.moral + (j.source ? "\n\nమూలం (నిజమైన కథ): " + j.source : "") + "\n\n🤖 AI సహాయంతో తయారైన బొమ్మలు · " + ch.name + "\n#TeluguStories #కథలు #Shorts").slice(0, 4900), tags: ["Telugu", "Stories", "కథలు", "Shorts"] };
     const c = await check(j.video, meta, { title: j.title });
     if (!c.ok) return { fail: "Habit's check stopped “" + j.title + "”: " + c.why };
     if (!yt.ready(ch.key)) return { test: j.video, title: j.title, sec: Math.round(c.sec) };

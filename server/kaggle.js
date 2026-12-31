@@ -35,6 +35,9 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     gemmaq4: { name: "🎓 habit-gemma made small for the PC", script: "habit_gemma_q4.py", args: "", gpu: false, env: "KAGGLE_GEMMAQ4_NOTEBOOK",
       pick: k => /habit[-_ ]?gemma[-_ ]?q4/i.test(k.ref + " " + k.title), create: "habit-gemma-q4" },
     // the fast copy of the speech ear for the server (CPU, a few minutes)
+    // 📖 (31 Dec, the owner: "Kaggle stories OK") the story Shorts' scenes painted (SDXL, GPU, ~1 hour for 3 stories)
+    stories: { name: "📖 story pictures", script: "habit_cartoons.py", args: "--stories 3", gpu: true, env: "KAGGLE_STORIES_NOTEBOOK",
+      pick: k => /habit[-_ ]?stories/i.test(k.ref + " " + k.title), create: "habit-stories" },
     speechct2: { name: "🗣 speech ear — fast copy", script: "habit_speech_ct2.py", args: "", gpu: false, env: "KAGGLE_SPEECHCT2_NOTEBOOK",
       pick: k => /habit[-_ ]?speech[-_ ]?ct2/i.test(k.ref + " " + k.title), create: "habit-speech-ct2" }
   };

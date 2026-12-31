@@ -29,15 +29,32 @@ module.exports = function makeStoryShorts({ DATA_DIR, learn, reels, yt }) {
     "\"scenes\": [{\"say\": \"what the voice says in this scene, in Telugu, 1-2 sentences\", \"picture\": \"an English picture description of this scene for an image AI: place, time of day, who is there, what they do, the camera view\"}] (10 to 16 scenes), " +
     "\"moral\": \"one closing line in Telugu\", \"newKind\": \"optional: another kind of story people would love, in English, or empty\"}";
 
+  // a TRUE story is told only from its Wikipedia page (31 Dec, the owner: "does it read this from outside? from where?"):
+  // the brain names a real story, the page is read, and the story may use only what the page says
+  async function grounding(kind) {
+    if (!/true|history|real|నిజ/i.test(kind)) return null;
+    const pick = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 200, system: "Answer JSON only: {\"wiki\": \"the exact English Wikipedia page title\"}",
+      messages: [{ role: "user", content: "Name one real, well-documented, family-friendly " + kind + " that has its own English Wikipedia page. Not one of: " + st.jobs.slice(-30).map(j => j.wiki || "").filter(Boolean).join("; ") }] });
+    let w = ""; try { const t = String(pick.text || ""); w = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)).wiki; } catch (e) { }
+    if (!w) return null;
+    const r = await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&explaintext=1&redirects=1&titles=" + encodeURIComponent(w), { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
+    const j = await r.json(); const pg = Object.values((j.query || {}).pages || {})[0] || {};
+    const text = String(pg.extract || "").slice(0, 7000);
+    return text.length > 600 ? { wiki: pg.title || w, url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(String(pg.title || w).replace(/ /g, "_")), text } : null;
+  }
   async function write() {
     const kind = kinds()[(st.next - 1) % kinds().length];
-    const out = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 2600, system: SYS, messages: [{ role: "user", content: "Write " + kind + ". Make it new — not one of these: " + st.jobs.slice(-30).map(j => j.title).join("; ") }] });
+    let g = null; try { g = await grounding(kind); } catch (e) { g = null; }
+    if (/true|history|real/i.test(kind) && !g) throw new Error("no Wikipedia page found for a true story; next time");
+    const ask = g ? "Tell this TRUE story from its Wikipedia page. Use ONLY the facts in this text — never add a name, number, date or event that is not in it:\n\n" + g.text
+      : "Write " + kind + ". Make it new — not one of these: " + st.jobs.slice(-30).map(j => j.title).join("; ");
+    const out = await learn.callClaude({ bulk: true, low: true, search: false, maxTokens: 2600, system: SYS, messages: [{ role: "user", content: ask }] });
     const t = String((out && out.text) || "");
     let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
     if (!j || !Array.isArray(j.scenes) || j.scenes.length < 6 || !j.title) throw new Error("the story didn't come out right");
     if (j.newKind && String(j.newKind).length < 80 && !kinds().includes(j.newKind)) st.kinds = (st.kinds || []).concat(String(j.newKind)).slice(-60);
     const id = "s" + String(st.next++).padStart(4, "0");
-    const job = { id, kind, at: Date.now(), state: "paint", title: String(j.title).slice(0, 70), moral: String(j.moral || ""),
+    const job = { id, kind, at: Date.now(), state: "paint", wiki: g ? g.wiki : "", source: g ? g.url : "", title: String(j.title).slice(0, 70), moral: String(j.moral || ""),
       scenes: j.scenes.slice(0, 16).map(s => ({ say: String(s.say || ""), prompt: (String(j.characters || "") + ". " + String(s.picture || "") + ". " + LOOK).slice(0, 700) })) };
     st.jobs.push(job); st.jobs = st.jobs.slice(-60); save();
     log("wrote “" + job.title + "” (" + job.scenes.length + " scenes, " + kind + ") — waiting for Kaggle to paint it");
