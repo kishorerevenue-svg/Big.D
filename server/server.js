@@ -265,7 +265,7 @@ async function examAsk(q, lang = "auto", history = []) {
   const t0 = Date.now();
   const out = await askPet(messages, ["auto", "te", "en"].includes(lang) ? lang : "auto", ctx, false);
   return { reply: out.reply, plan: out.plan || ctx.lastPlan || null, brain: out.brain || "", own: !!out.own, reviewed: out.reviewed || null, seconds: Math.round((Date.now() - t0) / 100) / 10,
-    actions: (out.actions || []).map(a => ({ type: a.type, title: a.title || "", format: a.format || "", text: String(a.text || a.code || (a.content ? JSON.stringify(a.content) : "")).slice(0, 3000) })) };
+    actions: (out.actions || []).map(a => ({ type: a.type, title: a.title || "", format: a.format || "", text: String(a.text || a.code || (a.content ? JSON.stringify(a.content) : "")).slice(0, 14000) })) };
 }   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
 // a question about a case or about their papers: their own files are read and compared first (cached per paper)
 const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|case|court|writ|counter|affidavit|petition|survey|document|papers|verify|cross ?check|mismatch/i;
