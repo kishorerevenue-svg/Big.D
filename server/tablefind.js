@@ -87,7 +87,7 @@ module.exports = function makeTableFind({ learn }) {
 File: “${b.it.title}” — ${b.t.rows.length} rows in all.${b.t.header ? "\nColumns: " + b.t.header : ""}
 ${terms.length ? "Rows " + how + ": " + rows.length + (sum ? " · total of the extent column: " + (Math.round(sum * 1000) / 1000) : "") : "(the question names no person/number/village found in the file: answer from the whole list below if it asks for counts)"}
 ${rows.slice(0, 70).map(r => "  " + r.replace(/\s+/g, " ").trim()).join("\n")}${rows.length > 70 ? "\n  … and " + (rows.length - 70) + " more rows" : ""}${dup.length ? "\nWRITTEN TWICE (same row repeated): " + dup.slice(0, 8).join(" | ") : ""}${dupAll.length ? "\nRows written twice in the file: " + dupAll.slice(0, 8).join(" | ") : ""}
-Say the number of rows and the total plainly, then the list (name, survey number, extent, DR/order no.) — and point out rows written twice.`;
+Say the number of rows and the total plainly, then the list (name, survey number, extent, DR/order no.) — and point out rows written twice. Copy names, numbers and words EXACTLY as the file writes them (never translate or re-spell a name).`;
   }
   return { forQuestion, tableOf, termsOf, skelTe, skelEn };
 };
