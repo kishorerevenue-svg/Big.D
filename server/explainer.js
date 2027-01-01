@@ -57,14 +57,15 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     for (const sc of j.scenes) { const v = sc.visual;
       if (!v.q && !["split", "compare", "map", "counter"].includes(v.type)) { const w = String(sc.en || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(x => x.length > 2 && !STOP.has(x)).slice(0, 3).join(" ");
         if (w || j.subject) v.q = (w + " " + (j.subject || "")).trim(); } }
-    const ORD = [/first|మొదట|ఒకటో|1\./i, /second|రెండ/i, /third|మూడ/i, /fourth|నాల్గ|నాలుగ/i, /fifth|ఐద/i, /sixth|ఆర[ోవ]/i, /seventh|ఏడ[ోవ]/i, /eighth|ఎనిమిద/i, /ninth|తొమ్మిద/i, /tenth|పద[ోవ]/i];
+    // (1 Jan, test 3: "ఆరోగ్య" (health) was read as "sixth") an ordinal counts only at the START of the label, the line or the English
+    const ORD = [/^\s*(first|మొదట|ఒకటో|1[.)])/i, /^\s*(second|రెండ[ోవ]|2[.)])/i, /^\s*(third|మూడ[ోవ]|3[.)])/i, /^\s*(fourth|నాల్గ[ోవ]|నాలుగ[ోవ]|4[.)])/i, /^\s*(fifth|ఐద[ోవ]|5[.)])/i, /^\s*(sixth|ఆర[ోవ]\s|6[.)])/i, /^\s*(seventh|ఏడ[ోవ]|7[.)])/i, /^\s*(eighth|ఎనిమిద[ోవ]|8[.)])/i, /^\s*(ninth|తొమ్మిద[ోవ]|9[.)])/i, /^\s*(tenth|పద[ోవ]\s|10[.)])/i];
     if (!j.scenes.some(x => x.step)) {
-      const hits = j.scenes.map(x => { const head = String(x.label || "") + " " + String(x.say || "").slice(0, 24) + " " + String(x.en || "").slice(0, 16); const k = ORD.findIndex(re => re.test(head)); return k; });
+      const hits = j.scenes.map(x => { const heads = [x.label, x.say, x.en].map(h => String(h || "")); return ORD.findIndex(re => heads.some(h => re.test(h))); });
       const found = [...new Set(hits.filter(k => k >= 0))];
       if (found.length >= 3 && found.includes(0) && found.includes(1)) { const of = Math.max(...found) + 1, seen = new Set();
         j.scenes.forEach((x, i) => { const k = hits[i]; if (k < 0 || seen.has(k)) return; seen.add(k);
           const title = String(x.en || "").replace(/^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s*(tip|step|precaution|way|reason)?\s*[:,-]?\s*/i, "").split(/\s+/).slice(0, 4).join(" ");
-          const te = String(x.say || "").includes(":") ? String(x.say).split(":")[1].trim().split(/\s+/).slice(0, 3).join(" ").replace(/[,.;!]+$/, "") : "";
+          const te = String(x.say || "").includes(":") ? String(x.say).split(":")[1].trim().split(/\s+/).slice(0, 3).join(" ").replace(/[,.;!]+$/, "").replace(/\s+(మరియు|and|ఇంకా)$/i, "") : "";
           x.step = { no: k + 1, of, title: String(x.label && !ORD.some(re => re.test(x.label)) ? x.label : te || title).slice(0, 30), tag: "" }; }); }
     }
     return j;
@@ -262,6 +263,11 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     const chars = scenes.map(s => Math.max(12, s.say.length)), sum = chars.reduce((a, b) => a + b, 0);
     const durs = scenes.map((s, i) => s._sec ? Math.max(1.6, s._sec + 0.25) : total ? Math.max(1.6, total * chars[i] / sum) : Math.max(2.2, Math.min(6, chars[i] / 14)));
     const XF = 0.35, clips = [];
+    // (1 Jan, test 3: half the scenes were a bare blue screen) a small pool of the SUBJECT's own photos, found once and
+    // used in turn, is the picture of any scene whose own search found nothing
+    const pool = [];
+    { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/)[0], an.split(/\s+/)[0] + " city", an.split(/\s+/)[0] + " beach"])].filter(x => x && x.length > 2);
+      for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length)); if (got) pool.push(got); } catch (e) { } } }
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i], v = sc.visual || {};
       const qs = v.type === "split" || v.type === "compare" ? (v.qs || []).slice(0, v.type === "compare" ? 2 : 3) : v.type === "checklist" ? [] : v.type === "map" ? [((v.places || [])[0] || {}).en].filter(Boolean) : [v.q].filter(Boolean);
@@ -271,7 +277,7 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
       const anchor = String(opt.anchor || "").trim();
       for (const q0 of qs) { const q = anchor && !q0.toLowerCase().includes(anchor.toLowerCase().split(/\s+/)[0]) ? q0 + " " + anchor.split(/\s+/)[0] : q0;
         try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
-      if (!photos.length && anchor && v.type !== "map") { try { const got = await reels.photoFor(anchor, path.join(work, "pa" + i)); if (got) photos.push(got); } catch (e) { } }
+      if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") photos.push(pool[i % pool.length]);
       if (!photos.length && v.type === "photo") v.type = "statement";
       if (v.type === "map" && Array.isArray(v.places) && v.places.length) { try { v._map = await mapFor(v.places.slice(0, 6), W, H); } catch (e) { v._map = null; } }
       if (v._map) photos.length = 0;   // the real map is the picture (no dimmed photo under it)
