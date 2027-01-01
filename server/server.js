@@ -1647,7 +1647,11 @@ setInterval(async () => {
 function homeCopy(rep) {
   if (!rep) return null;
   let want = "auto"; try { want = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "homecopy.json"), "utf8")).want || "auto"; } catch (e) { }
-  const q4 = rep.gguf && /^q4/i.test(String(rep.gguf.quant || "")) ? rep.gguf : null, q6 = rep.gguf_q6 || null;
+  // (1 Jan night: Claude had chosen "q4" for the 4 GB card, yet the PC took the 3.6 GB Q6 again — "q4" had no rule of its
+  // own and the Q4 was looked for only under one name) every copy in the report is looked at, whatever its key
+  const copies = Object.values(rep).filter(c => c && typeof c === "object" && c.file && /\.gguf$/i.test(String(c.file)));
+  const q4 = copies.find(c => /^q4/i.test(String(c.quant || ""))) || null, q6 = rep.gguf_q6 || copies.find(c => /^q6/i.test(String(c.quant || ""))) || null;
+  if (want === "q4" && q4) return q4;
   const big = rep.gguf_big || (rep.gguf && !/^q[46]/i.test(String(rep.gguf.quant || "")) ? rep.gguf : null);
   const v = pcBig.vram(), fits = c => c && v >= Number(c.bytes || 0) / 1e9 + 1.5;
   if (want === "q6" && q6) return fits(big) ? big : q6;          // a card that holds the full brain still gets it
@@ -1746,6 +1750,7 @@ const server = http.createServer(async (req, res) => {
       // (14 Dec evening) which copy this PC gets: Claude's measured choice (homecopy.json: q4 / q6 / big), else by the
       // graphics card's memory — a card that holds the full brain gets it, one that holds Q6 gets Q6, otherwise Q4
       const pick = homeCopy(rep);
+      if (pick && url.searchParams.get("f") !== "modelfile") console.log("Home PC brain copy: " + pick.file + " (" + Math.round(Number(pick.bytes || 0) / 2 ** 20) + " MB, " + (pick.quant || "?") + ")");
       const name = url.searchParams.get("f") === "modelfile" ? "Modelfile" : pick && pick.file;
       if (!name || !/^[\w.\-]+$/.test(name)) return send(res, 404, { error: "No habit-gemma in the Hugging Face yet." }, origin);
       if (name !== "Modelfile" && Number(pick.bytes) > 6.5e9 && pcBig.vram() < Number(pick.bytes) / 1e9 + 1.5) return send(res, 409, { error: "The brain file is too big for this PC; the small copy is being made." }, origin);
