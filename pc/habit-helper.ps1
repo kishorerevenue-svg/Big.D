@@ -9,13 +9,15 @@
 # habit-gemma-old, and makes the new one with Ollama. Habit keeps answering with its other brains meanwhile.
 # It asks the Habit server "any work for me?" over normal HTTPS, runs the work on this PC's Ollama brain
 # (http://127.0.0.1:11434), and sends the answer back. Keep this window open; you can minimise it.
+# Version 9 (1 Jan): a brain job runs in the BACKGROUND and the helper keeps checking in with the server meanwhile
+# (saying "busy"), so a slow or stuck answer never makes the PC look switched off; a job stuck past 6 minutes is stopped.
 # The pairing key is kept only on this PC, in %APPDATA%\habit-home.key.
 
 $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
-$HelperVersion = 8
+$HelperVersion = 9
 $SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
@@ -218,6 +220,38 @@ try {
 } catch { }
 $quiet = 0
 $first = $true
+$global:BrainJob = $null; $global:BrainJobAt = $null
+
+# (v9) one brain job at a time, in the background: it asks Ollama and sends the answer to the server itself
+function Start-BrainJob([string]$id, [string]$path, [string]$method, [byte[]]$body, [string]$key) {
+    $global:BrainJobAt = Get-Date
+    $global:BrainJob = Start-Job -ArgumentList $Server, $Ollama, $key, $id, $path, $method, $body -ScriptBlock {
+        param($Server, $Ollama, $key, $id, $path, $method, $body)
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $status = 200; $out = [byte[]]@()
+        try {
+            if ($method -eq "GET") { $r = Invoke-WebRequest -UseBasicParsing -Uri ($Ollama + $path) -TimeoutSec 330 }
+            else { $r = Invoke-WebRequest -UseBasicParsing -Uri ($Ollama + $path) -Method POST -Body $body -ContentType "application/json" -TimeoutSec 330 }
+            $status = [int]$r.StatusCode; $out = $r.RawContentStream.ToArray()
+        } catch {
+            $resp = $_.Exception.Response
+            if ($resp) { $status = [int]$resp.StatusCode; try { $ms = New-Object IO.MemoryStream; $resp.GetResponseStream().CopyTo($ms); $out = $ms.ToArray() } catch { } }
+            else { $status = 502; $out = [Text.Encoding]::UTF8.GetBytes('{"error":"Ollama on the PC did not answer"}') }
+        }
+        try { Invoke-WebRequest -UseBasicParsing -Uri ($Server + "/api/home/done?id=" + $id) -Method POST -Body $out -ContentType "application/json" -Headers @{ "X-Home-Key" = $key; "X-Status" = "$status" } -TimeoutSec 60 | Out-Null } catch { }
+        return $status
+    }
+}
+function Brain-Busy {
+    if (-not $global:BrainJob) { return $false }
+    if ($global:BrainJob.State -eq "Running") {
+        if (((Get-Date) - $global:BrainJobAt).TotalSeconds -gt 360) { Say "A brain answer took over 6 minutes - stopped it."; Stop-Job $global:BrainJob -ErrorAction SilentlyContinue; Remove-Job $global:BrainJob -Force -ErrorAction SilentlyContinue; $global:BrainJob = $null; return $false }
+        return $true
+    }
+    Say ("answered a brain job in " + [int]((Get-Date) - $global:BrainJobAt).TotalSeconds + " s")
+    Remove-Job $global:BrainJob -Force -ErrorAction SilentlyContinue; $global:BrainJob = $null
+    return $false
+}
 
 while ($true) {
     try {
@@ -230,6 +264,7 @@ while ($true) {
         $c.Headers.Add("X-Home-Key", $key)
         $c.Headers.Add("X-PC-Name", $env:COMPUTERNAME)
         $c.Headers.Add("X-Helper-Version", "$HelperVersion")
+        if (Brain-Busy) { $c.Headers.Add("X-Busy", "1") }
         if ($PcGpu) { $c.Headers.Add("X-PC-GPU", $PcGpu) }
         if ($PcRam) { $c.Headers.Add("X-PC-RAM", $PcRam) }
         if (((Get-Date) - $lastCheck).TotalMinutes -ge 30) { $lastCheck = Get-Date; Update-Self }
@@ -248,6 +283,9 @@ while ($true) {
         elseif ($path -eq "/habit/pull-status") { $out = [Text.Encoding]::UTF8.GetBytes((Get-Pull)) }
         elseif ($path -eq "/habit/read") {
             try { $out = Read-Page $job } catch { $status = 502; $out = [Text.Encoding]::UTF8.GetBytes((@{ error = ("" + $_.Exception.Message) } | ConvertTo-Json -Compress)) }
+        } elseif (-not (Brain-Busy)) {
+            Start-BrainJob $id $path $method $job $key      # (v9) in the background: it sends its own answer
+            continue
         } else { try {
             $o = New-Client 300000
             $o.Headers.Add("Content-Type", "application/json")

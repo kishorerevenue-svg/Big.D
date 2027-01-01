@@ -61,11 +61,15 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
       res.writeHead(200, { "content-type": "application/octet-stream", "x-job-id": job.id, "x-job-path": job.path, "x-job-method": job.method });
       res.end(job.body || Buffer.alloc(0));
     };
-    const j = queue.shift();
+    // (1 Jan, helper v9) a helper that is still running a brain job says "busy" and keeps checking in: it gets only the
+    // helper's own small jobs (/habit/…) until its brain is free, so the PC never looks offline during a long answer
+    const busy = req.headers["x-busy"] === "1"; busyNow = busy;
+    const ix = busy ? queue.findIndex(q => String(q.path || "").startsWith("/habit/")) : (queue.length ? 0 : -1);
+    const j = ix >= 0 ? queue.splice(ix, 1)[0] : null;
     if (j) return give(j);
     if (waiter) { try { waiter.done(); } catch (e) { } }
     const t = setTimeout(() => { if (waiter && waiter.res === res) waiter = null; res.writeHead(204); res.end(); }, 25e3);
-    waiter = { res, done: () => { clearTimeout(t); res.writeHead(204); res.end(); }, give: job => { clearTimeout(t); waiter = null; give(job); } };
+    waiter = { res, busy, done: () => { clearTimeout(t); res.writeHead(204); res.end(); }, give: job => { clearTimeout(t); waiter = null; give(job); } };
     req.on("close", () => { if (waiter && waiter.res === res) { clearTimeout(t); waiter = null; } });
   }
   function done(id, status, bodyBuf) {
@@ -94,7 +98,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
       timer = setTimeout(() => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); taken.delete(id); reject(new Error("the PC took too long")); }, 300e3);
       // a person waiting for the pet's answer goes before background writing
       if (req.headers["x-habit-priority"] === "pet") lastPet = Date.now();
-      if (waiter) waiter.give(job); else if (req.headers["x-habit-priority"] === "pet") queue.unshift(job); else queue.push(job);
+      if (waiter && !waiter.busy) waiter.give(job); else if (req.headers["x-habit-priority"] === "pet") queue.unshift(job); else queue.push(job);
     }).then(r => {
       clearTimeout(timer);
       res.writeHead(r.status, { "content-type": "application/json; charset=utf-8" }); res.end(r.body);
@@ -113,12 +117,13 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
       const job = { id, method: "POST", path: jobPath, body: Buffer.from(typeof body === "string" ? body : JSON.stringify(body)), at: Date.now(), reject,
         resolve: r => { clearTimeout(t); resolve(r); } };
       const t = setTimeout(() => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); taken.delete(id); reject(new Error("the PC took too long")); }, timeoutMs);
-      if (waiter) waiter.give(job); else queue.push(job);
+      if (waiter && (!waiter.busy || String(job.path || "").startsWith("/habit/"))) waiter.give(job); else queue.push(job);
     });
   }
   const canRead = () => alive() && helperVersion >= 3;
   let lastPet = 0;   // when a person last talked to the pet through the PC (the PC's own work waits while people talk)
   function status() { return { helperVersion, canRead: canRead(), gpu: pcGpu, ram: pcRam, paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
+  let busyNow = false;
   const onConn = [];   // (1 Jan) work that waits for the PC to come back (e.g. a new brain made while the PC was off)
   return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead, lastPet: () => lastPet, onConnect: f => onConn.push(f) };
 };
