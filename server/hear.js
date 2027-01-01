@@ -81,11 +81,18 @@ module.exports = function makeHear({ learn, shelf, lists, DATA_DIR, ownEar }) {
     // (Whisper reads only about 220 tokens of prompt: the most useful words first)
     // (13 Dec: a long word list made Whisper write the list back instead of the speech — keep it short, words only)
     if (!bare) f.append("prompt", ("Telugu and English mixed. " + vocab().filter(w => /^[\p{L} .'-]+$/u.test(w)).slice(0, 14).join(", ") + ".").slice(0, 300));
-    f.append("response_format", "json");
+    f.append("response_format", "verbose_json");   // (it also says which language it heard)
     const r = await fetch((process.env.GROQ_BASE || "https://api.groq.com/openai/v1").replace(/\/+$/, "") + "/audio/transcriptions",
       { method: "POST", headers: { authorization: "Bearer " + key }, body: f, signal: AbortSignal.timeout(30000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error((j.error && j.error.message) || "Groq " + r.status), { status: r.status });
+    // (1 Jan night, the owner: he spoke Telugu and the pet wrote "Tell me, tell me in detail…") Whisper, not told the
+    // language, HEARD Telugu but wrote an English translation: then it is asked again, told that it is Telugu
+    const heard = String(j.language || "").toLowerCase();
+    if (!/^te/i.test(lang) && /^(te|telugu)$/.test(heard) && !/[\u0C00-\u0C7F]/.test(String(j.text || "")) && !bare) {
+      console.log("Smart listening: Whisper heard Telugu but wrote English — hearing it again as Telugu");
+      try { return await viaGroq(buf, "te", hint, true); } catch (e) { }
+    }
     return fix(clean(j.text));
   }
   /** b64: a WAV (16 kHz mono). Returns { text, via } or throws. */
