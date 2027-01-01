@@ -99,6 +99,11 @@ Count and list from the file itself (each part once; a part repeated under anoth
   }
   function forQuestion(q, uid = "", owner = false) {
     { const b0 = pick(q, uid, owner); if (b0 && b0.whole) return wholeBlock(b0.it); }
+    // (1 Jan, the exam: "…Sy.No.88/3… Sub and Ref lines మాత్రమే రాయి" pulled the 348-row assignment register in because of
+    // "మొత్తం" and the survey number; an EMI question pulled in another register by "ఎంత") a request to WRITE something or
+    // a money sum is not a question about a register — unless it names a register, list or file
+    const FILE_WORDS = /రిజిస్టర్|జాబితా|లిస్ట్|ఎక్సెల్|షీట్|పట్టిక|ఫైల్|ఫైలు|register|list|sheet|excel|table|file|rows|entries|assignments?|అసైన్/i;
+    if (!FILE_WORDS.test(q) && (/రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|\b(write|draft|prepare)\b/i.test(q) || /\b(emi|interest|loan)\b|వడ్డీ|ఈఎంఐ|లోన్|అప్పు/i.test(q))) return "";
     if (!/ఎన్ని|ఎంత|ఎవరు|ఎవరెవరు|ఎవరెవరి|ఎవరికి|ఎవరి |ఏవి|ఏయే|లిస్ట్|మొత్తం|ఏ ఏ|ఏమేమి|రెండుసార్లు|వివరాలు|how many|how much|who|whose|list|total|which|all the|details|twice|duplicate|rows|entries|sheet|excel|register|table|ఎక్సెల్|రిజిస్టర్|పట్టిక|జాబితా/i.test(q)) return "";
     const b = pick(q, uid, owner); if (!b) return "";
     // the file's own name is not a filter ("Pendurthi Assg" names the file, not the village Pendurthi)
