@@ -405,7 +405,9 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
       const w = await weather(q, te);
       if (w) return w;
       // what it learned from Claude, and the owner's library
-      const learnedHit = answers && answers.lookup ? answers.lookup(q, { min: strong ? 0.75 : 0.6 }) : null;
+      // (1 Jan, the exam: with their check-slip file on the table and Gemini out, a kept general answer was given as if
+      // from the file) a kept answer is never given when their file, papers or an earlier talk is on the table
+      const learnedHit = answers && answers.lookup && !(ctx && ctx.onTable) ? answers.lookup(q, { min: strong ? 0.75 : 0.6 }) : null;
       if (learnedHit) { if (answers.used) answers.used(learnedHit.id); return R("learned", learnedHit.answer, "happy", { sources: learnedHit.sources || [], learned: true }); }
       const k = learn && learn.searchKnowledge ? learn.searchKnowledge(q, 1, false, (ctx && ctx.uid) || "")[0] : null;
       if (k && k.of >= (strong ? 0.6 : 0.5) && k.score >= 2.5) return R("library", say(te, `📚 ${k.scope && k.scope.startsWith("my:") ? "మీ ఫైల్ " : ""}"${k.title}" ప్రకారం: `, `📚 From ${k.scope && k.scope.startsWith("my:") ? "your file " : ""}"${k.title}": `) + clip(k.text, 600), "thinking");

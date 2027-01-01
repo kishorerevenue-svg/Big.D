@@ -1302,7 +1302,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   } else if (!ownOnly) why = learn.claudeOut() ? "resting" : "down";
   const out = learn.claudeOut();
   const info = { why, reason: out && out.why, until: out && out.why === "limit" ? out.until : 0 };
-  const sctx = Object.assign({}, ctx, { admin: !!ctx.admin });
+  const sctx = Object.assign({}, ctx, { admin: !!ctx.admin, onTable: onTheTable });
   const strip = o => { delete o.everyone; return o; };
   if (hasImage) {
     if (ownBrain.quick().vision && await ownBrain.ready()) {
