@@ -95,7 +95,7 @@ Headings/parts found by code, in order (${parts.length}): ${parts.slice(0, 40).j
 --- the whole file ---
 ${text.slice(0, 14000)}${text.length > 14000 ? "\n… (the rest is cut)" : ""}
 --- end of the file ---
-Count and list from the file itself (each part once; a part repeated under another name is still one). If the file has a slip/heading that does not fit its part (e.g. a heading copied from another part), point it out as a mistake in the file.`;
+Count and list from the file itself (each part once; a part repeated under another name is still one). If the file has a slip/heading that does not fit its part (e.g. a heading copied from another part), point it out as a mistake in the file. The whole file is right here: answer NOW from it — never say you will check, look it up or tell later.`;
   }
   function forQuestion(q, uid = "", owner = false) {
     { const b0 = pick(q, uid, owner); if (b0 && b0.whole) return wholeBlock(b0.it); }

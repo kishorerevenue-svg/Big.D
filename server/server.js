@@ -721,8 +721,14 @@ function parsePet(text) {
   reply = reply.replace(/\s*[(（]\s*(from the internet|from internet|internet|online|web|wikipedia|google|ఇంటర్నెట్[^)）]{0,20}|ఆన్‌లైన్[^)）]{0,20}|వికీపీడియా|[^()（）]{0,25}వార్తలు)\s*[)）]\s*([.!।]?)\s*$/i, "$2").trim() || reply;
   if (reply.length < 260 && /(చూసి|వెతికి|కనుక్కుని|తెలుసుకుని)\s*(చెప్తాను|చెబుతాను|చెప్పుతాను)|I'?ll (check|look|search|find)[^.!?]{0,40}(and|then) (tell|let you know|get back)|let me (check|look|search)[^.!?]{0,30}(online|internet|web)/i.test(reply)) {
     const te = /[\u0C00-\u0C7F]/.test(reply);
-    reply = te ? "క్షమించండి, ఈ వివరం ఇప్పటి సమాచారం — ఇప్పుడు నేను ఇంటర్నెట్‌లో చూడలేకపోతున్నాను. సినిమా షోలు, టికెట్లు అయితే BookMyShow లేదా District యాప్‌లో, లేదా థియేటర్‌కి ఫోన్ చేసి తెలుసుకోవచ్చు. కొంచెం తర్వాత అడిగితే మళ్ళీ ప్రయత్నిస్తాను."
-      : "Sorry, that's live information and I can't look it up right now. For film shows and tickets, check the BookMyShow or District app, or call the theatre. Ask me again a little later and I'll try again.";
+    // (1 Jan, the exam: a question about the person's OWN file got "film shows — see BookMyShow") the film line only
+    // when the promise was about films/shows/tickets; otherwise an honest "I couldn't finish it, ask again"
+    const films = /సినిమా|షో|టికెట్|థియేటర్|movie|film|show|ticket|theat/i.test(reply);
+    console.log("Reply: a promise to look something up was turned into an honest answer");
+    reply = films ? (te ? "క్షమించండి, ఈ వివరం ఇప్పటి సమాచారం — ఇప్పుడు నేను ఇంటర్నెట్‌లో చూడలేకపోతున్నాను. సినిమా షోలు, టికెట్లు అయితే BookMyShow లేదా District యాప్‌లో, లేదా థియేటర్‌కి ఫోన్ చేసి తెలుసుకోవచ్చు. కొంచెం తర్వాత అడిగితే మళ్ళీ ప్రయత్నిస్తాను."
+      : "Sorry, that's live information and I can't look it up right now. For film shows and tickets, check the BookMyShow or District app, or call the theatre. Ask me again a little later and I'll try again.")
+      : (te ? "క్షమించండి, దీనికి ఇప్పుడు సరైన సమాధానం పూర్తి చేయలేకపోయాను — ఊహించి చెప్పను. ఒక నిమిషం తర్వాత మళ్ళీ అడగండి."
+      : "Sorry, I couldn't finish a proper answer to this just now — I won't guess. Please ask again in a minute.");
   }
   const emotion = PET_FACES.includes(obj && obj.emotion) ? obj.emotion : "happy";
   const sound = PET_SOUNDS.includes(obj && obj.sound) ? obj.sound : "";
