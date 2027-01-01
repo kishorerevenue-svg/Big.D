@@ -148,15 +148,17 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
           const i0 = Math.max(0, d.text.search(new RegExp(m[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 8), "i")) - 300);
           let seg = d.text.slice(i0, i0 + 2500); const cut = seg.slice(250).search(/\n\s*(LETTER|FROM\s*:|ORDER|PROCEEDINGS OF|ENDORSEMENT|REPRESENTATION)\b/i); if (cut > 0) seg = seg.slice(0, 250 + cut);
           const its = sysOf(seg);
+          // (2 Jan, the paper exam: our brain left out the notice's date) the GP sentences carry the paper's own date
+          const dt = (seg.match(/Dated?\s*[:.]?\s*(\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d)/i) || [])[1], refTxt = m[0].trim() + (dt && !m[0].includes(dt) ? " dated " + dt : "");
           const tag = "“" + d.title + "” (" + m[0].trim() + ", the paper the petition attacks)";
           if (its.length && claimed.length && !its.some(x => claimed.includes(x)))
             F(`THE ATTACKED PAPER IS ABOUT OTHER LAND: the petition claims Sy.No ${claimed.join(", ")} and says ${m[0].trim()} is against it, but ${tag} itself speaks only of Sy.No ${its.join(", ")} — so the paper is not about the petitioners' claimed land at all. Say this first: no action was taken against the land they claim.`,
-              `The impugned notice ${m[0].trim()} relates only to Sy.No ${its.join(", ")}, whereas the petitioners claim Sy.No ${claimed.join(", ")}. No action has been taken under this notice against the land claimed by the petitioners; the writ petition is based on a wrong connection between the notice and their land.`);
+              `The impugned notice ${refTxt} relates only to Sy.No ${its.join(", ")}, whereas the petitioners claim Sy.No ${claimed.join(", ")}. No action has been taken under this notice against the land claimed by the petitioners; the writ petition is based on a wrong connection between the notice and their land.`);
           const to = (seg.match(/\bTo\b\s*[:,]?\s*\n?\s*((?:Sri|Smt|Kum|Shri|M\/s)\.?\s*[A-Z][A-Za-z. ]{2,50})/) || [])[1];
           if (to && names.length > 1) { const tw = short(to); const hit = names.filter(n => short(n).some(w => tw.includes(w)) && short(n).filter(w => tw.includes(w)).length >= Math.min(2, short(n).length));
             const others = names.filter(n => !hit.includes(n));
             if (others.length) F(`${tag} is addressed only to ${to.trim()}; it is not addressed to ${others.join(", ")} — they are not affected by it and have no cause of action on it.`,
-              `The impugned notice ${m[0].trim()} is addressed only to ${to.trim().replace(/[,.]\s*$/, "")}; it is not addressed to ${others.join(", ")}. They are not affected by it and have no cause of action to challenge it.`); }
+              `The impugned notice ${refTxt} is addressed only to ${to.trim().replace(/[,.]\s*$/, "")}; it is not addressed to ${others.join(", ")}. They are not affected by it and have no cause of action to challenge it.`); }
           // (2 Jan, the paper exam: a "Poramboke (Road)" notice was called "a water body") the classification as the paper
           // writes it (with its bracket: "Poramboke (Road)"), and its KIND said rightly — water body, road, burial ground, hill…
           const cls = seg.match(WATER); if (cls) { const full = (seg.slice(Math.max(0, cls.index - 40), cls.index + 60).match(/[“"']([^”"']{3,50})[”"']/) || [])[1] || cls[0];
@@ -164,7 +166,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
               : /road|bata|dari|cart|రోడ్డు|బాట|దారి/i.test(full) ? "a road (communal Government land)" : /burial|smasan|grave|శ్మశాన/i.test(full) ? "a burial ground (communal Government land)"
               : /hill|konda|gutta|కొండ|గుట్ట/i.test(full) ? "a hill (Government land)" : /forest|అటవీ/i.test(full) ? "forest land" : "Government land";
             F(`${tag} says the land in it is “${full}” — ${kind}: say its classification and that it cannot be regularised or claimed.`,
-              `As per the impugned notice ${m[0].trim()}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${full}” — ${kind} — which cannot be regularised or claimed by any private person.`); }
+              `As per the impugned notice ${refTxt}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${full}” — ${kind} — which cannot be regularised or claimed by any private person.`); }
         }
       }
     }
