@@ -393,6 +393,22 @@ async function examAsk(q, lang = "auto", history = []) {
 }   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
 // a question about a case or about their papers: their own files are read and compared first (cached per paper)
 const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|case|court|writ|counter|affidavit|petition|survey|document|papers|verify|cross ?check|mismatch/i;
+/** The parts of an earlier talk that share this case's marks (survey / W.P. / Rc numbers, the petitioner's name). */
+function caseMarks(docs, q) {
+  const txt = String(q || "") + " " + docs.map(d => String(d.title || "") + " " + String(d.text || "").slice(0, 3000)).join(" ");
+  const marks = new Set();
+  for (const m of txt.matchAll(/(?:sy\.?\s*no\.?|survey\s*no\.?|rc\.?\s*no\.?|w\.?p\.?\s*(?:no\.?)?)\s*[:.]?\s*(\d+(?:[\/-]\d+)*)/ig)) if (m[1].length > 1) marks.add(m[1]);
+  for (const m of String(q || "").matchAll(/\b([A-Z][a-z]{2,})\s+([A-Z][a-z]{2,})\b/g)) marks.add(m[1] + " " + m[2]);
+  for (const d of docs) for (const m of String(d.title || "").matchAll(/\b([A-Z][a-z]{2,})\s+([A-Z][a-z]{2,})\b/g)) marks.add(m[1] + " " + m[2]);
+  return [...marks];
+}
+function samePast(past, docs, q) {
+  const marks = caseMarks(docs, q); if (!marks.length) return past;
+  const head = (String(past).match(/^[^\n]*\n/) || [""])[0];
+  const parts = String(past).slice(head.length).split(/\n\n(?=\[)/);
+  const keep = parts.filter(p => marks.some(m => p.includes(m)));
+  return keep.length ? head + keep.join("\n\n") : "";
+}
 async function crossCheckFor(q, ctx) {
   if (!CASE_Q.test(q) || !ctx.uid) return "";
   try {
@@ -850,6 +866,9 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
     console.log("Office desk: answered from the desk by code");
     return { emotion: "happy", own: true, brain: "desk", reply: lines[0] + (lines.length > 1 ? " వివరాలు కింద ఉన్నాయి." : ""), actions: lines.length > 1 ? [{ type: "show_text", title: "ఆఫీస్ డెస్క్", text: a }] : [] }; } } catch (e) { console.error("Office desk answer:", e.message); } }
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
+  // (1 Jan, the exam: Shaik Bibi's instructions got Korrai's Mudapaka/VMRDA facts from an earlier talk) with papers on the
+  // table, an earlier talk comes in only when it is about the SAME case
+  if (ctx.pastTalk && (ctx.papersDocs || []).length) { const kept = samePast(ctx.pastTalk, ctx.papersDocs, lastText); if (kept !== ctx.pastTalk) console.log("Talk book: an earlier talk about another case was left out"); ctx.pastTalk = kept; }
   try { ctx.tableHits = tableFind.forQuestion(ctx.recentUserQ || lastText, ctx.uid || "", !!ctx.admin); } catch (e) { console.error("Table search:", e.message); }
   try {
     if (ctx.uid) {

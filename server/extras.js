@@ -458,7 +458,7 @@ Reply with JSON only:
     const TOKENS = /\b\d+\s*[\/-]\s*\d+[A-Za-z]?\b|\bAc\.?\s*\d+[.\-]\d+|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b|\b(?:No|Nos)\.?\s*[\w./-]*\d[\w./-]*/gi;
     const seenTok = new Set();
     grounds.forEach((t, i) => (t.match(TOKENS) || []).forEach(k => {
-      const n = k.toLowerCase().replace(/\s+/g, "").replace(/^nos?\.?/, "");
+      const n = k.toLowerCase().replace(/\s+/g, "").replace(/^nos?\.?/, "").replace(/[.,;:)]+$/, "");   // (1 Jan) "No.349/1." at a sentence's end is 349/1
       if (n.length < 3 || seenTok.has(n)) return; seenTok.add(n);
       if (!source.includes(n)) checks.push("🔢 Point 9, ground " + (i + 1) + ": \"" + k.trim() + "\" is not in your papers or words. Please check it.");
     }));
