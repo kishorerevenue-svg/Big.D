@@ -223,7 +223,8 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     const text = "CROSS-CHECK OF THEIR PAPERS (done by code, side by side — these findings are exact; say them first, plainly, even if they did not ask):\n" +
       (c.flags.length ? c.flags.map((f, i) => (i + 1) + ". " + f).join("\n") : "No mismatch found between the papers in survey numbers, people, extents or lists.") +
       "\n\nTHE SURVEY NUMBERS IN EACH PAPER:\n" + (c.rows.join("\n") || "(none found)") +
-      "\n\nPapers read: " + papers.map(p => "“" + p.title + "” (" + (p.kind || "?") + (p.date ? ", " + p.date : "") + ")").join("; ");
+      "\n\nPapers read: " + papers.map(p => "“" + p.title + "” (" + (p.kind || "?") + (p.date ? ", " + p.date : "") + ")").join("; ") +
+      keyLines(docs.slice(0, 8).filter(d => d && d.text));
     st.runs.unshift({ at: Date.now(), why: String(why).slice(0, 80), papers: papers.length, flags: c.flags.length, ms: Date.now() - t0 }); st.runs = st.runs.slice(0, 100); save();
     console.log("Cross-check: " + papers.length + " paper(s), " + c.flags.length + " finding(s) in " + Math.round((Date.now() - t0) / 1000) + " s");
     return { text, flags: c.flags, facts: c.flags.map(f => factOf.get(f)).filter(Boolean), rows: c.rows, papers: papers.length };
@@ -240,5 +241,13 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     return { ok: !!ok, flags: r ? r.flags : [], note: ok ? "found the planted 22A mismatch and the extent difference" : "MISSED the planted mismatch" };
   }
   const stats = () => ({ runs: st.runs.length, last: st.runs.slice(0, 5) });
+  // (2 Jan, the PGRS paper exam: the reply said only "objections/pending issues have been raised" — it left out WHO objected,
+  // the date, the pending suit O.S.No.214/2025 and the hearing on 25.09.2025, all written in the office note) every sentence
+  // of their papers that carries a reference number or a date is handed over word for word, so a reply gives the real reason
+  function keyLines(docs) {
+    const out = [], REFD = /\b(?:(?:Rc|O\.?S|W\.?P|C\.?C|Doc|Application|Token|G\.?O|Ms|Crl|File|Case|Sy)\.?\s*No\.?|MUT\/|PGRS\/)|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b/i;
+    for (const d of docs) for (const sn of String(d.text).replace(/\s+/g, " ").split(/(?<=[.!?])(?<!\b(?:No|Sy|Rc|Sri|Smt|Dr|Ac|Doc|Ms|Mr|Mrs|vs|Dt|dt|Kum|Sh)\.)\s+(?=[A-Z(])/)) { const t = sn.trim(); if (t.length > 25 && t.length < 400 && REFD.test(t)) out.push("• “" + String(d.title).slice(0, 50) + "”: " + t); if (out.length >= 16) break; }
+    return out.length ? "\n\nWHAT THEIR PAPERS SAY, WORD FOR WORD (the sentences with a number or a date — use the ones that answer the request, with who, when and why; never a vague \"under process\" when the reason is here):\n" + out.join("\n") : "";
+  }
   return { run, compare, challenged, selfTest, stats };
 };
