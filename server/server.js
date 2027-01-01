@@ -408,7 +408,8 @@ function paperCases() { const dir = path.join(__dirname, "paper-exams"), out = [
 function paperMark(text, c, docs, cc) {
   const norm = x => String(x || "").toLowerCase().replace(/\s+/g, " ");
   const t = norm(text), e = c.expect || {}, must = e.must || [], fnd = e.findings || [];
-  const hit = must.filter(m => t.includes(norm(m))), kept = fnd.filter(m => t.includes(norm(m)));
+  const has = m => String(m).split("|").some(x => t.includes(norm(x)));   // "a|b": either way of saying it (Telugu or English)
+  const hit = must.filter(has), kept = fnd.filter(has);
   const sc = ownScore(text, docs, cc), made = sc.madeUpNumbers || [];
   const pct = Math.max(0, Math.round((hit.length + kept.length) * 100 / Math.max(1, must.length + fnd.length) - 10 * made.length));
   return { pct, must: hit.length + "/" + must.length, missing: must.filter(m => !hit.includes(m)), findings: kept.length + "/" + fnd.length, lost: fnd.filter(m => !kept.includes(m)), madeUp: made, fills: sc.fills, chars: sc.chars };
@@ -421,9 +422,19 @@ async function paperExam(only = "") {
     for (const c of paperCases().filter(c => !only || c.id === only)) {
       const t0 = Date.now(), docs = c.docs.map((d, i) => ({ id: "exam-" + c.id + "-" + i, title: d.title, text: d.text }));
       let cc = "", facts = null; try { const r = await crossCheck.run(docs, c.ask.slice(0, 60)); if (r) { cc = r.text || ""; facts = r.facts || null; } } catch (e) { }
-      let text = "", err = "";
-      try { const o = await ownPiecewise(c.ask, docs, cc, facts); text = o.text || ""; } catch (e) { err = String(e.message || e).slice(0, 160); }
-      const row = { at: new Date().toISOString(), id: c.id, subject: c.subject || "papers", seconds: Math.round((Date.now() - t0) / 1000), error: err || undefined, mark: text ? paperMark(text, c, docs, cc) : { pct: 0 } };
+      let text = "", err = "", by = "own";
+      if (c.mode === "pet") {
+        // (2 Jan) the whole of Habit, as a person meets it: the papers go into the test person's files, the pet is asked, the
+        // reply and the document it makes are marked by code; the papers are taken out again after
+        const ids = [];
+        try { for (const d of docs) { const it = learn.addKnowledge(d.title, "my:exam", d.text, "typed", { scope: "my:claude-exam", by: "claude-exam", byName: "Exam" }); if (it && it.id) ids.push(it.id); }
+          const r = await examAsk(c.ask, "auto"); by = r.brain || "?"; text = [r.reply].concat((r.actions || []).map(x => x.text || "")).join("\n\n"); }
+        catch (e) { err = String(e.message || e).slice(0, 160); }
+        finally { for (const id of ids) { try { learn.removeKnowledge(id); } catch (e) { } } }
+      } else {
+        try { const o = await ownPiecewise(c.ask, docs, cc, facts); text = o.text || ""; } catch (e) { err = String(e.message || e).slice(0, 160); }
+      }
+      const row = { at: new Date().toISOString(), id: c.id, subject: c.subject || "papers", by, seconds: Math.round((Date.now() - t0) / 1000), error: err || undefined, mark: text ? paperMark(text, c, docs, cc) : { pct: 0 } };
       rows.push(row); fs.appendFileSync(path.join(DATA_DIR, "paper-exam.jsonl"), JSON.stringify(row) + "\n");
       console.log("Paper exam " + c.id + ": " + row.mark.pct + "% (" + (row.mark.must || "-") + " facts, " + (row.mark.findings || "-") + " findings, " + ((row.mark.madeUp || []).length) + " made-up) in " + row.seconds + " s" + (err ? " · " + err : ""));
     }

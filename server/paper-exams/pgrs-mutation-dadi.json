@@ -1,0 +1,31 @@
+{
+ "id": "pgrs-mutation-dadi",
+ "subject": "office letters",
+ "mode": "pet",
+ "ask": "ఈ PGRS అర్జీకి తహసీల్దార్ తరఫున జవాబు (endorsement) రాయి, నా పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "PGRS grievance 40871 mutation Sy.No.77-4 Sontyam",
+   "text": "PGRS GRIEVANCE (Spandana) — Token No. PGRS/VSP/2025/40871 dated 02.09.2025\nFrom: Sri Dadi Narasimha Rao, S/o Dadi Appanna, Sontyam village, Pendurthi Mandal.\nTo: The Tahsildar, Pendurthi.\nSubject: Mutation of my land not done.\nI purchased Ac.0.75 cents in Sy.No.77/4 of Sontyam village under registered sale deed Doc.No.556/2024 dated 11.06.2024. I applied for mutation online (Application No. MUT/2025/1187) on 20.06.2025. Till today the mutation is not done and no reason is given. I request you to do the mutation at the earliest."
+  },
+  {
+   "title": "Office note mutation MUT-2025-1187 objection",
+   "text": "OFFICE NOTE — TAHSILDAR OFFICE, PENDURTHI (Mutation section)\nApplication No. MUT/2025/1187 — Sy.No.77/4, Sontyam — applicant Dadi Narasimha Rao.\nThe VRO, Sontyam reported on 18.08.2025 that Sri Dadi Satyanarayana (brother of the vendor) filed a written objection dated 12.08.2025 stating that Sy.No.77/4 is joint family property and a partition suit O.S.No.214/2025 is pending before the Junior Civil Judge, Pendurthi. Notice of hearing to both parties fixed for 25.09.2025. Mutation kept pending till the hearing."
+  }
+ ],
+ "expect": {
+  "must": [
+   "40871",
+   "77/4",
+   "1187",
+   "Sontyam|సొంట్యాం|సొంత్యం"
+  ],
+  "findings": [
+   "12.08.2025",
+   "214/2025",
+   "25.09.2025",
+   "objection|అభ్యంతరం"
+  ],
+  "why": "synthetic test case (made up by Claude): the reply must give the real reason — the brother's objection (12.08.2025), the pending partition suit O.S.No.214/2025, the hearing on 25.09.2025 — not a vague 'under process'"
+ }
+}
