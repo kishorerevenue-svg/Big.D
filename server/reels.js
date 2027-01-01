@@ -675,6 +675,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const lists = [];
     const named = x => !words.length || words[opt.all ? "every" : "some"](w => String(x.title || "").toLowerCase().includes(w));
     try { lists.push(...(await commons(q))); } catch (e) { }
+    // (1 Jan) Commons needs EVERY word of a search in a file: a long search ("rushikonda beach water sports Visakhapatnam")
+    // often finds none — it is shortened to its first 3, then 2 words before giving up
+    for (const n of [3, 2]) { if (lists.filter(named).length) break; const qq = q.split(/\s+/).slice(0, n).join(" "); if (qq !== q && qq.length >= 4) { try { lists.push(...(await commons(qq))); } catch (e) { } } }
     // (1 Jan) Openverse is asked too when Commons has fewer than 2 photos whose title NAMES the search (not just any 2)
     if (lists.filter(named).length < 2) { try { lists.push(...(await openverse(q, false))); } catch (e) { } }
     const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);

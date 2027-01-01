@@ -55,6 +55,9 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     // words (with the subject); (2) a list video whose scenes say "first / second / మొదటి / రెండో…" gets its step tracker
     const STOP = new Set("the a an and or of to in on for with is are be this that it its your you we our their they them from at by as do not can will should must very more most first second third fourth fifth sixth seventh eighth ninth tenth tip step way reason also".split(" "));
     for (const sc of j.scenes) { const v = sc.visual;
+      // (1 Jan, the beaches test: 11 of 16 scenes without a photo) a search written in Telugu letters finds nothing on the
+      // photo sites: it is replaced by the scene's English words, like a missing one
+      const TE = /[\u0C00-\u0C7F]/; if (v.q && TE.test(v.q)) delete v.q; if (Array.isArray(v.qs)) v.qs = v.qs.filter(x => x && !TE.test(x));
       if (!v.q && !["split", "compare", "map", "counter"].includes(v.type)) { const w = String(sc.en || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(x => x.length > 2 && !STOP.has(x)).slice(0, 3).join(" ");
         if (w || j.subject) v.q = (w + " " + (j.subject || "")).trim(); } }
     // (1 Jan, test 3: "ఆరోగ్య" (health) was read as "sixth") an ordinal counts only at the START of the label, the line or the English
@@ -285,7 +288,9 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     // used in turn, is the picture of any scene whose own search found nothing
     const pool = [];
     { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/).slice(-2).join(" ")])].filter(x => x && x.length > 2);
-      for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length), { all: true }); if (got) pool.push(got); } catch (e) { } } }
+      for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length), { all: true }); if (got) pool.push(got); } catch (e) { } }
+      // nothing whose title names every word: the whole subject once more, a title naming one of its words is enough
+      if (!pool.length && an) { try { const got = await reels.photoFor(an, path.join(work, "poolb")); if (got) pool.push(got); } catch (e) { } } }
     // ((1 Jan, test 6) a Bengal CAT came from the word "Bengal" alone: the pool searches the whole subject and its last two
     // words, and a photo counts only when its title names EVERY main word)
     for (let i = 0; i < scenes.length; i++) {
