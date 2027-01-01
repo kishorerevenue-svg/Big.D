@@ -86,6 +86,35 @@ function shortOf(text) {
   return (first.length > 20 ? first : t).slice(0, 140) + ((first.length > 20 ? first : t).length > 140 ? "…" : "");
 }
 
+// ---------- 🔗 linking messages to each other (1 Jan, the owner: "the messages must all be interlinked") ----------
+// A reminder ("still not received", "గుర్తు చేస్తున్నాం"), the same order in other words, a forward with a line added,
+// a clarification in the same group — each is joined to the instruction it belongs to (its THREAD) instead of becoming
+// a new task; a reminder makes the task urgent and its new deadline wins when it is sooner. All by code, no AI.
+const REMIND = /రిమైండర్|గుర్తు\s?చేస్తున్న|మళ్ళీ\s?(కోరుతున్న|గుర్తు)|ఇంకా\s?(పంపలేదు|పంపించలేదు|రాలేదు|అందలేదు|సమర్పించలేదు)|ఇప్పటికీ|రెండోసారి|చివరి\s?అవకాశం|\b(reminder|remind(ed|ing)?|once again|still (not|awaited|pending)|yet to (be )?(send|sent|submit|received)|not (yet )?(been )?received|awaited|follow.?up|pending from|at the earliest|last chance|final reminder)\b/i;
+const STOPW = new Set("the and for with from this that are was were has have will shall may all any not you your our sir pls please kindly request requested immediately today tomorrow also which who what when their them they been being into upon only very must should would could about above after before".split(" "));
+const TE_STOP = /^(మరియు|లేదా|కూడా|అందరు|అందరూ|దయచేసి|వెంటనే|ఈరోజు|రేపు|గారు|గారికి|సార్|లోపు|లోగా|గురించి|వివరాలు|పంపండి|పంపగలరు|చేయండి|ఉంది|ఉన్నాయి|కోసం|ద్వారా)$/;
+function toksOf(text) {
+  const out = new Set();
+  for (let w of String(text || "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\/\-]+/gu, " ").split(/\s+/)) {
+    w = w.replace(/^[-\/]+|[-\/]+$/g, ""); if (!w) continue;
+    if (/^\d+$/.test(w) && w.length < 3) continue;
+    if (/[\u0C00-\u0C7F]/.test(w)) { w = w.replace(/(లో|కి|కు|ను|ని|తో|పై|గా|లోని|ల)$/, ""); if (w.length < 3 || TE_STOP.test(w)) continue; }
+    else if (w.length < 3 || STOPW.has(w)) continue;
+    out.add(w);
+  }
+  return out;
+}
+// the numbers that name a matter: Rc/Lr/G.O./W.P. numbers, survey numbers
+const REFS = /\b(?:rc|roc|lr|ref|file|g\.?\s?o\.?\s?(?:ms|rt)?|w\.?\s?p|sy\.?|s\.?|survey)\.?\s*(?:no\.?)?\s*[:.]?\s*(\d[\w\/\-().]{1,24})/gi;
+const refsOf = text => new Set([...String(text || "").matchAll(REFS)].map(m => m[1].toLowerCase().replace(/[().]+$/, "")));
+function simOf(a, b) {
+  const A = toksOf(a), B = toksOf(b); if (!A.size || !B.size) return 0;
+  let inter = 0; for (const w of A) if (B.has(w)) inter++;
+  let s = inter / Math.min(A.size, B.size) * 0.7 + inter / (A.size + B.size - inter) * 0.3;
+  const ra = refsOf(a), rb = refsOf(b); for (const r of ra) if (rb.has(r)) { s += 0.35; break; }
+  return Math.min(1, s);
+}
+
 module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = null }) {
   const DIR = path.join(DATA_DIR, "desk");
   fs.mkdirSync(DIR, { recursive: true });
@@ -106,6 +135,10 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     fs.writeFileSync(file(id) + ".part", JSON.stringify(d)); fs.renameSync(file(id) + ".part", file(id));
   }
   const str = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  // 📊 the desk's own watch (1 Jan, the owner: "the monitoring must be complete too"): per day — messages seen, tasks
+  // found, joined to a thread, reminders, the person's "not an instruction" (a wrong find), added by hand (a miss), done
+  function stat(d, k, n = 1) { d.stats = d.stats || {}; const day = dayKey(); const x = d.stats[day] = d.stats[day] || {}; x[k] = (x[k] || 0) + n;
+    const keep = Object.keys(d.stats).sort().slice(-45); if (keep.length < Object.keys(d.stats).length) d.stats = Object.fromEntries(keep.map(k2 => [k2, d.stats[k2]])); }
   const newId = () => crypto.randomBytes(5).toString("hex");
 
   /** One message from a marked office group. Returns the task it made (or null). */
@@ -117,7 +150,7 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     if (d.msgs.some(x => x.sig === sig)) return null;          // the same notification seen again
     const kind = (d.groups[chat] && d.groups[chat].kind) || "office";
     const msg = { sig, chat, sender, text, at, kind };
-    d.msgs.push(msg);
+    d.msgs.push(msg); stat(d, "msgs");
     // a VRO answering "sent / done" to an open request from us: noted on that task (part 3 builds on this)
     if (kind === "vro" && (DONE_WORDS.test(text) || /^(📄|📎|📷)|\.(xlsx?|pdf|docx?)\b/i.test(text)) && text.length < 300) {
       const t = [...d.tasks].reverse().find(x => x.status === "open" && x.ask && x.ask.chat === chat);
@@ -129,19 +162,59 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     const same = d.tasks.find(x => x.full === text && at - x.at < 7 * 86400e3);
     if (same) { if (!same.chats.includes(chat)) same.chats.push(chat); save(id); return same; }
     const need = kind === "higher" || kind === "legal" ? 2 : 3;   // the higher officers' and legal groups: almost every message matters
+    // 🔗 joined to the instruction it belongs to
+    const remind = REMIND.test(text);
+    if (text.length >= 12 && !GREETING.test(text)) {
+      let best = null, bs = 0;
+      for (const x of d.tasks) { if (x.status !== "open" && !remind) continue; if (at - x.at > 21 * 86400e3 || x.notTask) continue;
+        const s2 = simOf(text, x.full + " " + (x.thread || []).map(m => m.text).join(" ")); if (s2 > bs) { bs = s2; best = x; } }
+      const sameChatSoon = best && best.chats.includes(chat) && at - best.at < 3 * 86400e3;
+      if (best && ((remind && bs >= 0.2) || bs >= 0.55 || (bs >= 0.35 && sameChatSoon && (j.score >= 1 || /\?/.test(text))))) {
+        best.thread = best.thread || [];
+        best.thread.push({ at, chat, from: sender, text: text.slice(0, 600), kind: remind ? "reminder" : j.score >= need ? "again" : "talk" });
+        best.thread = best.thread.slice(-20);
+        if (!best.chats.includes(chat)) best.chats.push(chat);
+        if (remind) { best.reminded = (best.reminded || 0) + 1; best.urgent = true; if (best.status !== "open") { best.status = "open"; best.reopened = at; } stat(d, "reminders"); }
+        if ((remind || j.score >= need) && j.due && (!best.due || best.due.soft || j.due.at < best.due.at)) best.due = j.due;
+        stat(d, "linked"); save(id);
+        return remind || j.score >= need ? best : null;
+      }
+    }
     if (j.score >= need) {
       task = { id: newId(), at, chat, chats: [chat], from: sender, what: shortOf(text), full: text, kind: j.kind, urgent: !!j.urgent,
         due: j.due || null, status: "open", note: "", by: "rules", score: j.score };
-      d.tasks.push(task);
+      d.tasks.push(task); stat(d, "tasks");
     }
     save(id);
     return task;
   }
 
+  // 💬 the answer this instruction needs, and WHERE it goes (1 Jan, the owner: "say which reply goes to which chat box"):
+  // back to the group it came from, to the officer who gave it; by status — we'll send by …, in progress, sent, delayed
+  function replyFor(d, t) {
+    if (!t || t.by === "me" || !t.chat) return null;
+    const gk = (d.groups[t.chat] && d.groups[t.chat].kind) || "office";
+    if (gk === "vro" && !/tahsil|తహసీల్|rdo|collector|కలెక్టర్|jc|జేసీ|dro|ఆర్డీవో/i.test(t.from)) return null;   // our own VRO group: we ask there (askDraft)
+    const what = (t.pcWhat || t.what).replace(/[.।]+$/, "").slice(0, 120);
+    const sorry = t.reminded ? "క్షమించండి సార్, " : "సార్, ";
+    let text;
+    if (t.status === "done") text = `సార్, ${what} — పంపడమైనది. 🙏`;
+    else if (t.status === "cant") text = `${sorry}${what} — ${t.note ? t.note.replace(/[.।]+$/, "") + " వల్ల" : "కొన్ని కారణాల వల్ల"} ఆలస్యం అవుతోంది. త్వరలో పంపుతాము.`;
+    else if (t.kind === "meeting") text = `సార్, ${dueWords(t.due)} సమావేశానికి హాజరవుతాము. 🙏`;
+    else if (t.wip) text = `${sorry}${what} పని జరుగుతోంది; ${dueWords(t.due)}లోపు పంపుతాము.`;
+    else text = `${sorry}${what} — ${dueWords(t.due)}లోపు పంపుతాము.`;
+    const must = gk === "higher" || gk === "legal" || t.urgent || t.reminded > 0;
+    return { chat: t.chat, to: t.from, text, must, why: t.reminded ? "they reminded " + t.reminded + " time(s)" : gk === "higher" || gk === "legal" ? "a higher officer / legal group" : "" };
+  }
+  function replyDraft(id, b) { const d = load(id); const t = d.tasks.find(x => x.id === str(b.id, 20)); if (!t) throw Object.assign(new Error("That task is not here any more."), { user: true });
+    const r = replyFor(d, t); if (!r) throw Object.assign(new Error("This one needs no reply in a group."), { user: true }); return r; }
+  function replied(id, b) { const d = load(id); const t = d.tasks.find(x => x.id === str(b.id, 20)); if (!t) throw Object.assign(new Error("That task is not here any more."), { user: true });
+    t.replied = { at: Date.now(), chat: str(b.chat, 120), text: str(b.text, 800) }; stat(d, "replied"); save(id); return t; }
+
   /** The daily notebook: what is late, due today, coming, without a date; the pendency counts; a short spoken line. */
   function notebook(id) {
     const d = load(id), now = Date.now(), today = dayKey(now);
-    const open = d.tasks.filter(t => t.status === "open" && !t.notTask).map(t => t.ask ? Object.assign({}, t, { waiting: waitingFor(d, t) }) : t);
+    const open = d.tasks.filter(t => t.status === "open" && !t.notTask).map(t => Object.assign({}, t, t.ask ? { waiting: waitingFor(d, t) } : {}, { reply: replyFor(d, t) }));
     const late = open.filter(t => t.due && t.due.at < now).sort((a, b) => a.due.at - b.due.at);
     const todayL = open.filter(t => t.due && t.due.at >= now && t.due.day === today).sort((a, b) => a.due.at - b.due.at);
     const soon = open.filter(t => t.due && t.due.day > today).sort((a, b) => a.due.at - b.due.at);
@@ -158,15 +231,35 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     if (nodate.length) parts.push(`తేదీ లేనివి ${nodate.length}`);
     const pendTxt = pend.filter(p => p.count != null).map(p => `${p.name} ${p.count}`).join(", ");
     const say = (parts.length ? "ఆఫీస్ పనులు: " + parts.join(", ") + "." : "ఆఫీస్ ఆదేశాలు ఏవీ పెండింగ్ లేవు.") + (pendTxt ? " పెండెన్సీ: " + pendTxt + "." : "");
-    return { today, late, today_: todayL, soon, nodate, doneToday, pend, groups: d.groups, check: d.check, say, open: open.length };
+    // 🤔 maybe instructions: office messages the rules weren't sure of (one tap makes them a task) — so nothing slips by
+    const since = now - 2 * 86400e3;
+    const maybe = d.msgs.filter(m => m.at > since && !m.promoted && !m.dropped && !d.tasks.some(t => t.full === m.text || (t.thread || []).some(x => x.text === m.text.slice(0, 600))))
+      .map(m => ({ sig: m.sig, chat: m.chat, from: m.sender, text: m.text.slice(0, 240), at: m.at, score: judge(m.text, m.at).score })).filter(m => m.score >= 1).sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 6);
+    const mustReply = open.filter(t => t.reply && t.reply.must && !t.replied).length;
+    if (mustReply) parts.push(`జవాబు ఇవ్వాల్సినవి ${mustReply}`);
+    const say2 = (parts.length ? "ఆఫీస్ పనులు: " + parts.join(", ") + "." : say.split(".")[0] + ".") + (pendTxt ? " పెండెన్సీ: " + pendTxt + "." : "");
+    return { today, late, today_: todayL, soon, nodate, doneToday, pend, groups: d.groups, check: d.check, say: say2, open: open.length, maybe, mustReply, health: health(d) };
   }
+  /** The desk's own watch, last 7 days: found, wrong (marked "not an instruction"), missed (added by hand / promoted), joined, reminders, done, late now. */
+  function health(d) {
+    const days = Object.keys(d.stats || {}).sort().slice(-7), sum = k => days.reduce((n, x) => n + ((d.stats[x] || {})[k] || 0), 0);
+    const found = sum("tasks"), wrong = sum("notTask"), missed = sum("added") + sum("promoted");
+    return { days: days.length, msgs: sum("msgs"), found, wrong, missed, linked: sum("linked"), reminders: sum("reminders"), done: sum("done"), replied: sum("replied"),
+      right: found ? Math.round(100 * (found - wrong) / found) : null, caught: found + missed ? Math.round(100 * (found - wrong) / Math.max(1, found - wrong + missed)) : null,
+      late: d.tasks.filter(t => t.status === "open" && !t.notTask && t.due && t.due.at < Date.now()).length };
+  }
+  function promote(id, b) { const d = load(id); const m = d.msgs.find(x => x.sig === str(b.sig, 20)); if (!m) throw Object.assign(new Error("That message is not here any more."), { user: true });
+    if (b.drop) { m.dropped = true; save(id); return null; }
+    m.promoted = true; const j = judge(m.text, m.at);
+    const t = { id: newId(), at: m.at, chat: m.chat, chats: [m.chat], from: m.sender, what: shortOf(m.text), full: m.text, kind: j.kind || "work", urgent: !!j.urgent, due: j.due || null, status: "open", note: "", by: "person", score: j.score };
+    d.tasks.push(t); stat(d, "promoted"); save(id); return t; }
 
   function setTask(id, b) {
     const d = load(id); const t = d.tasks.find(x => x.id === str(b.id, 20));
     if (!t) throw Object.assign(new Error("That task is not here any more."), { user: true });
-    if (["open", "done", "cant", "wip"].includes(b.status)) { t.status = b.status === "wip" ? "open" : b.status; t.wip = b.status === "wip"; t.doneAt = t.status === "open" ? 0 : Date.now(); }
+    if (["open", "done", "cant", "wip"].includes(b.status)) { if (b.status === "done" && t.status !== "done") stat(d, "done"); t.status = b.status === "wip" ? "open" : b.status; t.wip = b.status === "wip"; t.doneAt = t.status === "open" ? 0 : Date.now(); }
     if (b.note != null) t.note = str(b.note, 500);
-    if (b.notTask != null) t.notTask = !!b.notTask;
+    if (b.notTask != null) { if (!!b.notTask && !t.notTask) stat(d, "notTask"); t.notTask = !!b.notTask; }
     if (b.due === "") t.due = null; else if (b.due) { const x = dueOf(String(b.due)); if (x) t.due = x; }
     save(id); return t;
   }
@@ -176,7 +269,7 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     if (text.length < 3) throw Object.assign(new Error("Write the work."), { user: true });
     const j = judge(text);
     const t = { id: newId(), at: Date.now(), chat: "", chats: [], from: "నేను", what: shortOf(text), full: text, kind: j.kind || "work", urgent: !!j.urgent, due: dueOf(text), status: "open", note: "", by: "me", score: 9 };
-    d.tasks.push(t); save(id); return t;
+    d.tasks.push(t); stat(d, "added"); save(id); return t;
   }
   /** A pendency count for today: { name: "మీసేవ", count: 14 }. */
   function setPend(id, b) {
@@ -304,7 +397,7 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     for (const f of fs.readdirSync(DIR).filter(x => x.endsWith(".json"))) {
       const id = f.slice(0, -5), d = load(id); if (!d.check) continue;
       const since = Date.now() - days * 86400e3;
-      out.push({ desk: id, groups: d.groups,
+      out.push({ desk: id, groups: d.groups, health: health(d),
         tasks: d.tasks.filter(t => t.at > since).map(t => ({ id: t.id, chat: t.chat, from: t.from, text: t.full.slice(0, 600), kind: t.kind, due: t.due && (t.due.day + " " + t.due.time).trim(), status: t.status, doubt: !!t.doubt, notTask: !!t.notTask, pcWhat: t.pcWhat || "" })),
         missed: d.msgs.filter(m => m.at > since && !d.tasks.some(t => t.full === m.text)).slice(-60).map(m => ({ chat: m.chat, from: m.sender, text: m.text.slice(0, 300), score: judge(m.text, m.at).score })) });
     }
@@ -318,6 +411,25 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     if (b.notTask != null) t.notTask = !!b.notTask;
     if (b.due) { const x = dueOf(String(b.due)); if (x) t.due = x; }
     t.checked = Date.now(); save(id); return "ok";
+  }
+
+  // 🐾 the pet answers office questions from the desk BY CODE (office messages never go to a cloud brain):
+  // "ఈరోజు ఆఫీస్ పనులు ఏమిటి", "కలెక్టర్ ఏమి అడిగారు", "మీసేవ రిపోర్ట్ ఏమైంది", "ఎవరికి జవాబు ఇవ్వాలి"
+  const OFFICE_Q = /ఆఫీస్\s?(పని|పనులు|ఆదేశ)|ఆదేశాలు|పెండింగ్|పెండెన్సీ|గడువు|డెడ్‌?లైన్|కలెక్టర్|జేసీ|ఆర్డీవో|RDO|JC\b|DRO|VRO|వీఆర్వో|ఏ\s?రిపోర్ట్|రిపోర్ట్\s?ఏమైంది|మీటింగ్|సమావేశం|జవాబు\s?ఇవ్వాల|office (work|tasks|orders)|pending|deadline|collector|meeting|what did .{0,20} ask/i;
+  function answer(id, q) {
+    if (!id || !fs.existsSync(file(id))) return "";
+    const d = load(id); if (!d.tasks.length) return "";
+    const asks = OFFICE_Q.test(String(q || "")) || /ఏమైంది|ఎప్పటిలోగా|ఎవరు అడిగారు|పంపామా|what about|status of/i.test(String(q || ""));
+    const nb = notebook(id), qt = toksOf(q);
+    const all = [...nb.late, ...nb.today_, ...nb.soon, ...nb.nodate];
+    // not an office question, unless it names an open office matter by two or more of its words
+    if (!asks && !all.some(t => { const tt = toksOf(t.full); let n = 0; for (const w of qt) if (tt.has(w)) n++; return n >= 2; })) return "";
+    const line = t => `• ${t.pcWhat || t.what} — ${t.from}${t.chat ? " (" + t.chat + ")" : ""}${t.due ? ", గడువు " + dueWords(t.due) : ""}${t.reminded ? ", " + t.reminded + " సార్లు గుర్తు చేశారు" : ""}${t.waiting && t.waiting.length ? ", ఇంకా పంపనివారు: " + t.waiting.join(", ") : ""}${t.reply && t.reply.must && !t.replied ? " — జవాబు \"" + t.reply.chat + "\" గ్రూపులో ఇవ్వాలి" : ""}`;
+    // a question about one matter: the tasks whose words match it
+    const hit = all.map(t => { const tt = toksOf(t.full + " " + t.from + " " + t.chat); let n = 0; for (const w of qt) if (tt.has(w)) n++; return [t, n]; }).filter(x => x[1] >= 2 || (x[1] >= 1 && qt.size <= 3)).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const done = d.tasks.filter(t => t.status !== "open" && Date.now() - (t.doneAt || 0) < 7 * 86400e3).map(t => [t, [...toksOf(t.full)].filter(w => qt.has(w)).length]).filter(x => x[1] >= 2).map(x => x[0]);
+    if (hit.length || done.length) return "ఆఫీస్ డెస్క్ నుంచి:\n" + hit.slice(0, 6).map(line).join("\n") + (done.length ? "\n" + done.slice(0, 3).map(t => `• ${t.what} — ${t.status === "done" ? "పూర్తైంది ✓" : "చేయలేం అని గుర్తు పెట్టారు"}`).join("\n") : "");
+    return nb.say + (all.length ? "\n" + all.slice(0, 8).map(line).join("\n") : "") + (nb.maybe.length ? `\n(ఇంకా ${nb.maybe.length} మెసేజ్‌లు ఆదేశాలేమో — ఆఫీస్ డెస్క్‌లో చూడండి.)` : "");
   }
 
   const deskHits = new Map();   // (its own count: a busy office day is many group messages)
@@ -342,6 +454,9 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
       if (p === "/api/desk/pend") return send(200, { pend: setPend(id, b) }), true;
       if (p === "/api/desk/groups") return send(200, setGroups(id, b)), true;
       if (p === "/api/desk/askdraft") return send(200, askDraft(id, b)), true;
+      if (p === "/api/desk/replydraft") return send(200, replyDraft(id, b)), true;
+      if (p === "/api/desk/replied") return send(200, { task: replied(id, b) }), true;
+      if (p === "/api/desk/promote") return send(200, { task: promote(id, b) }), true;
       if (p === "/api/desk/asked") return send(200, { task: asked(id, b) }), true;
       if (p === "/api/desk/xlsx/open") return send(200, await xlsxOpen(id, b)), true;
       if (p === "/api/desk/xlsx/say") return send(200, await xlsxSay(id, b)), true;
@@ -351,7 +466,7 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     } catch (e) { send(e.user ? 400 : 500, { error: e.user ? e.message : "Couldn't do that now." }); if (!e.user) console.error("Desk:", e.message); return true; }
   }
 
-  return { handle, take, notebook, setTask, addTask, setPend, setGroups, forCheck, checkFix, askDraft, asked, xlsxOpen, xlsxSay, xlsxSave, judge, dueOf, _who: who };
+  return { handle, take, notebook, setTask, addTask, setPend, setGroups, forCheck, checkFix, askDraft, asked, replyDraft, replied, promote, answer, health: id => health(load(id)), xlsxOpen, xlsxSay, xlsxSave, judge, dueOf, simOf, _who: who };
 };
 module.exports.judge = judge;
 module.exports.dueOf = dueOf;

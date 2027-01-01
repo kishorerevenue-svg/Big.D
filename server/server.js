@@ -750,6 +750,11 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
 async function askPetCore(messages, lang, ctx, ownOnly = false) {
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
+  // 🗂 (1 Jan, the owner: "the messages must be interlinked, the replies must say which chat they go to") an office
+  // question is answered from the person's office desk BY CODE — office messages never go to a cloud brain
+  if (ctx.deskId && !ctx.fromQueue) { try { const a = desk.answer(ctx.deskId, lastText); if (a) { const lines = a.split("\n");
+    console.log("Office desk: answered from the desk by code");
+    return { emotion: "happy", own: true, brain: "desk", reply: lines[0] + (lines.length > 1 ? " వివరాలు కింద ఉన్నాయి." : ""), actions: lines.length > 1 ? [{ type: "show_text", title: "ఆఫీస్ డెస్క్", text: a }] : [] }; } } catch (e) { console.error("Office desk answer:", e.message); } }
   try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
   try { ctx.tableHits = tableFind.forQuestion(ctx.recentUserQ || lastText, ctx.uid || "", !!ctx.admin); } catch (e) { console.error("Table search:", e.message); }
   try {
@@ -1717,7 +1722,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
       knowledge: learn.knowledgeBlock(messages[messages.length - 1].content, null, false, social.who(req)) + (typeof messages[messages.length - 1].content === "string" ? shelf.petBlock(messages[messages.length - 1].content) + tinyCls.hearHints(messages[messages.length - 1].content) : ""),
       uid: social.who(req), fileWho: files.who(req), base: process.env.PUBLIC_BASE_URL || baseUrl(req),
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,
-      device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16)
+      device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16),
+      deskId: desk._who(req)
     };
     // 📰 "news update cheppu": the pet answers from Habit's own fresh news feed (collected every few hours), so it is quick
     // even when the web search is slow or Claude is resting (owner's video, 7 Dec: it sat thinking with no answer)

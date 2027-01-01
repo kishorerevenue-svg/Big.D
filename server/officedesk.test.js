@@ -46,6 +46,25 @@ const w = (desk.notebook(id).soon.find(x => x.id === t2.id) || {}).waiting || []
 if (w.join() !== "VRO Babu" && !(w.length === 2 && w.includes("VRO Babu"))) { bad++; console.log("✗ waiting", w); }
 const rem = desk.askDraft(id, { id: t2.id, remind: true });
 if (!/VRO Babu/.test(rem.text) || /VRO Ramu/.test(rem.text)) { bad++; console.log("✗ reminder", rem.text); }
+// 🔗 linking (1 Jan): a reminder in other words joins the task, makes it urgent, moves the deadline; an unrelated order is new
+const L = "L1";
+desk.setGroups(L, { groups: [{ name: "Collector Office", kind: "higher" }, { name: "RDO Office", kind: "higher" }] });
+const a1 = desk.take(L, { chat: "Collector Office", sender: "JC", text: "All Tahsildars shall submit the crop loss enumeration report in the prescribed proforma by 05-01-2027", at: Date.now() });
+const a2 = desk.take(L, { chat: "RDO Office", sender: "RDO", text: "Reminder: crop loss enumeration report still not received from Pendurthi. Send today itself", at: Date.now() + 1000 });
+if (!a1 || !a2 || a2.id !== a1.id) { bad++; console.log("✗ reminder not joined", a1 && a1.id, a2 && a2.id); }
+else { if (!a2.urgent || a2.reminded !== 1 || a2.chats.length !== 2) { bad++; console.log("✗ reminder effects", a2.urgent, a2.reminded, a2.chats); } }
+const a3 = desk.take(L, { chat: "Collector Office", sender: "JC", text: "All Tahsildars attend the VC on Dharani pendency tomorrow at 11 AM", at: Date.now() + 2000 });
+if (!a3 || a3.id === a1.id) { bad++; console.log("✗ a new order was joined to the old one"); }
+const nbL = desk.notebook(L);
+const r1 = (nbL.today_.concat(nbL.soon, nbL.late, nbL.nodate).find(x => x.id === a1.id) || {}).reply;
+if (!r1 || r1.chat !== "Collector Office" || !/క్షమించండి/.test(r1.text) || !r1.must) { bad++; console.log("✗ reply", r1); }
+if (nbL.mustReply < 1 || !/జవాబు ఇవ్వాల్సినవి/.test(nbL.say)) { bad++; console.log("✗ mustReply", nbL.mustReply, nbL.say); }
+desk.take(L, { chat: "Collector Office", sender: "DRO", text: "Tahsildars may note the revised ration card verification schedule", at: Date.now() + 3000 });
+if (!desk.notebook(L).maybe.length) { bad++; console.log("✗ maybe list empty"); }
+const ans = desk.answer(L, "crop loss report ఏమైంది?");
+if (!/crop loss/i.test(ans) || !/Collector Office/.test(ans)) { bad++; console.log("✗ pet answer", ans); }
+if (desk.answer(L, "ఈరోజు వాతావరణం ఎలా ఉంది") !== "") { bad++; console.log("✗ pet answered a non-office question"); }
+const hl = desk.health(L); if (hl.found !== 2 || hl.linked !== 1 || hl.reminders !== 1) { bad++; console.log("✗ health", hl); }
 // 📊 Excel: open, say, save; the remark lands in the file and nothing else moves
 (async () => {
   const ExcelJS = require("exceljs"); const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet("S");
@@ -60,6 +79,6 @@ if (!/VRO Babu/.test(rem.text) || /VRO Ramu/.test(rem.text)) { bad++; console.lo
   const got = [3, 4, 5, 6, 7].map(r => w2.getCell("D" + r).value).join("|");
   if (got !== "చేస్తాం|చేస్తాం|పూర్తైంది|చేయలేం - స్టే ఉంది|పూర్తైంది" || w2.getCell("A1").value !== "Title $& <x>" || !w2.getCell("A1").isMerged) { bad++; console.log("✗ xlsx save", got); }
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log(bad ? bad + " wrong" : "all " + (T.length + 9) + " right");
+  console.log(bad ? bad + " wrong" : "all " + (T.length + 17) + " right");
   process.exit(bad ? 1 : 0);
 })();
