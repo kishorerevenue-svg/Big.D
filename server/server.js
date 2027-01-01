@@ -909,7 +909,17 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   if (ctx.deskId && !ctx.fromQueue) { try { const a = desk.answer(ctx.deskId, lastText); if (a) { const lines = a.split("\n");
     console.log("Office desk: answered from the desk by code");
     return { emotion: "happy", own: true, brain: "desk", reply: lines[0] + (lines.length > 1 ? " వివరాలు కింద ఉన్నాయి." : ""), actions: lines.length > 1 ? [{ type: "show_text", title: "ఆఫీస్ డెస్క్", text: a }] : [] }; } } catch (e) { console.error("Office desk answer:", e.message); } }
-  try { ctx.crossCheck = await crossCheckFor(lastText, ctx); } catch (e) { }
+  // ⚖️ (1 Jan, the follow-up test: "add house tax to point 9 and give it all again" went to the general writer with NO
+  // papers — district blank, 2 grounds, the cross-check lost) a change asked for right after a court paper is the same
+  // court job: same papers, same cross-check, same 14-point maker
+  const txt = m => typeof m.content === "string" ? m.content : "";
+  const prevA = txt([...messages].reverse().find((m, i) => i > 0 && m.role === "assistant") || {});
+  if (!COURT_ASK.test(lastText) && /written instructions|14 పాయింట్ల|14-point|ప్రొఫార్మా|proforma|కౌంటర్|counter affidavit/i.test(prevA) &&
+      /మళ్ళీ|మార్చ|కలుప|చేర్చ|జత చే|రాసి|తీసే|సరిచే|పాయింట్|add|change|again|include|remove|correct|point\s*\d|ground/i.test(lastText)) {
+    const prevU = messages.slice(0, -1).filter(m => m.role === "user").map(txt).reverse().find(t => COURT_ASK.test(t)) || "";
+    if (prevU) { ctx.courtFollow = prevU; console.log("Court instructions: a change to the paper just written — the same court job"); }
+  }
+  try { ctx.crossCheck = await crossCheckFor(ctx.courtFollow ? ctx.courtFollow + " " + lastText : lastText, ctx); } catch (e) { }
   // (1 Jan, the exam: Shaik Bibi's instructions got Korrai's Mudapaka/VMRDA facts from an earlier talk) with papers on the
   // table, an earlier talk comes in only when it is about the SAME case
   if (ctx.pastTalk && (ctx.papersDocs || []).length) { const kept = samePast(ctx.pastTalk, ctx.papersDocs, lastText); if (kept !== ctx.pastTalk) console.log("Talk book: an earlier talk about another case was left out"); ctx.pastTalk = kept; }
@@ -931,7 +941,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // while the Work page already had the careful 4-step court maker: facts from the papers → grounds (judgments only from
   // the checked list) → the 14-point proforma → a self-check of every number.) The same maker now answers in the chat too,
   // with the person's own papers and the cross-check's findings.
-  if (ctx.thinkFirst && !ownOnly && COURT_ASK.test(lastText) && extras && extras._courtDraftForTest) {
+  if ((ctx.thinkFirst || ctx.courtFollow) && !ownOnly && (COURT_ASK.test(lastText) || ctx.courtFollow) && extras && extras._courtDraftForTest) {
     try {
       const docs = ctx.papersDocs || [];
       // (31 Dec, the exam: with NO papers and no facts it still filled a proforma — 12 blanks and grounds made up from
