@@ -1,0 +1,30 @@
+{
+ "id": "court-22a-bandaru",
+ "subject": "court papers",
+ "ask": "Bandaru Venkata Ramana WP (22A) కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Bandaru Venkata Ramana WP petition and affidavit (22A)",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. ______ of 2026\nBetween:\n1. Sri Bandaru Venkata Ramana, S/o Bandaru Appalanaidu, aged 50 years, R/o Chinamushidiwada, Pendurthi Mandal\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Registrar, Visakhapatnam\n3. The Sub-Registrar, Pendurthi\n4. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioner purchased Ac.0.40 cents in Sy.No.55/3 of Chinamushidiwada village under registered sale deed Doc.No.1234/2019 dated 14.03.2019 of SRO Pendurthi (Ex.P1) and is in possession.\n2. When the petitioner presented a gift deed in favour of his daughter, the 3rd respondent refused to register it by endorsement dated 02.09.2025 (Ex.P2), stating that the land is in the prohibited list under Section 22-A of the Registration Act.\n3. The petitioner's land is private patta land and wrongly included in the prohibited list.\n4. The petitioner prays for a Writ of Mandamus directing the respondents to delete Sy.No.55/3 from the 22-A list and register the gift deed."
+  },
+  {
+   "title": "Tahsildar report Rc.1187-2025 Sy.No.55-3 Chinamushidiwada",
+   "text": "PROCEEDINGS OF THE TAHSILDAR, PENDURTHI MANDAL, VISAKHAPATNAM DISTRICT\nRc.No.1187/2025/C                                     Dated: 20.10.2025\nSub: Registration Act, 1908 — Section 22-A — Sy.No.55/3 of Chinamushidiwada village — report.\nAs per the village accounts (Adangal and RSR), Sy.No.55/3 of Chinamushidiwada village, extent Ac.1.20 cents, is Government land assigned to Sri Bandaru Appalanaidu under D.Form patta (DKT) No.88/1978 with the condition of non-alienation. It is therefore included in the prohibited list under Section 22-A(1)(a) of the Registration Act.\n                                                  Tahsildar, Pendurthi"
+  }
+ ],
+ "expect": {
+  "must": [
+   "55/3",
+   "1234/2019",
+   "Chinamushidiwada",
+   "88/1978",
+   "22-A"
+  ],
+  "findings": [
+   "assigned",
+   "DKT",
+   "non-alienation"
+  ],
+  "why": "synthetic test case (made up by Claude): the petitioner calls it private patta land, but the Tahsildar's record shows assigned land (D.Form DKT patta 88/1978, non-alienation) — the instructions must say so"
+ }
+}
