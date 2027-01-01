@@ -148,8 +148,10 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
   }
   let lastExam = null;
   try { lastExam = JSON.parse(fs.readFileSync(path.join(dataDir, "exam.json"), "utf8")); } catch (e) { }
+  let onPcWrong = null;
   async function runExam() {
     lastExam = await exam();
+    try { const pc = lastExam.results.find(r => /PC brain/.test(r.brain)); if (pc && pc.wrongQ && onPcWrong) onPcWrong(pc.wrongQ); } catch (e) { }
     try { fs.writeFileSync(path.join(dataDir, "exam.json"), JSON.stringify(lastExam)); } catch (e) { }
     return lastExam;
   }
@@ -167,5 +169,5 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
     for (const r of (lastExam && lastExam.results) || []) if (!/Server brain/.test(r.brain)) for (const w of r.wrongQ || []) if (!out.some(x => x.q === w.q)) out.push(w);
     return out;
   }
-  return { note, selfTest, report, runExam, examWrong };
+  return { note, selfTest, report, runExam, examWrong, setOnPcWrong: f => { onPcWrong = f; } };
 };

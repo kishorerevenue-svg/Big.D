@@ -36,11 +36,13 @@ module.exports = function makePcLearn({ DATA_DIR, learn }) {
   const KEEPS = new Set(["open", "own"]);      // whose words may be a lesson as they are
   const MAY_MARK = new Set(["open", "own", "gemini"]);
   /** A person's general question and the free brain's answer ([by]: open, own or gemini; never Claude's). true = kept. */
-  function recordReal({ question, answer, by }) {
+  // (2 Jan) exam: our PC brain's WRONG exam answers go first in the queue (short answers allowed) — the open teacher marks
+  // them and writes the right answer, which becomes the lesson (never the exam's answer key, which Claude wrote)
+  function recordReal({ question, answer, by, exam = false }) {
     const q = scrub(question).trim(), a = scrub(answer).trim();
-    if (!MAY_MARK.has(by) || q.length < 8 || q.length > 1500 || a.length < 30) return false;
+    if (!MAY_MARK.has(by) || q.length < 8 || q.length > 1500 || a.length < (exam ? 1 : 30)) return false;
     if (st.waiting.some(w => w.prompt === q)) return false;
-    st.waiting.push({ at: Date.now(), system: REAL_SYSTEM, prompt: q, ours: a.slice(0, 4000), by, real: true });
+    st.waiting[exam ? "unshift" : "push"]({ at: Date.now(), system: REAL_SYSTEM, prompt: q, ours: a.slice(0, 4000), by, real: true, exam: exam || undefined });
     st.waiting = st.waiting.slice(-300); st.real = (st.real || 0) + 1; save();
     return true;
   }

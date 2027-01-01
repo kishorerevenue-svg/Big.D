@@ -1667,7 +1667,9 @@ try { gitVersion = require("child_process").execSync("git rev-parse --short HEAD
 // 📚 Habit's shelf + research-first: finds, reads and keeps public sources (Acts, rules, G.O.s, schemes) by itself
 // 🖥 the home big brain: sleeps until the PC has a graphics card for one (the PC helper reports it), then takes the
 // background work so the cloud brains' shares stay for people
-const pcLearn = require("./pclearn.js")({ DATA_DIR, learn });   // 🎓 the PC brain's work, marked by an open teacher → lessons
+const pcLearn = require("./pclearn.js")({ DATA_DIR, learn });
+// (2 Jan) our PC brain's wrong exam answers go to the open teacher first, so the next training fixes exactly those
+health.setOnPcWrong(list => { let n = 0; for (const w of list) if (pcLearn.recordReal({ question: w.q, answer: w.got || "(no answer)", by: "own", exam: true })) n++; if (n) console.log("Exam: " + n + " wrong answer(s) of our PC brain sent to the open teacher for lessons"); });   // 🎓 the PC brain's work, marked by an open teacher → lessons
 const pcBig = require("./pcbig.js")({ homeRelay, onWork: w => pcLearn.record(w) });
 // (14 Dec evening) when a graphics card goes into the home PC (or changes), the PC takes by itself the habit-gemma copy
 // that fits the card and downloads the bigger brain pcBig picked for it — no one has to remember
