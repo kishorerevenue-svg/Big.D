@@ -84,6 +84,9 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
       res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(tags));
     }
     if (!alive()) { res.writeHead(503, { "content-type": "application/json" }); return res.end('{"error":"the PC helper is not connected"}'); }
+    // 🧠 (1 Jan, tested) the home brain spent its whole token budget "thinking" and gave empty or cut answers: every chat to
+    // the home PC asks it to answer straight away, unless the caller said otherwise
+    if (subPath === "/api/chat" && bodyBuf && bodyBuf.length) { try { const j = JSON.parse(bodyBuf.toString("utf8")); if (j && j.think === undefined) { j.think = false; bodyBuf = Buffer.from(JSON.stringify(j)); } } catch (e) { } }
     const id = crypto.randomBytes(8).toString("hex");
     let timer;
     new Promise((resolve, reject) => {
