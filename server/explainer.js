@@ -256,7 +256,9 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     work = work || fs.mkdtempSync(path.join(DIR, "w-"));
     const scenes = script.scenes;
     // a list video ends on its checklist: every step ticked, then the call to action (the owner's example reel)
-    { const steps = scenes.filter(x => x.step && x.step.title); if (steps.length >= 3 && !scenes.some(x => x.visual && x.visual.type === "checklist"))
+    { // one line for each step NUMBER (1 Jan, test 4: the chapter card and the scene after it both carried step 1 → 10 lines for 5 steps)
+      const byNo = new Map(); for (const x of scenes) if (x.step && x.step.title && !byNo.has(x.step.no)) byNo.set(x.step.no, x);
+      const steps = [...byNo.values()].sort((p, q) => p.step.no - q.step.no); if (steps.length >= 3 && !scenes.some(x => x.visual && x.visual.type === "checklist"))
         scenes.push({ say: "", label: "", visual: { type: "checklist", title: script.title || "", items: steps.map(x => x.step.title), cta: opt.cta || "Habit ని ఫాలో అవ్వండి" }, _sec: Math.min(7, 2 + steps.length * 0.3) }); }
     // each scene lasts as long as its words (the voice's length shared by the letters of each "say")
     let total = 0; if (voiceFile) { try { total = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", voiceFile], 30000)).trim()) || 0; } catch (e) { } }
