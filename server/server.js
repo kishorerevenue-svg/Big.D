@@ -992,7 +992,10 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // for must BE in the answer: asked once more for the whole of it; if it still doesn't come, it goes to the queue below
   const hasDoc = x => x && ((x.actions || []).some(a => (a.type === "show_text" && String(a.text || "").length > 300) || (a.type === "make_file" && a.content)) || String(x.reply || "").length > 1200);
   try {
-    if (p && ctx.thinkFirst && !p.own && !ownOnly && !hasDoc(p)) {
+    // (1 Jan, the exam: the first try took ~50 s, the ask-again another 50 — 101 s, the phone had given up) asked again
+    // only while there is time; otherwise the queue takes it at once
+    if (p && ctx.thinkFirst && !p.own && !ownOnly && !hasDoc(p) && !ctx.fromQueue && Date.now() - coreT0 > 28000) { console.log("Honest: no document and no time to ask again — the queue takes it"); p.own = true; }
+    else if (p && ctx.thinkFirst && !p.own && !ownOnly && !hasDoc(p)) {
       console.log("Honest: a serious document was asked for but not written — asked again");
       const again = await askPetRaw(messages.concat([{ role: "assistant", content: String(p.reply || "") }, { role: "user", content: lastText + "\n\n(You did not write the document. Write it NOW, in full: first fill \"plan\", then give the whole document in a show_text action — or make_file if they asked for a Word/PDF file. Use every finding of the cross-check.)" }]), lang, ctx, false);
       if (hasDoc(again) && !again.own) p = honest(again, lang); else p.own = true;   // still nothing: the queue takes it
