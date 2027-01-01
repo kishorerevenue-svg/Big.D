@@ -283,10 +283,12 @@ const SY_RX = /(?:sy\.?\s*no\.?|s\.?\s*no\.?|survey\s*no\.?|సర్వే\s*�
 function syNumbers(t) { const out = []; let m; SY_RX.lastIndex = 0; while ((m = SY_RX.exec(String(t || "")))) if (!out.includes(m[1])) out.push(m[1]); return out; }
 function looseJson(t) { const m = String(t || "").match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { try { return JSON.parse(m[0].replace(/,\s*}/g, "}").replace(/[“”]/g, '"')); } catch (e2) { return null; } } }
 async function ownPiecewise(q, docs, cc) {
-  const pet = docs.find(d => /petition|affidavit|w\.?p|writ|పిటిషన్|రిట్/i.test(d.title + " " + String(d.text).slice(0, 400))) || docs[0];
+  // the petition itself: its title says so (not "letter from two petitioners"), else the paper that reads like one
+  const PET = /\bw\.?\s?p\b|writ|affidavit|petition(?!er)|పిటిషన్|రిట్/i;
+  const pet = docs.find(d => PET.test(d.title)) || docs.find(d => /the petitioner(s)? (above named )?(respectfully )?(submit|pray|state)|it is therefore prayed|writ of mandamus/i.test(String(d.text).slice(0, 6000))) || docs[0];
   const steps = [];
   // each piece: one retry; a piece that still comes back empty is skipped, not the whole paper
-  const call = async (system, user, predict) => { for (let i = 0; i < 2; i++) { try { const t = String((await pcBig.call({ system, messages: [{ role: "user", content: user.slice(0, 7000) }], predict, noLesson: true }, true)).text || "").trim(); if (t) return t; } catch (e) { steps.push("a piece broke off (" + String(e.message).slice(0, 60) + ")" + (i ? ", skipped" : ", retried")); } } return ""; };
+  const call = async (system, user, predict) => { for (let i = 0; i < 2; i++) { try { const t = String((await pcBig.call({ system, messages: [{ role: "user", content: user.slice(0, 7000) }], predict, noLesson: true, numCtx: 8192 }, true)).text || "").trim(); if (t) return t; } catch (e) { steps.push("a piece broke off (" + String(e.message).slice(0, 110) + ")" + (i ? ", skipped" : ", retried")); } } return ""; };
   // part 1: the fields, as short JSON, from the petition first
   const fieldsTxt = await call("Read the court papers. Reply ONLY with JSON, no other words. Use \"\" when a field is not in the papers. Keys: wp_no, district, mandal, village, survey_no, extent, classification, petitioners, respondents, possession, interim_orders, counter_filed.",
     "PETITION:\n" + String(pet.text).slice(0, 3800) + (docs.length > 1 ? "\n\nOTHER PAPERS (short):\n" + docs.filter(d => d !== pet).map(d => "=== " + d.title + " ===\n" + String(d.text).slice(0, 900)).join("\n") : ""), 380);
