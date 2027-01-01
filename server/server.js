@@ -1031,7 +1031,9 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
   // 📄 (31 Dec, the exam: "I read the papers, I'm preparing the file" — and no document came) a serious document asked
   // for must BE in the answer: asked once more for the whole of it; if it still doesn't come, it goes to the queue below
-  const hasDoc = x => x && ((x.actions || []).some(a => (a.type === "show_text" && String(a.text || "").length > 300) || (a.type === "make_file" && a.content)) || String(x.reply || "").length > 1200);
+  // (1 Jan: 9 ask-agains in a day; several were "only the Sub and Ref lines" — a short part is the right answer, and asking
+  // again wasted a big-brain call) a PART asked for counts when it is there, short or not
+  const hasDoc = x => x && ((x.actions || []).some(a => (a.type === "show_text" && String(a.text || "").length > (ctx.partOnly ? 40 : 300)) || (a.type === "make_file" && (a.content || a.text))) || String(x.reply || "").length > (ctx.partOnly ? 120 : 1200));
   try {
     // (1 Jan, the exam: the first try took ~50 s, the ask-again another 50 — 101 s, the phone had given up) asked again
     // only while there is time; otherwise the queue takes it at once
