@@ -308,7 +308,7 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     args.push("-t", len.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", out);
     await run(FFMPEG, args, 1200000);
     try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
-    return { file: out, seconds: Math.round(len), scenes: scenes.length };
+    return { file: out, seconds: Math.round(len), scenes: scenes.length, sounds: bed ? scenes.filter(x => x.sound).map(x => x.sound) : [] };
   }
 
   // ---------- 🔊 the sound bed (1 Jan, the owner's "Toy to Cinematic" guide: rain, the auto's engine and the splash kept
