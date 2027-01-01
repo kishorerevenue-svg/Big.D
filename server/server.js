@@ -1202,6 +1202,7 @@ function learnedOrder(q, lang, ctx) {
   return { emotion: files.length || studied.length ? "happy" : "thinking", reply, actions: [], sources: [], brain: "self", own: true, self: true };
 }
 
+const POINTS_BACK = /ముందు (అడిగిన|చెప్పిన|ఇచ్చిన|పంపిన)|ఇంతకు ముందు|ఇందాక|నిన్న (అడిగిన|చెప్పిన|ఇచ్చిన)|ఆ (ఫైల్|ఫైలు|కేసు|లేఖ|రిజిస్టర్|లిస్ట్)|అదే (ఫైల్|కేసు|విషయం)|విషయం లోనే|\b(earlier|yesterday|before|last time|previous(ly)?)\b.{0,40}\b(asked|told|gave|sent|file|case|register|letter|list)|\b(that|the same) (file|case|register|letter|list)\b/i;
 async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const askedAt = Date.now();                                        // (for the speed guard)
   const last = messages[messages.length - 1];
@@ -1225,7 +1226,11 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
     if (fly) { console.log("Flights: fares were looked up"); return fly; }
   }
   if (!hasImage) { const f = await fileOrder(q, messages, lang, ctx, askedAt, ownOnly); if (f) return f; }       // 📄 a PDF or PowerPoint asked for
-  if (!hasImage && !NEEDS_CONTEXT.test(q)) {
+  // (1 Jan, the exam: "ముందు అడిగిన check slips విషయం లోనే — income certificate కి ఏ పేపర్లు…" got a kept general answer
+  // — salary slip, "the RI comes home" — while their own check-slip file was on the table) a kept answer is for a general
+  // question only: never when their file, a register, papers or an earlier talk is on the table, or they point back
+  const onTheTable = !!(ctx.tableHits || ctx.pastTalk || ctx.crossCheck || (ctx.papersDocs || []).length) || POINTS_BACK.test(q);
+  if (!hasImage && !NEEDS_CONTEXT.test(q) && !onTheTable) {
     const hit = answers.direct(q);
     if (hit) return { emotion: "happy", reply: hit.answer, actions: [], sources: hit.sources, brain: "learned", learned: true };
   }
@@ -1284,7 +1289,7 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       // its action from the words themselves; a call is left to the brain (it may be asking "which Ravi?")
       if (!hasImage && !p.actions.length) { const a = ownHands.read(q).filter(x => x.type !== "call"); if (a.length) { p.actions = a; console.log("Own hands: the big brain forgot " + a.map(x => x.type).join(", ") + "; added from the words"); } }
       // Claude teaches Habit: a general answer, right for anyone, is kept for when Claude can't answer
-      if (!hasImage && p.everyone && !ctx.world && ctx.learn !== false && !p.actions.length) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
+      if (!hasImage && p.everyone && !ctx.world && ctx.learn !== false && !p.actions.length && !onTheTable) { try { answers.keep(q, p.reply, { sources: out.sources, personal: personalWords(messages, ctx, q) }); } catch (e) { } }
       if (p.everyone && !hasImage) p._general = true;     // (🎓 for the teacher: taken off again before the phone gets it)
       delete p.everyone;
       if (out.via === "groq") lastOpenModel = out.model || "";
