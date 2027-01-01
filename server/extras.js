@@ -477,6 +477,11 @@ Reply with JSON only:
     // papers don't say, the officer is told to get the VRO's spot report before signing
     if (!String((facts && facts.possession) || "").trim() || /claim/i.test(String(facts.possession)))
       checks.push("🔎 Get the VRO's spot verification report: who is in possession of " + (((facts && facts.land) || {}).syNo ? "Sy.No." + facts.land.syNo : "the land") + " now, and since when (with a mahazar / photos).");
+    // (1 Jan, the exam: the stand rested on the 22-A list and Webland, yet their serial / khata numbers were never asked for)
+    // a record the stand leans on is quoted with its own number: those numbers are asked for, in every case
+    { const all = JSON.stringify(facts || {}) + " " + JSON.stringify(g.grounds || []);
+      if (/22\s*-?\s*A|prohibited/i.test(all) && !/serial|s\.?\s*no\.?\s*\d+\s*(of|in) (the )?22/i.test(all)) checks.push("🔎 Note the serial number of Sy.No. in the 22-A (prohibited properties) list and the date of its notification, and quote it at point 9.");
+      if (/web\s*land/i.test(all) && !/khata|ఖాతా/i.test(all)) checks.push("🔎 Note the Webland khata number and the classification as shown today (print with the date), and quote it at point 9."); }
     // (1 Jan, the exam: "…Hinch Lal Tiwari v. Kamala Devi, (2001) 6 SCC 496 and Jagpal Singh v. State of Punjab…" — the
     // citation's tail ran on to "and Jagpal Singh v", so a RIGHT judgment was not found in the list and both were cut,
     // leaving "water body.. State of Punjab".) A citation ends at its page number.
@@ -491,7 +496,7 @@ Reply with JSON only:
         const ok = cites.some(c => c.replace(/\s+/g, "").includes(cm.replace(/\s+/g, "")));
         if (!ok) checks.push("⚖️ A judgment Habit was not sure of was taken out (" + m.trim().slice(0, 80) + "). Add it only after checking it in the law report.");
         return ok ? m : "";
-      }).replace(/([.;])\s*(?:and|&)\s+(?=[A-Z])/g, "$1 ").replace(/\.\s*\./g, ".").replace(/\(\s*[;,]?\s*\)/g, "").replace(/;\s*\)/g, ")").replace(/\(\s*;\s*/g, "(").replace(/\s+([,.;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
+      }).replace(/([.;])\s*(?:and|&)\s+(?=[A-Z])/g, "$1 ").replace(/\s+(?:and|&)\s*(?=[,.;)])/g, "")   // (1 Jan, the exam: "…6 SCC 496 and, water bodies…" — the second judgment taken out left its "and").replace(/\.\s*\./g, ".").replace(/\(\s*[;,]?\s*\)/g, "").replace(/;\s*\)/g, ")").replace(/\(\s*;\s*/g, "(").replace(/\s+([,.;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
     });
     const TOKENS = /\b\d+\s*[\/-]\s*\d+[A-Za-z]?\b|\bAc\.?\s*\d+[.\-]\d+|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b|\b(?:No|Nos)\.?\s*[\w./-]*\d[\w./-]*/gi;
     const seenTok = new Set();
