@@ -131,8 +131,11 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   function petitionersOf(t) { const head = String(t).split(/\.{2,}\s*Petitioners|Petitioner\(s\)|…\s*Petitioners/i)[0];
     return [...head.matchAll(/^\s*\d{1,2}[.)]\s*((?:Smt|Sri|Kum|Shri|Mr|Mrs|Ms)\.?\s*[A-Z][A-Za-z. ]{2,40}?|[A-Z][A-Za-z. ]{2,40}?)\s*,\s*(?:W\/o|S\/o|D\/o|H\/o|aged)/gim)].map(m => m[1].replace(/^(Smt|Sri|Kum|Shri|Mr|Mrs|Ms)\.?\s*/i, "").trim()); }
   const short = n => String(n).toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => w.length > 2);
+  // (1 Jan) each finding also has its GP-ready sentence, written by code — a small brain rewording the findings put the
+  // tank on the petition's land and dropped "only to Shaik Jani"; code's sentence can't
+  const factOf = new Map();
   function challenged(docs) {
-    const flags = [];
+    const flags = []; const F = (flag, fact) => { flags.push(flag); if (fact) factOf.set(flag, fact); };
     const petitions = docs.filter(d => PETN.test(d.text.slice(0, 3000)));
     for (const pt of petitions) {
       const claimed = sysOf(pt.text), names = petitionersOf(pt.text);
@@ -147,17 +150,22 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
           const its = sysOf(seg);
           const tag = "“" + d.title + "” (" + m[0].trim() + ", the paper the petition attacks)";
           if (its.length && claimed.length && !its.some(x => claimed.includes(x)))
-            flags.push(`THE ATTACKED PAPER IS ABOUT OTHER LAND: the petition claims Sy.No ${claimed.join(", ")} and says ${m[0].trim()} is against it, but ${tag} itself speaks only of Sy.No ${its.join(", ")} — so the paper is not about the petitioners' claimed land at all. Say this first: no action was taken against the land they claim.`);
+            F(`THE ATTACKED PAPER IS ABOUT OTHER LAND: the petition claims Sy.No ${claimed.join(", ")} and says ${m[0].trim()} is against it, but ${tag} itself speaks only of Sy.No ${its.join(", ")} — so the paper is not about the petitioners' claimed land at all. Say this first: no action was taken against the land they claim.`,
+              `The impugned notice ${m[0].trim()} relates only to Sy.No ${its.join(", ")}, whereas the petitioners claim Sy.No ${claimed.join(", ")}. No action has been taken under this notice against the land claimed by the petitioners; the writ petition is based on a wrong connection between the notice and their land.`);
           const to = (seg.match(/\bTo\b\s*[:,]?\s*\n?\s*((?:Sri|Smt|Kum|Shri|M\/s)\.?\s*[A-Z][A-Za-z. ]{2,50})/) || [])[1];
           if (to && names.length > 1) { const tw = short(to); const hit = names.filter(n => short(n).some(w => tw.includes(w)) && short(n).filter(w => tw.includes(w)).length >= Math.min(2, short(n).length));
             const others = names.filter(n => !hit.includes(n));
-            if (others.length) flags.push(`${tag} is addressed only to ${to.trim()}; it is not addressed to ${others.join(", ")} — they are not affected by it and have no cause of action on it.`); }
-          const cls = seg.match(WATER); if (cls) flags.push(`${tag} says the land in it is “${cls[0]}” — a water body / Government land: say its classification and that it cannot be regularised or claimed.`);
+            if (others.length) F(`${tag} is addressed only to ${to.trim()}; it is not addressed to ${others.join(", ")} — they are not affected by it and have no cause of action on it.`,
+              `The impugned notice ${m[0].trim()} is addressed only to ${to.trim().replace(/[,.]\s*$/, "")}; it is not addressed to ${others.join(", ")}. They are not affected by it and have no cause of action to challenge it.`); }
+          const cls = seg.match(WATER); if (cls) F(`${tag} says the land in it is “${cls[0]}” — a water body / Government land: say its classification and that it cannot be regularised or claimed.`,
+            `As per the impugned notice ${m[0].trim()}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${cls[0]}” — a water body and Government land — which cannot be regularised or claimed by any private person.`);
         }
       }
     }
     for (const d of docs) { const n = d.text.match(NOCONSENT); if (n) { const fm = [...d.text.slice(Math.max(0, n.index - 600), n.index).matchAll(/(?:^|\n)\s*From\s*:?\s*([^\n]{4,90})/gi)].pop(), from = fm ? fm[1] : "";
-      flags.push(`In “${d.title}”${from ? " " + from.trim() : " some petitioners"} wrote: “${d.text.slice(n.index, n.index + 110).replace(/\s+/g, " ").trim()}…” — they did not authorise the case: point it out (the petition is not maintainable for them; ask the GP to bring it to the Court's notice).`); } }
+      const dt = (d.text.slice(Math.max(0, n.index - 700), n.index).match(/dt\.?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i) || [])[1];
+      F(`In “${d.title}”${from ? " " + from.trim() : " some petitioners"} wrote: “${d.text.slice(n.index, n.index + 110).replace(/\s+/g, " ").trim()}…” — they did not authorise the case: point it out (the petition is not maintainable for them; ask the GP to bring it to the Court's notice).`,
+        `${from ? from.trim().replace(/,\s*[A-Z][a-z]+\s*$/, "") : "Some of the petitioners"} have informed the Tahsildar in writing${dt ? " (letter dated " + dt + ")" : ""} that they never gave consent or signed any vakalat to file this writ petition; the writ petition is not maintainable as far as they are concerned, and this may be brought to the notice of the Hon'ble Court.`); } }
     return [...new Set(flags)];
   }
 
@@ -176,7 +184,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
       "\n\nPapers read: " + papers.map(p => "“" + p.title + "” (" + (p.kind || "?") + (p.date ? ", " + p.date : "") + ")").join("; ");
     st.runs.unshift({ at: Date.now(), why: String(why).slice(0, 80), papers: papers.length, flags: c.flags.length, ms: Date.now() - t0 }); st.runs = st.runs.slice(0, 100); save();
     console.log("Cross-check: " + papers.length + " paper(s), " + c.flags.length + " finding(s) in " + Math.round((Date.now() - t0) / 1000) + " s");
-    return { text, flags: c.flags, rows: c.rows, papers: papers.length };
+    return { text, flags: c.flags, facts: c.flags.map(f => factOf.get(f)).filter(Boolean), rows: c.rows, papers: papers.length };
   }
 
   // ---- the test that proves the method (a made-up case with a planted mismatch, like the 22A one) ----

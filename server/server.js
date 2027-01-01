@@ -307,7 +307,7 @@ const ownPieces = true;
 const SY_RX = /(?:sy\.?\s*no\.?|s\.?\s*no\.?|survey\s*no\.?|సర్వే\s*నెం\.?|సర్వే\s*నంబర్)\s*[:.]?\s*(\d+(?:[\/-]\d+[A-Za-z]?)*)/ig;
 function syNumbers(t) { const out = []; let m; SY_RX.lastIndex = 0; while ((m = SY_RX.exec(String(t || "")))) if (!out.includes(m[1])) out.push(m[1]); return out; }
 function looseJson(t) { const m = String(t || "").match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { try { return JSON.parse(m[0].replace(/,\s*}/g, "}").replace(/[“”]/g, '"')); } catch (e2) { return null; } } }
-async function ownPiecewise(q, docs, cc) {
+async function ownPiecewise(q, docs, cc, facts = null) {
   // the petition itself: its title says so (not "letter from two petitioners"), else the paper that reads like one
   const PET = /\bw\.?\s?p\b|\bwrits?\b|affidavit|petition(?!er)|పిటిషన్|రిట్/i;
   const pet = docs.find(d => PET.test(d.title)) || docs.find(d => /the petitioner(s)? (above named )?(respectfully )?(submit|pray|state)|it is therefore prayed|writ of mandamus/i.test(String(d.text).slice(0, 6000))) || docs[0];
@@ -332,7 +332,10 @@ async function ownPiecewise(q, docs, cc) {
   const claim = await call("You write ONE numbered-point fact for written instructions to the Government Pleader. 2 sentences, English, only facts in the text, no heading. It is the petitioners' version, not a proven fact: begin with 'The petitioners claim that'.",
     "What does the petitioner claim and ask the court? Text:\n" + String(pet.text).slice(0, 3000), 160);
   if (claim) brief.push(claim.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""));
-  for (const x of finds) {
+  // (1 Jan) the cross-check's findings come as code-written sentences (exact numbers, the right land, the right person):
+  // the brain rewording them put the tank on the petition's land and dropped "only to Shaik Jani" — so code's go in as they are
+  if (Array.isArray(facts) && facts.length) { for (const f of facts.slice(0, 8)) brief.push(f); steps.push("point 9: the " + facts.length + " findings written by code"); }
+  for (const x of (Array.isArray(facts) && facts.length ? [] : finds)) {
     const one = await call("You turn ONE finding of the office's check of the papers into ONE fact for the Government Pleader. 1-2 sentences, English, keep every number and survey number exactly, and say which paper and which survey number the fact is about, no heading, no advice.", "FINDING:\n" + x, 130);
     if (!one) continue;
     // a sentence carrying a number that is in neither the finding nor the papers was made up: it goes (1 Jan: "104 of 2025, Survey No. 1331")
@@ -377,14 +380,14 @@ function ownScore(text, docs, cc) {
   const made = [...new Set((bare.match(/\d+(?:[\/.-]\d+)*/g) || []).filter(n => n.length > 2 && !known.includes(n)))];
   return { findings: finds.length, kept, madeUpNumbers: made.slice(0, 6), fills: (t.match(/\[fill/g) || []).length, chars: t.length };
 }
-function ownShadow(kind, q, docs, cc, teacher) {
+function ownShadow(kind, q, docs, cc, teacher, facts = null) {
   const st = homeRelay.status() || {};
   if (ownShadowBusy || !homeRelay.alive() || (st.working || 0) + (st.waiting || 0) > 1 || !(st.models || []).some(m => /^habit-gemma/.test(m))) return;
   ownShadowBusy = true;
   setTimeout(async () => {
     const t0 = Date.now();
     try {
-      const o = await ownPiecewise(q, docs, cc);
+      const o = await ownPiecewise(q, docs, cc, facts);
       let teacherText = ""; try { teacherText = typeof teacher.content === "string" ? teacher.content : JSON.stringify(teacher.content || teacher.court || ""); } catch (e) { }
       const row = { at: new Date().toISOString(), kind, q: String(q).slice(0, 80), ownSeconds: Math.round((Date.now() - t0) / 1000), own: ownScore(o.text, docs, cc), teacher: ownScore(teacherText, docs, cc), steps: o.steps };
       fs.appendFileSync(path.join(DATA_DIR, "own-vs-teacher.jsonl"), JSON.stringify(row) + "\n");
@@ -405,7 +408,7 @@ async function examOwn(q) {
   const t0 = Date.now();
   if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
   let pieceNote = ownPieces ? "no papers found" : "off";
-  if (ownPieces && (ctx.papersDocs || []).length) { try { return Object.assign(await ownPiecewise(q, ctx.papersDocs, cc), { seconds: Math.round((Date.now() - t0) / 1000) }); } catch (e) { pieceNote = "piece by piece failed: " + String(e.message || e).slice(0, 200); console.error("Own brain piecewise:", e.message); } }
+  if (ownPieces && (ctx.papersDocs || []).length) { try { return Object.assign(await ownPiecewise(q, ctx.papersDocs, cc, ctx.crossFacts), { seconds: Math.round((Date.now() - t0) / 1000) }); } catch (e) { pieceNote = "piece by piece failed: " + String(e.message || e).slice(0, 200); console.error("Own brain piecewise:", e.message); } }
   try { const out = await pcBig.call({ system: sys, messages: [{ role: "user", content: user.slice(0, 9000) }], predict: 1100, noLesson: true }, true);
     return { brain: "habit-gemma (home PC) " + (out.model || ""), pieceNote, seconds: Math.round((Date.now() - t0) / 1000), crossCheck: cc ? cc.split("\n").filter(l => /^\d+\. /.test(l)) : [], text: String(out.text || "").slice(0, 14000) };
   } catch (e) { return { error: String(e.message || e).slice(0, 300), seconds: Math.round((Date.now() - t0) / 1000) }; }
@@ -460,6 +463,7 @@ async function crossCheckFor(q, ctx) {
     docs = docs.slice(0, 6);
     ctx.papersRaw = docs.map(d => d.text).join("\n\n").slice(0, 60000); ctx.papersDocs = docs;
     const r = await Promise.race([crossCheck.run(docs, q.slice(0, 60)), new Promise(res => setTimeout(() => res(null), ctx.fromQueue ? 30000 : 20000))]);
+    if (r && r.facts) ctx.crossFacts = r.facts;   // (1 Jan) the findings as GP-ready sentences, written by code
     return r ? r.text : "";
   } catch (e) { return ""; }
 }   // 😂 each person's humour, learned from their reactions
@@ -971,13 +975,13 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       if (r && r.content) {
         const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
         console.log("Court instructions: written in the chat with the 14-point proforma (" + docs.length + " paper(s))");
-        if (docs.length) ownShadow("court", lastText, docs, ctx.crossCheck || "", r);   // 📏 our own brain writes the same, quietly, and is scored
+        if (docs.length) ownShadow("court", lastText, docs, ctx.crossCheck || "", r, ctx.crossFacts);   // 📏 our own brain writes the same, quietly, and is scored
         return { emotion: "happy", brain: "court", own: false, plan: { facts: r.court && r.court.facts, checks: r.checks || [], crossCheck: ctx.crossCheck ? ctx.crossCheck.split("\n").filter(l => /^\d+\. /.test(l)) : [] },
           reply: (te ? (docs.length ? "⚖️ మీ " + docs.length + " పేపర్లు చదివి, ఒకదానితో ఒకటి పోల్చి, 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను." : "⚖️ మీరు చెప్పిన వివరాలతో 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను (పేపర్లు లేవు — పిటిషన్, భూమి రికార్డులు 'నా ఫైళ్లు'లో పెడితే పోల్చి బలంగా రాస్తాను).") + " సంతకం చేసే ముందు ఇవి చూడండి:\n" : "") + String(r.say || "").replace(/^⚖️[^\n]*\n?/, te ? "" : "$&"),
           actions: [{ type: "make_file", title: r.title, format: r.format || "docx", content: r.content }] };
       }
       // (1 Jan) already in the queue and the maker still couldn't: our OWN brain writes it piece by piece (home PC)
-      if (ctx.fromQueue && docs.length && homeRelay.alive()) { try { const o = await ownPiecewise(lastText, docs, ctx.crossCheck || "");
+      if (ctx.fromQueue && docs.length && homeRelay.alive()) { try { const o = await ownPiecewise(lastText, docs, ctx.crossCheck || "", ctx.crossFacts);
         if (o.text && /\n9\. Brief facts: \n\s+1\./.test(o.text)) { console.log("Court instructions: written by our own brain, piece by piece");
           return { emotion: "happy", brain: "habit-gemma", own: true, reply: "⚖️ మన సొంత బ్రెయిన్ (ఇంటి PC) మీ " + docs.length + " పేపర్లు చదివి 14 పాయింట్ల ప్రొఫార్మాలో రాసింది. [fill] ఉన్న చోట్ల మీ రికార్డుల నుంచి నింపండి; సంతకం ముందు ఒకసారి చదవండి.",
             actions: [{ type: "show_text", title: "Written instructions (own brain)", text: o.text }] }; } } catch (e) { console.error("Court instructions, own brain:", e.message); } }
