@@ -115,6 +115,19 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
 
   // ---------------- the tools ----------------
   const run = (cmd, args, ms = 30000) => new Promise(r => execFile(cmd, args, { timeout: ms, maxBuffer: 4 * 1024 * 1024 }, (e, out, err) => r(String(out || "") + String(err || ""))));
+  function watchdog() {
+    const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(dataDir, f), "utf8")); } catch (e) { return null; } };
+    const ageH = iso => iso ? (Date.now() - Date.parse(iso)) / 3600e3 : Infinity, out = [];
+    const add = (what, ok, detail, todo) => out.push({ what, ok: !!ok, detail, todo: ok ? undefined : todo });
+    const ex = rd("exam.json"); add("daily exam ran (last 26 h)", ageH(ex && ex.at) < 26, ex ? "last " + ex.at : "never", "health-check exam scheduling; run habit_run_exam");
+    if (ex && ex.results) { const pc = ex.results.find(r => /PC brain/.test(r.brain)); add("our PC brain answered the exam", pc && pc.of > 0, pc ? pc.right + "/" + pc.of + (pc.error ? " · " + pc.error : "") : "not in the exam", "PC helper / model: habit_pc_brain"); }
+    const st = rd("selftest.json"); add("self-test ran (last 26 h)", ageH(st && st.at) < 26, st ? "last " + st.at : "never", "health-check selfTest");
+    try { const h = homeRelay ? homeRelay.status() || {} : {}; add("home PC seen (last 12 h)", h.alive || ageH(h.lastSeen) < 12, h.alive ? "connected, v" + h.helperVersion : "last " + (h.lastSeen || "never"), "owner: start habit-link.bat (board o-pc-restart)"); } catch (e) { }
+    try { const w = selfBuild.list().filter(x => ["test-ok", "test-failed"].includes(x.status) && !x.claude); add("every junior fix has Claude's verification", !w.length, w.length + " waiting", "habit_fix_verify (no id) and verify each"); } catch (e) { }
+    try { const j = global.__exJob; add("no explainer stuck", !(j && j.state === "making" && Date.now() - j.at > 40 * 60e3), j ? j.state : "none", "explainer job stuck: look at logs"); } catch (e) { }
+    try { const l = fs.readFileSync(path.join(dataDir, "intent-misses.jsonl"), "utf8").trim().split("\n").filter(Boolean).length; add("intent misses turned into examples", l < 20, l + " kept", "retrain intent (tiny/gen_intent.py)"); } catch (e) { add("intent misses turned into examples", true, "none"); }
+    return out;
+  }
   const TOOLS = [
     { name: "habit_status", description: "How Habit is doing right now: server, app version, every brain (Claude, Groq open brains, Gemini, PC, server), today's use and limits.", inputSchema: { type: "object", properties: {} },
       fn: async () => ({ version: version(), uptimeMinutes: Math.round(process.uptime() / 60), brains: await brainsStatus(), learning: answers.stats(), tinyModels: require("./tinycls.js").info() }) },
@@ -211,11 +224,15 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
           return Object.entries(g).map(([k, v]) => `${k}: ${(v.topics || []).length} topic(s)` + ((v.topics || [])[0] ? ` — e.g. "${String(v.topics[0][0]).slice(0, 70)}"` + (v.topics[0][2] ? ` (+${String(v.topics[0][2]).length} letters of text)` : "") : "")).join("\n"); } catch (e) { return "Couldn't read it: " + e.message; } }
         if (id === "hf-push") { const g = gemmaRef && gemmaRef(); return g ? JSON.stringify(await g.pushToHf()) : "no gemma"; }
         // the own-brain share per day (server.js brainShare): big = Gemini, the open brains, Claude; own = everything else
+        // 🩺 (2 Jan, the owner: "small errors corrupt the whole thing") the watchdog: the things that MUST keep happening,
+        // each checked from its own record — a red line means something stopped silently. Claude's every check-in reads it first
+        if (id === "watchdog") return JSON.stringify(watchdog(), null, 1);
         if (id === "own-share") { let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(dataDir, "brainshare.json"), "utf8")); } catch (e) { }
           const BIG = /^(gemini|open|claude|groq|fast|smart|files|queue)$/i;   // (files: documents written by a big brain; queue: waits for one)
           return Object.keys(j).sort().reverse().slice(0, 14).map(d => { const c = j[d], all = Object.values(c).reduce((a, n) => a + n, 0), big = Object.entries(c).filter(([k]) => BIG.test(k)).reduce((a, [, n]) => a + n, 0);
             return { day: d, answers: all, own: all - big, big, share: all ? Math.round((all - big) * 100 / all) + "%" : "-", by: c }; })
             // 📏 (1 Jan) and how our own brain does on the SAME serious papers the teacher wrote (code's marks, newest last)
+            .concat([{ watchdog: watchdog().filter(x => !x.ok) }])
             .concat(graduation ? [{ graduation: graduation.text() }] : [])
             .concat((() => { try { const l = fs.readFileSync(path.join(dataDir, "intent-misses.jsonl"), "utf8").trim().split("\n").filter(Boolean); return l.length ? [{ intentMisses: l.length, todo: "read id intent-misses; add the real misses as examples to server/tiny/gen_intent.py (+ test_intent.jsonl), run python3 server/tiny/train.py intent, check held-out and hand test, commit" }] : []; } catch (e) { return []; } })())
             .concat(ownVsTeacher ? [{ ownVsTeacher: ownVsTeacher(10).map(r => ({ at: r.at.slice(0, 16), kind: r.kind, seconds: r.ownSeconds, own: r.own.kept + "/" + r.own.findings + " findings, " + r.own.madeUpNumbers.length + " made-up, " + r.own.fills + " blanks", teacher: r.teacher.kept + "/" + r.teacher.findings + ", " + r.teacher.madeUpNumbers.length + " made-up" })) }] : []); }
