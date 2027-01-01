@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Habit AI · వెబ్ పెట్</title>
+<style>
+  :root { --ink:#16213a; --sub:#5b6680; --line:#e3e7f0; --bg:#f5f6fa; --card:#fff; --teal:#0F766E; --teal2:#e6f4f2; --orange:#f5a030; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Hind Guntur","Noto Sans Telugu",system-ui,sans-serif; background:var(--bg); color:var(--ink); height:100vh; display:flex; flex-direction:column; }
+  header { background:var(--teal); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; }
+  header .dog { font-size:30px; }
+  header h1 { margin:0; font-size:19px; } header p { margin:0; font-size:12.5px; opacity:.85; }
+  .tabs { display:flex; gap:6px; padding:8px 12px; background:#fff; border-bottom:1px solid var(--line); overflow-x:auto; }
+  .tabs button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font:inherit; font-size:13.5px; cursor:pointer; white-space:nowrap; }
+  .tabs button.on { background:var(--teal); color:#fff; border-color:var(--teal); }
+  #log { flex:1; overflow-y:auto; padding:14px; max-width:860px; width:100%; margin:0 auto; }
+  .m { margin:8px 0; display:flex; } .m.me { justify-content:flex-end; }
+  .b { max-width:82%; padding:10px 13px; border-radius:16px; background:var(--card); border:1px solid var(--line); white-space:pre-wrap; line-height:1.55; font-size:15px; }
+  .me .b { background:var(--teal); color:#fff; border-color:var(--teal); border-bottom-right-radius:4px; }
+  .pet .b { border-bottom-left-radius:4px; }
+  .doc { margin-top:8px; background:#fbfcfe; border:1px dashed #c7d0e3; border-radius:10px; padding:10px; font-size:13.5px; max-height:420px; overflow:auto; }
+  .doc h4 { margin:0 0 6px; font-size:14px; color:var(--teal); }
+  .doc table { border-collapse:collapse; width:100%; } .doc td { border:1px solid var(--line); padding:4px 6px; vertical-align:top; }
+  .meta { font-size:11.5px; color:var(--sub); margin-top:4px; }
+  .copy { margin-top:6px; border:1px solid var(--line); background:#fff; border-radius:8px; padding:4px 10px; font:inherit; font-size:12.5px; cursor:pointer; }
+  form { display:flex; gap:8px; padding:10px 12px; background:#fff; border-top:1px solid var(--line); max-width:860px; width:100%; margin:0 auto; }
+  textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:22px; padding:11px 16px; font:inherit; font-size:15px; height:48px; max-height:160px; }
+  form button { border:0; background:var(--teal); color:#fff; border-radius:50%; width:48px; height:48px; font-size:20px; cursor:pointer; }
+  .think { color:var(--sub); font-style:italic; }
+</style>
+</head>
+<body>
+<header><div class="dog">🐶</div><div><h1>Habit AI — వెబ్ పెట్</h1><p>ఫోన్‌లో లాగే మాట్లాడండి. ప్రతి భాగానికి వేరే చాట్.</p></div></header>
+<div class="tabs" id="tabs"></div>
+<div id="log"></div>
+<form id="f"><textarea id="q" placeholder="ఇక్కడ రాయండి… (Enter పంపు, Shift+Enter కొత్త లైన్)"></textarea><button title="పంపు">➤</button></form>
+<script>
+// 🌐 (1 Jan, blueprint "the web pet page"): the same /api/pet the phone uses, from a browser. Each section keeps its own
+// conversation (the owner: "a separate chat box in each section"). This browser gets its own device key (kept in the
+// browser only); the phone's own files and memories stay on the phone's key.
+const SECTIONS = [["", "🐾 హ్యాబిట్"], ["work", "💼 నా పని"], ["watch", "▶️ చూడు"], ["me", "👤 నేను"]];
+let sec = "", talks = {}, busy = false;
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+let dev = store.get("habit-web-dev", "");
+if (!dev) { dev = "web-" + Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => b.toString(16).padStart(2, "0")).join(""); store.set("habit-web-dev", dev); }
+talks = store.get("habit-web-talks", {});
+const $ = id => document.getElementById(id), esc = t => String(t ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+function tabs() {
+  $("tabs").innerHTML = "";
+  for (const [k, name] of SECTIONS) { const b = document.createElement("button"); b.textContent = name; if (k === sec) b.className = "on"; b.onclick = () => { sec = k; tabs(); draw(); }; $("tabs").appendChild(b); }
+}
+// a Word-file action from the pet: its blocks shown as a readable page (tables too)
+function docHtml(a) {
+  let c = a.content; if (typeof c === "string") { try { c = JSON.parse(c); } catch (e) { } }
+  if (!c && a.text) { try { c = JSON.parse(a.text); } catch (e) { c = null; } }
+  const blocks = (c && c.blocks) || [];
+  if (!blocks.length) return a.text ? `<pre style="white-space:pre-wrap;margin:0">${esc(a.text)}</pre>` : "";
+  return blocks.map(b => b.table ? "<table>" + b.table.map(r => "<tr>" + r.map(x => `<td>${esc(x).replace(/\n/g, "<br>")}</td>`).join("") + "</tr>").join("") + "</table>"
+    : b.list ? "<ol>" + b.list.map(x => `<li>${esc(x)}</li>`).join("") + "</ol>"
+    : `<p style="margin:4px 0;${b.right ? "text-align:right" : b.center ? "text-align:center" : ""}">${esc(b.p || b.sub || b.ref || b.right || b.sign || b.h || b.head || b.center || "").replace(/\n/g, "<br>")}</p>`).join("");
+}
+function draw() {
+  const L = talks[sec] || []; $("log").innerHTML = "";
+  if (!L.length) $("log").innerHTML = `<div class="m pet"><div class="b">నమస్తే! 🐾 ${sec === "work" ? "ఆఫీస్ పని — లేఖ, కోర్టు కేసు, రిజిస్టర్ — ఏదైనా అడగండి." : sec === "watch" ? "వీడియోలు, వార్తల గురించి అడగండి." : sec === "me" ? "రిమైండర్లు, కుటుంబం, మందుల గురించి అడగండి." : "ఏమైనా అడగండి."}</div></div>`;
+  for (const x of L) {
+    const d = document.createElement("div"); d.className = "m " + (x.role === "user" ? "me" : "pet");
+    let h = `<div class="b">${esc(x.content)}`;
+    for (const a of x.actions || []) if (a.type === "show_text" || a.type === "make_file") h += `<div class="doc"><h4>${esc(a.title || "పత్రం")}</h4>${docHtml(a)}</div><button class="copy" data-t="${encodeURIComponent(a.type === "show_text" ? a.text : (a.title || ""))}">కాపీ</button>`;
+    if (x.brain) h += `<div class="meta">${esc(x.brain)}${x.seconds ? " · " + x.seconds + " సె." : ""}</div>`;
+    d.innerHTML = h + "</div>"; $("log").appendChild(d);
+  }
+  if (busy) $("log").insertAdjacentHTML("beforeend", `<div class="m pet"><div class="b think">ఆలోచిస్తున్నాను…</div></div>`);
+  $("log").scrollTop = 1e9;
+  for (const b of document.querySelectorAll(".copy")) b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(decodeURIComponent(b.dataset.t)); b.textContent = "కాపీ అయింది ✓"; };
+}
+async function ask(text) {
+  const L = talks[sec] = talks[sec] || []; L.push({ role: "user", content: text }); busy = true; draw();
+  const t0 = Date.now();
+  try {
+    const r = await fetch("/api/pet", { method: "POST", headers: { "content-type": "application/json", "x-device": dev },
+      body: JSON.stringify({ messages: L.slice(-12).map(m => ({ role: m.role, content: m.content })), lang: "auto", pet: "puppy", section: sec,
+        now: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, todos: [], notes: [] }) });
+    const j = await r.json().catch(() => ({}));
+    L.push({ role: "assistant", content: j.reply || j.error || "జవాబు రాలేదు. మళ్ళీ అడగండి.", actions: (j.actions || []).filter(a => a.type === "show_text" || a.type === "make_file"), brain: j.brain || "", seconds: Math.round((Date.now() - t0) / 1000) });
+  } catch (e) { L.push({ role: "assistant", content: "ఇంటర్నెట్ చూసి మళ్ళీ అడగండి." }); }
+  busy = false; talks[sec] = L.slice(-40); store.set("habit-web-talks", talks); draw();
+}
+$("f").onsubmit = e => { e.preventDefault(); const t = $("q").value.trim(); if (t && !busy) { $("q").value = ""; ask(t); } };
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("f").requestSubmit(); } });
+tabs(); draw();
+</script>
+</body>
+</html>
