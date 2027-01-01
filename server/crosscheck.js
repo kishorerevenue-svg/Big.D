@@ -157,8 +157,14 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
             const others = names.filter(n => !hit.includes(n));
             if (others.length) F(`${tag} is addressed only to ${to.trim()}; it is not addressed to ${others.join(", ")} — they are not affected by it and have no cause of action on it.`,
               `The impugned notice ${m[0].trim()} is addressed only to ${to.trim().replace(/[,.]\s*$/, "")}; it is not addressed to ${others.join(", ")}. They are not affected by it and have no cause of action to challenge it.`); }
-          const cls = seg.match(WATER); if (cls) F(`${tag} says the land in it is “${cls[0]}” — a water body / Government land: say its classification and that it cannot be regularised or claimed.`,
-            `As per the impugned notice ${m[0].trim()}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${cls[0]}” — a water body and Government land — which cannot be regularised or claimed by any private person.`);
+          // (2 Jan, the paper exam: a "Poramboke (Road)" notice was called "a water body") the classification as the paper
+          // writes it (with its bracket: "Poramboke (Road)"), and its KIND said rightly — water body, road, burial ground, hill…
+          const cls = seg.match(WATER); if (cls) { const full = (seg.slice(Math.max(0, cls.index - 40), cls.index + 60).match(/[“"']([^”"']{3,50})[”"']/) || [])[1] || cls[0];
+            const kind = /tank|cheruvu|kunta|vagu|vanka|canal|river|stream|water|lake|చెరువు|కుంట|వాగు|వంక|కాలువ/i.test(full) ? "a water body and Government land"
+              : /road|bata|dari|cart|రోడ్డు|బాట|దారి/i.test(full) ? "a road (communal Government land)" : /burial|smasan|grave|శ్మశాన/i.test(full) ? "a burial ground (communal Government land)"
+              : /hill|konda|gutta|కొండ|గుట్ట/i.test(full) ? "a hill (Government land)" : /forest|అటవీ/i.test(full) ? "forest land" : "Government land";
+            F(`${tag} says the land in it is “${full}” — ${kind}: say its classification and that it cannot be regularised or claimed.`,
+              `As per the impugned notice ${m[0].trim()}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${full}” — ${kind} — which cannot be regularised or claimed by any private person.`); }
         }
       }
     }
