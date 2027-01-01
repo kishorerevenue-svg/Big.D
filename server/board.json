@@ -3,22 +3,32 @@
  "note": "⭐ మీరు చేయాల్సినవి మిస్ అయినవి 'Your work' పైన విడిగా ఉన్నాయి",
  "todo": [
   {
-   "id": "o-pc-restart",
-   "who": "you",
-   "prio": "now",
-   "missed": 0,
-   "title": "🖥 ఇంటి PC లో Habit లింక్‌ని మళ్ళీ మొదలుపెట్టండి · 3 నిమిషాలు",
-   "why": "1 Jan 6:27 PM: కొత్త బ్రెయిన్ పెద్ద కాపీ (Q6) ఈ 4 GB కార్డ్‌కి పెద్దది — లోడ్ చేస్తుంటే లింక్ ఆగిపోయింది. సరిపోయే చిన్న కాపీ (Q4) సిద్ధం, కొత్త హెల్పర్ (v9) కూడా సిద్ధం: మళ్ళీ మొదలుపెడితే రెండూ దానంతట అవే వస్తాయి.",
-   "steps": [
-    "ఇంటి కంప్యూటర్‌లో 'Habit home brain - keep this window open' అనే నల్ల విండో కనిపిస్తే, పైన కుడివైపు X నొక్కి మూసేయండి",
-    "కింద టాస్క్‌బార్ కుడి మూలలో Ollama బొమ్మ (చిన్న లామా) మీద రైట్ క్లిక్ › 'Quit Ollama' నొక్కండి (కనిపించకపోతే ^ బాణం నొక్కి చూడండి)",
-    "Start బటన్ నొక్కి Ollama అని టైప్ చేసి Enter — Ollama మళ్ళీ మొదలవుతుంది",
-    "మళ్ళీ Start నొక్కి cmd అని టైప్ చేసి Enter — నల్ల Command Prompt తెరుచుకుంటుంది",
-    "అందులో ఈ లైన్ టైప్ చేసి Enter: curl -o habit-link.bat https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-link.bat",
-    "తర్వాత ఈ లైన్ టైప్ చేసి Enter: start habit-link.bat",
-    "కొత్త నల్ల విండోలో 'Connected to the Habit server' అని వస్తే చాలు — ఆ విండోని మూయకండి (చిన్నది చేయొచ్చు)",
-    "కంప్యూటర్ ఆన్‌లోనే ఉంచండి: కొత్త బ్రెయిన్ (Q4, సుమారు 3 GB) దానంతట అదే దిగుతుంది, 20-30 నిమిషాలు"
-   ]
+   "id": "c-own-share-empty",
+   "who": "claude",
+   "prio": "soon",
+   "title": "🧠 Own-brain share counter shows no days (brainshare.json empty since 31 Dec night)",
+   "why": "1 Jan night: own-share returned no days, so the share could not be measured from the counter (the log alone: 30 Gemini answers were background work). Next: ask the pet 2 questions with habit_ask and check whether brainShare() in server.js /api/pet really writes data/brainshare.json; if habit_ask uses examAsk, count those too (as 'exam')."
+  },
+  {
+   "id": "c-drill-lang",
+   "who": "claude",
+   "prio": "soon",
+   "title": "🗣 Drill 1 Jan: 'remind me next Thursday at 2 pm to book movie tickets' → own brain gave Telugu MOVIE NEWS (reminder action was right)",
+   "why": "The words 'movie tickets' pulled a movie-news answer, and in Telugu for an English question. Next: in the own path, when ownhands made a reminder/alarm/todo action, the reply is the short confirmation of that action in the asker's language, not a topic answer. Added a methods topic and principal skill for the language tonight."
+  },
+  {
+   "id": "c-principal-test-room",
+   "who": "claude",
+   "prio": "later",
+   "title": "🎓 principal-test refused at 10:40 pm: 'the free brains' room is kept for the junior, the Lab and people'",
+   "why": "1 Jan: the nightly run comes when the free brains' day is almost used (Gemini 429/450, Groq over). Next: give principal-test (one trial, ~3k tokens) a small reserve, or make the trial at 6 pm and keep it for the night."
+  },
+  {
+   "id": "c-lab-queue",
+   "who": "claude",
+   "prio": "soon",
+   "title": "🧪 Lab 1 Jan: 20 goals planned, 0 done — 13 'not started: the junior is busy', 2 rounds skipped",
+   "why": "The junior's queue stays full of failing jobs, so the Lab's fresh goals never start. Next: a job that stopped 'before any change' twice is not queued again as it is; the Lab splits it into a one-file part first."
   },
   {
    "id": "o-desk-dash-ok",
@@ -127,7 +137,7 @@
     "బొమ్మలు, వాయిస్, ఆరెంజ్ పదాలు చూడండి",
     "ఈ చాట్‌లో ఒక్క లైన్: ఏది బాగుంది, ఏది మార్చాలి"
    ],
-   "missed": 5
+   "missed": 4
   },
   {
    "id": "o-reupload",
@@ -140,7 +150,7 @@
     "అదే PDF ఫైల్ (Pendurthi Assg.) ఎంచుకోండి",
     "'జోడించబడింది' వస్తే అయిపోయింది — పాత కాపీని తీసేయమంటే Claude కి చెప్పండి"
    ],
-   "missed": 7
+   "missed": 6
   },
   {
    "id": "c-selftest-web",
@@ -154,7 +164,7 @@
    "who": "claude",
    "prio": "soon",
    "title": "🟣 Open brains (Groq) went over their day (193k/190k, 190k/190k) and Gemini 421/450 — most went to junior jobs that changed nothing",
-   "why": "31 Dec: 2.6M junior tokens for 4 made jobs. The early stop (75%) should cut this. Next: in 2 nights compare tokens per made job; if still high, give junior jobs only the small room after 6 pm."
+   "why": "31 Dec: 2.6M junior tokens for 4 made jobs. The early stop (75%) should cut this. Next: in 2 nights compare tokens per made job; if still high, give junior jobs only the small room after 6 pm. · 1 Jan: again over (191k/190k, 191k/190k; Gemini 429/450). Junior used 2.47M tokens for 0 made jobs. Fix tonight: step cost halved (junior3.js). Check 3 Jan: tokens per made job."
   },
   {
    "id": "c-drill-emergency",
@@ -177,7 +187,7 @@
     "ఫోన్‌ని USB కేబుల్‌తో PC కి కలపండి → ఫోన్‌లో 'Allow USB debugging?' వస్తే 'Always allow' టిక్ చేసి 'Allow' నొక్కండి",
     "ఈ చాట్‌లో Claude కి 'PC ready' అని చెప్పండి — Claude అనుమతి అడిగి scrcpy పెట్టి మీ ఫోన్ స్క్రీన్ PC లో తెరుస్తాడు"
    ],
-   "missed": 6
+   "missed": 5
   },
   {
    "id": "c-misses",
@@ -231,9 +241,9 @@
   {
    "id": "c-kaggle-v9",
    "who": "claude",
-   "prio": "now",
+   "prio": "soon",
    "title": "🎓 Kaggle v9 ట్రైనింగ్ (methods పాఠాలతో) ఫలితం చూసి habit-gemma ని సర్వర్/PC లో పెట్టాలి",
-   "why": "31 Dec రాత్రి మొదలైంది. queued లో ఇరుక్కుంటే force తో మళ్ళీ. పరీక్ష మార్కు పాతదాని (88%) కన్నా తక్కువైతే పెట్టకూడదు. · 31 Dec 10:40 pm చెక్: Kaggle 'running' (v9, 9:40 pm నుంచి). ఇంకా అయిపోలేదు — రేపటి నైట్లీ చెక్‌లో పరీక్ష మార్కు చూస్తాను. 26 Dec v8 ఎప్పుడూ మొదలవలేదు (queued)."
+   "why": "31 Dec రాత్రి మొదలైంది. queued లో ఇరుక్కుంటే force తో మళ్ళీ. పరీక్ష మార్కు పాతదాని (88%) కన్నా తక్కువైతే పెట్టకూడదు. · 31 Dec 10:40 pm చెక్: Kaggle 'running' (v9, 9:40 pm నుంచి). ఇంకా అయిపోలేదు — రేపటి నైట్లీ చెక్‌లో పరీక్ష మార్కు చూస్తాను. 26 Dec v8 ఎప్పుడూ మొదలవలేదు (queued). · 1 Jan 10:40 pm చెక్: v9 పూర్తయింది (8.6 గంటలు) కానీ పరీక్ష 83% — పాతది 88% కన్నా తక్కువ. కాబట్టి పెట్టలేదు: ఇంటి PC ఇంకా habit-gemma-old తోనే జవాబిస్తోంది (సరైనదే). తర్వాత: ఏ సబ్జెక్టులు తగ్గాయో exam-habit-gemma.json లో చూసి (te_chat, scam, govt, notice, shelf బలహీనం) v10 పాఠాలు వాటికే — కొత్త Kaggle రన్ ఓనర్ OK తర్వాతే."
   },
   {
    "id": "c-own-first",
@@ -293,7 +303,7 @@
     "అయిదూ అయ్యాక Claude కి 'channels ready' అని చెప్పండి — ఒక్కో ఛానెల్‌కి ఒక్కో సైన్-ఇన్ లింక్ వస్తుంది; ప్రతిసారి ఆ ఛానెల్ పేరునే ఎంచుకోండి",
     "Vennela News కి ఫోటో ఇప్పటికే పెట్టకపోతే అదే విధంగా Customize చేయవచ్చు (ఐచ్ఛికం)"
    ],
-   "missed": 3
+   "missed": 2
   },
   {
    "id": "o-drop-cards",
@@ -358,7 +368,7 @@
     "9. Tell Claude 'IG key set'. The first post goes up the same evening between 6 and 9 pm; delete any post you don't like straight from Instagram."
    ],
    "why": "Everything else is ready on the server; only the key is missing.",
-   "missed": 4
+   "missed": 3
   },
   {
    "id": "c-team-agents",
@@ -714,7 +724,7 @@
     "Read the draft › correct it in the chat ('para 3 is wrong because…') › Final copy",
     "Tell Claude it's done: Claude checks it and teaches Habit a lesson from your corrections"
    ],
-   "missed": 8
+   "missed": 7
   },
   {
    "id": "t-backup",
@@ -743,14 +753,16 @@
    "id": "c-junior-rate",
    "who": "claude",
    "prio": "now",
-   "title": "🐣 Junior: 31 Dec — 15 jobs, 4 made (all the SAME AvatarBridge stub), 11 burned the whole budget — two method fixes, now watch",
+   "title": "🐣 Junior: 1 Jan — 15 jobs, 0 made, all stopped at 75-85% with nothing changed (2.47M tokens) — step cost halved tonight, now watch",
    "why": "Score 27 Dec: last 15 jobs = 0 finished, 15 failed. 14 of them: 'token budget used before any change' (80,000 was only ~6 steps). Fixed the same day (see Done). 20 Dec it was 8 of 15.",
    "steps": [
     "✅ 27 Dec: budget raised (small 1.5 lakh, medium 2.2 lakh, big 3 lakh)",
     "Watch the next 10 jobs. New target by 3 Jan: 6 of 10 finish",
     "If they still fail 'before any change': give each job the exact file and function at the start (the planner already guesses it)",
     "✅ 31 Dec night: (a) a job with nothing changed at 75% of its budget stops early (saves the rest); (b) the Lab never gives the junior a mission part that was already made (the stub went 4 times)",
-    "Next: most failed jobs are big Android UI parts (ProgramPage, LookActivity, GovtPage). If 3 Jan still < 6 of 10: the Lab plans app parts as one-file, one-function changes with the file named"
+    "Next: most failed jobs are big Android UI parts (ProgramPage, LookActivity, GovtPage). If 3 Jan still < 6 of 10: the Lab plans app parts as one-file, one-function changes with the file named",
+    "✅ 1 Jan night: each job got only ~8 steps (every big-room step re-sent 15-20k tokens). One call now holds at most 16k (about twice the steps for the same budget) and the 'change it now' push comes at 40%, not 60%. New principal skill 'First edit by the fourth step'.",
+    "Next (2-3 Jan): count jobs with a change. If still 0 of 10: the planner must hand each job the exact file + function + 30 lines around it, and the job's first step is the edit"
    ]
   },
   {
@@ -954,6 +966,24 @@
   }
  ],
  "done": [
+  {
+   "id": "o-pc-restart",
+   "who": "you",
+   "prio": "now",
+   "title": "✅ 🖥 ఇంటి PC లో Habit లింక్‌ని మళ్ళీ మొదలుపెట్టండి · 3 నిమిషాలు (1 Jan: PC helper connected again)",
+   "why": "1 Jan 6:27 PM: కొత్త బ్రెయిన్ పెద్ద కాపీ (Q6) ఈ 4 GB కార్డ్‌కి పెద్దది — లోడ్ చేస్తుంటే లింక్ ఆగిపోయింది. సరిపోయే చిన్న కాపీ (Q4) సిద్ధం, కొత్త హెల్పర్ (v9) కూడా సిద్ధం: మళ్ళీ మొదలుపెడితే రెండూ దానంతట అవే వస్తాయి.",
+   "steps": [
+    "ఇంటి కంప్యూటర్‌లో 'Habit home brain - keep this window open' అనే నల్ల విండో కనిపిస్తే, పైన కుడివైపు X నొక్కి మూసేయండి",
+    "కింద టాస్క్‌బార్ కుడి మూలలో Ollama బొమ్మ (చిన్న లామా) మీద రైట్ క్లిక్ › 'Quit Ollama' నొక్కండి (కనిపించకపోతే ^ బాణం నొక్కి చూడండి)",
+    "Start బటన్ నొక్కి Ollama అని టైప్ చేసి Enter — Ollama మళ్ళీ మొదలవుతుంది",
+    "మళ్ళీ Start నొక్కి cmd అని టైప్ చేసి Enter — నల్ల Command Prompt తెరుచుకుంటుంది",
+    "అందులో ఈ లైన్ టైప్ చేసి Enter: curl -o habit-link.bat https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-link.bat",
+    "తర్వాత ఈ లైన్ టైప్ చేసి Enter: start habit-link.bat",
+    "కొత్త నల్ల విండోలో 'Connected to the Habit server' అని వస్తే చాలు — ఆ విండోని మూయకండి (చిన్నది చేయొచ్చు)",
+    "కంప్యూటర్ ఆన్‌లోనే ఉంచండి: కొత్త బ్రెయిన్ (Q4, సుమారు 3 GB) దానంతట అదే దిగుతుంది, 20-30 నిమిషాలు"
+   ],
+   "doneOn": "2027-01-01"
+  },
   {
    "id": "c-sound-bed",
    "who": "claude",

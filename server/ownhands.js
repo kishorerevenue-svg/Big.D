@@ -129,7 +129,9 @@ function read(text) {
       return [{ type: "open_page", page: page[1] }];
     // "open the movie tickets page", "open my subscription details page" (drill misses, 29-31 Dec): Habit has no such page,
     // and an "app" called "the movie tickets" opens nothing — so no fake action; the brain's words say what Habit has
-    if (!page && /\bpage\b|పేజ/i.test(q) && /\s/.test(name)) return [];
+    // (1 Jan drill: "open history page" still went out as an app called "history": the check wanted two words) — any
+    // "… page" that is neither a Habit page nor a known app opens nothing
+    if (!page && /\bpage\b|పేజ/i.test(q) && (/\s/.test(name) || !/youtube|camera|whatsapp|phonepe|gpay|gallery|maps|calculator|settings|facebook|instagram|chrome|gmail|contacts|clock|play ?store|యూట్యూబ్|కెమెరా|వాట్సాప్|ఫోన్ ?‌?పే|గ్యాలరీ|మ్యాప్స్|కాలిక్యులేటర్|సెట్టింగ్స్|ఫేస్‌బుక్|ఇన్‌స్టాగ్రామ్|జీపే|గూగుల్ పే/i.test(name))) return [];
     const APP_TE = { "యూట్యూబ్": "YouTube", "కెమెరా": "Camera", "వాట్సాప్": "WhatsApp", "ఫోన్ పే": "PhonePe", "ఫోన్‌పే": "PhonePe", "గ్యాలరీ": "Gallery", "మ్యాప్స్": "Maps", "కాలిక్యులేటర్": "Calculator", "సెట్టింగ్స్": "Settings", "ఫేస్‌బుక్": "Facebook", "ఇన్‌స్టాగ్రామ్": "Instagram", "జీపే": "GPay", "గూగుల్ పే": "GPay" };
     return [{ type: "open_app", name: APP_TE[name] || name }];
   }

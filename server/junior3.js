@@ -38,10 +38,13 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
   async function work(task, opts = {}) {
     const big = open.room() > 30000;                       // the paid plan: whole files, more steps
     // (+10 steps per career level: senior, super senior, professor, pro)
-    const MAX_STEPS = (big ? 55 : 35) + Math.max(0, Math.min(40, Number(opts.extraSteps) || 0)), READ_MAX = big ? 300 : 70, CALL_ROOM = big ? Math.min(30000, Math.floor(open.room() * 0.5)) : Math.floor(open.room() * 0.92);
+    const MAX_STEPS = (big ? 55 : 35) + Math.max(0, Math.min(40, Number(opts.extraSteps) || 0)), READ_MAX = big ? 300 : 70, CALL_ROOM = big ? Math.min(16000, Math.floor(open.room() * 0.5)) : Math.floor(open.room() * 0.92);
     // (26 Dec, the owner: "2 to 16 lakh tokens for one job is far too much — use less, get more") every step sent the whole
     // history again: in Gemini's big room a step grew to ~35,000 tokens and one job used 16.7 lakh. Now one call holds at most
-    // 30,000 tokens, and a whole job has a budget: past 60% it must change the code, past 85% check and finish, at 100% it stops.
+    // 30,000 tokens, and a whole job has a budget: past 40% it must change the code (was 60% till 1 Jan), past 85% check and finish, at 100% it stops.
+    // (1 Jan night, learning monitor: 7 of 7 jobs stopped at 75% with nothing changed, after only ~8 steps: in the big room
+    // each step re-sent ~15-20k tokens, so 150k was 8 steps of reading. One call now holds at most 16k — about twice the
+    // steps for the same budget — and the "change it now" push comes at 40%, not 60%.)
     const TOKEN_MAX = Number(opts.tokenMax) || Number(process.env.JUNIOR_TOKENS) || (big ? 300000 : 150000);   // (the planner gives it by the task's size)
     const staged = new Map();                                // file → new content (created or changed)
     const original = new Map();
@@ -261,7 +264,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
       // (31 Dec night: 11 of 15 jobs burned their WHOLE budget, 9 of them before any change — 2.2M tokens for nothing)
       // nothing changed by 75% even after the 60% warning: stop now and keep the rest of the budget for the next job
       if (spent >= 0.75 && !staged.size) return { ok: false, why: "token budget " + Math.round(spent * 100) + "% used (" + tokens + " of " + TOKEN_MAX + ") before any change: the task was too big or unclear (stopped early, the rest is saved)", steps, tokens };
-      const hurry = spent >= 0.85 ? " Your token budget is almost used (" + Math.round(spent * 100) + "%): check and finish now." : spent >= 0.6 && !staged.size ? " You have used " + Math.round(spent * 100) + "% of your token budget and nothing is changed yet: stop reading, make the smallest change that does the task NOW." : left <= 10 && !staged.size ? " Only " + left + " steps left and nothing is changed yet: stop looking, make the change NOW, then check and finish." : left <= 5 ? " Only " + left + " steps left: check and finish now." : "";
+      const hurry = spent >= 0.85 ? " Your token budget is almost used (" + Math.round(spent * 100) + "%): check and finish now." : spent >= 0.4 && !staged.size ? " You have used " + Math.round(spent * 100) + "% of your token budget and nothing is changed yet: stop reading, make the smallest change that does the task NOW." : left <= 10 && !staged.size ? " Only " + left + " steps left and nothing is changed yet: stop looking, make the change NOW, then check and finish." : left <= 5 ? " Only " + left + " steps left: check and finish now." : "";
       try { r = await open.chatTools({ system: SYS + "\n(Step " + n + " of at most " + MAX_STEPS + ". Searches used " + Math.min(searches, SEARCH_MAX) + " of " + SEARCH_MAX + ".)" + hurry, messages: msgs, tools: TOOLS, maxTokens: big ? 6000 : 900, effort: big ? "medium" : "low" }); badWhy = ""; fails = 0; }
       catch (e) {
         // a job begun in Gemini's big room can't go on in the small one: it waits for the next turn (at most 4 times)
