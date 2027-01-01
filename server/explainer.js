@@ -290,7 +290,7 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/).slice(-2).join(" ")])].filter(x => x && x.length > 2);
       for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length), { all: true }); if (got) pool.push(got); } catch (e) { } }
       // nothing whose title names every word: the whole subject once more, a title naming one of its words is enough
-      if (!pool.length && an) { try { const got = await reels.photoFor(an, path.join(work, "poolb")); if (got) pool.push(got); } catch (e) { } } }
+      if (!pool.length && an) { try { const got = await reels.photoFor(an, path.join(work, "poolb"), { reuse: true }); if (got) pool.push(got); } catch (e) { } } }
     // ((1 Jan, test 6) a Bengal CAT came from the word "Bengal" alone: the pool searches the whole subject and its last two
     // words, and a photo counts only when its title names EVERY main word)
     for (let i = 0; i < scenes.length; i++) {

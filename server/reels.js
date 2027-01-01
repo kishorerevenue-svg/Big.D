@@ -682,7 +682,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if (lists.filter(named).length < 2) { try { lists.push(...(await openverse(q, false))); } catch (e) { } }
     const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);
     for (const x of lists.filter(named).slice(0, 8)) {
-      if (usedPh.has(x.url)) continue;
+      if (usedPh.has(x.url) && !opt.reuse) continue;   // (the subject pool may repeat a photo of an earlier video: better than an empty screen)
       const out = base + ".img";
       if (await picture(x.url, out)) { usedPh.set(x.url, now); return out; }
     }
