@@ -309,7 +309,11 @@ async function ownPiecewise(q, docs, cc) {
   if (claim) brief.push(claim.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""));
   for (const x of finds) {
     const one = await call("You turn ONE finding of the office's check of the papers into ONE fact for the Government Pleader. 1-2 sentences, English, keep every number and survey number exactly, and say which paper and which survey number the fact is about, no heading, no advice.", "FINDING:\n" + x, 130);
-    if (one) brief.push(one.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""));
+    if (!one) continue;
+    // a sentence carrying a number that is in neither the finding nor the papers was made up: it goes (1 Jan: "104 of 2025, Survey No. 1331")
+    const known = x + " " + docs.map(d => d.text).join(" ");
+    const keep = one.replace(/^\s*(\d+[.)]|[-*•])\s*/, "").split(/(?<=[.!?])\s+/).filter(sn => { const bad = (sn.match(/\d+(?:[\/.-]\d+)*/g) || []).filter(n => n.length > 1 && !known.includes(n)); if (bad.length) steps.push("made-up number(s) " + bad.join(", ") + " → sentence dropped"); return !bad.length; }).join(" ");
+    if (keep) brief.push(keep);
   }
   steps.push("point 9: " + brief.length + " facts (" + finds.length + " findings)");
   // code checks on the fields (1 Jan test: a half W.P. number, the other land's classification and extent under the petition's land)
@@ -320,6 +324,8 @@ async function ownPiecewise(q, docs, cc) {
     const core = val.toLowerCase().replace(/[^a-z0-9.\u0C00-\u0C7F ]/g, " ").split(/\s+/).filter(w => w.length > 1)[0] || "";
     if (otherLand || !core || !low.includes(core)) { steps.push(k + " '" + val + "' is not the petition's own (" + (otherLand ? "it belongs to the other land" : "not in the petition") + ") → [fill]"); f[k] = ""; } }
   if (f.classification === "") f.classification = "[fill — as per the revenue records (RSR / Adangal) of Sy.No " + String(f.survey_no || "").split(",")[0] + "]";
+  // the petition's prayer is not an order of the Court
+  if (f.interim_orders && /mandamus|declar|pray|direct the respondents|such other order/i.test(String(f.interim_orders))) { steps.push("'interim orders' was the petition's prayer → [fill]"); f.interim_orders = "[fill — interim orders of the Court, if any]"; }
   // possession in a petition is always their claim: the VRO's spot check decides
   if (f.possession && !/\[fill/.test(f.possession)) f.possession = "The petitioners claim " + String(f.possession).replace(/^(the )?petitioners? (claim|are in) /i, "") + "; [fill — VRO's spot verification]";
   const v = k => { const s = String(f[k] == null ? "" : Array.isArray(f[k]) ? f[k].join(", ") : f[k]).trim(); return s || "[fill]"; };
