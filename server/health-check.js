@@ -121,9 +121,10 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
       // (2 Jan: one empty PC answer or one "rests a little" ended a brain's whole exam at question 9 of 26) a question that
       // fails is asked once more (after the minute turns over for a limit); three failures in a row end that brain's exam
       try { let a, tries = 0; for (;;) { try { a = await ask(e.q); break; } catch (er) { if (++tries >= 2) throw er; await new Promise(r => setTimeout(r, er.status === 429 ? 65000 : 5000)); } }
-        fails = 0; out.of++; const okk = passes(e, a); out.bySubject[e.subject] = okk ? 1 : 0; if (okk) out.right++; else { out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); out.wrongQ = (out.wrongQ || []).concat([{ q: e.q, got: String(a).slice(0, 300) }]); } }
+        fails = 0; out.of++; const okk = passes(e, a); (out._sub = out._sub || {}); const sb = out._sub[e.subject] || (out._sub[e.subject] = [0, 0]); sb[1]++; if (okk) sb[0]++; out.bySubject[e.subject] = Math.round(100 * sb[0] / sb[1]) / 100; if (okk) out.right++; else { out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); out.wrongQ = (out.wrongQ || []).concat([{ q: e.q, got: String(a).slice(0, 300) }]); } }
       catch (err) { out.error = String((err.status || "") + " " + (err.message || err)).trim().slice(0, 80); out.skipped = (out.skipped || 0) + 1; if (++fails >= 3) break; }
     }
+    delete out._sub;   // (2 Jan) bySubject = the share right when a subject has several questions (the last one had overwritten the rest)
     out.ms = Math.round((Date.now() - t0) / Math.max(1, out.of));
     return out;
   }

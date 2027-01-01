@@ -32,7 +32,7 @@ module.exports = function makeGraduation({ DATA_DIR, health, practice, ownVsTeac
       const ex = health && health.report && health.report().exam; const res = (ex && ex.results) || [];
       const pc = res.find(r => /PC brain/.test(r.brain)), teachers = res.filter(r => /Gemini|🟣/.test(r.brain));
       if (pc && pc.bySubject) for (const [k, v] of Object.entries(pc.bySubject)) {
-        const t = teachers.map(r => (r.bySubject || {})[k]).filter(x => x === 0 || x === 1);
+        const t = teachers.map(r => (r.bySubject || {})[k]).filter(x => typeof x === "number" && x >= 0 && x <= 1);
         add(k, v * 100, t.length ? Math.max(...t) * 100 : null, "daily-exam");
       }
     } catch (e) { }
