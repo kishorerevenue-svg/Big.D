@@ -17,6 +17,8 @@ const os = require("os");
 const { execFile } = require("child_process");
 
 module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_MODEL, WEB_SEARCH }) {
+  let gemBudgetSkips = 0;   // times our own Gemini limit guard said no (no call made)
+  setInterval(() => { if (gemBudgetSkips) { console.log("AI: Gemini's free share was full — " + gemBudgetSkips + " ask(s) went to other brains in the last hour (no call made)"); gemBudgetSkips = 0; } }, 3600e3).unref();
   const KDIR = path.join(DATA_DIR, "knowledge");
   fs.mkdirSync(KDIR, { recursive: true });
   const INDEX = path.join(KDIR, "index.json");
@@ -262,7 +264,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
       let g = null, freeWhy = [];
       if (geminiKey()) {
         try { g = await callGemini({ system: sys, messages: body.messages || [], maxTokens: body.max_tokens, search, maxSources: 5 }, opts.gemini === "bulk"); }
-        catch (e2) { console.error("AI: Gemini backup failed:", e2.status || "", e2.message); freeWhy.push("Gemini " + (e2.status || "") + " " + String(e2.message || "").slice(0, 60)); }
+        catch (e2) { if (!e2.gemBudget) console.error("AI: Gemini backup failed:", e2.status || "", e2.message); else gemBudgetSkips++; freeWhy.push("Gemini " + (e2.status || "") + " " + String(e2.message || "").slice(0, 60)); }
       }
       // Gemini rests (or isn't set up): the open brain writes the public things too, but not the many bulk feed posts
       // (9 Dec: Gemini said "high demand" all day and Media made nothing) bulk posts may use the open brains too while more
@@ -590,7 +592,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         const og = o.patient && o.deadline && t < 2 ? Object.assign({}, o, { deadline: Math.min(o.deadline, Date.now() + 14000) }) : o;
         try { const out = await callGemini(og, !!o.bulk); stats.gemini++; console.log(why1 + ", Gemini answered"); return out; }
         catch (e) {
-          console.error("AI: Gemini backup failed:", e.status || "", e.message);
+          if (!e.gemBudget) console.error("AI: Gemini backup failed:", e.status || "", e.message); else gemBudgetSkips++;
           // (31 Dec, the exam: a court-case request found Gemini's per-minute share full — the background had used the
           // minute — and the smallest brain wrote nonsense.) Serious work (o.patient) waits for the minute to turn over
           // while its deadline allows, instead of giving up at the first "busy this minute"
