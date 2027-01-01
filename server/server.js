@@ -304,14 +304,24 @@ async function ownPiecewise(q, docs, cc) {
   // part 2: point 9, one fact at a time — the petition's claim, then every cross-check finding
   const finds = String(cc || "").split("\n").filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\.\s*/, "")).slice(0, 8);
   const brief = [];
-  const claim = await call("You write ONE numbered-point fact for written instructions to the Government Pleader. 2 sentences, English, only facts in the text, no heading.",
+  const claim = await call("You write ONE numbered-point fact for written instructions to the Government Pleader. 2 sentences, English, only facts in the text, no heading. It is the petitioners' version, not a proven fact: begin with 'The petitioners claim that'.",
     "What does the petitioner claim and ask the court? Text:\n" + String(pet.text).slice(0, 3000), 160);
   if (claim) brief.push(claim.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""));
   for (const x of finds) {
-    const one = await call("You turn ONE finding of the office's check of the papers into ONE fact for the Government Pleader. 1-2 sentences, English, keep every number and survey number exactly, no heading, no advice.", "FINDING:\n" + x, 130);
+    const one = await call("You turn ONE finding of the office's check of the papers into ONE fact for the Government Pleader. 1-2 sentences, English, keep every number and survey number exactly, and say which paper and which survey number the fact is about, no heading, no advice.", "FINDING:\n" + x, 130);
     if (one) brief.push(one.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""));
   }
   steps.push("point 9: " + brief.length + " facts (" + finds.length + " findings)");
+  // code checks on the fields (1 Jan test: a half W.P. number, the other land's classification and extent under the petition's land)
+  const petTxt = String(pet.text || ""), low = petTxt.toLowerCase();
+  if (f.wp_no && !/\d+\s*(of|\/)\s*(19|20)\d\d/i.test(String(f.wp_no))) { steps.push("W.P.No not complete (" + f.wp_no + ") → [fill]"); f.wp_no = ""; }
+  const otherLand = /ATTACKED PAPER IS ABOUT OTHER LAND/.test(String(cc || ""));
+  for (const k of ["classification", "extent"]) { const val = String(f[k] || "").trim(); if (!val) continue;
+    const core = val.toLowerCase().replace(/[^a-z0-9.\u0C00-\u0C7F ]/g, " ").split(/\s+/).filter(w => w.length > 1)[0] || "";
+    if (otherLand || !core || !low.includes(core)) { steps.push(k + " '" + val + "' is not the petition's own (" + (otherLand ? "it belongs to the other land" : "not in the petition") + ") → [fill]"); f[k] = ""; } }
+  if (f.classification === "") f.classification = "[fill — as per the revenue records (RSR / Adangal) of Sy.No " + String(f.survey_no || "").split(",")[0] + "]";
+  // possession in a petition is always their claim: the VRO's spot check decides
+  if (f.possession && !/\[fill/.test(f.possession)) f.possession = "The petitioners claim " + String(f.possession).replace(/^(the )?petitioners? (claim|are in) /i, "") + "; [fill — VRO's spot verification]";
   const v = k => { const s = String(f[k] == null ? "" : Array.isArray(f[k]) ? f[k].join(", ") : f[k]).trim(); return s || "[fill]"; };
   const rows = [["W.P.No", v("wp_no")], ["District", v("district")], ["Mandal & Village", [f.mandal, f.village].filter(Boolean).join(", ") || "[fill]"],
     ["Sy.No & Extent", v("survey_no") + (f.extent ? " — " + f.extent : "")], ["Classification", v("classification")], ["Petitioner(s)", v("petitioners")],
