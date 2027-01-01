@@ -1662,6 +1662,8 @@ function homeCopy(rep) {
   return q4 || q6 || (rep.gguf && rep.gguf !== big ? rep.gguf : big);
 }
 learn.setPcBig(pcBig);
+// (1 Jan night) Claude's measured choice of the PC brain (mcp "pc-brain:<name>") survives restarts
+try { const pb = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "pc-brain.json"), "utf8")); if (pb && pb.model) { process.env.HOME_BRAIN_MODEL = pb.model; process.env.PC_LONG_MODEL = pb.model; console.log("Home PC: brain for everything (Claude's choice): " + pb.model); } } catch (e) { }
 const shelf = require("./shelf.js")({ DATA_DIR, learn, homeRelay, SMART_MODEL });
 shelf.startStudy(lists);
 // 🗣 practice talks: our own brain answers, a big brain teaches; the corrections become lessons for the next run

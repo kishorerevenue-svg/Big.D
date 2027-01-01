@@ -240,6 +240,10 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("pc-pull:") && homeRelay) { try { return String((await homeRelay.ask("/habit/pull", JSON.stringify({ model: id.slice(8) }), 60e3)).body || "").slice(0, 400); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "pc-pull-status" && homeRelay) { try { return String((await homeRelay.ask("/habit/pull-status", "{}", 60e3)).body || "").slice(0, 1500); } catch (e) { return "Couldn't: " + e.message; } }
         // the home PC takes its brain copy when it next connects (e.g. after a restart)
+        // (1 Jan night) which PC brain does everything, by Claude's measured test ("pc-brain:habit-gemma"; "pc-brain:auto" clears it)
+        if (id.startsWith("pc-brain:")) { const m = id.slice(9).trim(); if (!/^(auto|[a-z0-9][a-z0-9._:\-]{1,60})$/.test(m)) return "pc-brain:<ollama name> | auto";
+          const f = path.join(dataDir, "pc-brain.json"); if (m === "auto") { try { fs.unlinkSync(f); } catch (e) { } delete process.env.HOME_BRAIN_MODEL; delete process.env.PC_LONG_MODEL; return "PC brain: chosen by the usual rules again"; }
+          fs.writeFileSync(f, JSON.stringify({ model: m, at: new Date().toISOString() })); process.env.HOME_BRAIN_MODEL = m; process.env.PC_LONG_MODEL = m; return "PC brain for everything: " + m; }
         if (id === "pc-model-when-back") { fs.writeFileSync(path.join(dataDir, "pc-new-brain.json"), JSON.stringify({ at: new Date().toISOString(), why: "asked by Claude" })); return "The PC takes its brain copy when it connects."; }
         if (id === "pc-model" && homeRelay) { try { return String((await homeRelay.ask("/habit/model", "{}", 60e3)).body || "").slice(0, 400) || "asked"; } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "pc-model-status" && homeRelay) { try { const r = await homeRelay.ask("/habit/model-status", "{}", 60e3); return String(r.body || r).slice(0, 1500); } catch (e) { return "Couldn't: " + e.message; } }

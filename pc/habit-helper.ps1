@@ -17,7 +17,7 @@ $ErrorActionPreference = "Stop"
 $Server  = "https://bigdai.tech"
 $Ollama  = "http://127.0.0.1:11434"
 $KeyFile = Join-Path $env:APPDATA "habit-home.key"
-$HelperVersion = 9
+$HelperVersion = 10
 $SelfUrl = "https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-helper.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Host.UI.RawUI.WindowTitle = "Habit home brain - keep this window open"
@@ -93,10 +93,17 @@ function Start-ModelUpdate([string]$key) {
         $total = -1; $tries = 0
         # (v7) straight from Hugging Face's file servers with a short-lived signed link the server gives (much faster);
         # the link carries no key or token; if it runs out, ask for a new one; no link -> through the Habit server
+        $global:WantBytes = 0
         function DirectLink {
-            try { $w = New-Object Net.WebClient; $w.Headers.Add("X-Home-Key", $key); $j = $w.DownloadString("$Server/api/home/model?direct=1") | ConvertFrom-Json; return [string]$j.url } catch { return "" }
+            try { $w = New-Object Net.WebClient; $w.Headers.Add("X-Home-Key", $key); $j = $w.DownloadString("$Server/api/home/model?direct=1") | ConvertFrom-Json; $global:WantBytes = [long]$j.bytes; return [string]$j.url } catch { return "" }
         }
         $direct = DirectLink
+        # (v10, 1 Jan night) a half-downloaded file of ANOTHER copy (the 3.6 GB Q6) was continued with the new copy's bytes
+        # and Ollama refused the mix: the half file is kept only when it belongs to the same copy (same size asked for)
+        $wantFile = Join-Path $dir "habit-gemma-new.want"
+        $was = ""; if (Test-Path $wantFile) { $was = (Get-Content $wantFile -Raw).Trim() }
+        if ((Test-Path $gguf) -and ($global:WantBytes -le 0 -or $was -ne [string]$global:WantBytes)) { Remove-Item $gguf -Force -ErrorAction SilentlyContinue; L "  (an unfinished file of another copy was removed)" }
+        if ($global:WantBytes -gt 0) { Set-Content -Path $wantFile -Value ([string]$global:WantBytes) }
         if ($direct) { L "  (straight from the Hugging Face file servers)" }
         while ($true) {
             $have = 0; if (Test-Path $gguf) { $have = (Get-Item $gguf).Length }
@@ -126,6 +133,7 @@ function Start-ModelUpdate([string]$key) {
                 Start-Sleep -Seconds 20
             }
         }
+        if ($global:WantBytes -gt 0 -and (Get-Item $gguf).Length -ne $global:WantBytes) { L ("The file came out " + (Get-Item $gguf).Length + " bytes, not " + $global:WantBytes + " - removed; Claude will ask again."); Remove-Item $gguf -Force -ErrorAction SilentlyContinue; return }
         L ("Downloaded " + [int]((Get-Item $gguf).Length / 1MB) + " MB. Making it ready in Ollama...")
         $mf = ""
         try { $w = New-Object Net.WebClient; $w.Headers.Add("X-Home-Key", $key); $w.Encoding = [Text.Encoding]::UTF8; $mf = $w.DownloadString("$Server/api/home/model?f=modelfile") } catch { }
@@ -134,9 +142,13 @@ function Start-ModelUpdate([string]$key) {
         [IO.File]::WriteAllText($mfPath, ("FROM " + $gguf + "`n" + $rest), (New-Object Text.UTF8Encoding $false))
         $ErrorActionPreference = "Continue"    # (Windows PowerShell stops on a program's progress lines otherwise)
         $ol = "ollama"; $alt = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"; if (Test-Path $alt) { $ol = $alt }
+        # (v10) made under a new name FIRST: only when Ollama accepts it is the current brain kept as -old and replaced
+        # (before, a failed make had already copied over the working -old one)
+        $o = & $ol create habit-gemma-new -f $mfPath 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { L ("Ollama couldn't make it: " + $o.Trim()); & $ol rm habit-gemma-new 2>&1 | Out-Null; Remove-Item $gguf -Force -ErrorAction SilentlyContinue; return }
         & $ol cp habit-gemma habit-gemma-old 2>&1 | Out-Null
-        $o = & $ol create habit-gemma -f $mfPath 2>&1 | Out-String
-        if ($LASTEXITCODE -ne 0) { L ("Ollama couldn't make it: " + $o.Trim()); return }
+        & $ol cp habit-gemma-new habit-gemma 2>&1 | Out-Null
+        & $ol rm habit-gemma-new 2>&1 | Out-Null
         L "Done: the new habit-gemma is ready (the old one is kept as habit-gemma-old)."
     }
     return '{"ok":true,"started":true}'
