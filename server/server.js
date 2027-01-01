@@ -284,12 +284,18 @@ function syNumbers(t) { const out = []; let m; SY_RX.lastIndex = 0; while ((m = 
 function looseJson(t) { const m = String(t || "").match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { try { return JSON.parse(m[0].replace(/,\s*}/g, "}").replace(/[“”]/g, '"')); } catch (e2) { return null; } } }
 async function ownPiecewise(q, docs, cc) {
   const pet = docs.find(d => /petition|affidavit|w\.?p|writ|పిటిషన్|రిట్/i.test(d.title + " " + String(d.text).slice(0, 400))) || docs[0];
-  const call = async (system, user, predict) => String((await pcBig.call({ system, messages: [{ role: "user", content: user.slice(0, 7000) }], predict, noLesson: true }, true)).text || "").trim();
   const steps = [];
+  // each piece: one retry; a piece that still comes back empty is skipped, not the whole paper
+  const call = async (system, user, predict) => { for (let i = 0; i < 2; i++) { try { const t = String((await pcBig.call({ system, messages: [{ role: "user", content: user.slice(0, 7000) }], predict, noLesson: true }, true)).text || "").trim(); if (t) return t; } catch (e) { steps.push("a piece broke off (" + String(e.message).slice(0, 60) + ")" + (i ? ", skipped" : ", retried")); } } return ""; };
   // part 1: the fields, as short JSON, from the petition first
   const fieldsTxt = await call("Read the court papers. Reply ONLY with JSON, no other words. Use \"\" when a field is not in the papers. Keys: wp_no, district, mandal, village, survey_no, extent, classification, petitioners, respondents, possession, interim_orders, counter_filed.",
     "PETITION:\n" + String(pet.text).slice(0, 3800) + (docs.length > 1 ? "\n\nOTHER PAPERS (short):\n" + docs.filter(d => d !== pet).map(d => "=== " + d.title + " ===\n" + String(d.text).slice(0, 900)).join("\n") : ""), 380);
-  const f = looseJson(fieldsTxt) || {}; steps.push("fields: " + (Object.keys(f).length ? "ok" : "not JSON"));
+  let f = looseJson(fieldsTxt);
+  if (!f) {   // the small brain didn't give JSON: the same fields as plain lines
+    const lines = await call("Read the court papers. Write each field on its own line as  key: value  — keys wp_no, district, mandal, village, survey_no, extent, classification, petitioners, respondents, possession, interim_orders, counter_filed. Leave the value empty when it is not in the papers. No other words.", "PETITION:\n" + String(pet.text).slice(0, 3800), 380);
+    f = {}; for (const l of lines.split("\n")) { const m = l.match(/^\W*([a-z_]+)\W*:\s*(.*)$/i); if (m && m[2].trim() && !/^\[?(n\/?a|none|not (given|mentioned|stated)|unknown|-)\]?$/i.test(m[2].trim())) f[m[1].toLowerCase()] = m[2].trim(); }
+  }
+  steps.push("fields: " + Object.keys(f).length + " found");
   // code checks: point 4 is the PETITION's land — its own survey number wins over one the brain took from another paper
   const petSy = syNumbers(pet.text); const gotSy = String(f.survey_no || "");
   if (petSy.length && !petSy.some(n => gotSy.includes(n))) { steps.push("survey fixed by code: " + gotSy + " → " + petSy[0]); f.survey_no = petSy.join(", "); }
