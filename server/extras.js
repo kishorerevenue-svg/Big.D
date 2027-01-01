@@ -513,6 +513,7 @@ Reply with JSON only:
     const prayers = (Array.isArray(W.prayers) ? W.prayers : []).map(x => str(x, 800)).filter(Boolean);
     const respondents = (Array.isArray(W.respondents) ? W.respondents : []).map(x => str(x, 300)).filter(Boolean);
     const records = Array.isArray(facts.records) ? facts.records : [];
+    for (let i = grounds.length - 1; i >= 0; i--) if (/not specifically admitted|put to strict proof/i.test(grounds[i])) grounds.splice(i, 1);   // the denial comes once, last
     const generalDenial = (grounds.length + 1) + ". All averments in the affidavit not specifically admitted above are denied, and the petitioner is put to strict proof of the same.";
     const speak = String((facts.orders || {}).speaking || "").toLowerCase();
     const rows = [
@@ -525,7 +526,8 @@ Reply with JSON only:
       ["6", "Names of the Respondents", respondents.length ? respondents.join("\n") : FILL("the respondents as in the cause title")],
       ["7", "Main Prayer of the Writ Petitioner", prayers.length ? prayers.map((p, i) => "(" + ["i", "ii", "iii", "iv", "v", "vi"][i] + ") " + p).slice(0, 6).join("\n") + (str(W.interim, 600) && !prayers.some(p => /interim/i.test(p)) ? "\n(Interim) " + str(W.interim, 600) : "") : FILL("the prayer from the WP")],
       ["8", "Name of the person in possession", v(facts.possession, "who is in possession on the ground")],
-      ["9", "Brief facts narrating the grounds of rejection of the contention of the Writ Petitioner", (grounds.length ? grounds.join("\n") : FILL("the grounds")) + "\n" + generalDenial],
+      // (1 Jan) the brain numbers its own grounds, code-added ones came in bare: every ground is numbered here, once, in order
+      ["9", "Brief facts narrating the grounds of rejection of the contention of the Writ Petitioner", (grounds.length ? grounds.map((x, i) => (i + 1) + ". " + String(x).replace(/^\s*\(?\d{1,2}[.)]\s*/, "")).join("\n") : FILL("the grounds")) + "\n" + generalDenial],
       ["10", "Any speaking final orders issued? If so: a) whether served on petitioner b) date of service", speak.startsWith("yes") ? str((facts.orders || {}).details, 600) || FILL("order number, date, served on") : speak.startsWith("no") ? "No." : FILL("Yes/No (and the order details)")],
       ["11", "If final orders not issued, expected date of issue of final orders", speak.startsWith("no") ? "No action has been taken so far." : FILL("expected date, or 'No action has been taken so far.'")],
       ["12", "Whether any alternate remedy is available? If so whether it was exhausted?", str(facts.alternateRemedy, 600) || "-----"],
