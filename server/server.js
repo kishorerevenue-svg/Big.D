@@ -271,6 +271,22 @@ const THINK_FIRST = `THINK FIRST (this is a serious document): before the docume
 Then write the document from that plan, covering every "asked" item and every "mismatch".`;
 // 🎓 (31 Dec, the owner: "send all your styles to Habit and verify it answers in your style") Claude's exam: one message to
 // the pet exactly as a person would send it — as a test person ("claude-exam"), with none of the owner's own data
+// 🧠 (1 Jan, the owner: "how thick-headed is OUR Habit?") the same request given to OUR OWN brain only — habit-gemma on the
+// home PC, no Gemini, no open brains — with Habit's own code methods (the cross-check of their papers, the table search)
+// put before it, exactly as the big brains get them. Only for Claude's exam: nothing is kept or trained from it.
+async function examOwn(q) {
+  const ctx = { uid: "claude-exam", fileWho: "claude-exam", exam: true };
+  let cc = ""; try { cc = await crossCheckFor(q, ctx); } catch (e) { }
+  let tb = ""; try { tb = tableFind.forQuestion(q, "claude-exam", false); } catch (e) { }
+  const papers = (ctx.papersDocs || []).map(d => "=== " + d.title + " ===\n" + String(d.text).slice(0, 5000)).join("\n\n");
+  const sys = "You are Habit, an office assistant in a Tahsildar office in Andhra Pradesh. Think first, then write. " + THINK_FIRST.replace(/fill "plan" in your JSON with your thinking/, "write your THINKING under the heading PLAN").replace(/Then write the document from that plan[^]*$/, "Then under the heading DOCUMENT write the document from that plan. For court written instructions use the 14-point proforma (1 W.P. No., 2 District, 3 Mandal & Village, 4 Sy.No. & extent, 5 classification, 6 petitioners, 7 respondents, 8 possession, 9 brief facts as numbered points, 10 interim orders, 11 counter filed?, 12 officer to contact, 13 enclosures, 14 request to the GP). Reply in the language asked.");
+  const user = (papers ? "THEIR PAPERS:\n" + papers + "\n\n" : "") + (cc ? cc + "\n\n" : "") + (tb ? tb + "\n\n" : "") + "REQUEST:\n" + q;
+  const t0 = Date.now();
+  if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
+  try { const out = await pcBig.call({ system: sys, messages: [{ role: "user", content: user.slice(0, 16000) }], maxTokens: 2200 }, true);
+    return { brain: "habit-gemma (home PC) " + (out.model || ""), seconds: Math.round((Date.now() - t0) / 1000), crossCheck: cc ? cc.split("\n").filter(l => /^\d+\. /.test(l)) : [], text: String(out.text || "").slice(0, 14000) };
+  } catch (e) { return { error: String(e.message || e).slice(0, 300), seconds: Math.round((Date.now() - t0) / 1000) }; }
+}
 async function examAsk(q, lang = "auto", history = []) {
   const messages = cleanMessages([...history, { role: "user", content: String(q) }]);
   if (!messages) throw new Error("bad message");
@@ -1399,7 +1415,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, explainer, desk, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, bigJobs, explainer, desk, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

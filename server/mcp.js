@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, bigJobs, pushInfo, explainer, desk }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, bigJobs, pushInfo, explainer, desk }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -264,6 +264,11 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id === "big-jobs" && bigJobs) return JSON.stringify(bigJobs.stats(), null, 1);
         if (id === "big-jobs-tick" && bigJobs) { await bigJobs.tick(); return JSON.stringify(bigJobs.stats(), null, 1); }
         if (id === "exam-files-clear" && learn) { let n = 0; for (const i of learn.listKnowledge(true).filter(i => i.scope === "my:claude-exam")) { try { learn.removeKnowledge(i.id); n++; } catch (e) { } } return "Removed " + n; }
+        // 🧠 "own-ask:<message>" — the request to OUR OWN brain only (habit-gemma on the home PC, no outside brain), in the background; "own-last" shows it
+        if (id.startsWith("own-ask:") && examOwn) { if (global.__ownJob && global.__ownJob.state === "asking") return "One is running already (started " + Math.round((Date.now() - global.__ownJob.at) / 1000) + " s ago)."; global.__ownJob = { state: "asking", q: id.slice(8).slice(0, 200), at: Date.now() };
+          examOwn(id.slice(8)).then(r => { global.__ownJob = Object.assign(global.__ownJob, { state: "done" }, r); }).catch(e => { global.__ownJob = Object.assign(global.__ownJob, { state: "failed", error: e.message }); });
+          return "Started on the home PC's own brain: ask with id own-last in 3-6 minutes."; }
+        if (id === "own-last") return JSON.stringify(global.__ownJob || "none yet", null, 1);
         if (id.startsWith("ask-chain:") && examAsk) { try { const all = JSON.parse(id.slice(10)); const last = all.pop(); return JSON.stringify(await examAsk(last.content, "auto", all.slice(-8)), null, 1); } catch (e) { return "Couldn't: " + e.message; } }
         if (id.startsWith("ask:") && examAsk) { try { return JSON.stringify(await examAsk(id.slice(4), "auto"), null, 1); } catch (e) { return "Couldn't: " + e.message; } }   // 🎓 Claude's exam (also habit_ask)
         if (id === "review-board" && reviewBoard) return JSON.stringify(reviewBoard.stats(), null, 1);
