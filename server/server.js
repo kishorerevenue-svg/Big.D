@@ -337,6 +337,35 @@ async function ownPiecewise(q, docs, cc) {
   const text = "WRITTEN INSTRUCTIONS\n\n" + rows.map((r, i) => (i + 1) + ". " + r[0] + ": " + r[1]).join("\n");
   return { brain: "habit-gemma (home PC), piece by piece", steps, crossCheck: finds, text };
 }
+// 📏 (1 Jan, the owner: "watch how Habit learns — is it right, does it really improve") after the teacher writes a serious
+// paper, our own brain writes the same one in the background (only when the home PC is free) and CODE scores both:
+// which cross-check findings each kept, the petition's survey number, numbers found in no paper, blanks left. The scores
+// pile up in own-vs-teacher.jsonl; the nightly report shows whether our brain is catching up.
+let ownShadowBusy = false;
+function ownScore(text, docs, cc) {
+  const t = String(text || ""), known = docs.map(d => d.text).join(" ") + " " + cc;
+  const finds = String(cc || "").split("\n").filter(l => /^\d+\. /.test(l));
+  const keyOf = l => (l.match(/\d+(?:[\/.-]\d+)+|\b\d{3,}\b/g) || []).concat((l.match(/“([^”]{3,40})”/g) || []).slice(0, 1));
+  const kept = finds.filter(l => { const k = l.match(/Sy\.No\s*([\d\/-]+)/g) || []; const nm = (l.match(/only to (?:Sri |Smt\. )?([A-Z][a-z]+ [A-Z][a-z]+)/) || [])[1]; return (nm && t.includes(nm)) || k.some(x => t.includes(x.replace(/Sy\.No\s*/, ""))) || /tank|water body/i.test(l) && /tank|water body/i.test(t) || /consent|vakalat/i.test(l) && /consent|vakalat/i.test(t); }).length;
+  const made = [...new Set((t.match(/\d+(?:[\/.-]\d+)*/g) || []).filter(n => n.length > 2 && !known.includes(n)))];
+  return { findings: finds.length, kept, madeUpNumbers: made.slice(0, 6), fills: (t.match(/\[fill/g) || []).length, chars: t.length };
+}
+function ownShadow(kind, q, docs, cc, teacher) {
+  if (ownShadowBusy || !homeRelay.alive() || !pcBig.ok()) return;
+  ownShadowBusy = true;
+  setTimeout(async () => {
+    const t0 = Date.now();
+    try {
+      const o = await ownPiecewise(q, docs, cc);
+      let teacherText = ""; try { teacherText = typeof teacher.content === "string" ? teacher.content : JSON.stringify(teacher.content || teacher.court || ""); } catch (e) { }
+      const row = { at: new Date().toISOString(), kind, q: String(q).slice(0, 80), ownSeconds: Math.round((Date.now() - t0) / 1000), own: ownScore(o.text, docs, cc), teacher: ownScore(teacherText, docs, cc), steps: o.steps };
+      fs.appendFileSync(path.join(DATA_DIR, "own-vs-teacher.jsonl"), JSON.stringify(row) + "\n");
+      console.log("Own brain shadow: kept " + row.own.kept + "/" + row.own.findings + " findings (teacher " + row.teacher.kept + "), " + row.own.madeUpNumbers.length + " made-up numbers, " + row.ownSeconds + " s");
+    } catch (e) { console.error("Own brain shadow:", String(e.message || e).slice(0, 120)); }
+    finally { ownShadowBusy = false; }
+  }, 5000);
+}
+function ownVsTeacher(n = 20) { try { return fs.readFileSync(path.join(DATA_DIR, "own-vs-teacher.jsonl"), "utf8").trim().split("\n").slice(-n).map(l => JSON.parse(l)); } catch (e) { return []; } }
 async function examOwn(q) {
   const ctx = { uid: "claude-exam", fileWho: "claude-exam", exam: true };
   let cc = ""; try { cc = await crossCheckFor(q, ctx); } catch (e) { }
@@ -860,10 +889,16 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       if (r && r.content) {
         const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
         console.log("Court instructions: written in the chat with the 14-point proforma (" + docs.length + " paper(s))");
+        if (docs.length) ownShadow("court", lastText, docs, ctx.crossCheck || "", r);   // 📏 our own brain writes the same, quietly, and is scored
         return { emotion: "happy", brain: "court", own: false, plan: { facts: r.court && r.court.facts, checks: r.checks || [], crossCheck: ctx.crossCheck ? ctx.crossCheck.split("\n").filter(l => /^\d+\. /.test(l)) : [] },
           reply: (te ? (docs.length ? "⚖️ మీ " + docs.length + " పేపర్లు చదివి, ఒకదానితో ఒకటి పోల్చి, 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను." : "⚖️ మీరు చెప్పిన వివరాలతో 14 పాయింట్ల ప్రొఫార్మాలో written instructions వర్డ్ ఫైల్‌గా తయారు చేశాను (పేపర్లు లేవు — పిటిషన్, భూమి రికార్డులు 'నా ఫైళ్లు'లో పెడితే పోల్చి బలంగా రాస్తాను).") + " సంతకం చేసే ముందు ఇవి చూడండి:\n" : "") + String(r.say || "").replace(/^⚖️[^\n]*\n?/, te ? "" : "$&"),
           actions: [{ type: "make_file", title: r.title, format: r.format || "docx", content: r.content }] };
       }
+      // (1 Jan) already in the queue and the maker still couldn't: our OWN brain writes it piece by piece (home PC)
+      if (ctx.fromQueue && docs.length && homeRelay.alive()) { try { const o = await ownPiecewise(lastText, docs, ctx.crossCheck || "");
+        if (o.text && /\n9\. Brief facts: \n\s+1\./.test(o.text)) { console.log("Court instructions: written by our own brain, piece by piece");
+          return { emotion: "happy", brain: "habit-gemma", own: true, reply: "⚖️ మన సొంత బ్రెయిన్ (ఇంటి PC) మీ " + docs.length + " పేపర్లు చదివి 14 పాయింట్ల ప్రొఫార్మాలో రాసింది. [fill] ఉన్న చోట్ల మీ రికార్డుల నుంచి నింపండి; సంతకం ముందు ఒకసారి చదవండి.",
+            actions: [{ type: "show_text", title: "Written instructions (own brain)", text: o.text }] }; } } catch (e) { console.error("Court instructions, own brain:", e.message); } }
       console.log("Court instructions: the maker didn't finish in time — the queue takes it");
       if (!ctx.fromQueue) { ownOnly = true; }   // falls to the queue below, never to the small brain
     } catch (e) { console.error("Court instructions in the chat:", String(e.message || e).slice(0, 120)); }
@@ -1486,7 +1521,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, bigJobs, explainer, desk, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, ownVsTeacher, bigJobs, explainer, desk, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

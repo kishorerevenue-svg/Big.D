@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, bigJobs, pushInfo, explainer, desk }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, ownVsTeacher, bigJobs, pushInfo, explainer, desk }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -269,6 +269,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
           examOwn(id.slice(8)).then(r => { global.__ownJob = Object.assign(global.__ownJob, { state: "done" }, r); }).catch(e => { global.__ownJob = Object.assign(global.__ownJob, { state: "failed", error: e.message }); });
           return "Started on the home PC's own brain: ask with id own-last in 3-6 minutes."; }
         if (id === "own-last") return JSON.stringify(global.__ownJob || "none yet", null, 1);
+        // 📏 own brain vs the teacher on the same real papers (newest last)
+        if (id === "own-score" && ownVsTeacher) return JSON.stringify(ownVsTeacher(20), null, 1);
         if (id.startsWith("ask-chain:") && examAsk) { try { const all = JSON.parse(id.slice(10)); const last = all.pop(); return JSON.stringify(await examAsk(last.content, "auto", all.slice(-8)), null, 1); } catch (e) { return "Couldn't: " + e.message; } }
         if (id.startsWith("ask:") && examAsk) { try { return JSON.stringify(await examAsk(id.slice(4), "auto"), null, 1); } catch (e) { return "Couldn't: " + e.message; } }   // 🎓 Claude's exam (also habit_ask)
         if (id === "review-board" && reviewBoard) return JSON.stringify(reviewBoard.stats(), null, 1);
