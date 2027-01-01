@@ -1103,6 +1103,23 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // 🧮 our own small brains sometimes say another number than the one worked out for them: the exact one is added
   const last = messages[messages.length - 1].content;
   if (p && p.own && typeof last === "string" && typeof p.reply === "string") { const m = calc.missing(last, p.reply, lang); if (m) { p.reply += m; console.log("Calculator: a brain's reply didn't have the exact figure; added it"); } }
+  // 🤷 (1 Jan, blueprint skill 16 "say 'I don't know'") a G.O. number, an Act's section or a scheme's rupee amount in an
+  // everyday answer that no source gave (their papers, the library, the shelf's official text, a web look-up, the question
+  // itself) may be a brain's guess: it is marked "verify" with where to check, never left to pass as a fact
+  try {
+    if (p && typeof p.reply === "string" && !(p.sources || []).length && !ctx.thinkFirst) {
+      const given = [String(last || ""), ctx.knowledge || "", ctx.crossCheck || "", ctx.papersRaw || "", ctx.tableHits || "", ctx.pastTalk || ""].join(" ").replace(/\s+/g, "").toLowerCase();
+      const claims = [...new Set((p.reply.match(/G\.?O\.?\s*(?:Ms|Rt|P)\.?\s*No\.?\s*\d+|(?:Section|సెక్షన్|Sec\.)\s*\d+[A-Z]?(?:\(\d+\))?|(?:Rs\.?|₹|రూ\.?)\s*[\d,]{4,}/gi) || []))]
+        .filter(c => !given.includes(c.replace(/\s+/g, "").toLowerCase()) && !given.includes((c.match(/[\d,]+[A-Z]?/) || [""])[0].replace(/,/g, "")))
+        // a rupee amount only counts as a claim when the answer is about a scheme / pension / government help (not a sum worked out)
+        .filter(c => !/^(Rs|₹|రూ)/i.test(c) || /పథకం|పథకాని|scheme|yojana|యోజన|pension|పింఛన్|పెన్షన్|సాయం|assistance|subsidy|సబ్సిడీ|ప్రభుత్వం ఇస్తుంది|government (gives|pays)/i.test(p.reply));
+      if (claims.length) {
+        const te = lang === "te" || /[\u0C00-\u0C7F]/.test(String(last || ""));
+        p.reply += (te ? "\n\n⚠️ ఇవి ఖచ్చితంగా సరిచూసుకోండి (అధికారిక జీవో / చట్టం / పథకం సైట్‌లో): " : "\n\n⚠️ Please verify these on the official G.O. / Act / scheme site before relying on them: ") + claims.slice(0, 4).join(", ");
+        console.log("Honest: " + claims.length + " unsourced G.O./section/amount marked 'verify'");
+      }
+    }
+  } catch (e) { }
   // ✍️ (1 Jan, blueprint skill 2 "ask instead of guessing — for every document, not only court work") a serious document
   // written with facts still missing: the person is told plainly which facts to give (the document keeps them as blanks)
   try {
