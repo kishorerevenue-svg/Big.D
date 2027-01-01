@@ -37,6 +37,50 @@ For EVERY scene choose the picture that explains that sentence best:
     return j;
   }
 
+  // ---------- 🗺 the REAL map (1 Jan, blueprint "a real map picture"): each place is found on OpenStreetMap (Nominatim,
+  // its open data; one look-up a second, kept in a cache), and the land is drawn from Natural Earth's world outlines
+  // (public domain), as vector shapes — the same drawing the rest of the scene uses, so it is sharp at any size ----------
+  const GEO = path.join(DATA_DIR, "geo-cache.json"); let geoC = {}; try { geoC = JSON.parse(fs.readFileSync(GEO, "utf8")); } catch (e) { }
+  let lastGeo = 0;
+  async function geo(name) {
+    const k = String(name || "").trim().toLowerCase(); if (!k) return null;
+    if (k in geoC) return geoC[k];
+    const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await new Promise(r => setTimeout(r, wait)); lastGeo = Date.now();
+    try {
+      const j = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(name), { headers: { "user-agent": "HabitAI-explainer/1.0 (https://bigdai.tech)", "accept-language": "en" }, signal: AbortSignal.timeout(12000) }).then(r => r.json());
+      geoC[k] = j && j[0] ? [Number(j[0].lon), Number(j[0].lat)] : null;
+    } catch (e) { return null; }
+    try { fs.writeFileSync(GEO, JSON.stringify(geoC)); } catch (e) { }
+    return geoC[k];
+  }
+  const LANDF = path.join(DATA_DIR, "ne_50m_land.geojson"); let land = null;
+  async function world() {
+    if (land) return land;
+    if (!fs.existsSync(LANDF)) { try { const t = await fetch("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson", { signal: AbortSignal.timeout(60000) }).then(r => r.ok ? r.text() : ""); if (t.length > 100000) fs.writeFileSync(LANDF, t); } catch (e) { } }
+    try { const j = JSON.parse(fs.readFileSync(LANDF, "utf8")); land = (j.features || []).map(f => ({ name: (f.properties || {}).NAME || "", rings: (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).map(p => p[0]) })); } catch (e) { land = []; }
+    return land;
+  }
+  /** The map for a scene: the places' positions on screen and the land as ASS shapes (null = not found: the plain dots). */
+  async function mapFor(places, W, H) {
+    const P = []; for (const p of places) { const g = await geo(p.en || p.te); if (!g) return null; P.push(g); }
+    if (P.length < 1) return null;
+    let [x0, y0, x1, y1] = [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
+    // room around the places, at the screen's shape (a little of the world always shows: at least 4 degrees)
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let w = Math.max(4, (x1 - x0) * 1.5), h = Math.max(3, (y1 - y0) * 1.6);
+    if (w / h < W / H) w = h * W / H; else h = w * H / W;
+    x0 = cx - w / 2; x1 = cx + w / 2; y0 = cy - h / 2; y1 = cy + h / 2;
+    const top = Math.round(H * 0.04), bot = Math.round(H * 0.86), Hh = bot - top;
+    const X = lon => Math.round((lon - x0) / w * W), Y = lat => Math.round(top + (y1 - lat) / h * Hh);
+    let shapes = "";
+    for (const c of await world()) for (const ring of c.rings) {
+      if (!ring.some(([lo, la]) => lo >= x0 - 5 && lo <= x1 + 5 && la >= y0 - 5 && la <= y1 + 5)) continue;
+      let d = "", px = null, py = null;
+      for (const [lo, la] of ring) { const x = X(lo), y = Y(la); if (px !== null && Math.abs(x - px) + Math.abs(y - py) < 3) continue; d += (d ? " " : "m ") + x + " " + y + (d ? "" : " l"); px = x; py = y; }
+      if (d.split(" ").length > 8) shapes += d + " ";
+    }
+    return { pts: P.map(([lo, la]) => [X(lo), Y(la)]), shapes };
+  }
+
   // ---------- drawing (ASS: the words, boxes, maps, counters — libass shapes Telugu correctly) ----------
   const esc = t => String(t || "").replace(/[{}\\]/g, "").replace(/\n/g, " ");
   const ts = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = (s % 60).toFixed(2).padStart(5, "0"); return `${h}:${String(m).padStart(2, "0")}:${x}`; };
@@ -76,11 +120,15 @@ For EVERY scene choose the picture that explains that sentence best:
       s += ev(0.25, d, "Small", `{\\an5\\pos(${Math.round(W * 0.27)},${Math.round(H * 0.62)})}${pop}${esc(v.title || sc.label)}`);
     } else if (v.type === "map") {
       const P = (Array.isArray(v.places) ? v.places : []).slice(0, 6); const k = Math.max(2, P.length);
-      const pts = P.map((p, i) => [Math.round(W * (0.12 + 0.76 * i / (k - 1))), Math.round(H * (i % 2 ? 0.36 : 0.56))]);
+      const real = v._map && v._map.pts.length === P.length;
+      if (real && v._map.shapes) s += ev(0, d, "Draw", `{\\an7\\pos(0,0)\\1c&H00604A35&\\3c&H00A08C78&\\bord1\\shad0\\p1}${v._map.shapes}{\\p0}`, 0);   // the land
+      const pts = real ? v._map.pts : P.map((p, i) => [Math.round(W * (0.12 + 0.76 * i / (k - 1))), Math.round(H * (i % 2 ? 0.36 : 0.56))]);
       const seg = Math.max(0.35, Math.min(0.9, (d - 0.8) / k));
       for (let i = 0; i < pts.length; i++) {
         const [x, y] = pts[i], t0 = i * seg;
-        if (i) { const [x0, y0] = pts[i - 1];   // the line drawn from the last place to this one
+        if (i && real) { const [x0, y0] = pts[i - 1], L = Math.hypot(x - x0, y - y0) || 1, nx = Math.round(-(y - y0) / L * 3), ny = Math.round((x - x0) / L * 3);   // the route on the real map
+          s += ev(t0 - seg * 0.9, d, "Draw", `{\\an7\\pos(0,0)\\1c${ORANGE}\\bord0\\shad0\\fad(${Math.round(seg * 700)},0)\\p1}m ${x0 + nx} ${y0 + ny} l ${x + nx} ${y + ny} ${x - nx} ${y - ny} ${x0 - nx} ${y0 - ny}{\\p0}`); }
+        else if (i) { const [x0, y0] = pts[i - 1];   // the line drawn from the last place to this one
           s += ev(t0 - seg * 0.9, d, "Draw", `{\\an7\\pos(0,0)\\1c${ORANGE}\\bord0\\shad0\\clip(${Math.min(x0, x)},0,${Math.min(x0, x) + 1},${H})\\t(${Math.round((t0 - seg * 0.9) * 0 + 0)},${Math.round(seg * 900)},\\clip(${Math.min(x0, x)},0,${Math.max(x0, x)},${H}))\\p1}m ${x0} ${y0 - 3} l ${x} ${y - 3} ${x} ${y + 3} ${x0} ${y0 + 3}{\\p0}`); }
         s += ev(t0, d, "Draw", `{\\an5\\pos(${x},${y})\\1c${ORANGE}\\3c${WHITE}\\bord4\\shad0\\fscx0\\fscy0\\t(0,200,\\fscx100\\fscy100)\\p1}m -14 0 b -14 -19 14 -19 14 0 b 14 19 -14 19 -14 0{\\p0}`);
         s += ev(t0 + 0.1, d, "Small", `{\\an5\\pos(${x},${y + (i % 2 ? -Math.round(H * 0.07) : Math.round(H * 0.07))})}${esc(P[i].te || P[i].en)}`);
@@ -147,6 +195,8 @@ For EVERY scene choose the picture that explains that sentence best:
         try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
       if (!photos.length && anchor && v.type !== "map") { try { const got = await reels.photoFor(anchor, path.join(work, "pa" + i)); if (got) photos.push(got); } catch (e) { } }
       if (!photos.length && v.type === "photo") v.type = "statement";
+      if (v.type === "map" && Array.isArray(v.places) && v.places.length) { try { v._map = await mapFor(v.places.slice(0, 6), W, H); } catch (e) { v._map = null; } }
+      if (v._map) photos.length = 0;   // the real map is the picture (no dimmed photo under it)
       clips.push(await sceneClip(sc, i, photos, W, H, durs[i] + (i < scenes.length - 1 ? XF : 0), work, brand));
     }
     // join with quick moves
@@ -201,5 +251,5 @@ For EVERY scene choose the picture that explains that sentence best:
     const r = await render(script, Object.assign({ anchor: opt.anchor || topic }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
     return Object.assign(r, { title: script.title, script, voice: by });
   }
-  return { plan, render, make, KINDS };
+  return { plan, render, make, KINDS, mapFor };
 };

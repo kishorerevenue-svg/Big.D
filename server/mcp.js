@@ -275,6 +275,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         // 📏 own brain vs the teacher on the same real papers (newest last)
         if (id === "own-score" && ownVsTeacher) return JSON.stringify(ownVsTeacher(20), null, 1);
         // 🎓 the graduation table (refresh: read every exam again now)
+        // 🗺 the real map for an explainer: "map-test:Visakhapatnam|Dubai|Suez|Rotterdam" — where each place falls, and the land drawn
+        if (id.startsWith("map-test:") && explainer && explainer.mapFor) { try { const r = await explainer.mapFor(id.slice(9).split("|").map(x => ({ en: x.trim() })), 1280, 720); return r ? JSON.stringify({ pts: r.pts, landShapes: r.shapes.split("m ").length - 1, chars: r.shapes.length }) : "a place wasn't found"; } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "graduation" && graduation) return graduation.text();
         if (id === "graduation-refresh" && graduation) { await graduation.refresh(); return graduation.text(); }
         if (id.startsWith("ask-chain:") && examAsk) { try { const all = JSON.parse(id.slice(10)); const last = all.pop(); return JSON.stringify(await examAsk(last.content, "auto", all.slice(-8)), null, 1); } catch (e) { return "Couldn't: " + e.message; } }
