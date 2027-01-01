@@ -49,6 +49,7 @@ class WorkPage(private val m: MainActivity) {
             }
         }
         top()
+        m.workExtras()            // 💬 the section's chat box and 🗂 the office desk card, under the title (1 Jan)
         val box = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL }
         listBox = box
         fill(box)
@@ -75,7 +76,7 @@ class WorkPage(private val m: MainActivity) {
     private fun top() {
         m.add(LinearLayout(m).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(ui.title(t("Work", "పని")), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ui.title(t("My work", "నా పని")), LinearLayout.LayoutParams(0, -2, 1f))
             addView(Ico.view(m, R.drawable.ic_search, Ui.INK, 22, 40, t("Search", "వెతుకు")) { searching = !searching; if (!searching) q = ""; m.render() }, LinearLayout.LayoutParams(m.dp(40), m.dp(40)))
             addView(ui.text("⋮", 24f, Ui.INK, bold = true).apply { gravity = Gravity.CENTER; contentDescription = "Menu"; setOnClickListener { v -> menu(v) } },
                 LinearLayout.LayoutParams(m.dp(40), m.dp(40)))

@@ -138,10 +138,15 @@ class MainActivity : Activity() {
         val CHAT_PAGES = setOf("safety", "channel")
         /** The bottom bar: three tabs, the round Talk button, two tabs (the Vault left the bar; old Vault items open from Home). */
         class NavTab(val key: String, val en: String, val te: String, val icon: Int)
-        val TABS = listOf(NavTab("home", "Home", "హోమ్", R.drawable.ic_home), NavTab("messages", "Chats", "చాట్‌లు", R.drawable.ic_chat),
-            NavTab("files", "Work", "పని", R.drawable.ic_folder),      // 💼 letters, office letters, programs and files: one list, like WhatsApp's chats
-            NavTab("trend", "Trending", "ట్రెండింగ్", R.drawable.ic_fire),
-            NavTab("feedback", "Media", "మీడియా", R.drawable.ic_media))
+        // (1 Jan, the owner's OK) five tabs: Habit · My work · Chats · (Talk) · Watch · Me — each part on its own, its own chat box
+        val TABS = listOf(NavTab("home", "Habit", "హ్యాబిట్", R.drawable.ic_home),
+            NavTab("files", "My work", "నా పని", R.drawable.ic_briefcase),   // 💼 the office desk, letters, office letters, programs and files
+            NavTab("messages", "Chats", "చాట్", R.drawable.ic_chat),
+            NavTab("trend", "Watch", "చూడు", R.drawable.ic_play),          // 🔥 trending and 📰 media together (a switch on top)
+            NavTab("me", "Me", "నేను", R.drawable.ic_person))
+        /** Which tab shows as chosen for a page opened from inside it. */
+        val TAB_OF = mapOf("desk" to "files", "feedback" to "trend", "pet" to "me", "vault" to "me", "tasks" to "me", "family" to "me",
+            "translate" to "home", "govt" to "home")
     }
 
     internal fun dp(v: Int) = ui.dp(v)
@@ -422,14 +427,15 @@ class MainActivity : Activity() {
         when (tab) {
             "pet" -> petPage()
             "tasks" -> tasksPage()
-            "trend" -> { pageHeader("🔥 " + t("Trending", "ట్రెండింగ్"), t("What India is talking about today, and what people say", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, జనాలు ఏమంటున్నారు")); trending.build() }
+            "me" -> mePage()
+            "trend" -> { pageHeader("▶️ " + t("Watch", "చూడు"), t("What India is talking about today, news and videos", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, వార్తలు, వీడియోలు")); watchSwitch(); sectionChat("watch"); trending.build() }
             "files" -> filesPage()
             "code" -> { tab = "files"; work.view = "program"; program.newChat(); work.build() }
             "messages" -> messages.build()
             "safety" -> safetyPage()
             "channel" -> channels.page()
             "vault" -> vaultPage()
-            "feedback" -> social.build()
+            "feedback" -> { if (social.screen == "feed") { watchSwitch(); sectionChat("watch") }; social.build() }
             "translate" -> translate.build()
             "family" -> family.build()
             "govt" -> govt.build()
@@ -497,7 +503,7 @@ class MainActivity : Activity() {
             "family" -> { if (!family.back()) go("home"); true }
             // Work: a ⋮ screen → its chat → the list → Home
             "files" -> { stopListening(); if (work.view == "letter" && letter.panel.isNotEmpty()) letter.panel = "" else if (work.view.isNotEmpty()) work.view = "" else { go("home"); return true }; render(); scrollTop(); true }
-            else -> { go("home"); true }                          // every other page: Back goes to Home first (Back on Home leaves)
+            else -> { go(backOf(tab)); true }                     // a page opened from a tab goes back to that tab, the rest to Home
         }
     }
 
@@ -555,7 +561,7 @@ class MainActivity : Activity() {
         val unread = try { if (ChatSync.isSetUp(this)) ChatDb.get(this).convs().count { it.unread > 0 && !it.muted } else 0 } catch (e: Exception) { 0 }
         TABS.forEach { t ->
             val item = navItems[t.key] ?: return@forEach
-            val on = t.key == tab || (t.key == "home" && tab in TOOL_PAGES) || (t.key == "messages" && tab in CHAT_PAGES)
+            val on = t.key == tab || TAB_OF[tab] == t.key || (t.key == "messages" && tab in CHAT_PAGES)
             item.background = if (on) ui.round(pill, 18) else null
             val box = item.getChildAt(0) as FrameLayout
             (box.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(if (on) onInk else offInk)
@@ -580,11 +586,72 @@ class MainActivity : Activity() {
         talkLabel.setTextColor(if (chat) ChatTheme.TXT else AppLook.TXT)
     }
 
+    /** Where Back goes from a page opened inside a tab (Office desk → My work, Pet → Me, …). */
+    internal fun backOf(p: String): String = TAB_OF[p]?.takeIf { it != p && it != "trend" } ?: "home"
+    /** 💬 (1 Jan, the owner: "a separate chat box in each section") a chat box at the top of My work, Watch and Me: the
+     *  question goes to the pet with its section, and each section keeps its own conversation (the pet answers on screen). */
+    internal fun sectionChat(section: String) {
+        val te = store.lang == "te"
+        val hint = when (section) {
+            "work" -> if (te) "💬 నా పని గురించి అడగండి (లేఖ, కోర్టు కేసు, రిజిస్టర్…)" else "💬 Ask about your work (a letter, a court case, a register…)"
+            "watch" -> if (te) "💬 వీడియోలు, వార్తల గురించి అడగండి" else "💬 Ask about videos and news"
+            else -> if (te) "💬 రిమైండర్, కుటుంబం, మందుల గురించి అడగండి" else "💬 Ask about reminders, family, medicines"
+        }
+        val box = android.widget.EditText(this).apply {
+            this.hint = hint; textSize = 14.5f; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); maxLines = 4
+            background = ui.round(Ui.SURFACE, 22, Ui.LINE); setPadding(dp(16), dp(10), dp(16), dp(10))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val go = {
+            val q = box.text.toString().trim()
+            if (q.length >= 2) {
+                box.setText("")
+                try { startService(Intent(this, PetService::class.java).setAction(PetService.ACTION_ASK).putExtra("text", q).putExtra("section", section)) } catch (e: Exception) { toast(if (te) "పెట్‌ని ఆన్ చేయండి" else "Turn the pet on first") }
+            }
+        }
+        box.setOnEditorActionListener { _, _, _ -> go(); true }
+        add(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(box, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Ico.view(this@MainActivity, R.drawable.ic_send, Color.WHITE, 20, 44, if (te) "పంపు" else "Send", ui.round(Ui.TEAL, 22)) { go() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) })
+        }, 6)
+    }
+    /** 🔥 / 📰 the switch at the top of Watch. */
+    internal fun watchSwitch() {
+        val te = store.lang == "te"
+        add(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(ui.chip(if (te) "🔥 ట్రెండింగ్" else "🔥 Trending", tab == "trend") { if (tab != "trend") go("trend") })
+            addView(ui.chip(if (te) "📰 వార్తలు & మీడియా" else "📰 News & Media", tab == "feedback") { if (tab != "feedback") go("feedback") }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        }, 2)
+    }
+    /** 👤 Me: your pet, reminders, family & SOS, vault and the rest that is about you. */
+    private fun mePage() {
+        pageHeader(t("Me", "నేను"), t("Your pet, reminders, family, vault and settings", "మీ పెట్, రిమైండర్లు, కుటుంబం, వాల్ట్, సెట్టింగ్స్"))
+        sectionChat("me")
+        fun row(icon: Int, label: String, sub: String, onClick: () -> Unit) = ui.card(Ui.SURFACE).apply {
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(Ico.view(this@MainActivity, icon, Ui.TEAL_DARK, 21, 40, "", ui.round(Ui.TEAL_SOFT, 14)), LinearLayout.LayoutParams(dp(40), dp(40)))
+                addView(LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL
+                    addView(ui.text(label, 15f, Ui.INK, bold = true)); if (sub.isNotBlank()) addView(ui.text(sub, 12.5f, Ui.MUTED)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+                addView(Ico.view(this@MainActivity, R.drawable.ic_chevron_right, Ui.MUTED, 18, 28, ""), LinearLayout.LayoutParams(dp(28), dp(28)))
+            })
+            setOnClickListener { onClick() }
+        }
+        add(row(R.drawable.ic_pawprint, t("Your pet", "మీ పెట్"), t("Its name, voice, WhatsApp replies", "పేరు, గొంతు, WhatsApp జవాబులు")) { go("pet") }, 12)
+        add(row(R.drawable.ic_bell, t("Reminders & to-dos", "రిమైండర్లు & పనులు"), "") { tasksTab = "rem"; go("tasks") }, 8)
+        add(row(R.drawable.ic_users, t("Family & SOS", "కుటుంబం & SOS"), "") { go("family") }, 8)
+        add(row(R.drawable.ic_pill, t("Medicine", "మందులు"), "") { family.focus = "medicine"; go("family") }, 8)
+        add(row(R.drawable.ic_shield, t("Vault", "వాల్ట్"), t("Your private papers", "మీ ప్రైవేట్ పత్రాలు")) { go("vault") }, 8)
+        add(row(R.drawable.ic_code, t("Code School", "కోడ్ స్కూల్"), "") { SchoolActivity.open(this) }, 8)
+    }
+
     /** A page's title and what it is for; pages opened from Home get a ← back to Home. */
     internal fun pageHeader(title: String, sub: String) {
         if (tab in TOOL_PAGES) add(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(Ico.view(this@MainActivity, R.drawable.ic_back, Ui.INK, 22, 42, if (store.lang == "te") "హోమ్‌కి" else "Back to Home", ui.round(Ui.SURFACE, 21, Ui.LINE)) { go("home") },
+            addView(Ico.view(this@MainActivity, R.drawable.ic_back, Ui.INK, 22, 42, if (store.lang == "te") "వెనక్కి" else "Back", ui.round(Ui.SURFACE, 21, Ui.LINE)) { go(backOf(tab)) },
                 LinearLayout.LayoutParams(dp(42), dp(42)))
             addView(ui.title(title).apply { setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
             if (sub.isNotBlank()) addView(ui.help(sub), LinearLayout.LayoutParams(dp(24), dp(24)))
@@ -1849,8 +1916,16 @@ class MainActivity : Activity() {
     }
 
     // =================== 4. FILES ===================
-    private fun filesPage() {
-        work.build()         // the Work list; a letter or a program opens as its own chat
+    private fun filesPage() { work.build() }
+    /** 🗂 My work, under its title: the section's chat box, then the office desk on top of the letters and files list */
+    internal fun workExtras() {
+        sectionChat("work")
+        if (BuildConfig.MESSAGE_REPLIES) add(ui.card(Ui.TEAL_SOFT).apply {
+            addView(ui.text("🗂 " + t("Office desk", "ఆఫీస్ డెస్క్"), 16f, Ui.TEAL_DARK, bold = true))
+            val line = desk.topLine()
+            addView(ui.text(line.ifBlank { t("Instructions and pending work from your office WhatsApp groups", "ఆఫీస్ WhatsApp గ్రూపుల్లోని ఆదేశాలు, పెండింగ్ పనులు") }, 13.5f, Ui.INK).apply { setPadding(0, dp(4), 0, 0) })
+            setOnClickListener { go("desk") }
+        }, 4)
     }
 
     /** 📂 Your letters & files (opened from the Files page's ⋮). */

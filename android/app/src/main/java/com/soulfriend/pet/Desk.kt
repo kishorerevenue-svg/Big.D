@@ -85,6 +85,15 @@ class DeskPage(private val m: MainActivity) {
     var pendingXlsx: Uri? = null
     private fun LinearLayout.put(v: View, top: Int = 10) = addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(top) })
 
+    /** One line for the My work tab: today's notebook, and how many replies are waiting. */
+    fun topLine(): String {
+        if (!m.store.deskOn) return ""
+        if (!loading && System.currentTimeMillis() - loadedAt > 5 * 60_000) load()
+        val d = data ?: return ""
+        val must = d.optInt("mustReply")
+        return d.optString("say").lineSequence().firstOrNull().orEmpty() + (if (must > 0) "  · 💬 $must జవాబులు ఇవ్వాలి" else "")
+    }
+
     fun build() {
         if (!loading && System.currentTimeMillis() - loadedAt > 60_000) load()
         m.pageHeader("Office desk · ఆఫీస్ డెస్క్", "ఆఫీస్ గ్రూపుల్లోని ఆదేశాలు, పెండింగ్ పనులు, రోజువారీ నోట్‌బుక్")
@@ -464,7 +473,7 @@ class DeskPage(private val m: MainActivity) {
             m.runOnUiThread {
                 loading = false; loadedAt = System.currentTimeMillis()
                 if (r.ok && r.json.has("say")) { data = r.json; error = "" } else error = r.error("ఆఫీస్ డెస్క్ తెరవలేకపోయాను.")
-                if (m.tab == "desk") m.render()
+                if (m.tab == "desk" || (m.tab == "files" && m.work.view == "")) m.render()
             }
         }
     }
