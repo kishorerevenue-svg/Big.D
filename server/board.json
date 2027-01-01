@@ -943,6 +943,16 @@
  ],
  "done": [
   {
+   "id": "o-pc-on",
+   "who": "you",
+   "title": "✅ ఇంటి PC ఆన్ చేశారు (1 Jan 6:24 PM)"
+  },
+  {
+   "id": "o-tabs5-ok",
+   "who": "you",
+   "title": "✅ 5 ట్యాబ్‌ల యాప్ — మీ 'tabs ok' (1 Jan 6:24 PM), కలిపేశాను"
+  },
+  {
    "id": "t-firebase",
    "who": "you",
    "prio": "later",
