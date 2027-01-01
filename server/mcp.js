@@ -214,7 +214,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id === "own-share") { let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(dataDir, "brainshare.json"), "utf8")); } catch (e) { }
           const BIG = /^(gemini|open|claude|groq|fast|smart|files|queue)$/i;   // (files: documents written by a big brain; queue: waits for one)
           return Object.keys(j).sort().reverse().slice(0, 14).map(d => { const c = j[d], all = Object.values(c).reduce((a, n) => a + n, 0), big = Object.entries(c).filter(([k]) => BIG.test(k)).reduce((a, [, n]) => a + n, 0);
-            return { day: d, answers: all, own: all - big, big, share: all ? Math.round((all - big) * 100 / all) + "%" : "-", by: c }; }); }
+            return { day: d, answers: all, own: all - big, big, share: all ? Math.round((all - big) * 100 / all) + "%" : "-", by: c }; })
+            // 📏 (1 Jan) and how our own brain does on the SAME serious papers the teacher wrote (code's marks, newest last)
+            .concat(ownVsTeacher ? [{ ownVsTeacher: ownVsTeacher(10).map(r => ({ at: r.at.slice(0, 16), kind: r.kind, seconds: r.ownSeconds, own: r.own.kept + "/" + r.own.findings + " findings, " + r.own.madeUpNumbers.length + " made-up, " + r.own.fills + " blanks", teacher: r.teacher.kept + "/" + r.teacher.findings + ", " + r.teacher.madeUpNumbers.length + " made-up" })) }] : []); }
         if (id.startsWith("kaggle-log") && kaggle) return (await kaggle.lastLog(id.includes(":") ? id.split(":")[1] : "gemma")) + "\n\n" + kaggle.report();   // (the nightly check reads the run's status from the report)
         if (id.startsWith("kaggle-wake") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test" : "--full", "wake"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
         if (id.startsWith("model-plan:") && models) { try { const r = await models.plan(id.slice(11), true); return r.md ? r.md : JSON.stringify(r); } catch (e) { return "Couldn't: " + e.message; } }
