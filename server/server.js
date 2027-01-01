@@ -441,9 +441,17 @@ async function crossCheckFor(q, ctx) {
     // cross-checked for 40 s and the court maker ran out of time.) Only the files that match the question come in; ALL of
     // their files only when they point at them ("my papers", "the files I gave").
     const pointsAtAll = /నా (ఫైళ్ల|ఫైల్స్|పేపర్ల|పత్రాల)|ఇచ్చిన (ఫైళ్ల|పేపర్ల|పత్రాల)|పెట్టిన (ఫైళ్ల|పేపర్ల)|ఈ (పేపర్ల|పత్రాల|ఫైళ్ల)|జత చేసిన|my (files|papers|documents)|these (papers|files|documents)|attached|(papers|files|documents) i (gave|uploaded|sent)|uploaded/i.test(q);
-    const pick = (pointsAtAll ? mine.filter(i => hits.has(i.id)).concat(mine) : mine.filter(i => hits.has(i.id))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
+    let pick = (pointsAtAll ? mine.filter(i => hits.has(i.id)).concat(mine) : mine.filter(i => hits.has(i.id))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8);
     if (pick.length < 1) return "";
-    const docs = pick.map(i => ({ id: i.id, title: i.title, text: learn.readKnowledge(i.id) })).filter(d => d.text && d.text.length > 80);
+    let docs = pick.map(i => ({ id: i.id, title: i.title, text: learn.readKnowledge(i.id) })).filter(d => d.text && d.text.length > 80);
+    // (1 Jan) "my papers" with two cases in the files: a paper of ANOTHER case (no shared survey/W.P./Rc number or name
+    // with the matching papers and the question) stays out, so two cases never mix
+    if (pointsAtAll && docs.length > 1) {
+      const core = docs.filter(d => hits.has(d.id)), marks = caseMarks(core.length ? core : [], q);
+      if (marks.length) { const same = docs.filter(d => hits.has(d.id) || marks.some(m => (d.title + " " + d.text).includes(m)));
+        if (same.length && same.length < docs.length) console.log("Cross-check: " + (docs.length - same.length) + " paper(s) of another case left out"); if (same.length) docs = same; }
+    }
+    docs = docs.slice(0, 6);
     ctx.papersRaw = docs.map(d => d.text).join("\n\n").slice(0, 60000); ctx.papersDocs = docs;
     const r = await Promise.race([crossCheck.run(docs, q.slice(0, 60)), new Promise(res => setTimeout(() => res(null), ctx.fromQueue ? 30000 : 20000))]);
     return r ? r.text : "";
