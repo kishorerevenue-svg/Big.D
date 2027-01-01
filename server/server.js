@@ -880,12 +880,16 @@ const FAKE_ACT = /\*{0,2}\(\s*[^()\n]{0,80}?\b(?:invoked|triggered|routing trigg
 const COURT_ASK = /written instructions|వ్రాతపూర్వక సూచనలు|రాతపూర్వక సూచనలు|ఇన్‌స్ట్రక్షన్స్|ఇన్స్ట్రక్షన్స్|para-?wise|పేరా ?వారీ|counter affidavit|కౌంటర్/i;
 const SAID_FILE = /(వర్డ్|ఎక్సెల్|పీడీఎఫ్|word|excel|pdf)\s*(ఫైల్|file)(గా|\s*గా)?\s*(తయారు చేశాను|తయారు చేసాను|సిద్ధం చేశాను|రెడీ చేశాను)|(made|created|prepared) (a|the|your) (word|excel|pdf|docx) (file|document)/i;
 const SAID_DONE = /సెట్ చేశా|సెట్ చేస్తున్నా|అలారం పెట్టాను|రిమైండర్ పెట్టాను|ప్లే చేస్తున్నా|ఓపెన్ చేస్తున్నా|తెరుస్తున్నా|కాల్ చేస్తున్నా|కలుపుతున్నా|సేవ్ చేశా|నోట్ చేశా|జోడించా|చేర్చా|లిస్ట్‌లో పెట్టా|\b(i'?ve set|reminder (is )?set|alarm (is )?set|timer (is )?set|(?:has been|is) added|added .{1,60} to your (?:list|to-?do|tasks)|calling \S+ now|opening (?:the |your )?\S+ (?:page|app|now)|(?:open|set|add|call|save|play|navigate)\s*(?:chestunnanu|chestunna|chesanu|chesa|chesesanu)|pettanu)\b/i;
+// (1 Jan, blueprint skill 7 "a small check on every answer") "I'll check and tell you later" with nothing queued is a
+// promise nobody keeps: the brain is asked once more to answer NOW with what it has, or say exactly what is missing
+const SAID_LATER = /(చెక్ చేసి|చూసి|కనుక్కుని|వెతికి|తెలుసుకుని)\s*(మీకు\s*)?(చెప్తాను|చెబుతాను|తెలియజేస్తాను|చెప్తా)|తర్వాత\s*(చెప్తాను|చెబుతాను|తెలియజేస్తాను)|\bi('ll| will) (check|look into (it|this)|find out)( and)? (get back|let you know|tell you)|get back to you (later|soon|shortly)/i;
 function honest(p, lang) {
   if (!p || p.usePhone || typeof p.reply !== "string") return p;
   const before = p.reply;
   p.reply = p.reply.replace(FAKE_ACT, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() || before;
   if (p.reply !== before) console.log("Honest: took out words that only pretended an action");
   if (SAID_FILE.test(p.reply) && !(p.actions || []).some(a => a.type === "make_file")) { p.missingFile = true; console.log("Honest: a file was promised but not made"); }
+  if (SAID_LATER.test(p.reply) && p.brain !== "queue" && !(p.actions || []).length) { p.laterPromise = true; console.log("Honest: 'I'll tell you later' with nothing queued"); }
   if (!(Array.isArray(p.actions) && p.actions.length) && SAID_DONE.test(p.reply)) {
     p.reply += lang === "te" ? "\n\n(గమనిక: ఇది ఫోన్‌లో ఇంకా జరగలేదు. దయచేసి ఇంకొకసారి స్పష్టంగా చెప్పండి.)" : "\n\n(Note: this has not really happened on the phone yet. Please ask once more.)";
     p.pretended = true; console.log("Honest: a reply said the work was done but no action went to the phone; told the person");
@@ -1016,6 +1020,13 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       if (again && (again.actions || []).some(a => a.type === "make_file")) p = again; else p.reply += /[\u0C00-\u0C7F]/.test(lastText) ? "\n\n(క్షమించండి, ఫైల్ ఇంకా తయారు కాలేదు — ఇంకొకసారి అడగండి.)" : "\n\n(Sorry, the file wasn't made yet — please ask once more.)";
     } catch (e) { }
     delete p.missingFile;
+  }
+  if (p && p.laterPromise && !ownOnly) {
+    try {
+      const again = honest(await askPetRaw(messages.concat([{ role: "assistant", content: String(p.reply || "") }, { role: "user", content: lastText + "\n\n(You said you will check and tell later — but nothing will come back later. Answer NOW with what you know and what is given here; if something can't be known now, say exactly what is missing and where they can check it.)" }]), lang, ctx, ownOnly), lang);
+      if (again && typeof again.reply === "string" && !SAID_LATER.test(again.reply)) { p = again; console.log("Honest: answered now instead of 'later'"); }
+    } catch (e) { }
+    if (p) delete p.laterPromise;
   }
   try { if (p && p.joke) jokeBook.note(ctx.uid, p.joke); if (p) delete p.joke; } catch (e) { }
   // 📄 (31 Dec, the exam: "I read the papers, I'm preparing the file" — and no document came) a serious document asked
