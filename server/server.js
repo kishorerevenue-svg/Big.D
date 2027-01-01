@@ -1189,7 +1189,8 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
       let today = "";
       if (!hasImage && ownBrain.todayFacts.ASKS(q)) today = await Promise.race([ownBrain.todayFacts.forQuestion(q, lang === "te").catch(() => ""), new Promise(r => setTimeout(() => r(""), 4500))]);
       const own = hasImage ? "" : localFacts.block(q);       // 📍 the owner's lessons and local facts, for every brain
-      const system = petPrompt(lang, ctx) + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "")
+      const SECTION = { work: "MY WORK (office work: letters, court cases, registers, the office desk, files)", watch: "WATCH (videos, news, trending, stories)", me: "ME (their reminders, family, medicines, pet, settings)", chats: "CHATS (their messages with people)" };
+      const system = petPrompt(lang, ctx) + (ctx.section && SECTION[ctx.section] ? "\n\nTHIS CHAT BOX is in the " + SECTION[ctx.section] + " part of the app: read the question in that sense first (e.g. 'the report' means an office report in My work), unless they clearly ask about something else." : "") + (own ? "\n\n" + own : "") + (today ? "\n\nLive facts Habit just looked up for this question (use them when they answer it; don't invent numbers that aren't here):\n" + today : "")
         + (sureDo ? "\n\nHabit's command reader says these words most likely ask for the phone action \"" + intent.label + "\" (" + Math.round(intent.p * 100) + "% sure). If that is what they want, include that action with its details; if not, ignore this note." : "");
       // ⏱ the phone gives up after 60 s: the borrowed brains together get until 45 s after the question came
       const out = await learn.callClaude({ system, messages, maxTokens: 6000, model, timely: !hasImage && ownBrain.todayFacts.ASKS(q), deadline: askedAt + (ctx.world ? 34000 : ctx.thinkFirst ? 52000 : 45000), patient: !!ctx.world || !!ctx.thinkFirst });       // (a story leaves room for its second look)
@@ -1922,7 +1923,9 @@ Reply with JSON only: {"text":"the fixed message"}`;
       uid: social.who(req), fileWho: files.who(req), base: process.env.PUBLIC_BASE_URL || baseUrl(req),
       learn: body.learn !== false, why, admin: isOwner(req), phone: body.phone === true && !body.image,
       device: crypto.createHash("sha256").update("self|" + (String(req.headers["x-device"] || "") || clientIp(req))).digest("hex").slice(0, 16),
-      deskId: desk._who(req)
+      deskId: desk._who(req),
+      // 💬 (1 Jan, the owner: "a separate chat box in each section") which part of the app the question came from
+      section: /^(work|watch|me|chats|home)$/.test(String(body.section || "")) ? String(body.section) : ""
     };
     // 📰 "news update cheppu": the pet answers from Habit's own fresh news feed (collected every few hours), so it is quick
     // even when the web search is slow or Claude is resting (owner's video, 7 Dec: it sat thinking with no answer)
