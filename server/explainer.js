@@ -184,7 +184,7 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
       s += ev(0, d, "Chip", `{\\an8\\pos(${Math.round(W / 2)},${Math.round(H * 0.05)})}${esc(v.title || "")}  {\\c${NEON}}${items.length}/${items.length}`, 3);
       items.forEach((it, k) => { const c = k % cols, r = Math.floor(k / cols), x = gx + c * (cw + 24), y = gy + r * rh, t0 = 0.3 + k * Math.min(0.25, (d - 1.5) / Math.max(1, items.length));
         s += ev(t0, d, "Draw", `{\\an7\\pos(0,0)\\1c&H0014141A&\\1a&H30&\\3c${NEON}\\bord2\\shad0\\p1}${rect(x, y, cw, rh - 10)}{\\p0}`, 2);
-        s += ev(t0, d, "SubEn", `{\\an4\\pos(${x + 16},${y + Math.round((rh - 10) / 2)})\\fs${Math.round(Math.min(rh * 0.42, H * 0.042))}\\c${NEON}}✓ {\\c&H00FFFFFF&}${k + 1}. ${esc(it)}`, 3); });
+        s += ev(t0, d, "SubEn", `{\\an4\\pos(${x + 16},${y + Math.round((rh - 10) / 2)})\\fs${Math.round(Math.min(rh * 0.5, H * 0.05))}\\c${NEON}}✓ {\\c&H00FFFFFF&}${k + 1}. ${esc(it)}`, 3); });
       if (v.cta) s += ev(Math.min(d - 1, 0.5 + items.length * 0.25), d, "Label", pop + esc(v.cta));
     } else if (lab) s += ev(0.25, d, "Label", pop + lab);
     return s;
