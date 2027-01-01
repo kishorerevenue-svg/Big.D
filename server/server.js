@@ -351,7 +351,8 @@ function ownScore(text, docs, cc) {
   return { findings: finds.length, kept, madeUpNumbers: made.slice(0, 6), fills: (t.match(/\[fill/g) || []).length, chars: t.length };
 }
 function ownShadow(kind, q, docs, cc, teacher) {
-  if (ownShadowBusy || !homeRelay.alive() || !pcBig.ok()) return;
+  const st = homeRelay.status() || {};
+  if (ownShadowBusy || !homeRelay.alive() || (st.working || 0) + (st.waiting || 0) > 1 || !(st.models || []).some(m => /^habit-gemma/.test(m))) return;
   ownShadowBusy = true;
   setTimeout(async () => {
     const t0 = Date.now();
