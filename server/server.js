@@ -1670,6 +1670,8 @@ shelf.startStudy(lists);
 const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, homeRelay, lists });
 // 🎓 (1 Jan, blueprint) the graduation table: every subject, our brain vs the teacher, from the exams Habit already runs
 const graduation = require("./graduation.js")({ DATA_DIR, health, practice, ownVsTeacher: (n) => ownVsTeacher(n), hfReport: () => gemma.hf(false) });
+// 🩺 (2 Jan) the watchdog: what must keep happening, what got worse, rules broken, free brains wasted — for every skill
+const watchdog = require("./watchdog.js")({ DATA_DIR, serverDir: __dirname, learn, health, homeRelay, selfBuild, junior, graduation }); global.__watchdog = watchdog;
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   // 📄 the live check of PDF and PowerPoint (made-up words only): a brain writes slides, the server makes both files
@@ -1815,6 +1817,7 @@ const server = http.createServer(async (req, res) => {
   if (await tools(req, res, url, origin)) return;
 
   if (reels.handle(req, res, url)) return;
+  if (watchdog.handle(req, res, url)) return;   // 🩺 bigdai.tech/watchdog
   // one-tap updates: the newest Habit AI Lite, and a download link anyone can share
   if (req.method === "GET" && url.pathname === "/app/latest") {
     const l = await appUpdate.latest(url.searchParams.get("fresh") === "1");

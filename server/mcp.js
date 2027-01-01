@@ -226,13 +226,13 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         // the own-brain share per day (server.js brainShare): big = Gemini, the open brains, Claude; own = everything else
         // 🩺 (2 Jan, the owner: "small errors corrupt the whole thing") the watchdog: the things that MUST keep happening,
         // each checked from its own record — a red line means something stopped silently. Claude's every check-in reads it first
-        if (id === "watchdog") return JSON.stringify(watchdog(), null, 1);
+        if (id === "watchdog") { if (global.__watchdog) { const r = global.__watchdog.run(); return JSON.stringify({ at: r.at, red: r.red, amber: r.amber, green: r.green, lines: r.lines.map(l => ({ level: l.level, id: l.id, skill: l.skill, detail: l.detail, todo: l.todo })) }, null, 1); } return JSON.stringify(watchdog(), null, 1); }
         if (id === "own-share") { let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(dataDir, "brainshare.json"), "utf8")); } catch (e) { }
           const BIG = /^(gemini|open|claude|groq|fast|smart|files|queue)$/i;   // (files: documents written by a big brain; queue: waits for one)
           return Object.keys(j).sort().reverse().slice(0, 14).map(d => { const c = j[d], all = Object.values(c).reduce((a, n) => a + n, 0), big = Object.entries(c).filter(([k]) => BIG.test(k)).reduce((a, [, n]) => a + n, 0);
             return { day: d, answers: all, own: all - big, big, share: all ? Math.round((all - big) * 100 / all) + "%" : "-", by: c }; })
             // 📏 (1 Jan) and how our own brain does on the SAME serious papers the teacher wrote (code's marks, newest last)
-            .concat([{ watchdog: watchdog().filter(x => !x.ok) }])
+            .concat([{ watchdog: global.__watchdog ? global.__watchdog.last().lines.filter(l => l.level !== "green").map(l => l.level + " " + l.id + ": " + l.detail + (l.todo ? " → " + l.todo : "")) : watchdog().filter(x => !x.ok) }])
             .concat(graduation ? [{ graduation: graduation.text() }] : [])
             .concat((() => { try { const l = fs.readFileSync(path.join(dataDir, "intent-misses.jsonl"), "utf8").trim().split("\n").filter(Boolean); return l.length ? [{ intentMisses: l.length, todo: "read id intent-misses; add the real misses as examples to server/tiny/gen_intent.py (+ test_intent.jsonl), run python3 server/tiny/train.py intent, check held-out and hand test, commit" }] : []; } catch (e) { return []; } })())
             .concat(ownVsTeacher ? [{ ownVsTeacher: ownVsTeacher(10).map(r => ({ at: r.at.slice(0, 16), kind: r.kind, seconds: r.ownSeconds, own: r.own.kept + "/" + r.own.findings + " findings, " + r.own.madeUpNumbers.length + " made-up, " + r.own.fills + " blanks", teacher: r.teacher.kept + "/" + r.teacher.findings + ", " + r.teacher.madeUpNumbers.length + " made-up" })) }] : []); }
