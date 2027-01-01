@@ -944,6 +944,14 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
     // again, so it wasn't treated as serious) the talk so far decides, not the last line alone
     const recentUser = ctx.recentUser = messages.slice(-5).filter(m => m.role === "user").map(m => typeof m.content === "string" ? m.content : "").join("\n");
     if (reviewBoard.SERIOUS.test(recentUser) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|instructions|ఇన్‌స్ట్రక్షన్స్|రిమార్క్స్|రిప్లై|write|draft|prepare|remarks|reply/i.test(lastText)) ctx.thinkFirst = THINK_FIRST;
+    // (1 Jan, the exam: a NEW covering letter took "Sy.No.88/3, 0.45 cents" from an earlier talk) a new serious document
+    // takes its facts from THIS request: an earlier talk comes in only when they point back to it, or it shares the
+    // request's own survey / Rc numbers or names
+    if (ctx.thinkFirst && ctx.pastTalk && !(ctx.papersDocs || []).length && !ctx.courtFollow &&
+        !/అదే|ఆ కేసు|ఆ లేఖ|ఆ ఫైల్|పైన|పై లేఖ|ముందు చెప్పిన|ఇంతకు ముందు|ఇందాక|మళ్ళీ|previous|same|earlier|above|that (case|letter|file)|again/i.test(lastText)) {
+      const kept = caseMarks([], lastText).length ? samePast(ctx.pastTalk, [], lastText) : "";
+      if (kept !== ctx.pastTalk) { ctx.pastTalk = kept; console.log("Talk book: a new document — an earlier talk about something else was left out"); }
+    }
     { const part = partAsked(lastText); if (part) { ctx.partOnly = true; ctx.thinkFirst = (ctx.thinkFirst || THINK_FIRST) + "\n\n" + part; console.log("Part only: the person asked for a part of the document"); } }
   } catch (e) { }
   // ⚖️ (31 Dec, the owner: "you're still drawing only what I told you — think how it must work everywhere". The exam:

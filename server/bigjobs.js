@@ -10,6 +10,9 @@ module.exports = function makeBigJobs({ DATA_DIR, learn, run, onReady = null }) 
   const save = () => { try { fs.writeFileSync(F, JSON.stringify(db)); } catch (e) { } };
   let busy = false;
   function add(uid, messages, lang, asked) {
+    // (1 Jan: the same request queued twice was delivered twice) one job per person and request
+    const same = db.jobs.find(j => j.uid === uid && j.asked === String(asked).slice(0, 300) && (j.state === "waiting" || j.state === "ready"));
+    if (same) return same;
     const j = { id: Date.now().toString(36), uid, messages: messages.slice(-6), lang, asked: String(asked).slice(0, 300), at: Date.now(), tries: 0, state: "waiting" };
     db.jobs.push(j); db.stats.added++; db.jobs = db.jobs.slice(-200); save(); return j;
   }
@@ -34,7 +37,8 @@ module.exports = function makeBigJobs({ DATA_DIR, learn, run, onReady = null }) 
     } finally { busy = false; }
   }
   setInterval(() => tick().catch(() => {}), 3 * 60e3).unref();
-  function ready(uid) { const out = db.jobs.filter(j => j.uid === uid && j.state === "ready"); for (const j of out) j.state = "given"; if (out.length) save(); return out; }
+  function ready(uid) { const out = db.jobs.filter(j => j.uid === uid && j.state === "ready").filter((j, i, a) => a.findIndex(x => x.asked === j.asked) === i);
+    for (const j of db.jobs) if (j.uid === uid && j.state === "ready") j.state = "given"; for (const j of out) j.state = "given"; if (out.length) save(); return out; }
   const waiting = () => db.jobs.filter(j => j.state === "waiting").length;
   const stats = () => Object.assign({ waiting: waiting(), ready: db.jobs.filter(j => j.state === "ready").length }, db.stats, { last: db.jobs.slice(-5).map(j => ({ asked: j.asked.slice(0, 60), state: j.state, tries: j.tries })) });
   return { add, tick, ready, waiting, stats };
