@@ -239,6 +239,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("pc-model-copy:")) { const w = id.slice(14); if (!/^(q4|q6|big|auto)$/.test(w)) return "q4 / q6 / big / auto"; fs.writeFileSync(path.join(dataDir, "homecopy.json"), JSON.stringify({ want: w, at: Date.now() })); return "The home PC's copy: " + w + " (ask pc-model to fetch it)"; }
         if (id.startsWith("pc-pull:") && homeRelay) { try { return String((await homeRelay.ask("/habit/pull", JSON.stringify({ model: id.slice(8) }), 60e3)).body || "").slice(0, 400); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "pc-pull-status" && homeRelay) { try { return String((await homeRelay.ask("/habit/pull-status", "{}", 60e3)).body || "").slice(0, 1500); } catch (e) { return "Couldn't: " + e.message; } }
+        // the home PC takes its brain copy when it next connects (e.g. after a restart)
+        if (id === "pc-model-when-back") { fs.writeFileSync(path.join(dataDir, "pc-new-brain.json"), JSON.stringify({ at: new Date().toISOString(), why: "asked by Claude" })); return "The PC takes its brain copy when it connects."; }
         if (id === "pc-model" && homeRelay) { try { return String((await homeRelay.ask("/habit/model", "{}", 60e3)).body || "").slice(0, 400) || "asked"; } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "pc-model-status" && homeRelay) { try { const r = await homeRelay.ask("/habit/model-status", "{}", 60e3); return String(r.body || r).slice(0, 1500); } catch (e) { return "Couldn't: " + e.message; } }
         if (id === "kaggle" && kaggle) { await Promise.race([kaggle.watch().catch(() => {}), new Promise(r => setTimeout(r, 90e3))]); return kaggle.report(); }
