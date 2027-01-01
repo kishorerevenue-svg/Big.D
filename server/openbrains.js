@@ -48,8 +48,9 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     if (!msgs.length) throw Object.assign(new Error("nothing to send"), { status: 400 });
     const reasoning = /gpt-oss/i.test(model);
     // room: question + answer (+ thinking) must fit in one minute's tokens
-    const out = Math.min(Number(maxTokens) || 1500, deep ? 3500 : 2000) + (reasoning ? (deep ? 1500 : 600) : 0);
-    let room = Math.min(TPM(model), 8000) - out - 200;     // (normal answers stay small even on the paid plan: they are faster)
+    const lim = of(model);   // (1 Jan: qwen on Groq allows 1,000 OUTPUT and 7,000 INPUT tokens a minute — asked for more, it refused at once; the limits its errors name are kept and kept to)
+    const out = Math.min(Number(maxTokens) || 1500, deep ? 3500 : 2000, lim.otpm ? Math.max(300, lim.otpm - 120) : 1e9) + (reasoning ? (deep ? 1500 : 600) : 0);
+    let room = Math.min(TPM(model), 8000, lim.itpm ? lim.itpm + out - 300 : 1e9) - out - 200;     // (normal answers stay small even on the paid plan: they are faster)
     if (squeeze) room = Math.floor(room * 0.6);
     let hist = msgs.slice(squeeze ? -2 : -6);
     const histTok = () => hist.reduce((a, m) => a + est(m.content) + 4, 0);
@@ -66,6 +67,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const msg = String((data.error && data.error.message) || "groq " + r.status);
+      { const o = msg.match(/OTPM\)?:?\s*Limit\s*(\d+)/i), i = msg.match(/ITPM\)?:?\s*Limit\s*(\d+)/i); if (o) s.otpm = Number(o[1]); if (i) s.itpm = Number(i[1]); }
       const e = Object.assign(new Error(msg), { status: r.status });
       if (r.status === 429) {
         const wait = Number(r.headers.get && r.headers.get("retry-after")) || 0;
@@ -191,7 +193,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
     return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
   // (13 Dec: every restart forgot today's use, so the day's room ran out unseen) the day's counts are kept across restarts
-  const dump = () => Object.fromEntries(Object.entries(st).map(([m, s]) => [m, { day: s.day, tokens: s.tokens, reqs: s.reqs, restUntil: s.restUntil, why: s.why }]));
+  const dump = () => Object.fromEntries(Object.entries(st).map(([m, s]) => [m, { day: s.day, tokens: s.tokens, reqs: s.reqs, restUntil: s.restUntil, why: s.why, otpm: s.otpm, itpm: s.itpm }]));
   const load = o => { for (const [m, s] of Object.entries(o || {})) if (s && s.day === day()) st[m] = Object.assign({ minute: [] }, s); };
   return { dump, load, on, call, chat, chatTools, room, dayLeft, paceOk, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
 };
