@@ -170,6 +170,29 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   }
 
   /** Reads the papers, compares them and gives the findings as text for the brain (and the numbers for the monitor). */
+  // 📅👪 (1 Jan, blueprint skill 4 "dates and people's relations") the SAME reference number with a different date in two
+  // papers, and the SAME person written with a different father/husband (S/o, W/o, D/o) — both said by code
+  const DATE = "(\\d{1,2}[./-]\\d{1,2}[./-](?:\\d{4}|\\d{2}))";
+  const normD = d => { const m = String(d).match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/); if (!m) return ""; const y = m[3].length === 2 ? "20" + m[3] : m[3]; return [m[1].padStart(2, "0"), m[2].padStart(2, "0"), y].join("."); };
+  function datesAndRelations(docs) {
+    const flags = [], refDates = new Map(), rel = new Map();
+    for (const d of docs) {
+      const t = String(d.text || "");
+      for (const m of t.matchAll(REF)) {
+        const ref = normRef(m[1]); if (ref.length < 4 || !/\d/.test(ref)) continue;
+        const near = t.slice(m.index, m.index + 160).match(new RegExp("(?:dt\\.?|dated|date\\s*:?)\\s*" + DATE, "i")) || t.slice(m.index, m.index + 120).match(new RegExp(DATE));
+        if (!near) continue; const dd = normD(near[1]); if (!dd) continue;
+        const l = refDates.get(ref) || []; if (!l.some(x => x.dd === dd && x.title === d.title)) l.push({ dd, title: d.title, as: m[0].trim() }); refDates.set(ref, l);
+      }
+      for (const m of t.matchAll(/((?:Smt|Sri|Kum|Shri)\.?\s*)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\s*,\s*(S\/o|W\/o|D\/o|H\/o)\.?\s*((?:Late\s+)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})/g)) {
+        const who = m[2].trim(), k = who.toLowerCase(), r = (m[3] + " " + m[4]).replace(/\s+/g, " ").trim();
+        const l = rel.get(k) || []; if (!l.some(x => x.r.toLowerCase() === r.toLowerCase())) l.push({ who, r, title: d.title }); rel.set(k, l);
+      }
+    }
+    for (const [ref, l] of refDates) { const ds = [...new Set(l.map(x => x.dd))]; if (ds.length > 1) flags.push(`THE SAME PAPER WITH DIFFERENT DATES: ${l[0].as} is dated ${l.map(x => x.dd + " in “" + x.title + "”").join(" but ")} — check which date is right before writing it.`); }
+    for (const [, l] of rel) if (l.length > 1 && new Set(l.map(x => x.title)).size > 1) flags.push(`THE SAME PERSON, A DIFFERENT RELATION: ${l[0].who} is written ${l.map(x => "“" + x.r + "” in “" + x.title + "”").join(" but ")} — is it the same person? Check before relying on it.`);
+    return flags;
+  }
   async function run(docs, why = "") {
     const t0 = Date.now();
     const papers = [];
@@ -178,6 +201,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     if (papers.length < 1) return null;
     const c = compare(papers);
     try { c.flags = challenged(docs.slice(0, 8).filter(d => d && d.text)).concat(c.flags); } catch (e) { console.error("Cross-check (attacked paper):", e.message); }
+    try { c.flags = c.flags.concat(datesAndRelations(docs.slice(0, 8).filter(d => d && d.text))); } catch (e) { console.error("Cross-check (dates, relations):", e.message); }
     const text = "CROSS-CHECK OF THEIR PAPERS (done by code, side by side — these findings are exact; say them first, plainly, even if they did not ask):\n" +
       (c.flags.length ? c.flags.map((f, i) => (i + 1) + ". " + f).join("\n") : "No mismatch found between the papers in survey numbers, people, extents or lists.") +
       "\n\nTHE SURVEY NUMBERS IN EACH PAPER:\n" + (c.rows.join("\n") || "(none found)") +
