@@ -669,11 +669,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   // 🎬 for the explainer maker: one real, free photo for a search (Wikimedia Commons first, then Openverse), whose title
   // names the search words; the same photo is not used twice in one video
   const usedPh = new Map();
-  async function photoFor(q, base) {
+  async function photoFor(q, base, opt = {}) {
     q = String(q || "").trim(); if (q.length < 3) return "";
     const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
     const lists = [];
-    const named = x => !words.length || words.some(w => String(x.title || "").toLowerCase().includes(w));
+    const named = x => !words.length || words[opt.all ? "every" : "some"](w => String(x.title || "").toLowerCase().includes(w));
     try { lists.push(...(await commons(q))); } catch (e) { }
     // (1 Jan) Openverse is asked too when Commons has fewer than 2 photos whose title NAMES the search (not just any 2)
     if (lists.filter(named).length < 2) { try { lists.push(...(await openverse(q, false))); } catch (e) { } }

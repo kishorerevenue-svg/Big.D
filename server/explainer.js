@@ -268,8 +268,10 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     // (1 Jan, test 3: half the scenes were a bare blue screen) a small pool of the SUBJECT's own photos, found once and
     // used in turn, is the picture of any scene whose own search found nothing
     const pool = [];
-    { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, ...an.split(/\s+/).filter(w => w.length >= 5 && !/^(about|their|which|where)$/i.test(w))])].filter(x => x && x.length > 2);
-      for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length)); if (got) pool.push(got); } catch (e) { } } }
+    { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/).slice(-2).join(" ")])].filter(x => x && x.length > 2);
+      for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length), { all: true }); if (got) pool.push(got); } catch (e) { } } }
+    // ((1 Jan, test 6) a Bengal CAT came from the word "Bengal" alone: the pool searches the whole subject and its last two
+    // words, and a photo counts only when its title names EVERY main word)
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i], v = sc.visual || {};
       const qs = v.type === "split" || v.type === "compare" ? (v.qs || []).slice(0, v.type === "compare" ? 2 : 3) : v.type === "checklist" ? [] : v.type === "map" ? [((v.places || [])[0] || {}).en].filter(Boolean) : [v.q].filter(Boolean);
