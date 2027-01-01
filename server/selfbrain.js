@@ -271,10 +271,15 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
       if (!all.length) return R("news", say(te, "📰 ఈరోజు ఇంకా కొత్త వార్తలు రాలేదు. కొంచెం తర్వాత మళ్ళీ అడగండి.", "📰 No new news has come in yet today. Please ask again a little later."), "thinking");
       return R("news", say(te, "📰 ఈరోజు ముఖ్య వార్తలు:\n", "📰 Today's top news (in Telugu, from Habit Media):\n") + listTitles(all, 3) + "\n" + clip(all[0].body, 260) + say(te, "\nమరిన్ని వివరాలు మీడియా పేజీలో.", "\nThere's more on the Media page."), "thinking", { sources: srcOf(all[0]) });
     }
-    if (re("\\b(jobs?|job notifications?|recruitment|vacanc\\w*|naukri|udyogam|udyogalu)\\b|ఉద్యోగ|ఉద్యోగాల నోటిఫికేషన్|రిక్రూట్‌మెంట్|ఖాళీలు").test(q))
+    if ((!/అర్హత|ఎలా|eligib|how (to|do|can)|apply|దరఖాస్తు|సిలబస్|syllabus/i.test(q) || /నోటిఫికేషన్|notification|కొత్త|latest|ఖాళీలు|vacanc/i.test(q)) && re("\\b(jobs?|job notifications?|recruitment|vacanc\\w*|naukri|udyogam|udyogalu)\\b|ఉద్యోగ|ఉద్యోగాల నోటిఫికేషన్|రిక్రూట్‌మెంట్|ఖాళీలు").test(q))
       return latest("jobs", posts("jobs", { days: 30 }), say(te, "💼 కొత్త ఉద్యోగ ప్రకటనలు:", "💼 New job notifications:"),
         say(te, "అర్హత, చివరి తేదీ, అధికారిక వెబ్‌సైట్ వివరాలు మీడియా పేజీలోని ఉద్యోగాలు విభాగంలో ఉన్నాయి.", "Who can apply, the last date and the official website are in the Jobs section of the Media page."), "proud");
-    if (re("\\b(mandi|crop prices?|market prices?|market rates?|farmers?|farming|agricultur\\w*|vyavasayam|raithu|rythu|paddy|cotton|chilli)\\b|రైతు|వ్యవసాయ|పంట|మండీ|మార్కెట్ ధర|మార్కెట్ యార్డు|వరి|పత్తి|మిర్చి").test(q)) {
+    // (1 Jan, the exam: "అన్నదాత సుఖీభవ పథకంలో రైతులకు ఎంత డబ్బు ఇస్తారు, ఏ జీవో?" got the farmers' news bulletin) a
+    // SPECIFIC question (how much, how to apply, who is eligible, which G.O., a scheme) is not a request for the news
+    const SPECIFIC = /ఎంత (డబ్బు|మొత్తం|ఇస్తారు|వస్తుంది)|ఎలా|అర్హత|జీవో|జి\.?ఓ|\bG\.?O\b|పథకం|పథకాని|scheme|yojana|eligib|how (to|much|do|can)|what is|apply|దరఖాస్తు|ఎవరికి|ఎప్పుడు వస్తుంది/i;
+    const NEWSY = /వార్త|తాజా|latest|news|update|ఈరోజు|today|ధర|రేటు|rate|price|మండీ|mandi|వర్షం|వాన|weather|వాతావరణ/i;
+    const asksNews = !SPECIFIC.test(q) || NEWSY.test(q);
+    if (asksNews && re("\\b(mandi|crop prices?|market prices?|market rates?|farmers?|farming|agricultur\\w*|vyavasayam|raithu|rythu|paddy|cotton|chilli)\\b|రైతు|వ్యవసాయ|పంట|మండీ|మార్కెట్ ధర|మార్కెట్ యార్డు|వరి|పత్తి|మిర్చి").test(q)) {
       const f = posts("farming", { days: 20 });
       if (re("price|rate|mandi|ధర|రేటు|మండీ|మార్కెట్").test(q)) { const m = f.filter(i => i.kind === "mandi"); if (m.length) return one("farming", m, "🌾", "thinking", 900); }
       if (re("rain|weather|వర్షం|వాన|వాతావరణ").test(q)) { const w = f.filter(i => i.kind === "weather"); if (w.length) return one("farming", w, "🌧️", "thinking", 900); }
