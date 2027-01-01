@@ -3,6 +3,24 @@
  "note": "⭐ మీరు చేయాల్సినవి మిస్ అయినవి 'Your work' పైన విడిగా ఉన్నాయి",
  "todo": [
   {
+   "id": "o-pc-restart",
+   "who": "you",
+   "prio": "now",
+   "missed": 0,
+   "title": "🖥 ఇంటి PC లో Habit లింక్‌ని మళ్ళీ మొదలుపెట్టండి · 3 నిమిషాలు",
+   "why": "1 Jan 6:27 PM: కొత్త బ్రెయిన్ పెద్ద కాపీ (Q6) ఈ 4 GB కార్డ్‌కి పెద్దది — లోడ్ చేస్తుంటే లింక్ ఆగిపోయింది. సరిపోయే చిన్న కాపీ (Q4) సిద్ధం, కొత్త హెల్పర్ (v9) కూడా సిద్ధం: మళ్ళీ మొదలుపెడితే రెండూ దానంతట అవే వస్తాయి.",
+   "steps": [
+    "ఇంటి కంప్యూటర్‌లో 'Habit home brain - keep this window open' అనే నల్ల విండో కనిపిస్తే, పైన కుడివైపు X నొక్కి మూసేయండి",
+    "కింద టాస్క్‌బార్ కుడి మూలలో Ollama బొమ్మ (చిన్న లామా) మీద రైట్ క్లిక్ › 'Quit Ollama' నొక్కండి (కనిపించకపోతే ^ బాణం నొక్కి చూడండి)",
+    "Start బటన్ నొక్కి Ollama అని టైప్ చేసి Enter — Ollama మళ్ళీ మొదలవుతుంది",
+    "మళ్ళీ Start నొక్కి cmd అని టైప్ చేసి Enter — నల్ల Command Prompt తెరుచుకుంటుంది",
+    "అందులో ఈ లైన్ టైప్ చేసి Enter: curl -o habit-link.bat https://raw.githubusercontent.com/kishorerevenue-svg/Big.D/main/pc/habit-link.bat",
+    "తర్వాత ఈ లైన్ టైప్ చేసి Enter: start habit-link.bat",
+    "కొత్త నల్ల విండోలో 'Connected to the Habit server' అని వస్తే చాలు — ఆ విండోని మూయకండి (చిన్నది చేయొచ్చు)",
+    "కంప్యూటర్ ఆన్‌లోనే ఉంచండి: కొత్త బ్రెయిన్ (Q4, సుమారు 3 GB) దానంతట అదే దిగుతుంది, 20-30 నిమిషాలు"
+   ]
+  },
+  {
    "id": "c-launch-2027",
    "who": "claude",
    "prio": "now",
@@ -58,18 +76,6 @@
    "why": "1 Jan: OpenStreetMap తో ప్రదేశాలు, Natural Earth (ఉచితం) భూమి బొమ్మ, దారి చుక్క చుక్కగా. ఇంకా మిగిలింది: AI ఉదాహరణ బొమ్మలు."
   },
   {
-   "id": "o-pc-on",
-   "who": "you",
-   "prio": "now",
-   "title": "🖥 ఇంటి PC ఆన్‌లో ఉంచండి (ఈరోజు 3:50 కి ఆఫ్ అయింది)",
-   "why": "కొత్తగా ట్రైన్ అయిన habit-gemma v9 PC లోకి వెళ్ళింది (3:45). దాని పరీక్షలు, రాత్రి పాఠాలు PC ఆన్‌లో ఉంటేనే జరుగుతాయి.",
-   "steps": [
-    "ఇంట్లో కంప్యూటర్ ఆన్ చేయండి",
-    "Habit helper నల్ల విండో దానంతట అదే తెరుచుకుంటుంది — మూయకండి",
-    "స్లీప్‌కి పోకుండా: Windows Start › Settings › System › Power › Screen and sleep › 'When plugged in, put my device to sleep' → Never"
-   ]
-  },
-  {
    "id": "o-desk-try",
    "who": "you",
    "prio": "now",
@@ -110,20 +116,6 @@
     "ఈ చాట్‌లో ఒక్క లైన్: ఏది బాగుంది, ఏది మార్చాలి"
    ],
    "missed": 5
-  },
-  {
-   "id": "o-tabs5-ok",
-   "who": "you",
-   "prio": "now",
-   "title": "📱 కొత్త 5-ట్యాబ్ యాప్ తయారైంది — ఫొటో చూసి 'tabs ok' అనండి · 2 నిమిషాలు",
-   "why": "1 Jan: కొత్త యాప్ ui-5tabs బ్రాంచ్‌లో తయారైంది (హ్యాబిట్ · నా పని · చాట్ · 🎤 · చూడు · నేను). మీ 'tabs ok' వచ్చాకే అందరి యాప్‌లో మారుస్తాను.",
-   "steps": [
-    "Claude యాప్‌లో ఈ చాట్ తెరవండి",
-    "Claude పంపిన 'te-home.png' ఫొటో నొక్కి చూడండి — కింద 5 ట్యాబ్‌లు",
-    "'నా పని' లో పైన ఆఫీస్ డెస్క్ కార్డ్, కింద లేఖలు/ఫైళ్లు ఉంటాయి; 'చూడు' లో ట్రెండింగ్ + వార్తలు (పైన మార్పు బటన్); 'నేను' లో పెట్, రిమైండర్లు, కుటుంబం, వాల్ట్",
-    "బాగుంటే ఈ చాట్‌లో 'tabs ok' అని పంపండి; ఏదైనా మార్చాలంటే చెప్పండి"
-   ],
-   "missed": 2
   },
   {
    "id": "o-reupload",
@@ -838,19 +830,6 @@
     "Black screen: bash /root/Big.D/server/set-key.sh GOOGLE_TTS_KEY (paste when asked)",
     "Billing › Budgets & alerts › ₹100 alert"
    ]
-  },
-  {
-   "id": "t-office",
-   "who": "you",
-   "prio": "ongoing",
-   "title": "Upload office folders, one at a time",
-   "why": "More office files = better letters, Sy.No. history and search.",
-   "steps": [
-    "bigdai.tech/office › 🏛 Office box › office code › Open",
-    "choose a folder › one office folder › Upload",
-    "Leave personal folders out"
-   ],
-   "done": true
   },
   {
    "id": "t-practice",
