@@ -470,12 +470,21 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
 
   const homeWhy = () => !homeUrl() ? "PC helper not connected" : (off() ? "own brain is off" : (home.why || ""));
   /** A plain short answer from one of our own brains ("here" = the server, "home" = the PC): for the daily exam. */
+  // (2 Jan: the exam's PC answers came back empty (500) while the same brain answered people through pcbig: pcbig falls
+  // back to the PC's processor when the old graphics card breaks off, askPlain did not) — the same fallback here
+  let plainCpuUntil = 0;
   async function askPlain(question, where, ms = 90000, system = "Answer briefly and correctly.") {
+    if (where !== "home") return askPlain1(question, where, ms, system, false);
+    if (Date.now() < plainCpuUntil) return askPlain1(question, where, ms, system, true);
+    try { return await askPlain1(question, where, ms, system, false); }
+    catch (e) { const out = await askPlain1(question, where, ms, system, true); plainCpuUntil = Date.now() + 6 * 3600e3; console.log("Own brain: the PC's graphics card broke off on a short answer; the processor answered (6 h on the processor)"); return out; }
+  }
+  async function askPlain1(question, where, ms, system, cpu) {
     const url = where === "home" ? homeUrl() : BASE;
     if (!url) throw Object.assign(new Error("not set"), { status: 503 });
     const r = await fetch(url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify({
       model: where === "home" ? homeModel() : model(), stream: false, keep_alive: "10m",
-      messages: [{ role: "system", content: system }, { role: "user", content: question }], options: { num_predict: 120, temperature: 0.2 } }) });
+      messages: [{ role: "system", content: system }, { role: "user", content: question }], options: Object.assign({ num_predict: 120, temperature: 0.2 }, cpu ? { num_gpu: 0 } : {}) }) });
     // (2 Jan) an empty reply (the PC helper stopped a long job, or the relay broke) said plainly, not "Unexpected end of JSON input"
     const raw = await r.text(); let j = {}; try { j = raw ? JSON.parse(raw) : {}; } catch (e) { throw Object.assign(new Error("the PC sent a broken answer (" + raw.length + " bytes)"), { status: 502 }); }
     if (!raw) throw Object.assign(new Error("the PC sent an empty answer (" + r.status + ")"), { status: 502 });
