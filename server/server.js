@@ -401,6 +401,8 @@ function ownShadow(kind, q, docs, cc, teacher, facts = null) {
 // (cross-check by code, then piece by piece), and CODE marks it: the facts that must be there, the findings it must keep,
 // numbers it made up. Nightly at 02:30 IST when the PC is free, or "paper-exam" in the Lab. Marks go to the graduation table.
 let paperBusy = false;
+// (2 Jan) the night's run is remembered across restarts (a restart at 03:40 ran all the cases a second time)
+try { const l = fs.readFileSync(path.join(DATA_DIR, "paper-exam.jsonl"), "utf8").trim().split("\n").pop(); const at = JSON.parse(l).at; if (Date.now() - Date.parse(at) < 20 * 3600e3) global.__paperDay = new Date(Date.parse(at) + 5.5 * 3600e3).toISOString().slice(0, 10); } catch (e) { }
 function paperCases() { const dir = path.join(__dirname, "paper-exams"), out = []; try { for (const f of fs.readdirSync(dir)) if (/\.json$/.test(f)) { try { out.push(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))); } catch (e) { } } } catch (e) { }
   try { const x = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "paper-exams.json"), "utf8")); if (Array.isArray(x)) out.push(...x); } catch (e) { } return out.filter(c => c && c.id && c.ask && Array.isArray(c.docs) && c.expect); }
 function paperMark(text, c, docs, cc) {

@@ -255,7 +255,13 @@ module.exports = function makeJunior({ dataDir, serverDir, learn, health, codeBo
     try {
       // the owner's own requests first, then the owner's missions (🎯), then the Lab's own daily ideas (🧪)
       const rank = x => /^🧪/.test(x.text) ? 2 : /^🎯/.test(x.text) ? 1 : 0;
-      for (const r of (st.requests || []).filter(x => x.status === "new").sort((a, b) => rank(a) - rank(b)).slice(0, 2)) {
+      // (2 Jan, the watchdog: 16 jobs in a day, 0 done, 21 lakh tokens for nothing — and the open teachers' day was gone, so
+      // our brain got no teaching) after 4 jobs fail with no change in one day and none succeed, the junior rests till tomorrow
+      // — except the owner's own requests (no 🎯 / 🧪), which still go
+      const dayIst = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), todayItems = (st.items || []).filter(x => x && x.v === 3 && new Date(Date.parse(x.at) + 5.5 * 3600e3).toISOString().slice(0, 10) === dayIst);
+      const resting = todayItems.filter(x => x.status === "failed").length >= 4 && !todayItems.some(x => x.status !== "failed");
+      if (resting && st.restNoted !== dayIst) { st.restNoted = dayIst; console.log("Junior: " + todayItems.length + " jobs failed today with no change — only the owner's own requests until tomorrow"); }
+      for (const r of (st.requests || []).filter(x => x.status === "new" && (!resting || !/^(🧪|🎯)/.test(x.text))).sort((a, b) => rank(a) - rank(b)).slice(0, 2)) {
         try {
           const u = await understand(r.text);
           if (r.change) u.kind = "code";          // (from 🛠 Improve Habit: always a change to the app)
