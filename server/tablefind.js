@@ -107,10 +107,20 @@ module.exports = function makeTableFind({ learn }) {
     const COMMON = /^(rdo|vro|mro|tahsildar|collector|గారి|గారికి|గారు|లేఖ|లేఖకు|లెటర్|letter|report|రిపోర్ట్|నివేదిక|జవాబు|రాయాలి|రాయి|dt|rc|no|file|ఫైల్|the|and|for|from|to|of|కి|కు|లో|మరియు|office|ఆఫీస్|కార్యాలయం|submit|reply)$/i;
     const stem = w => w.replace(/(లో|కి|కు|లోని|గారి|గారికి|ల్లో|ను|ని)$/, "");
     const qWords = new Set(String(q).toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F\/.-]+/).filter(Boolean).flatMap(w => [w, stem(w)]));
+    // (1 Jan, the exam: "check slips" did not name the file "Revenue Checkslips", so a new talk about it got general
+    // knowledge) words written together or apart are the same word: two or three question words joined ("check"+"slips")
+    // also count, and a title word written apart ("Web land") is looked for joined
+    { const ws = String(q).toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(Boolean);
+      for (let i = 0; i < ws.length - 1; i++) { qWords.add(ws[i] + ws[i + 1]); qWords.add(stem(ws[i] + ws[i + 1])); if (i < ws.length - 2) qWords.add(ws[i] + ws[i + 1] + ws[i + 2]); } }
+    // a long title word counts alone only when it is RARE among the files (a village name in 20 titles names none of them)
+    const wordFiles = new Map(); for (const it of vis) for (const w of new Set(String(it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/))) wordFiles.set(w, (wordFiles.get(w) || 0) + 1);
+    const rareLong = w => w.length >= 7 && qWords.has(w) && (wordFiles.get(w) || 0) <= 2;
     let best = null;
     for (const it of vis) {
       const titleWords = String(it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(w => w.length >= 3 && !COMMON.test(w) && !/^\d+$/.test(w));
-      const named = titleWords.length && titleWords.filter(w => qWords.has(w) || qWords.has(stem(w))).length >= Math.min(2, titleWords.length);
+      const nHit = titleWords.filter(w => qWords.has(w) || qWords.has(stem(w))).length;
+      // one long, distinctive title word ("checkslips", 7+ letters) said with a file word is enough to name it
+      const named = titleWords.length && (nHit >= Math.min(2, titleWords.length) || (nHit === 1 && titleWords.some(rareLong) && /ఫైల్|ఫైలు|file|విషయం|register|రిజిస్టర్|slip|list|జాబితా/i.test(ql)));
       if (!named && !terms.length) continue;
       const t = tableOf(it.id);
       if (!t) {
@@ -118,7 +128,8 @@ module.exports = function makeTableFind({ learn }) {
         // ANOTHER file whose rows shared a word and answered from it.) A file named in the question is THE file: it is kept
         // (whole) even when it is not a table, and no other file is picked in its place.
         const tl = String(it.title || "").toLowerCase().trim();
-        const strong = titleWords.length >= 2 ? titleWords.filter(w => qWords.has(w) || qWords.has(stem(w))).length >= 2 : (tl.length >= 4 && new RegExp(tl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*(ఫైల్|ఫైలు|file|లో|register|రిజిస్టర్)", "i").test(ql));
+        const longHit = titleWords.some(rareLong);
+        const strong = titleWords.length >= 2 ? (nHit >= 2 || (named && longHit)) : (tl.length >= 4 && new RegExp(tl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*(ఫైల్|ఫైలు|file|లో|register|రిజిస్టర్)", "i").test(ql));
         if (named && strong) { const sc = 20 + titleWords.filter(w => qWords.has(w)).length + (it.scope === "my:" + uid ? 1 : 0);
           if (!best || sc > best.score) best = { it, t: null, score: sc, named: true, whole: true }; }
         continue;

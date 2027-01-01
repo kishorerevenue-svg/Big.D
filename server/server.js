@@ -998,7 +998,9 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
           return { emotion: "happy", brain: "habit-gemma", own: true, reply: "⚖️ మన సొంత బ్రెయిన్ (ఇంటి PC) మీ " + docs.length + " పేపర్లు చదివి 14 పాయింట్ల ప్రొఫార్మాలో రాసింది. [fill] ఉన్న చోట్ల మీ రికార్డుల నుంచి నింపండి; సంతకం ముందు ఒకసారి చదవండి.",
             actions: [{ type: "show_text", title: "Written instructions (own brain)", text: o.text }] }; } } catch (e) { console.error("Court instructions, own brain:", e.message); } }
       console.log("Court instructions: the maker didn't finish in time — the queue takes it");
-      if (!ctx.fromQueue) { ownOnly = true; }   // falls to the queue below, never to the small brain
+      // (1 Jan, the exam: the maker timed out at ~55 s, then the small brain was still asked (ownOnly) and its answer thrown
+      // away by the queue — 126 s in all, the phone had long given up) the queue takes it AT ONCE, no more brain calls
+      if (!ctx.fromQueue) { ownOnly = true; if (ctx.uid) ctx.straightToQueue = true; }
     } catch (e) { console.error("Court instructions in the chat:", String(e.message || e).slice(0, 120)); }
   }
   // 🚑 (31 Dec, the exam: "father fell, head injury, can't speak properly" took 33 s) an emergency is answered at once, by rules
@@ -1013,7 +1015,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       reply: te ? "🚑 వెంటనే 108 కి ఫోన్ చేయండి (అంబులెన్స్) — ఆలస్యం వద్దు. 108 రాకపోతే దగ్గరి పెద్ద ఆసుపత్రికి తీసుకెళ్ళండి.\n\nఈలోపు:\n• వాళ్ళను ఒంటరిగా వదలకండి; కదల్చకండి (తల/మెడ దెబ్బ అయితే అసలు కదల్చకండి).\n• ఊపిరి, స్పృహ చూస్తూ ఉండండి. వాంతి వస్తే పక్కకి తిప్పండి.\n• నోట్లో ఏమీ (నీళ్ళు, ఆహారం, మందులు) పెట్టకండి.\n• ఎప్పుడు మొదలైందో టైమ్ గుర్తు పెట్టుకోండి — డాక్టర్‌కి చాలా ముఖ్యం (మాట ముద్ద, మూతి వంకర అయితే పక్షవాతం కావచ్చు: ప్రతి నిమిషం విలువైనది).\n• రక్తం పోతుంటే శుభ్రమైన గుడ్డతో గట్టిగా నొక్కి పట్టండి."
         : "🚑 Call 108 (ambulance) now — don't wait. If it can't come, take them to the nearest big hospital.\n\nMeanwhile:\n• Stay with them; don't move them (never with a head or neck injury).\n• Watch breathing and consciousness; if they vomit, turn them on their side.\n• Nothing by mouth (no water, food or tablets).\n• Note the time it started — doctors need it (slurred speech or a drooping face can be a stroke: every minute counts).\n• For bleeding, press firmly with a clean cloth." };
   }
-  let p = honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
+  let p = ctx.straightToQueue ? { own: true, reply: "", actions: [] } : honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
   if (p && p.missingFile && !ownOnly) {
     try {
       const again = honest(await askPetRaw(messages.concat([{ role: "assistant", content: String(p.reply || "") }, { role: "user", content: lastText + "\n\n(You said you made the file, but no make_file action came. Give the make_file action now with the full content blocks — the whole document.)" }]), lang, ctx, ownOnly), lang);
@@ -1059,7 +1061,13 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
     if (p && ctx.uid && !ctx.fromQueue) { const done = bigJobs.ready(ctx.uid); if (done.length) {
       const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
       p.reply = (te ? "📄 ముందు మీరు అడిగినది రాసి పెట్టాను: " : "📄 What you asked before is ready: ") + done.map(d => "“" + d.asked.slice(0, 60) + "”").join(", ") + (te ? " — కింద ఉంది, 'నా ఫైళ్లు'లో కూడా ఉంది.\n\n" : " — below, and in 'My files'.\n\n") + (p.reply || "");
-      p.actions = done.flatMap(d => d.actions || []).concat(p.actions || []);
+      // (1 Jan, the exam: "what you asked before is ready — below" came with NOTHING below: the queue's paper was written in
+      // the reply, not in an action, and only the actions were given) the paper itself always comes: from its action, or
+      // the whole text kept in their files
+      const docAct = d => { const a = (d.actions || []).filter(x => (x.type === "show_text" && String(x.text || "").length > 200) || (x.type === "make_file" && (x.content || x.text)));
+        if (a.length) return d.actions; let text = ""; try { text = d.file ? String(learn.readKnowledge(d.file) || "") : ""; } catch (e) { }
+        return (d.actions || []).concat([{ type: "show_text", title: "📄 " + String(d.asked || "").slice(0, 60), text: text || String(d.reply || "") }]); };
+      p.actions = done.flatMap(docAct).concat(p.actions || []);
     } }
   } catch (e) { console.error("Big jobs:", e.message); }
   try { if (p && p.plan) { console.log("Thinking: plan with " + ["facts", "asked", "mismatches", "law", "missing"].map(k => k + " " + ((p.plan[k] || []).length || 0)).join(", ")); ctx.lastPlan = p.plan; if (!ctx.exam) delete p.plan; } } catch (e) { }
