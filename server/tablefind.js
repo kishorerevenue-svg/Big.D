@@ -25,9 +25,56 @@ module.exports = function makeTableFind({ learn }) {
     const rowRe = /^\s*\d{1,5}[.)]?\s+\S+.*\s\S+/;            // "12 Pendurthi 122-1 0.960 Teketi …" or "1. …"
     const rows = lines.filter(l => rowRe.test(l) || (l.includes("\t") && l.split("\t").length >= 3) || (l.split("|").length >= 4));
     const header = lines.find(l => /sl\.?\s*no|s\.?\s*no|క్ర\.?\s*సం/i.test(l)) || "";
-    const t = rows.length >= 8 && rows.length >= lines.length * 0.3 ? { title: it.title, rows, header: header.trim(), scope: it.scope } : null;
+    const t = rows.length >= 8 && rows.length >= lines.length * 0.3 ? { title: it.title, rows, header: header.trim(), scope: it.scope, cols: colsOf(lines) } : null;
     cache.set(id, { chars: it.chars, t });
     return t;
+  }
+  // 📊 (1 Jan, blueprint skill 3 "Word/Excel sheet columns by name") a sheet saved from Excel keeps its columns (tabs):
+  // the header row names them, so "village-wise", "total amount", "status pending" work on the right COLUMN, by code
+  function colsOf(lines) {
+    const tabbed = lines.filter(l => l.split("\t").length >= 3);
+    if (tabbed.length < 5) return null;
+    const hi = tabbed.findIndex(l => { const c = l.split("\t").map(x => x.trim()).filter(Boolean); return c.length >= 3 && c.filter(x => !/^[\d.,%\/-]+$/.test(x)).length >= c.length * 0.7; });
+    if (hi < 0) return null;
+    const names = tabbed[hi].split("\t").map(x => x.trim());
+    const data = tabbed.slice(hi + 1).map(l => l.split("\t").map(x => x.trim())).filter(r => r.filter(Boolean).length >= 2 && r.join("\t") !== tabbed[hi]);
+    return data.length >= 3 ? { names, data } : null;
+  }
+  const COL_TE = [[/గ్రామ|ఊరు|village/i, "village"], [/మండల|mandal/i, "mandal"], [/జిల్లా|district/i, "district"], [/స్థితి|స్టేటస్|status|state/i, "status"], [/సర్వే|survey|sy/i, "survey"],
+    [/పేరు|పేర్లు|name/i, "name"], [/తేదీ|date/i, "date"], [/మొత్తం|అమౌంట్|రూపాయ|amount|rs|value/i, "amount"], [/విస్తీర్ణ|ఎకరా|extent|acre/i, "extent"], [/సేవ|service/i, "service"], [/కులం|caste|category|వర్గ/i, "category"], [/పెండింగ్|pending/i, "pending"], [/అధికారి|officer|vro|ఉద్యోగి|staff/i, "officer"]];
+  /** the column a word of the question names: by its own name, or by the Telugu word for it */
+  function colFor(cols, word) {
+    const w = String(word || "").toLowerCase().replace(/(లో|కి|ల|ల్లో|వారీగా|వారీ|wise|-)$/g, ""); if (w.length < 2) return -1;
+    let i = cols.names.findIndex(n => n && (n.toLowerCase() === w || n.toLowerCase().includes(w) || (w.length >= 4 && w.includes(n.toLowerCase()))));
+    if (i >= 0) return i;
+    const key = (COL_TE.find(([re]) => re.test(w)) || [])[1]; if (!key) return -1;
+    return cols.names.findIndex(n => (COL_TE.find(([re]) => re.test(n)) || [])[1] === key);
+  }
+  const num = x => { const v = Number(String(x || "").replace(/,/g, "").replace(/^rs\.?\s*/i, "")); return Number.isFinite(v) && String(x).trim() !== "" ? v : null; };
+  /** the columns' part of the answer: group by a column, the total of a column, rows where a column has a value */
+  function colWork(cols, q) {
+    if (!cols) return "";
+    const out = [], words = String(q).replace(/[?,.!()"“”]/g, " ").split(/\s+/).filter(Boolean);
+    // "village-wise" / "గ్రామం వారీగా" / "by village"
+    const gw = (String(q).match(/(\S+?)\s*-?\s*(వారీగా|వారీ|wise)(?=[\s?,.!]|$)|\bby\s+(\w+)/i) || []); const gword = gw[1] || gw[3];
+    const gi = gword ? colFor(cols, gword) : -1;
+    const sumWord = words.find((w, k) => /total|sum|మొత్తం/i.test(w) && (colFor(cols, words[k + 1]) >= 0 || colFor(cols, words[k - 1]) >= 0));
+    let si = -1; if (sumWord) { const k = words.indexOf(sumWord); si = colFor(cols, words[k + 1]); if (si < 0 || si === gi) si = colFor(cols, words[k - 1]); }
+    if (si < 0) si = cols.names.findIndex((n, i) => i !== gi && /amount|మొత్తం|rs|extent|విస్తీర్ణ|total/i.test(n) && cols.data.filter(r => num(r[i]) !== null).length >= cols.data.length * 0.6);
+    // a value named in the question that is in one column (e.g. "pending" in Status)
+    let fi = -1, fv = "";
+    for (const w of words) { if (w.length < 3) continue; const lw = w.toLowerCase();
+      for (let i = 0; i < cols.names.length; i++) if (i !== gi && cols.data.filter(r => String(r[i] || "").toLowerCase() === lw).length >= 1) { fi = i; fv = lw; break; }
+      if (fi >= 0) break; }
+    let data = cols.data;
+    if (fi >= 0) { data = data.filter(r => String(r[fi] || "").toLowerCase() === fv); out.push(`Rows where “${cols.names[fi]}” is “${fv}”: ${data.length} (of ${cols.data.length})`); }
+    if (si >= 0) { const vals = data.map(r => num(r[si])).filter(v => v !== null); if (vals.length) out.push(`Total of “${cols.names[si]}”${fi >= 0 ? " in those rows" : ""}: ${Math.round(vals.reduce((a, v) => a + v, 0) * 1000) / 1000} (${vals.length} rows with a number)`); }
+    if (gi >= 0) {
+      const g = new Map(); for (const r of data) { const k = String(r[gi] || "(blank)"); const e = g.get(k) || { n: 0, s: 0 }; e.n++; if (si >= 0 && num(r[si]) !== null) e.s += num(r[si]); g.set(k, e); }
+      const list = [...g.entries()].sort((a, b) => b[1].n - a[1].n);
+      out.push(`By “${cols.names[gi]}” (${list.length} different): ` + list.slice(0, 40).map(([k, e]) => `${k} ${e.n}` + (si >= 0 ? ` (${cols.names[si]} ${Math.round(e.s * 1000) / 1000})` : "")).join(" · "));
+    }
+    return out.length ? "COLUMNS (worked out by code on the sheet's own columns: " + cols.names.filter(Boolean).join(" | ") + "):\n" + out.join("\n") + "\n" : "";
   }
   const isSy = w => /^\d{1,4}(?:[-\/]\d{0,4}[A-Za-z]?){0,3}$/.test(w);
   function termsOf(q) {
@@ -104,7 +151,7 @@ Count and list from the file itself (each part once; a part repeated under anoth
     // a money sum is not a question about a register — unless it names a register, list or file
     const FILE_WORDS = /రిజిస్టర్|జాబితా|లిస్ట్|ఎక్సెల్|షీట్|పట్టిక|ఫైల్|ఫైలు|register|list|sheet|excel|table|file|rows|entries|assignments?|అసైన్/i;
     if (!FILE_WORDS.test(q) && (/రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|\b(write|draft|prepare)\b/i.test(q) || /\b(emi|interest|loan)\b|వడ్డీ|ఈఎంఐ|లోన్|అప్పు/i.test(q))) return "";
-    if (!/ఎన్ని|ఎంత|ఎవరు|ఎవరెవరు|ఎవరెవరి|ఎవరికి|ఎవరి |ఏవి|ఏయే|లిస్ట్|మొత్తం|ఏ ఏ|ఏమేమి|రెండుసార్లు|వివరాలు|how many|how much|who|whose|list|total|which|all the|details|twice|duplicate|rows|entries|sheet|excel|register|table|ఎక్సెల్|రిజిస్టర్|పట్టిక|జాబితా/i.test(q)) return "";
+    if (!/వారీగా|వారీ|wise|\bby\b|ఎన్ని|ఎంత|ఎవరు|ఎవరెవరు|ఎవరెవరి|ఎవరికి|ఎవరి |ఏవి|ఏయే|లిస్ట్|మొత్తం|ఏ ఏ|ఏమేమి|రెండుసార్లు|వివరాలు|how many|how much|who|whose|list|total|which|all the|details|twice|duplicate|rows|entries|sheet|excel|register|table|ఎక్సెల్|రిజిస్టర్|పట్టిక|జాబితా/i.test(q)) return "";
     const b = pick(q, uid, owner); if (!b) return "";
     // the file's own name is not a filter ("Pendurthi Assg" names the file, not the village Pendurthi)
     const tw = new Set(String(b.it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(w => w.length >= 3));
@@ -119,11 +166,12 @@ Count and list from the file itself (each part once; a part repeated under anoth
     const allBody = b.t.rows.map(r => r.replace(/^\s*\d{1,5}[.)]?\s+/, "").replace(/\s+/g, " "));
     const dupAll = terms.length ? [] : [...new Set(allBody.filter((r, i) => allBody.indexOf(r) !== i))];
     console.log("Table search: “" + b.it.title + "” — " + b.t.rows.length + " rows read, " + rows.length + " match");
+    const cw = colWork(b.t.cols, q); if (cw) console.log("Table search: the sheet's columns worked out by code");
     return `WHOLE-FILE SEARCH (done by code: EVERY row of the file was read — these counts are exact; use them, don't count again):
 File: “${b.it.title}” — ${b.t.rows.length} rows in all.${b.t.header ? "\nColumns: " + b.t.header : ""}
-${terms.length ? "Rows " + how + ": " + rows.length + (sum ? " · total of the extent column: " + (Math.round(sum * 1000) / 1000) : "") : "(the question names no person/number/village found in the file: answer from the whole list below if it asks for counts)"}
+${cw}${terms.length ? "Rows " + how + ": " + rows.length + (sum ? " · total of the extent column: " + (Math.round(sum * 1000) / 1000) : "") : "(the question names no person/number/village found in the file: answer from the whole list below if it asks for counts)"}
 ${rows.slice(0, 70).map(r => "  " + r.replace(/\s+/g, " ").trim()).join("\n")}${rows.length > 70 ? "\n  … and " + (rows.length - 70) + " more rows" : ""}${dup.length ? "\nWRITTEN TWICE (same row repeated): " + dup.slice(0, 8).join(" | ") : ""}${dupAll.length ? "\nRows written twice in the file: " + dupAll.slice(0, 8).join(" | ") : ""}
 Say the number of rows and the total plainly, then the list (name, survey number, extent, DR/order no.) — and point out rows written twice. Copy names, numbers and words EXACTLY as the file writes them (never translate or re-spell a name).`;
   }
-  return { forQuestion, tableOf, termsOf, skelTe, skelEn };
+  return { forQuestion, tableOf, termsOf, skelTe, skelEn, colWork, colsOf };
 };
