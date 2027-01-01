@@ -1960,7 +1960,11 @@ Reply with JSON only: {"text":"the fixed message"}`;
       try {
         const q0 = messages[messages.length - 1].content;
         const general = out._general === true || out.everyone === true; delete out._general;
-        if (general && typeof q0 === "string" && !ctx.world && ctx.learn !== false && ["open", "own", "gemini"].includes(out.brain) && !(out.actions || []).length) {
+        // (1 Jan: in two weeks only ONE real question reached the lesson line — the brain hardly ever marks "general") code
+        // also judges it: a plain question (what / how / why / ఏమిటి / ఎలా …), short, with no file, papers, desk or memory in play
+        const codeGeneral = typeof q0 === "string" && q0.length >= 8 && q0.length <= 300 && !ctx.papersDocs && !ctx.pastTalk && !ctx.crossCheck && !ctx.tableHits &&
+          /\?|ఏమిటి|ఏంటి|ఎలా|ఎందుకు|ఎవరు|ఎక్కడ|ఎప్పుడు|ఎంత|ఎన్ని|చెప్పు|అంటే|\b(what|how|why|who|where|when|which|explain|meaning|tell me about)\b/i.test(q0) && !/\b(my|me|mine|our)\b|నా |నాకు|మా |మాకు|నేను/i.test(q0);
+        if ((general || codeGeneral) && typeof q0 === "string" && !ctx.world && ctx.learn !== false && ["open", "own", "gemini"].includes(out.brain) && !(out.actions || []).length) {
           const mine = personalWords(messages, ctx, q0), low = String(out.reply || "").toLowerCase();
           if (!mine.some(w => low.includes(w))) pcLearn.recordReal({ question: q0, answer: out.reply, by: out.brain });   // (nothing of theirs in it)
         }

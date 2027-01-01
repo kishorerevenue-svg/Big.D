@@ -79,13 +79,16 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
 
   /** The pairs go next to the owner's lessons on Hugging Face (private), where the weekly training reads them. */
   async function push() {
-    const token = String(process.env.HF_TOKEN || "").trim(); if (!token || !st.pairs.length) return { ok: false };
+    const token = String(process.env.HF_TOKEN || "").trim(); if (!token || (!st.pairs.length && !st.waiting.length)) return { ok: false };
     const base = (process.env.HF_BASE || "https://huggingface.co").replace(/\/+$/, ""), H = { authorization: "Bearer " + token };
     const who = await fetch(base + "/api/whoami-v2", { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.json()).catch(() => ({}));
     if (!who.name) return { ok: false };
     const content = Buffer.from(st.pairs.map(p => JSON.stringify(p)).join("\n"), "utf8").toString("base64");
     const body = [{ key: "header", value: { summary: "Our PC brain's work, marked by an open teacher brain", description: "" } },
-      { key: "file", value: { content, path: "pc-pairs.jsonl", encoding: "base64" } }].map(x => JSON.stringify(x)).join("\n");
+      { key: "file", value: { content, path: "pc-pairs.jsonl", encoding: "base64" } },
+      // (1 Jan) the lesson line: the waiting QUESTIONS only (already scrubbed), for Big Gemma to answer in the weekly run
+      { key: "file", value: { content: Buffer.from(st.waiting.map(w => JSON.stringify({ q: w.prompt.slice(0, 1500), real: !!w.real })).join("\n"), "utf8").toString("base64"), path: "pc-waiting.jsonl", encoding: "base64" } }]
+      .map(x => JSON.stringify(x)).join("\n");
     const r = await fetch(base + "/api/datasets/" + who.name + "/habit-lessons/commit/main", { method: "POST", headers: Object.assign({ "content-type": "application/x-ndjson" }, H), body, signal: AbortSignal.timeout(60000) });
     if (r.ok) { st.pushedAt = Date.now(); save(); }
     return { ok: r.ok };
