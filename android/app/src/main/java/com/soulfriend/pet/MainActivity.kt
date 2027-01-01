@@ -428,7 +428,7 @@ class MainActivity : Activity() {
             "pet" -> petPage()
             "tasks" -> tasksPage()
             "me" -> mePage()
-            "trend" -> { watchSwitch(); sectionChat("watch"); pageHeader("🔥 " + t("Trending", "ట్రెండింగ్"), t("What India is talking about today, and what people say", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, జనాలు ఏమంటున్నారు")); trending.build() }
+            "trend" -> { pageHeader("▶️ " + t("Watch", "చూడు"), t("What India is talking about today, news and videos", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, వార్తలు, వీడియోలు")); watchSwitch(); sectionChat("watch"); trending.build() }
             "files" -> filesPage()
             "code" -> { tab = "files"; work.view = "program"; program.newChat(); work.build() }
             "messages" -> messages.build()
@@ -1916,16 +1916,16 @@ class MainActivity : Activity() {
     }
 
     // =================== 4. FILES ===================
-    private fun filesPage() {
-        // 🗂 My work: the office desk sits on top of the letters and files list
-        if (work.view == "") sectionChat("work")
-        if (work.view == "" && BuildConfig.MESSAGE_REPLIES) add(ui.card(Ui.TEAL_SOFT).apply {
+    private fun filesPage() { work.build() }
+    /** 🗂 My work, under its title: the section's chat box, then the office desk on top of the letters and files list */
+    internal fun workExtras() {
+        sectionChat("work")
+        if (BuildConfig.MESSAGE_REPLIES) add(ui.card(Ui.TEAL_SOFT).apply {
             addView(ui.text("🗂 " + t("Office desk", "ఆఫీస్ డెస్క్"), 16f, Ui.TEAL_DARK, bold = true))
             val line = desk.topLine()
             addView(ui.text(line.ifBlank { t("Instructions and pending work from your office WhatsApp groups", "ఆఫీస్ WhatsApp గ్రూపుల్లోని ఆదేశాలు, పెండింగ్ పనులు") }, 13.5f, Ui.INK).apply { setPadding(0, dp(4), 0, 0) })
             setOnClickListener { go("desk") }
         }, 4)
-        work.build()         // the Work list; a letter or a program opens as its own chat
     }
 
     /** 📂 Your letters & files (opened from the Files page's ⋮). */
