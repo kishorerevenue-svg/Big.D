@@ -476,7 +476,9 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     const r = await fetch(url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify({
       model: where === "home" ? homeModel() : model(), stream: false, keep_alive: "10m",
       messages: [{ role: "system", content: system }, { role: "user", content: question }], options: { num_predict: 120, temperature: 0.2 } }) });
-    const j = await r.json();
+    // (2 Jan) an empty reply (the PC helper stopped a long job, or the relay broke) said plainly, not "Unexpected end of JSON input"
+    const raw = await r.text(); let j = {}; try { j = raw ? JSON.parse(raw) : {}; } catch (e) { throw Object.assign(new Error("the PC sent a broken answer (" + raw.length + " bytes)"), { status: 502 }); }
+    if (!raw) throw Object.assign(new Error("the PC sent an empty answer (" + r.status + ")"), { status: 502 });
     if (!r.ok) throw Object.assign(new Error(String(j.error || r.status)), { status: r.status });
     return String((j.message || {}).content || "").trim();
   }
