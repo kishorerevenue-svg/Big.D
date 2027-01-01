@@ -66,9 +66,10 @@ module.exports = function makeGraduation({ DATA_DIR, health, practice, ownVsTeac
       const tl = last.filter(x => x.teacher != null), teacher = tl.length ? tl.reduce((a, x) => a + x.teacher, 0) / tl.length : null;
       const enough = last.length >= 5;
       const state = enough && own >= 80 && (teacher == null || own >= teacher - 5) ? "graduated" : own >= 60 ? "close" : "learning";
-      // the trend: the first half of the samples vs the second
-      const h = Math.floor(last.length / 2), a1 = last.slice(0, h), a2 = last.slice(h);
-      const trend = h ? Math.round(a2.reduce((a, x) => a + x.own, 0) / a2.length - a1.reduce((a, x) => a + x.own, 0) / a1.length) : 0;
+      // the trend: within ONE exam only (different exams have different marks), its first marks vs its latest
+      let trend = 0;
+      for (const src of [...new Set(last.map(x => x.src))]) { const xs = last.filter(x => x.src === src); if (xs.length >= 2) { const h = Math.floor(xs.length / 2), a1 = xs.slice(0, h), a2 = xs.slice(h);
+        trend = Math.round(a2.reduce((a, x) => a + x.own, 0) / a2.length - a1.reduce((a, x) => a + x.own, 0) / a1.length); break; } }
       return { subject: k, own: Math.round(own), teacher: teacher == null ? null : Math.round(teacher), samples: last.length, state, trend, from: [...new Set(last.map(x => x.src))].join("+") };
     }).sort((a, b) => (b.state === "graduated") - (a.state === "graduated") || b.own - a.own);
   }
