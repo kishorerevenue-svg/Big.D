@@ -216,6 +216,20 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
         s += ev(t0, d, "SubEn", `{\\an4\\pos(${x + 16},${y + Math.round((rh - 10) / 2)})\\fs${Math.round(Math.min(rh * 0.5, H * 0.05))}\\c${NEON}}✓ {\\c&H00FFFFFF&}${k + 1}. ${esc(it)}`, 3); });
       if (v.cta) s += ev(Math.min(d - 1, 0.5 + items.length * 0.25), d, "Label", pop + esc(v.cta));
     } else if (lab) s += ev(0.25, d, "Label", pop + lab);
+    // (1 Jan, the owner's second dan.ai.telugu reel) the FIRST scene of a list video shows what is coming: a card with the
+    // steps as locked numbered slots and "0/N" — people stay to see them unlock one by one
+    if (sc._preview && sc._preview.n >= 3) {
+      const n = sc._preview.n, show = Math.min(n, 6), pw = Math.round(W * 0.78), ph = Math.round(H * 0.2), px = Math.round((W - pw) / 2), py = Math.round(H * 0.2), t0 = Math.min(0.6, d * 0.2);
+      s += ev(t0, d, "Draw", `{\\an7\\pos(0,0)\\1c&H0014141A&\\1a&H20&\\3c${NEON}\\bord2\\shad0\\fad(200,0)\\p1}${rect(px, py, pw, ph)}{\\p0}`, 2);
+      s += ev(t0, d, "SubEn", `{\\an7\\pos(${px + 22},${py + 18})\\fs${Math.round(H * 0.04)}\\c&H00FFFFFF&}${esc(sc._preview.title)}`, 3);
+      s += ev(t0, d, "Chip", `{\\an9\\pos(${px + pw - 18},${py + 14})}{\\c${NEON}}0/${n}`, 3);
+      const bw = Math.round((pw - 44 - (show - 1) * 14) / show), bh = Math.round(ph * 0.46), by = py + ph - bh - 20;
+      for (let k = 0; k < show; k++) { const bx = px + 22 + k * (bw + 14), tk = t0 + 0.15 + k * 0.08;
+        s += ev(tk, d, "Draw", `{\\an7\\pos(0,0)\\1c&H00FFFFFF&\\1a&HC0&\\3c&H00FFFFFF&\\3a&H60&\\bord2\\shad0\\p1}${rect(bx, by, bw, bh)}{\\p0}`, 2);
+        s += ev(tk, d, "SubEn", `{\\an5\\pos(${bx + Math.round(bw / 2)},${by + Math.round(bh / 2)})\\fs${Math.round(bh * 0.42)}\\c&H00DDDDDD&}${k + 1 === show && n > show ? "…" + n : k + 1}`, 3); }
+    }
+    // a video of a series ends with its number ("DAY 29") over the checklist — the owner's reel style
+    if (v.type === "checklist" && v.day) s += ev(Math.max(0.2, d - 2.2), d, "Label", `{\\an5\\pos(${Math.round(W / 2)},${Math.round(H * 0.5)})\\fs${Math.round(H * 0.16)}\\c${NEON}\\3c&H00000000&\\bord6\\fscx40\\fscy40\\t(0,300,\\fscx100\\fscy100)}` + esc(String(v.day)));
     return s;
   }
 
@@ -259,7 +273,9 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     { // one line for each step NUMBER (1 Jan, test 4: the chapter card and the scene after it both carried step 1 → 10 lines for 5 steps)
       const byNo = new Map(); for (const x of scenes) if (x.step && x.step.title && !byNo.has(x.step.no)) byNo.set(x.step.no, x);
       const steps = [...byNo.values()].sort((p, q) => p.step.no - q.step.no); if (steps.length >= 3 && !scenes.some(x => x.visual && x.visual.type === "checklist"))
-        scenes.push({ say: "", label: "", visual: { type: "checklist", title: script.title || "", items: steps.map(x => x.step.title), cta: opt.cta || "Habit ని ఫాలో అవ్వండి" }, _sec: Math.min(7, 2 + steps.length * 0.3) }); }
+        scenes.push({ say: "", label: "", visual: { type: "checklist", title: script.title || "", items: steps.map(x => x.step.title), cta: opt.cta || "Habit ని ఫాలో అవ్వండి", day: opt.day || "" }, _sec: Math.min(7, 2 + steps.length * 0.3) + (opt.day ? 1.2 : 0) });
+      if (steps.length >= 3 && scenes[0] && !scenes[0].step) { const m = String(script.title || "").match(/(\d+)\s+(\S+)/);
+        scenes[0]._preview = { n: byNo.size, title: m ? m[1] + " " + m[2] : byNo.size + " స్టెప్స్" }; } }
     // each scene lasts as long as its words (the voice's length shared by the letters of each "say")
     let total = 0; if (voiceFile) { try { total = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", voiceFile], 30000)).trim()) || 0; } catch (e) { } }
     const chars = scenes.map(s => Math.max(12, s.say.length)), sum = chars.reduce((a, b) => a + b, 0);
@@ -391,7 +407,11 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     // (1 Jan, the first list video: 13 of 15 scenes came without a photo — the Telugu topic was being added to English
     // photo searches) the searches carry the script's ENGLISH subject; a topic in Telugu letters is never added
     const anchor = opt.anchor || script.subject || (/[A-Za-z]/.test(topic) && !/[\u0C00-\u0C7F]/.test(topic) ? topic : "");
+    // a series (opt.series, e.g. "vizag-facts") numbers its videos: "DAY 1", "DAY 2"… on the last screen, counted here
+    const SER = path.join(DATA_DIR, "explainer-series.json"); let ser = {}; try { ser = JSON.parse(fs.readFileSync(SER, "utf8")); } catch (e) { }
+    if (opt.series && !opt.day) opt.day = "DAY " + ((ser[opt.series] || 0) + 1);
     const r = await render(script, Object.assign({ anchor }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
+    if (opt.series) { ser[opt.series] = (ser[opt.series] || 0) + 1; try { fs.writeFileSync(SER, JSON.stringify(ser)); } catch (e) { } }
     return Object.assign(r, { title: script.title, script, voice: by });
   }
   return { plan, render, make, KINDS, mapFor, soundBed };

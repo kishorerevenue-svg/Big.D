@@ -256,10 +256,11 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id.startsWith("exam-copy:") && learn) { const it = learn.listKnowledge(true).find(i => i.id === id.slice(10)); const t = it && learn.readKnowledge(it.id); if (!t) return "no such file";
           const c = learn.addKnowledge(it.title, "my:exam", t.slice(0, 400000), "typed", { scope: "my:claude-exam", by: "claude-exam", byName: "Exam", ...(it.kind ? { kind: it.kind } : {}) }); return "Copied for the exam person: " + c.id + " (" + c.chars + " chars)"; }
         // 🎬 "explainer:<topic>" makes an explainer video in the background (facts from Wikipedia); "explainer-last" shows it
-        if (id.startsWith("explainer:") && explainer) { if (global.__exJob && global.__exJob.state === "making") return "One is being made already."; const topic = id.slice(10).trim();
+        if (id.startsWith("explainer:") && explainer) { if (global.__exJob && global.__exJob.state === "making") return "One is being made already."; let topic = id.slice(10).trim(), series = "";
+          { const m = topic.match(/\s+#([\w-]{2,30})$/); if (m) { series = m[1]; topic = topic.slice(0, m.index).trim(); } }   // "… #series" numbers it (DAY n)
           global.__exJob = { state: "making", topic, at: Date.now() };
           (async () => { let facts = ""; try { const r = await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&explaintext=1&redirects=1&titles=" + encodeURIComponent(topic), { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) }); const j = await r.json(); facts = Object.values((j.query || {}).pages || {}).map(p => p.extract || "").join("\n").slice(0, 9000); } catch (e) { }
-            const r = await explainer.make(topic, facts); const sheet = r.file + ".jpg";
+            const r = await explainer.make(topic, facts, series ? { series } : {}); const sheet = r.file + ".jpg";
             await new Promise(res => require("child_process").execFile("ffmpeg", ["-v", "error", "-y", "-i", r.file, "-vf", "fps=" + (12 / Math.max(12, r.seconds)).toFixed(3) + ",scale=427:-1,tile=4x3", "-frames:v", "1", sheet], () => res()));
             global.__exJob = Object.assign(global.__exJob, { state: "ready", url: BASE() + "/explainer/" + require("path").basename(r.file), seconds: r.seconds, scenes: r.scenes, title: r.title, voice: r.voice, sounds: (r.sounds || []).join(", ") || "none", kinds: r.script.scenes.map(s => s.visual.type).join(","), sheet }); })()
             .catch(e => { global.__exJob = Object.assign(global.__exJob, { state: "failed", why: String(e.message || e).slice(0, 300) }); });
