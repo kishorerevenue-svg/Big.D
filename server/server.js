@@ -73,8 +73,16 @@ kaggle.onDone((job, r) => {
   // (14 Dec evening) after every passed training run (Saturday), the small copies are made by themselves
   if (job === "gemma" && /✅/.test(r.result || "") && !/❌|NOT READY/i.test(r.result || "")) { kaggle.queue("gemmaq4", "after training (by itself)"); setTimeout(() => kaggle.watch().catch(() => {}), 60e3); return; }
   if (job !== "gemmaq4" || !/✅/.test(r.result || "")) return;
-  setTimeout(() => { try { homeRelay.ask("/habit/model", "{}", 60e3).then(() => console.log("Home brain: asked the PC to take the small habit-gemma")).catch(e => console.log("Home brain: the PC couldn't be asked: " + e.message)); } catch (e) { } }, 5000);
+  setTimeout(() => takeNewBrain(), 5000);
 });
+// (1 Jan) v9 was ready at 06:58 while the PC was off, and nobody asked again: now a new brain waits for the PC to connect
+function takeNewBrain() {
+  const mark = path.join(DATA_DIR, "pc-new-brain.json");
+  if (!homeRelay.alive()) { try { fs.writeFileSync(mark, JSON.stringify({ at: new Date().toISOString() })); } catch (e) { } console.log("Home brain: the PC is off — it takes the new habit-gemma when it connects"); return; }
+  homeRelay.ask("/habit/model", "{}", 60e3).then(() => { console.log("Home brain: asked the PC to take the small habit-gemma"); try { fs.unlinkSync(mark); } catch (e) { } })
+    .catch(e => { try { fs.writeFileSync(mark, JSON.stringify({ at: new Date().toISOString(), why: e.message })); } catch (e2) { } console.log("Home brain: the PC couldn't be asked: " + e.message); });
+}
+homeRelay.onConnect(() => { if (fs.existsSync(path.join(DATA_DIR, "pc-new-brain.json"))) takeNewBrain(); });
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const lists = require("./growlists.js")({ dataDir: DATA_DIR, learn });   // 🌱 idea lists that grow by themselves
 // 🎓 Habit's skills — an open list (the owner, 11 Dec: "teach him everything, not only what I say"): it grows by itself, and

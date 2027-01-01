@@ -52,7 +52,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
 
   // the PC helper: "any work for me?" (waits up to 25 s); its body is the PC brain's model list (a heartbeat too)
   function next(req, res, bodyBuf, name) {
-    if (!alive()) console.log("Home PC: the PC helper connected (" + String(name || "PC").slice(0, 40) + ")");
+    if (!alive()) { console.log("Home PC: the PC helper connected (" + String(name || "PC").slice(0, 40) + ")"); for (const f of onConn) setTimeout(() => { try { f(); } catch (e) { } }, 8000); }
     seen = Date.now(); pcName = String(name || "").slice(0, 40); helperVersion = Number(req.headers["x-helper-version"] || 2) || 2;
     if (req.headers["x-pc-gpu"]) pcGpu = String(req.headers["x-pc-gpu"]).slice(0, 120); if (req.headers["x-pc-ram"]) pcRam = String(req.headers["x-pc-ram"]).slice(0, 20);
     try { if (bodyBuf && bodyBuf.length) tags = JSON.parse(bodyBuf.toString("utf8")); } catch (e) { }
@@ -119,5 +119,6 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
   const canRead = () => alive() && helperVersion >= 3;
   let lastPet = 0;   // when a person last talked to the pet through the PC (the PC's own work waits while people talk)
   function status() { return { helperVersion, canRead: canRead(), gpu: pcGpu, ram: pcRam, paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
-  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead, lastPet: () => lastPet };
+  const onConn = [];   // (1 Jan) work that waits for the PC to come back (e.g. a new brain made while the PC was off)
+  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead, lastPet: () => lastPet, onConnect: f => onConn.push(f) };
 };
