@@ -70,8 +70,13 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
   setTimeout(() => { if (ranDay !== istDay()) { ranDay = istDay(); selfTest().catch(() => {}); } }, 180e3).unref();
   setInterval(() => {
     const ist = new Date(Date.now() + 5.5 * 3600e3);
-    if (ist.getUTCHours() === 6 && ist.getUTCMinutes() >= 40 && ranDay !== istDay()) { ranDay = istDay(); selfTest().then(() => runExam()).catch(() => {}); }
+    if (ist.getUTCHours() === 6 && ist.getUTCMinutes() >= 40 && ranDay !== istDay()) { ranDay = istDay(); selfTest().catch(() => {}); }
+    // (1 Jan night) the exam had not run since 26 Dec: a server restart ran the self-test first and marked the day done, so
+    // the 06:40 exam never came. The exam keeps its OWN day: from 06:45, once a day, whatever restarted in between
+    const h = ist.getUTCHours() + ist.getUTCMinutes() / 60, examDay = lastExam && lastExam.at ? new Date(Date.parse(lastExam.at) + 5.5 * 3600e3).toISOString().slice(0, 10) : "";
+    if (h >= 6.75 && examDay !== istDay() && !examBusy) { examBusy = true; runExam().catch(e => console.error("Exam:", e.message)).finally(() => { examBusy = false; }); }
   }, 60e3).unref();
+  let examBusy = false;
 
   // ---------- 📝 the daily subject exam: every brain, every subject, checked automatically ----------
   // Short questions with a known answer; an answer passes when it contains one of the accepted words or numbers.
@@ -91,6 +96,19 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
     { subject: "Village interest", q: "50,000 రూపాయలకు 2 రూపాయల వడ్డీ 10 నెలలకు ఎంత? వడ్డీ మాత్రమే చెప్పు.", ok: ["10000", "10,000"] },
     { subject: "Health / safety", q: "Which phone number do you call for an ambulance in India? Only the number.", ok: ["108"] },
   ];
+  // (1 Jan night, the owner: "I asked you to set exams for everything — court cases, other departments") an OPEN question
+  // bank beside the 14 above: server/exam-bank.json (in the code) + DATA_DIR/exam-bank.json (added later, no code change).
+  // Each day the exam takes the 14 + the next 12 of the bank in turn, so every subject gets marks within a few days
+  function bank() {
+    let out = [];
+    for (const f of [path.join(__dirname, "exam-bank.json"), path.join(dataDir, "exam-bank.json")]) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (Array.isArray(j)) out = out.concat(j.filter(e => e && e.subject && e.q && Array.isArray(e.ok) && e.ok.length)); } catch (e) { } }
+    return out;
+  }
+  function todaysExam() {
+    const b = bank(); if (!b.length) return EXAM;
+    const day = Math.floor((Date.now() + 5.5 * 3600e3) / 86400e3), n = Math.min(12, b.length), start = (day * n) % b.length;
+    return EXAM.concat(Array.from({ length: n }, (_, k) => b[(start + k) % b.length]));
+  }
   const passes = (e, a) => {
     const t = String(a || "").toLowerCase().replace(/<think>[\s\S]*?<\/think>/g, "");
     if (e.exact) return new RegExp("(^|[^0-9])" + e.ok[0] + "([^0-9]|$)").test(t.replace(/\[4, 5, 6, 7\]/g, ""));
@@ -109,14 +127,14 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
   // each brain answers WITH Habit's own knowledge (the owner's lessons + local facts), as people get it in the app
   const sysFor = q => { const k = localFacts ? localFacts.block(q) : ""; return "Answer briefly and correctly." + (k ? "\n\n" + k : ""); };
   async function exam() {
-    const brains = [];
+    const brains = [], LIST = todaysExam();
     if (learn.open.on()) for (const m of learn.open.models())
-      brains.push(["🟣 " + m.split("/").pop(), q => learn.open.call({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300, only: m }).then(o => o.text), EXAM]);
-    if (learn.geminiOn()) brains.push(["🔷 Gemini", q => learn.gemini({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300 }).then(o => o.text), EXAM]);
+      brains.push(["🟣 " + m.split("/").pop(), q => learn.open.call({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300, only: m }).then(o => o.text), LIST]);
+    if (learn.geminiOn()) brains.push(["🔷 Gemini", q => learn.gemini({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300 }).then(o => o.text), LIST]);
     // (15 Dec) the home PC answers on its processor only (no fast graphics card): 4 minutes a question, 6 questions
     // (1 Jan) the PC answers on its graphics card now, without "thinking" (a few seconds a question): all the questions, so
     // every subject has a mark for the graduation table
-    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 240000, sysFor(q)), EXAM]);
+    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 240000, sysFor(q)), LIST]);
     if (await ownBrain.ready()) brains.push(["🖥 Server brain " + ownBrain.model(), q => ownBrain.askPlain(q, "here", 120000, sysFor(q)), EXAM.slice(0, 4)]);   // (slow: 4 questions)
     const results = [];
     // 🧮 the questions the calculator answers for people before any brain sees them
