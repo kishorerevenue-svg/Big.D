@@ -66,7 +66,9 @@ async function read(buf, sheetIx = -1) {
   if (!head) head = rows[0] || { r: 0, cells: {} };
   const heads = head.cells;
   const lastCol = Math.max(0, ...rows.flatMap(x => Object.keys(x.cells).map(Number)));
-  let col = Number(Object.keys(heads).find(k => REMARK.test(heads[k])) || 0), isNew = false;
+  // (1 Jan) a column NAMED remarks wins over "Status"/"Reply" (a sheet with both got its remarks written over its Status)
+  const pick = re => Object.keys(heads).find(k => re.test(heads[k]));
+  let col = Number(pick(/remark|రిమార్క/i) || pick(/action\s*taken|compliance|observation|వివరణ|అభిప్రాయ|వ్యాఖ్య/i) || pick(REMARK) || 0), isNew = false;
   if (!col) { col = lastCol + 1; isNew = true; }
   const data = rows.filter(x => x.r > head.r && Object.keys(x.cells).some(k => +k !== col));
   const show = data.slice(0, 500).map((x, i) => {
@@ -74,7 +76,41 @@ async function read(buf, sheetIx = -1) {
     return { n: i + 1, r: x.r, text: parts.join(" · ").slice(0, 160), remark: x.cells[col] || "" };
   });
   return { sheets: sheets.map(s => s.name), sheet: ix, headerRow: head.r, header: Object.keys(heads).map(Number).sort((a, b) => a - b).map(k => heads[k]).slice(0, 12),
-    col, colName: colName(col), colHead: heads[col] || "Remarks / రిమార్క్స్", isNew, rows: show, more: Math.max(0, data.length - show.length) };
+    col, colName: colName(col), colHead: heads[col] || "Remarks / రిమార్క్స్", isNew, rows: show, more: Math.max(0, data.length - show.length), dash: dashboard(heads, data, col) };
+}
+
+/** 📊 (1 Jan, the owner's office desk: "a daily dashboard — MeeSeva, online pendency") the sheet's own summary, by code:
+ *  each column of a few repeating values (Status, Service, Village, Officer…) counted; number columns totalled; and the
+ *  PENDING rows grouped by the village / officer / service column — every number exact, no brain. */
+function dashboard(heads, data, remarkCol) {
+  const out = [], n = data.length; if (n < 3) return out;
+  const cols = Object.keys(heads).map(Number).filter(k => k !== remarkCol);
+  const vals = k => data.map(x => String(x.cells[k] == null ? "" : x.cells[k]).trim());
+  const num = v => { const t = String(v).replace(/,/g, ""); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+  // (whole words: "Pendurthi" is a village, not "pending")
+  const PEND = /\bpending\b|\bpendency\b|beyond\s*sla|\bsla\b|not (yet )?(done|disposed)|\bopen\b|పెండింగ్|పెండింగు|చేయలేదు|రాలేదు|under process|in process/i;
+  let pendCol = -1;
+  for (const k of cols) {
+    const v = vals(k), filled = v.filter(Boolean);
+    if (filled.length < n * 0.5) continue;
+    const nums = filled.map(num).filter(x => x !== null);
+    if (nums.length >= filled.length * 0.9 && !/s\.?\s*no|sl\.?\s*no|క్ర\.?\s*సం|number|no\.?$|id$|code|phone|mobile|aadhaar|year/i.test(heads[k])) {
+      out.push(`${heads[k]}: మొత్తం ${Math.round(nums.reduce((a, x) => a + x, 0) * 100) / 100}`); continue; }
+    const c = new Map(); for (const x of filled) c.set(x, (c.get(x) || 0) + 1);
+    if (c.size >= 2 && c.size <= 15 && c.size < filled.length * 0.6) {
+      out.push(`${heads[k]}: ` + [...c.entries()].sort((a, b) => b[1] - a[1]).map(([x, m]) => `${x} ${m}`).join(" · "));
+      if ([...c.keys()].some(x => PEND.test(x)) && (pendCol < 0 || /status|స్థితి|స్టేటస్|stage/i.test(heads[k]))) pendCol = k;
+    }
+  }
+  if (pendCol >= 0) {
+    const pend = data.filter(x => PEND.test(String(x.cells[pendCol] || "")));
+    out.unshift(`⏳ పెండింగ్: ${pend.length} / ${n}`);
+    // pending by village, by officer, by service (each such column the sheet has, village first)
+    const bys = [/village|గ్రామ|mandal|మండల/i, /officer|అధికారి|vro|staff|ఉద్యోగి|section|సెక్షన్|desk/i, /service|సేవ/i].map(re => cols.find(k => k !== pendCol && re.test(heads[k]))).filter(k => k != null);
+    bys.forEach((by, i) => { const c = new Map(); for (const x of pend) { const v = String(x.cells[by] || "(ఖాళీ)").trim(); c.set(v, (c.get(v) || 0) + 1); }
+      out.splice(1 + i, 0, `⏳ పెండింగ్ — ${heads[by]} వారీగా: ` + [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([v, m]) => `${v} ${m}`).join(" · ")); });
+  }
+  return out.slice(0, 12);
 }
 
 /** Writes one cell's text into a row's XML (keeping the cell's style, or the left cell's style for a new cell). */
