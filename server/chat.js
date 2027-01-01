@@ -995,5 +995,7 @@ ${ok ? `<a class="a" href="${esc(app)}">👥 Join in Habit AI</a>` : ""}<a class
   }
   function reports() { return db.reports.slice(-100).reverse().map(r => Object.assign({}, r, { byName: person(r.by).name, whoName: r.who ? person(r.who).name : "", whoHandle: r.who ? person(r.who).handle : "" })); }
 
-  return { handle, stats, reports, pushPhones, _test: { db: () => db, ack, purge, waiters } };
+  // 🔔 (1 Jan) the pet's own notes: a push with no words, the phone fetches /api/pet/notes
+  const wakeUser = u => wake(u, "pet", "", false);
+  return { handle, stats, reports, pushPhones, wakeUser, _test: { db: () => db, ack, purge, waiters } };
 };

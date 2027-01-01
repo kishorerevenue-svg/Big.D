@@ -3,7 +3,7 @@
 // gives up at 60 s anyway.) It is kept here, written when a big brain is free (tried every 3 minutes, for up to a day),
 // kept in the person's own files, and shown to them with their next message.
 const fs = require("fs"), path = require("path");
-module.exports = function makeBigJobs({ DATA_DIR, learn, run }) {
+module.exports = function makeBigJobs({ DATA_DIR, learn, run, onReady = null }) {
   const F = path.join(DATA_DIR, "bigjobs.json");
   let db = { jobs: [], stats: { added: 0, written: 0, gaveUp: 0 } };
   try { db = Object.assign(db, JSON.parse(fs.readFileSync(F, "utf8"))); } catch (e) { }
@@ -23,11 +23,13 @@ module.exports = function makeBigJobs({ DATA_DIR, learn, run }) {
         if (Date.now() - j.at > 24 * 3600e3) { j.state = "gave-up"; db.stats.gaveUp++; continue; }
         j.tries++;
         let p = null; try { p = await run(j.messages, j.lang, j.uid); } catch (e) { }
-        if (!p || p.own || p.brain === "queue" || docOf(p).length < 300) { save(); break; }   // still no big brain: try again later
+        // (1 Jan) our own brain's piece-by-piece paper (brain "habit-gemma") is a real answer; the small guessing brain isn't
+        if (!p || (p.own && p.brain !== "habit-gemma") || p.brain === "queue" || docOf(p).length < 300) { save(); break; }   // still no big brain: try again later
         const text = docOf(p);
         try { const it = learn.addKnowledge("✍️ " + j.asked.slice(0, 80), "my:habit", text.slice(0, 200000), "typed", { scope: "my:" + j.uid, by: j.uid, byName: "Habit" }); j.file = it.id; } catch (e) { }
         j.state = "ready"; j.reply = String(p.reply || "").slice(0, 2000); j.actions = (p.actions || []).slice(0, 4); j.doneAt = Date.now(); db.stats.written++;
         console.log("Big jobs: wrote “" + j.asked.slice(0, 50) + "” after " + j.tries + " tries"); save();
+        if (onReady) { try { onReady(j); } catch (e) { } }   // 🔔 the phone is told (pet notes)
       }
     } finally { busy = false; }
   }

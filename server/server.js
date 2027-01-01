@@ -82,6 +82,10 @@ function takeNewBrain() {
   homeRelay.ask("/habit/model", "{}", 60e3).then(() => { console.log("Home brain: asked the PC to take the small habit-gemma"); try { fs.unlinkSync(mark); } catch (e) { } })
     .catch(e => { try { fs.writeFileSync(mark, JSON.stringify({ at: new Date().toISOString(), why: e.message })); } catch (e2) { } console.log("Home brain: the PC couldn't be asked: " + e.message); });
 }
+// 🔔 the office desk's morning note, 8:41 India time, once a day
+let deskMorningDay = "";
+setInterval(() => { try { const ist = new Date(Date.now() + 5.5 * 3600e3), d = ist.toISOString().slice(0, 10);
+  if (deskMorningDay !== d && ist.getUTCHours() === 8 && ist.getUTCMinutes() >= 41) { deskMorningDay = d; for (const m of desk.mornings()) petNotes.add(m.uid, m.title, m.text, "desk", "desk-morning"); } } catch (e) { } }, 60e3).unref();
 homeRelay.onConnect(() => { if (fs.existsSync(path.join(DATA_DIR, "pc-new-brain.json"))) takeNewBrain(); });
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const lists = require("./growlists.js")({ dataDir: DATA_DIR, learn });   // 🌱 idea lists that grow by themselves
@@ -264,7 +268,9 @@ const formatBook = require("./formatbook.js")({ DATA_DIR });
 const tableFind = require("./tablefind.js")({ learn });
 const talkBook = require("./talkbook.js")({ DATA_DIR });   // 📋 every row of a table file read by code (registers, Excel sheets)
 // ⏳ serious work that found no big brain free: kept, written later, delivered (see bigjobs.js)
-const bigJobs = require("./bigjobs.js")({ DATA_DIR, learn, run: (m, l, uid) => askPet(m, l, { world: imagine.mode(m), pet: "puppy", now: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), tz: "Asia/Kolkata", todos: [], uid, fileWho: uid, fromQueue: true }, false) });   // 📐 each person's own formats, learned from their models
+// 🔔 (1 Jan) the pet's own notifications: a note + a wordless push; the phone fetches GET /api/pet/notes
+const petNotes = require("./petnotes.js")({ DATA_DIR, wake: u => { try { chat.wakeUser(u); } catch (e) { } } });
+const bigJobs = require("./bigjobs.js")({ DATA_DIR, learn, onReady: j => petNotes.add(j.uid, "📄 మీరు అడిగిన పేపర్ సిద్ధం", String(j.asked || "").slice(0, 120) + " — Habit తెరిచి చూడండి (మీ ఫైళ్లలో కూడా ఉంది).", "pet", "bigjob"), run: (m, l, uid) => askPet(m, l, { world: imagine.mode(m), pet: "puppy", now: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), tz: "Asia/Kolkata", todos: [], uid, fileWho: uid, fromQueue: true }, false) });   // 📐 each person's own formats, learned from their models
 // 🧠 (31 Dec, the owner: "how does its brain think, where does it miss, which thoughts must switch on?") for a serious
 // document the brain first writes its THINKING in steps (the plan) and only then the document — so each step can be seen,
 // checked by the review board and, in the exam, the step where it went wrong is found
@@ -1701,7 +1707,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (await offices.handle(req, res, url, origin)) return;
+  if (url.pathname.startsWith("/api/desk")) { try { desk.bind(desk._who(req), social.who(req)); } catch (e) { } }
   if (await desk.handle(req, res, url, origin)) return;
+  if (req.method === "GET" && url.pathname === "/api/pet/notes") { const u = social.who(req); return send(res, 200, { notes: u ? petNotes.take(u) : [] }, origin); }
   if (await library.handle(req, res, url, origin)) return;
   if (!extras) extras = require("./extras.js")({ DATA_DIR, learn, files, MODEL, SMART_MODEL, API_KEY, skills, formats, isOwner: req => isOwner(req) || officeAllowed(req), ownBrain, offices, shelf, skillBook,
     adminPassword: () => process.env.ADMIN_PASSWORD || TEACH_PASSWORD, h: { send, readBody, allowed, dailyCheck, clientIp, baseUrl } });
