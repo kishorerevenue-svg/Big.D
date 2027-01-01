@@ -146,6 +146,10 @@ module.exports = function makeWatchdog({ DATA_DIR, serverDir, learn, health, hom
       add("junior-verify", "junior", w.length ? "red" : "green", "జూనియర్ పనులన్నిటికీ Claude రివ్యూ అయిందా", w.length + " waiting", "habit_fix_verify (no id), verify each"); } catch (e) { }
     try { const j = rd("junior.json"), stuck = ((j && j.requests) || []).filter(r => r.status === "new" && ageH(r.at) > 24);
       if (stuck.length) add("junior-stuck", "junior", "amber", "జూనియర్‌కి ఇచ్చిన పనులు 24 గంటలుగా మొదలవ్వలేదు", stuck.length + " requests", "habit_junior: why the junior isn't taking them"); } catch (e) { }
+    // the junior's work today: tokens spent on jobs that changed nothing (it is free, but it is the free share people need)
+    try { const j = rd("junior.json"), its = ((j && j.items) || []).filter(x => x && x.v === 3 && ageH(x.at) < 24), bad = its.filter(x => x.status === "failed"), tok = bad.reduce((a, x) => a + (x.tokens || 0), 0);
+      if (its.length) add("junior-waste", "junior", bad.length >= 3 && bad.length === its.length ? "amber" : "green", "జూనియర్ ఈ రోజు పనిచేసినవి / ఏమీ చేయకుండా వదిలేసినవి",
+        (its.length - bad.length) + " done, " + bad.length + " failed (" + Math.round(tok / 1000) + "k tokens for nothing)", "why the jobs fail (too big? unclear?) — split them or drop the Lab's own ideas"); } catch (e) { }
     // what the owner must do, waiting too long on the board
     try { const b = JSON.parse(fs.readFileSync(path.join(serverDir, "board.json"), "utf8")), todo = (b.todo || []).filter(x => x && x.who === "you");
       if (todo.length > 6) add("board-owner", "owner", "amber", "బోర్డులో మీరు చేయాల్సినవి " + todo.length + " పేరుకుపోయాయి", todo.slice(0, 6).map(x => x.id).join(", "), "Claude: do what Claude can, drop what is old, remind the owner of the top 2"); } catch (e) { }
