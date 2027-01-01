@@ -118,6 +118,11 @@ module.exports = function makeWatchdog({ DATA_DIR, serverDir, learn, health, hom
         const prev = st.exams.slice(0, -1).map(e => e.r.find(x => x[0] === name)).filter(x => x && x[2]).slice(-5).map(x => x[1] / x[2]);
         if (prev.length >= 2) { const avg = prev.reduce((a, b) => a + b, 0) / prev.length; if (avg - now >= 0.2) add("exam-drop:" + name, "exam", "amber", name + " మార్కులు పడిపోయాయి", Math.round(now * 100) + "% (before " + Math.round(avg * 100) + "%)", "look at its wrong answers (habit_health_report)"); } }
     }
+    // the paper exams (court cases and other files): our brain does a whole case job, marked by code, every night
+    try { const l = fs.readFileSync(path.join(DATA_DIR, "paper-exam.jsonl"), "utf8").trim().split("\n").map(x => { try { return JSON.parse(x); } catch (e) { return null; } }).filter(Boolean), lastP = l[l.length - 1];
+      add("paper-exam-ran", "exam", ageH(lastP && lastP.at) < 30 ? "green" : "red", "కోర్ట్ కేసు / ఫైల్ పరీక్షలు గత 30 గంటల్లో జరిగాయా", lastP ? lastP.at + " · " + lastP.id + " " + (lastP.mark || {}).pct + "%" : "never", "paper-exam in the Lab; the PC must be free at 02:30");
+      const today = l.filter(r => ageH(r.at) < 30); if (today.length) { const avg = today.reduce((a, r) => a + ((r.mark || {}).pct || 0), 0) / today.length; if (avg < 60) add("paper-exam-low", "exam", "amber", "కోర్ట్ కేసు పరీక్షల్లో మన బ్రెయిన్ మార్కులు తక్కువ", Math.round(avg) + "% average of " + today.length, "read paper-exam.jsonl: what it missed; teach that"); }
+    } catch (e) { add("paper-exam-ran", "exam", "red", "కోర్ట్ కేసు / ఫైల్ పరీక్షలు గత 30 గంటల్లో జరిగాయా", "never", "paper-exam in the Lab"); }
     // the self-test
     const s = rd("selftest.json");
     add("selftest", "self-test", ageH(s && s.at) < 26 ? "green" : "red", "సెల్ఫ్-టెస్ట్ గత 26 గంటల్లో జరిగిందా", s ? s.at : "never", "health-check selfTest");

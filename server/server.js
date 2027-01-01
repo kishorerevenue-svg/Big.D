@@ -396,6 +396,42 @@ function ownShadow(kind, q, docs, cc, teacher, facts = null) {
     finally { ownShadowBusy = false; }
   }, 5000);
 }
+// 📝 (2 Jan, the owner: "what are the tests for court cases and other files?") PAPER EXAMS: real-shaped cases with papers
+// (server/paper-exams/*.json, open: add a file, no code) — our own brain does the whole job exactly as for a person
+// (cross-check by code, then piece by piece), and CODE marks it: the facts that must be there, the findings it must keep,
+// numbers it made up. Nightly at 02:30 IST when the PC is free, or "paper-exam" in the Lab. Marks go to the graduation table.
+let paperBusy = false;
+function paperCases() { const dir = path.join(__dirname, "paper-exams"), out = []; try { for (const f of fs.readdirSync(dir)) if (/\.json$/.test(f)) { try { out.push(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))); } catch (e) { } } } catch (e) { }
+  try { const x = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "paper-exams.json"), "utf8")); if (Array.isArray(x)) out.push(...x); } catch (e) { } return out.filter(c => c && c.id && c.ask && Array.isArray(c.docs) && c.expect); }
+function paperMark(text, c, docs, cc) {
+  const norm = x => String(x || "").toLowerCase().replace(/\s+/g, " ");
+  const t = norm(text), e = c.expect || {}, must = e.must || [], fnd = e.findings || [];
+  const hit = must.filter(m => t.includes(norm(m))), kept = fnd.filter(m => t.includes(norm(m)));
+  const sc = ownScore(text, docs, cc), made = sc.madeUpNumbers || [];
+  const pct = Math.max(0, Math.round((hit.length + kept.length) * 100 / Math.max(1, must.length + fnd.length) - 10 * made.length));
+  return { pct, must: hit.length + "/" + must.length, missing: must.filter(m => !hit.includes(m)), findings: kept.length + "/" + fnd.length, lost: fnd.filter(m => !kept.includes(m)), madeUp: made, fills: sc.fills, chars: sc.chars };
+}
+async function paperExam(only = "") {
+  if (paperBusy) return { busy: true };
+  if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
+  paperBusy = true; const rows = [];
+  try {
+    for (const c of paperCases().filter(c => !only || c.id === only)) {
+      const t0 = Date.now(), docs = c.docs.map((d, i) => ({ id: "exam-" + c.id + "-" + i, title: d.title, text: d.text }));
+      let cc = "", facts = null; try { const r = await crossCheck.run(docs, c.ask.slice(0, 60)); if (r) { cc = r.text || ""; facts = r.facts || null; } } catch (e) { }
+      let text = "", err = "";
+      try { const o = await ownPiecewise(c.ask, docs, cc, facts); text = o.text || ""; } catch (e) { err = String(e.message || e).slice(0, 160); }
+      const row = { at: new Date().toISOString(), id: c.id, subject: c.subject || "papers", seconds: Math.round((Date.now() - t0) / 1000), error: err || undefined, mark: text ? paperMark(text, c, docs, cc) : { pct: 0 } };
+      rows.push(row); fs.appendFileSync(path.join(DATA_DIR, "paper-exam.jsonl"), JSON.stringify(row) + "\n");
+      console.log("Paper exam " + c.id + ": " + row.mark.pct + "% (" + (row.mark.must || "-") + " facts, " + (row.mark.findings || "-") + " findings, " + ((row.mark.madeUp || []).length) + " made-up) in " + row.seconds + " s" + (err ? " · " + err : ""));
+    }
+  } finally { paperBusy = false; }
+  try { graduation.refresh(); } catch (e) { }
+  return rows;
+}
+setInterval(() => { const d = new Date(Date.now() + 5.5 * 3600e3), h = d.getUTCHours() + d.getUTCMinutes() / 60, day = d.toISOString().slice(0, 10);
+  if (h >= 2.5 && h < 6 && global.__paperDay !== day && homeRelay.alive()) { const st = homeRelay.status() || {}; if ((st.working || 0) + (st.waiting || 0) === 0) { global.__paperDay = day; paperExam().catch(e => console.error("Paper exam:", e.message)); } } }, 10 * 60e3).unref();
+global.__paperExam = (id) => paperExam(id);
 function ownVsTeacher(n = 20) { try { return fs.readFileSync(path.join(DATA_DIR, "own-vs-teacher.jsonl"), "utf8").trim().split("\n").slice(-n).map(l => JSON.parse(l)); } catch (e) { return []; } }
 async function examOwn(q) {
   const ctx = { uid: "claude-exam", fileWho: "claude-exam", exam: true };

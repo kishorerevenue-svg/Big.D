@@ -226,6 +226,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         // the own-brain share per day (server.js brainShare): big = Gemini, the open brains, Claude; own = everything else
         // 🩺 (2 Jan, the owner: "small errors corrupt the whole thing") the watchdog: the things that MUST keep happening,
         // each checked from its own record — a red line means something stopped silently. Claude's every check-in reads it first
+        // 📝 paper exams (court cases and other files): "paper-exam" runs all in the background, "paper-exam:<id>" one; "paper-exam-last" the marks
+        if (id === "paper-exam" || id.startsWith("paper-exam:")) { if (!global.__paperExam) return "not ready"; const one = id.includes(":") ? id.split(":")[1] : ""; global.__paperExam(one).then(r => { global.__paperLast = r; }).catch(e => { global.__paperLast = { error: e.message }; }); return "Started: ask paper-exam-last in 3-8 minutes."; }
+        if (id === "paper-exam-last") { try { return fs.readFileSync(path.join(dataDir, "paper-exam.jsonl"), "utf8").trim().split("\n").slice(-6).join("\n"); } catch (e) { return "none yet"; } }
         if (id === "watchdog") { if (global.__watchdog) { const r = global.__watchdog.run(); return JSON.stringify({ at: r.at, red: r.red, amber: r.amber, green: r.green, lines: r.lines.map(l => ({ level: l.level, id: l.id, skill: l.skill, detail: l.detail, todo: l.todo })) }, null, 1); } return JSON.stringify(watchdog(), null, 1); }
         if (id === "own-share") { let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(dataDir, "brainshare.json"), "utf8")); } catch (e) { }
           const BIG = /^(gemini|open|claude|groq|fast|smart|files|queue)$/i;   // (files: documents written by a big brain; queue: waits for one)

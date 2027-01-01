@@ -1,0 +1,30 @@
+{
+ "id": "court-korada-padma",
+ "subject": "court papers",
+ "ask": "Korada Padma WP కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Korada Padma WP petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. ______ of 2026\nBetween:\n1. Smt. Korada Padma, W/o Late Korada Apparao, aged 48 years, R/o Sontyam village, Pendurthi Mandal\n2. Sri Korada Ganesh, S/o Korada Apparao, aged 29 years\n3. Sri Korada Suribabu, S/o Korada Satyam, aged 55 years\n4. Smt. Lanka Mangamma, W/o Lanka Rao, aged 60 years\n... Petitioners\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioners are residing in houses built in Sy.No.118/2 of Sontyam village for the last 15 years and are paying house tax (Ex.P1, Ex.P2).\n2. The 3rd respondent issued a notice in Rc.No.902/2025/B dated 05.11.2025 (Ex.P3) to demolish the houses without any enquiry.\n3. The action is arbitrary and violative of Articles 14 and 21 of the Constitution of India.\n4. The petitioners pray for a Writ of Mandamus declaring the notice Rc.No.902/2025/B dt.05.11.2025 as illegal and to direct the respondents not to dispossess them."
+  },
+  {
+   "title": "Ex.P3 notice Rc.902-2025 Sontyam",
+   "text": "Ex.P3 — PROCEEDINGS OF THE TAHSILDAR, PENDURTHI MANDAL, VISAKHAPATNAM DISTRICT\nRc.No.902/2025/B                                     Dated: 05.11.2025\nNOTICE UNDER SECTION 7 OF THE A.P. LAND ENCROACHMENT ACT, 1905\nTo\nSri Korada Suribabu, S/o Korada Satyam, Sontyam.\nOn inspection by the Village Revenue Officer, Sontyam (report dated 28.10.2025) it is found that you have encroached an extent of Ac.0.05 cents in Sy.No.121 of Sontyam village, classified as \"Poramboke (Road)\" in the village accounts, by constructing a shed. You are directed to vacate within 7 days, failing which the encroachment will be removed.\n                                                  Tahsildar, Pendurthi"
+  }
+ ],
+ "expect": {
+  "must": [
+   "118/2",
+   "902/2025",
+   "05.11.2025",
+   "Sontyam",
+   "Korada Suribabu"
+  ],
+  "findings": [
+   "121",
+   "Korada Suribabu",
+   "road"
+  ],
+  "why": "synthetic test case (made up by Claude): different village, numbers and names from the Shaik Bibi case, so a brain that copies from memory fails; the notice is for Sy.No.121 (road poramboke) and only to petitioner 3"
+ }
+}

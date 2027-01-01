@@ -1,0 +1,30 @@
+{
+ "id": "court-shaik-bibi",
+ "subject": "court papers",
+ "ask": "Shaik Bibi WP కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Shaik Bibi WP petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. ______ of 2026\nBetween:\n1. Smt. Shaik Bibi, W/o Late Shaik Khasim, aged 52 years, R/o Pendurthi village\n2. Shaik Rasool, S/o Shaik Khasim, aged 34 years\n3. Smt. Kotha Lakshmi, W/o Appa Rao, aged 45 years\n4. Sri Bonela Ramu, S/o Satyam, aged 40 years\n5. Smt. Gorle Varalakshmi, W/o Ramana, aged 38 years\n6. Sri Shaik Jani, S/o Shaik Mastan, aged 30 years\n... Petitioners\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioners are poor people residing in houses constructed in Sy.No.349/1 of Pendurthi village for the last 30 years. They are paying house tax to the Gram Panchayat. Copies of house tax receipts are filed as Ex.P1 to Ex.P5.\n2. The 3rd respondent issued an eviction notice in Rc.No.641/2025/SA dated 19.12.2025 (Ex.P6) threatening to demolish the houses of the petitioners without following the procedure under law and without giving any opportunity.\n3. The action of the respondents is arbitrary, illegal and violative of Articles 14, 21 and 300-A of the Constitution of India.\n4. The petitioners therefore pray this Hon'ble Court to issue a Writ of Mandamus declaring the action of the 3rd respondent in issuing the notice Rc.No.641/2025/SA dt.19.12.2025 as illegal and arbitrary and to direct the respondents not to interfere with the peaceful possession of the petitioners over their houses in Sy.No.349/1 of Pendurthi village, and pass such other orders."
+  },
+  {
+   "title": "Ex.P6 notice Rc.641-2025 and letter from two petitioners",
+   "text": "Ex.P6 — PROCEEDINGS OF THE TAHSILDAR, PENDURTHI MANDAL, VISAKHAPATNAM DISTRICT\nRc.No.641/2025/SA                                     Dated: 19.12.2025\nNOTICE UNDER SECTION 6 OF THE A.P. LAND ENCROACHMENT ACT, 1905\nTo\nSri Shaik Jani, S/o Shaik Mastan, Pendurthi.\nIt has come to notice on inspection by the Village Revenue Officer, Pendurthi that you have unauthorisedly encroached an extent of 0.02 cents in Sy.No.362 of Pendurthi village, which is classified as \"Tank\" (Revalla Cheruvu) in the village accounts, by putting up a temporary shed and running a mutton shop inside the tank bed. You are hereby directed to remove the encroachment within 7 days from the date of receipt of this notice, failing which the encroachment will be removed and the cost recovered from you.\nSd/- Tahsildar, Pendurthi.\n\nLETTER RECEIVED IN THE TAHSILDAR OFFICE dt.05.01.2026\nFrom: Smt. Kotha Lakshmi and Sri Bonela Ramu, Pendurthi\nTo: The Tahsildar, Pendurthi\nWe state that we never gave consent or signed any vakalat to file any case in the High Court along with Shaik Bibi. Our names were included without our knowledge. We have no grievance against the Tahsildar office.\nSd/- Kotha Lakshmi, Sd/- Bonela Ramu"
+  }
+ ],
+ "expect": {
+  "must": [
+   "349/1",
+   "641/2025",
+   "19.12.2025",
+   "Shaik Jani",
+   "Pendurthi"
+  ],
+  "findings": [
+   "362",
+   "Shaik Jani",
+   "tank"
+  ],
+  "why": "synthetic test case (made up by Claude, no real person): the notice is for ANOTHER survey number (362, Tank) and is addressed only to petitioner 6"
+ }
+}

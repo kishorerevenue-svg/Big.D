@@ -54,6 +54,12 @@ module.exports = function makeGraduation({ DATA_DIR, health, practice, ownVsTeac
       const by = {}; for (const i of items) { const b = by[i.cat] || (by[i.cat] = { s: 0, n: 0 }); b.s += i.score; b.n++; }
       for (const [k, v] of Object.entries(by)) add(k, v.s * 10 / v.n, 100, "practice", v.n);
     } catch (e) { }
+    // 5) (2 Jan) paper exams: our brain does a whole case job on real-shaped papers, marked by code (no teacher)
+    try {
+      const rows = fs.readFileSync(path.join(DATA_DIR, "paper-exam.jsonl"), "utf8").trim().split("\n").slice(-60).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r && r.mark && r.at.slice(0, 10) >= new Date(Date.now() - 86400e3).toISOString().slice(0, 10));
+      const by = {}; for (const r of rows) { const b = by[r.subject] || (by[r.subject] = []); b.push(r.mark.pct); }
+      for (const [k, v] of Object.entries(by)) add(k + " (paper exam)", v.reduce((a, b) => a + b, 0) / v.length, null, "paper-exam", v.length);
+    } catch (e) { }
     st.days[day()] = table().map(r => ({ k: r.subject, own: r.own, state: r.state }));
     for (const k of Object.keys(st.days).sort().slice(0, -60)) delete st.days[k];
     save();
