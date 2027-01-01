@@ -30,13 +30,15 @@ For EVERY scene choose the picture that explains that sentence best:
 "en": the same sentence in short plain English (at most 12 words) — a small second subtitle line.
 "sound" (optional): 1-4 English words for the real sound under that scene, only where it helps the feeling (e.g. "heavy rain", "auto engine", "water splash", "sea waves", "crowd", "wind", "whoosh", "clock ticking", "heartbeat", "birds"); leave it out for plain talk.
 When the video is a LIST of steps / ways / reasons / tips, give each of those scenes "step": {"no": 1, "of": total, "title": "2-4 word name of the step", "tag": "a tiny 'from → to' or key phrase, e.g. 'పొడి → వాన'"} — the screen shows a step tracker and the last screen ticks them all.
-14 to 24 scenes. Answer JSON only: {"title": "Telugu title", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
+"subject": the video's main place or thing in 1-3 plain ENGLISH words, the way a photo site would name it (e.g. "Visakhapatnam", "Jordan", "monsoon flood") — every photo search carries it.
+14 to 24 scenes. Answer JSON only: {"title": "Telugu title", "subject": "English", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
 
   async function plan(topic, facts = "", n = 18) {
     const out = await learn.callClaude({ patient: true, search: false, maxTokens: 6000, system: SYS,
       messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." }] });
     const t = String(out.text || ""); let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
     if (!j || !Array.isArray(j.scenes) || j.scenes.length < 4) throw new Error("the script didn't come");
+    j.subject = String(j.subject || "").replace(/[^A-Za-z0-9 .'-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
     j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), key: String(s.key || "").slice(0, 30), en: String(s.en || "").slice(0, 90), sound: String(s.sound || "").slice(0, 40),
         step: s.step && Number(s.step.no) ? { no: Number(s.step.no), of: Number(s.step.of) || 0, title: String(s.step.title || "").slice(0, 30), tag: String(s.step.tag || "").slice(0, 30) } : null, visual: Object.assign({ type: "statement" }, s.visual || {}) }))
       .map(s => (KINDS.includes(s.visual.type) ? s : Object.assign(s, { visual: Object.assign(s.visual, { type: "statement" }) })));
@@ -342,7 +344,10 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
         } else script.scenes.forEach(s => delete s._sec);
       } catch (e) { console.error("Explainer: joining the voice failed:", String(e.message).slice(0, 200)); script.scenes.forEach(s => delete s._sec); }
     }
-    const r = await render(script, Object.assign({ anchor: opt.anchor || topic }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
+    // (1 Jan, the first list video: 13 of 15 scenes came without a photo — the Telugu topic was being added to English
+    // photo searches) the searches carry the script's ENGLISH subject; a topic in Telugu letters is never added
+    const anchor = opt.anchor || script.subject || (/[A-Za-z]/.test(topic) && !/[\u0C00-\u0C7F]/.test(topic) ? topic : "");
+    const r = await render(script, Object.assign({ anchor }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
     return Object.assign(r, { title: script.title, script, voice: by });
   }
   return { plan, render, make, KINDS, mapFor, soundBed };

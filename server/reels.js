@@ -673,10 +673,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     q = String(q || "").trim(); if (q.length < 3) return "";
     const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
     const lists = [];
+    const named = x => !words.length || words.some(w => String(x.title || "").toLowerCase().includes(w));
     try { lists.push(...(await commons(q))); } catch (e) { }
-    if (lists.length < 2) { try { lists.push(...(await openverse(q, false))); } catch (e) { } }
+    // (1 Jan) Openverse is asked too when Commons has fewer than 2 photos whose title NAMES the search (not just any 2)
+    if (lists.filter(named).length < 2) { try { lists.push(...(await openverse(q, false))); } catch (e) { } }
     const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);
-    for (const x of lists.filter(x => !words.length || words.some(w => String(x.title || "").toLowerCase().includes(w))).slice(0, 6)) {
+    for (const x of lists.filter(named).slice(0, 8)) {
       if (usedPh.has(x.url)) continue;
       const out = base + ".img";
       if (await picture(x.url, out)) { usedPh.set(x.url, now); return out; }
