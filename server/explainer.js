@@ -33,15 +33,40 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
 "subject": the video's main place or thing in 1-3 plain ENGLISH words, the way a photo site would name it (e.g. "Visakhapatnam", "Jordan", "monsoon flood") — every photo search carries it.
 14 to 24 scenes. Answer JSON only: {"title": "Telugu title", "subject": "English", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
 
+  // a script is THIN when it is short or every scene is the plain "statement" with no photo search (1 Jan: a weak backup
+  // brain answered with 7 bare statements — a blue screen for the whole video)
+  const thin = j => !j || !Array.isArray(j.scenes) || j.scenes.length < 10 || j.scenes.every(s => !s || !s.visual || (s.visual.type === "statement" && !s.visual.q));
   async function plan(topic, facts = "", n = 18) {
-    const out = await learn.callClaude({ patient: true, search: false, maxTokens: 6000, system: SYS,
-      messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." }] });
-    const t = String(out.text || ""); let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
+    let j = null, by = "";
+    for (let t = 0; t < 2 && thin(j); t++) {
+      const out = await learn.callClaude({ patient: true, search: false, maxTokens: 6000, system: SYS,
+        messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." + (t ? "\n\nThe last script was too thin: give " + n + " scenes, EVERY scene with its picture kind and English searches, steps for a list." : "") }] });
+      const tx = String(out.text || ""); let k = null; try { k = JSON.parse(tx.slice(tx.indexOf("{"), tx.lastIndexOf("}") + 1)); } catch (e) { }
+      if (k && Array.isArray(k.scenes) && (!j || k.scenes.length > j.scenes.length || thin(j))) { j = k; by = out.model || out.by || ""; }
+      if (thin(k)) console.error("Explainer: a thin script came (" + (k && k.scenes ? k.scenes.length : 0) + " scenes, by " + (out.model || "?") + ")" + (t ? "" : "; asked again"));
+    }
     if (!j || !Array.isArray(j.scenes) || j.scenes.length < 4) throw new Error("the script didn't come");
+    j._by = by;
     j.subject = String(j.subject || "").replace(/[^A-Za-z0-9 .'-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
     j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), key: String(s.key || "").slice(0, 30), en: String(s.en || "").slice(0, 90), sound: String(s.sound || "").slice(0, 40),
         step: s.step && Number(s.step.no) ? { no: Number(s.step.no), of: Number(s.step.of) || 0, title: String(s.step.title || "").slice(0, 30), tag: String(s.step.tag || "").slice(0, 30) } : null, visual: Object.assign({ type: "statement" }, s.visual || {}) }))
       .map(s => (KINDS.includes(s.visual.type) ? s : Object.assign(s, { visual: Object.assign(s.visual, { type: "statement" }) })));
+    // code repairs what a weaker brain left out: (1) a scene with no photo search searches its own English line's main
+    // words (with the subject); (2) a list video whose scenes say "first / second / మొదటి / రెండో…" gets its step tracker
+    const STOP = new Set("the a an and or of to in on for with is are be this that it its your you we our their they them from at by as do not can will should must very more most first second third fourth fifth sixth seventh eighth ninth tenth tip step way reason also".split(" "));
+    for (const sc of j.scenes) { const v = sc.visual;
+      if (!v.q && !["split", "compare", "map", "counter"].includes(v.type)) { const w = String(sc.en || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(x => x.length > 2 && !STOP.has(x)).slice(0, 3).join(" ");
+        if (w || j.subject) v.q = (w + " " + (j.subject || "")).trim(); } }
+    const ORD = [/first|మొదట|ఒకటో|1\./i, /second|రెండ/i, /third|మూడ/i, /fourth|నాల్గ|నాలుగ/i, /fifth|ఐద/i, /sixth|ఆర[ోవ]/i, /seventh|ఏడ[ోవ]/i, /eighth|ఎనిమిద/i, /ninth|తొమ్మిద/i, /tenth|పద[ోవ]/i];
+    if (!j.scenes.some(x => x.step)) {
+      const hits = j.scenes.map(x => { const head = String(x.label || "") + " " + String(x.say || "").slice(0, 24) + " " + String(x.en || "").slice(0, 16); const k = ORD.findIndex(re => re.test(head)); return k; });
+      const found = [...new Set(hits.filter(k => k >= 0))];
+      if (found.length >= 3 && found.includes(0) && found.includes(1)) { const of = Math.max(...found) + 1, seen = new Set();
+        j.scenes.forEach((x, i) => { const k = hits[i]; if (k < 0 || seen.has(k)) return; seen.add(k);
+          const title = String(x.en || "").replace(/^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s*(tip|step|precaution|way|reason)?\s*[:,-]?\s*/i, "").split(/\s+/).slice(0, 4).join(" ");
+          const te = String(x.say || "").includes(":") ? String(x.say).split(":")[1].trim().split(/\s+/).slice(0, 3).join(" ").replace(/[,.;!]+$/, "") : "";
+          x.step = { no: k + 1, of, title: String(x.label && !ORD.some(re => re.test(x.label)) ? x.label : te || title).slice(0, 30), tag: "" }; }); }
+    }
     return j;
   }
 
