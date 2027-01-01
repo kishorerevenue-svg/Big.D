@@ -116,10 +116,13 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
   };
   async function examOne(name, ask, list) {
     const out = { brain: name, right: 0, of: 0, wrong: [], ms: 0, error: "", bySubject: {} };   // (1 Jan) per subject, for the graduation table
-    const t0 = Date.now();
+    const t0 = Date.now(); let fails = 0;
     for (const e of list) {
-      try { const a = await ask(e.q); out.of++; const okk = passes(e, a); out.bySubject[e.subject] = okk ? 1 : 0; if (okk) out.right++; else { out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); out.wrongQ = (out.wrongQ || []).concat([{ q: e.q, got: String(a).slice(0, 300) }]); } }
-      catch (err) { out.error = String((err.status || "") + " " + (err.message || err)).trim().slice(0, 80); break; }
+      // (2 Jan: one empty PC answer or one "rests a little" ended a brain's whole exam at question 9 of 26) a question that
+      // fails is asked once more (after the minute turns over for a limit); three failures in a row end that brain's exam
+      try { let a, tries = 0; for (;;) { try { a = await ask(e.q); break; } catch (er) { if (++tries >= 2) throw er; await new Promise(r => setTimeout(r, er.status === 429 ? 65000 : 5000)); } }
+        fails = 0; out.of++; const okk = passes(e, a); out.bySubject[e.subject] = okk ? 1 : 0; if (okk) out.right++; else { out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); out.wrongQ = (out.wrongQ || []).concat([{ q: e.q, got: String(a).slice(0, 300) }]); } }
+      catch (err) { out.error = String((err.status || "") + " " + (err.message || err)).trim().slice(0, 80); out.skipped = (out.skipped || 0) + 1; if (++fails >= 3) break; }
     }
     out.ms = Math.round((Date.now() - t0) / Math.max(1, out.of));
     return out;
