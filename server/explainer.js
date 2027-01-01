@@ -28,6 +28,7 @@ For EVERY scene choose the picture that explains that sentence best:
 "label": the 1-3 Telugu words for the screen (the key words of that sentence, like "ఒకే దారి!", "మూడు చోట్ల ఎందుకు?", "1,700 కి.మీ."), never a whole sentence.
 "key": the 1-2 words OF THE "say" itself to light up in the subtitle (copied exactly from "say").
 "en": the same sentence in short plain English (at most 12 words) — a small second subtitle line.
+"sound" (optional): 1-4 English words for the real sound under that scene, only where it helps the feeling (e.g. "heavy rain", "auto engine", "water splash", "sea waves", "crowd", "wind", "whoosh", "clock ticking", "heartbeat", "birds"); leave it out for plain talk.
 When the video is a LIST of steps / ways / reasons / tips, give each of those scenes "step": {"no": 1, "of": total, "title": "2-4 word name of the step", "tag": "a tiny 'from → to' or key phrase, e.g. 'పొడి → వాన'"} — the screen shows a step tracker and the last screen ticks them all.
 14 to 24 scenes. Answer JSON only: {"title": "Telugu title", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
 
@@ -36,7 +37,7 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
       messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." }] });
     const t = String(out.text || ""); let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
     if (!j || !Array.isArray(j.scenes) || j.scenes.length < 4) throw new Error("the script didn't come");
-    j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), key: String(s.key || "").slice(0, 30), en: String(s.en || "").slice(0, 90),
+    j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), key: String(s.key || "").slice(0, 30), en: String(s.en || "").slice(0, 90), sound: String(s.sound || "").slice(0, 40),
         step: s.step && Number(s.step.no) ? { no: Number(s.step.no), of: Number(s.step.of) || 0, title: String(s.step.title || "").slice(0, 30), tag: String(s.step.tag || "").slice(0, 30) } : null, visual: Object.assign({ type: "statement" }, s.visual || {}) }))
       .map(s => (KINDS.includes(s.visual.type) ? s : Object.assign(s, { visual: Object.assign(s.visual, { type: "statement" }) })));
     return j;
@@ -252,22 +253,65 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     // join with quick moves
     const out = path.join(DIR, "explainer-" + Date.now() + ".mp4");
     const args = ["-y", "-v", "error"]; clips.forEach(c => args.push("-i", c));
+    const bed = opt.noSound ? "" : await soundBed(scenes, durs, work);
     if (voiceFile) args.push("-i", voiceFile); if (music) args.push("-stream_loop", "-1", "-i", music);
+    if (bed) args.push("-i", bed);
     const tr = ["slideleft", "smoothup", "wipeleft", "slideright", "circleopen", "smoothleft"];
     let fc = "", last = "[0:v]", off = 0;
     for (let i = 1; i < clips.length; i++) { off += durs[i - 1]; fc += `${last}[${i}:v]xfade=transition=${tr[(i - 1) % tr.length]}:duration=${XF}:offset=${off.toFixed(2)}[x${i}];`; last = `[x${i}]`; }
     const len = durs.reduce((a, b) => a + b, 0);
     fc += `${last}format=yuv420p[v]`;
     const vi = clips.length, mi = clips.length + (voiceFile ? 1 : 0);
-    if (voiceFile && music) fc += `;[${mi}:a]volume=0.10[m];[${vi}:a][m]amix=inputs=2:duration=first:dropout_transition=0[a]`;
-    else if (voiceFile) fc += `;[${vi}:a]anull[a]`;
-    else if (music) fc += `;[${mi}:a]volume=0.25[a]`;
+    // the voice on top; music and the sound bed low under it (the sound a little louder than the music, it is the scene's own)
+    const bi = clips.length + (voiceFile ? 1 : 0) + (music ? 1 : 0), ins = [];
+    if (voiceFile) ins.push(`[${vi}:a]anull[va]`); if (music) ins.push(`[${mi}:a]volume=${voiceFile ? "0.10" : "0.25"}[ma]`); if (bed) ins.push(`[${bi}:a]volume=${voiceFile ? "0.22" : "0.5"}[ba]`);
+    const lab = [voiceFile && "[va]", music && "[ma]", bed && "[ba]"].filter(Boolean);
+    if (lab.length > 1) fc += ";" + ins.join(";") + ";" + lab.join("") + `amix=inputs=${lab.length}:duration=longest:dropout_transition=0:normalize=0[a]`;
+    else if (lab.length === 1) fc += ";" + ins.join(";") + ";" + lab[0] + "anull[a]";
     args.push("-filter_complex", fc, "-map", "[v]");
-    if (voiceFile || music) args.push("-map", "[a]", "-c:a", "aac", "-b:a", "128k");
+    if (lab.length) args.push("-map", "[a]", "-c:a", "aac", "-b:a", "128k");
     args.push("-t", len.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", out);
     await run(FFMPEG, args, 1200000);
     try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
     return { file: out, seconds: Math.round(len), scenes: scenes.length };
+  }
+
+  // ---------- 🔊 the sound bed (1 Jan, the owner's "Toy to Cinematic" guide: rain, the auto's engine and the splash kept
+  // low under the voice). Each scene's "sound" words pick a recipe made here by ffmpeg from plain noise and tones — no
+  // outside service, no account, nothing to pay. A word with no recipe yet is counted (sound-misses) so recipes can grow ----------
+  const SOUNDS = [
+    [/rain|storm|drizzle|shower|వర్ష/i, d => `anoisesrc=color=pink:amplitude=0.6:d=${d},highpass=f=350,lowpass=f=7000,volume=0.9`],
+    [/thunder|ఉరుము/i, d => `anoisesrc=color=brown:amplitude=0.9:d=${d},lowpass=f=120,volume='if(lt(t,1.6),1.6*exp(-1.8*t),0.15)':eval=frame`],
+    [/engine|auto|rickshaw|motor|bike|truck|bus|tractor|car\b|traffic|vehicle/i, d => `anoisesrc=color=brown:amplitude=0.8:d=${d},lowpass=f=220,tremolo=f=24:d=0.55,volume=1.4`],
+    [/splash|puddle|water drop/i, d => `anoisesrc=color=white:amplitude=0.7:d=${d},highpass=f=900,lowpass=f=5000,volume='1.3*exp(-4*t)':eval=frame`],
+    [/wave|sea|ocean|beach|shore|సముద్ర/i, d => `anoisesrc=color=brown:amplitude=0.8:d=${d},lowpass=f=1100,tremolo=f=0.14:d=0.85,volume=1.2`],
+    [/wind|breeze|cyclone|గాలి/i, d => `anoisesrc=color=pink:amplitude=0.5:d=${d},bandpass=f=450:width_type=h:w=380,tremolo=f=0.35:d=0.7,volume=1.3`],
+    [/crowd|people|market|bazaar|festival|cheer|జనం/i, d => `anoisesrc=color=pink:amplitude=0.5:d=${d},bandpass=f=900:width_type=h:w=1400,tremolo=f=3.1:d=0.35,volume=1.7`],
+    [/whoosh|swoosh|swipe|fast|speed/i, d => `anoisesrc=color=white:amplitude=0.6:d=${d},bandpass=f=1400:width_type=h:w=1800,volume='if(lt(t,0.9),sin(PI*t/0.9),0)':eval=frame`],
+    [/clock|tick|timer|గడియారం/i, d => `aevalsrc='0.6*sin(2*PI*2200*t)*exp(-400*mod(t,1))':s=44100:d=${d}`],
+    [/heart|tension|suspense/i, d => `aevalsrc='0.9*sin(2*PI*48*t)*(exp(-22*mod(t,0.85))+0.7*exp(-22*mod(t-0.22,0.85)))':s=44100:d=${d}`],
+    [/bird|morning|village|forest|పక్షి/i, d => `aevalsrc='0.25*sin(2*PI*(3200+900*sin(2*PI*9*t))*t)*gt(mod(t,2.3),1.9)':s=44100:d=${d}`],
+    [/fire|flame|burn|మంట/i, d => `anoisesrc=color=pink:amplitude=0.45:d=${d},lowpass=f=1600,tremolo=f=7:d=0.6,volume=1.1`],
+  ];
+  const SMISS = path.join(DATA_DIR, "sound-misses.json");
+  async function soundBed(scenes, durs, work) {
+    if (!scenes.some(s => s.sound)) return "";
+    const parts = []; let miss = {}; try { miss = JSON.parse(fs.readFileSync(SMISS, "utf8")); } catch (e) { }
+    for (let i = 0; i < scenes.length; i++) {
+      const d = Math.max(0.5, durs[i]).toFixed(2), w = path.join(work, "sb" + i + ".wav"), word = String(scenes[i].sound || "").trim();
+      const rec = word && SOUNDS.find(([re]) => re.test(word));
+      if (word && !rec) miss[word.toLowerCase()] = (miss[word.toLowerCase()] || 0) + 1;
+      // each scene's sound fades in and out, so the moves between scenes stay soft
+      const src = rec ? rec[1](d) + `,aresample=44100,aformat=channel_layouts=mono,afade=t=in:d=0.3,afade=t=out:st=${Math.max(0, d - 0.35).toFixed(2)}:d=0.35` : `anullsrc=r=44100:cl=mono,atrim=duration=${d}`;
+      try { await run(FFMPEG, ["-y", "-v", "error", "-f", "lavfi", "-i", src, "-t", d, "-ar", "44100", "-ac", "1", w], 60000); } catch (e) { console.error("Explainer sound, scene " + (i + 1) + ":", String(e.message).slice(0, 160)); }
+      if (!fs.existsSync(w)) { try { await run(FFMPEG, ["-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", d, w], 30000); } catch (e) { return ""; } }
+      parts.push(w);
+    }
+    try { fs.writeFileSync(SMISS, JSON.stringify(miss)); } catch (e) { }
+    const bed = path.join(work, "bed.wav"), a = ["-y", "-v", "error"]; parts.forEach(w => a.push("-i", w));
+    a.push("-filter_complex", parts.map((w, i) => `[${i}:a]`).join("") + `concat=n=${parts.length}:v=0:a=1[o]`, "-map", "[o]", bed);
+    try { await run(FFMPEG, a, 120000); } catch (e) { console.error("Explainer sound bed:", String(e.message).slice(0, 160)); return ""; }
+    return fs.existsSync(bed) ? bed : "";
   }
 
   /** topic (+ facts) → script → voice → video */
@@ -301,5 +345,5 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     const r = await render(script, Object.assign({ anchor: opt.anchor || topic }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
     return Object.assign(r, { title: script.title, script, voice: by });
   }
-  return { plan, render, make, KINDS, mapFor };
+  return { plan, render, make, KINDS, mapFor, soundBed };
 };
