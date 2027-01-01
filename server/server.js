@@ -274,6 +274,45 @@ Then write the document from that plan, covering every "asked" item and every "m
 // 🧠 (1 Jan, the owner: "how thick-headed is OUR Habit?") the same request given to OUR OWN brain only — habit-gemma on the
 // home PC, no Gemini, no open brains — with Habit's own code methods (the cross-check of their papers, the table search)
 // put before it, exactly as the big brains get them. Only for Claude's exam: nothing is kept or trained from it.
+// 🧩 (1 Jan) Habit's OWN brain writes a long paper piece by piece: the old home card holds a small window, so one big call
+// broke off, lost the numbering and mixed the lands. Now CODE builds the 14-point frame; the brain only fills small parts
+// (the fields as short JSON, then point 9 one fact at a time from the cross-check findings and the petition); code numbers
+// the points, keeps the petition's own survey number for point 4 and marks what is still unknown as [fill].
+const ownPieces = true;
+const SY_RX = /(?:sy\.?\s*no\.?|s\.?\s*no\.?|survey\s*no\.?|సర్వే\s*నెం\.?|సర్వే\s*నంబర్)\s*[:.]?\s*(\d+(?:[\/-]\d+[A-Za-z]?)*)/ig;
+function syNumbers(t) { const out = []; let m; SY_RX.lastIndex = 0; while ((m = SY_RX.exec(String(t || "")))) if (!out.includes(m[1])) out.push(m[1]); return out; }
+function looseJson(t) { const m = String(t || "").match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { try { return JSON.parse(m[0].replace(/,\s*}/g, "}").replace(/[“”]/g, '"')); } catch (e2) { return null; } } }
+async function ownPiecewise(q, docs, cc) {
+  const pet = docs.find(d => /petition|affidavit|w\.?p|writ|పిటిషన్|రిట్/i.test(d.title + " " + String(d.text).slice(0, 400))) || docs[0];
+  const call = async (system, user, predict) => String((await pcBig.call({ system, messages: [{ role: "user", content: user.slice(0, 7000) }], predict, noLesson: true }, true)).text || "").trim();
+  const steps = [];
+  // part 1: the fields, as short JSON, from the petition first
+  const fieldsTxt = await call("Read the court papers. Reply ONLY with JSON, no other words. Use \"\" when a field is not in the papers. Keys: wp_no, district, mandal, village, survey_no, extent, classification, petitioners, respondents, possession, interim_orders, counter_filed.",
+    "PETITION:\n" + String(pet.text).slice(0, 3800) + (docs.length > 1 ? "\n\nOTHER PAPERS (short):\n" + docs.filter(d => d !== pet).map(d => "=== " + d.title + " ===\n" + String(d.text).slice(0, 900)).join("\n") : ""), 380);
+  const f = looseJson(fieldsTxt) || {}; steps.push("fields: " + (Object.keys(f).length ? "ok" : "not JSON"));
+  // code checks: point 4 is the PETITION's land — its own survey number wins over one the brain took from another paper
+  const petSy = syNumbers(pet.text); const gotSy = String(f.survey_no || "");
+  if (petSy.length && !petSy.some(n => gotSy.includes(n))) { steps.push("survey fixed by code: " + gotSy + " → " + petSy[0]); f.survey_no = petSy.join(", "); }
+  // part 2: point 9, one fact at a time — the petition's claim, then every cross-check finding
+  const finds = String(cc || "").split("\n").filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\.\s*/, "")).slice(0, 8);
+  const brief = [];
+  const claim = await call("You write ONE numbered-point fact for written instructions to the Government Pleader. 2 sentences, English, only facts in the text, no heading.",
+    "What does the petitioner claim and ask the court? Text:\n" + String(pet.text).slice(0, 3000), 160);
+  if (claim) brief.push(claim.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""));
+  for (const x of finds) {
+    const one = await call("You turn ONE finding of the office's check of the papers into ONE fact for the Government Pleader. 1-2 sentences, English, keep every number and survey number exactly, no heading, no advice.", "FINDING:\n" + x, 130);
+    if (one) brief.push(one.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""));
+  }
+  steps.push("point 9: " + brief.length + " facts (" + finds.length + " findings)");
+  const v = k => { const s = String(f[k] == null ? "" : Array.isArray(f[k]) ? f[k].join(", ") : f[k]).trim(); return s || "[fill]"; };
+  const rows = [["W.P.No", v("wp_no")], ["District", v("district")], ["Mandal & Village", [f.mandal, f.village].filter(Boolean).join(", ") || "[fill]"],
+    ["Sy.No & Extent", v("survey_no") + (f.extent ? " — " + f.extent : "")], ["Classification", v("classification")], ["Petitioner(s)", v("petitioners")],
+    ["Respondent(s)", v("respondents")], ["Possession", v("possession")], ["Brief facts", "\n" + brief.map((b, i) => "   " + (i + 1) + ". " + b).join("\n")],
+    ["Interim orders", v("interim_orders")], ["Counter filed", v("counter_filed")], ["Officer to contact", "Tahsildar, " + (f.mandal || "[fill]") + " Mandal"],
+    ["Enclosures", docs.map(d => d.title).join("; ")], ["Request to the GP", "The Government Pleader is requested to file the counter affidavit on the above lines and get the writ petition dismissed."]];
+  const text = "WRITTEN INSTRUCTIONS\n\n" + rows.map((r, i) => (i + 1) + ". " + r[0] + ": " + r[1]).join("\n");
+  return { brain: "habit-gemma (home PC), piece by piece", steps, crossCheck: finds, text };
+}
 async function examOwn(q) {
   const ctx = { uid: "claude-exam", fileWho: "claude-exam", exam: true };
   let cc = ""; try { cc = await crossCheckFor(q, ctx); } catch (e) { }
@@ -284,6 +323,7 @@ async function examOwn(q) {
   const user = (papers ? "THEIR PAPERS:\n" + papers + "\n\n" : "") + (cc ? cc + "\n\n" : "") + (tb ? tb + "\n\n" : "") + "REQUEST:\n" + q;
   const t0 = Date.now();
   if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
+  if (ownPieces && (ctx.papersDocs || []).length) { try { return Object.assign(await ownPiecewise(q, ctx.papersDocs, cc), { seconds: Math.round((Date.now() - t0) / 1000) }); } catch (e) { console.error("Own brain piecewise:", e.message); } }
   try { const out = await pcBig.call({ system: sys, messages: [{ role: "user", content: user.slice(0, 9000) }], predict: 1100, noLesson: true }, true);
     return { brain: "habit-gemma (home PC) " + (out.model || ""), seconds: Math.round((Date.now() - t0) / 1000), crossCheck: cc ? cc.split("\n").filter(l => /^\d+\. /.test(l)) : [], text: String(out.text || "").slice(0, 14000) };
   } catch (e) { return { error: String(e.message || e).slice(0, 300), seconds: Math.round((Date.now() - t0) / 1000) }; }

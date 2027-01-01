@@ -44,11 +44,11 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
     const st = homeRelay.status() || {}; if ((st.working || 0) + (st.waiting || 0) > 1) return false;
     look().catch(() => {}); return has("habit-gemma");
   }
-  async function call({ system, messages, maxTokens = 1500 }, night = false) {
+  async function call({ system, messages, maxTokens = 1500, predict = 0, noLesson = false }, night = false) {
     // (16 Dec, tested: the old habit-gemma finishes long answers, the new Q4 copy doesn't yet) the night shift uses the one that finishes
     const model = night ? (process.env.PC_LONG_MODEL || (has("habit-gemma-old") ? "habit-gemma-old" : "habit-gemma")) : wanted();
     if (night) nightBusy++;
-    try { const out = await callWith(model, { system, messages, maxTokens }, night); if (night) nightFails = 0; return out; }
+    try { const out = await callWith(model, { system, messages, maxTokens, predict, noLesson }, night); if (night) nightFails = 0; return out; }
     catch (e) { if (night && ++nightFails >= 2) { nightRestUntil = Date.now() + 45 * 60e3; nightFails = 0; console.log("Home PC: its brain broke off twice — the night shift rests 45 minutes"); } throw e; }
     finally { if (night) nightBusy--; }
   }
