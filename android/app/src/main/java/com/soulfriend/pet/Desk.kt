@@ -363,6 +363,11 @@ class DeskPage(private val m: MainActivity) {
             addView(ui.text("📊 " + f.optString("name"), 16f, Ui.INK, bold = true))
             put(ui.text("Remarks column: ${f.optString("colName")} (${f.optString("colHead")})" + (if (f.optBoolean("isNew")) " — కొత్తగా చేరుస్తాను" else "") +
                 " · వరుసలు ${rows.length()}" + (if (f.optInt("more") > 0) " (+${f.optInt("more")})" else ""), 13.5f, Ui.MUTED), 4)
+            // 📊 (1 Jan) the sheet's dashboard, worked out by the server's code: pending, by village / officer / service, totals
+            f.optJSONArray("dash")?.let { dsh -> if (dsh.length() > 0) {
+                put(ui.text("📊 ఈ షీట్ లెక్క", 14.5f, Ui.TEAL_DARK, bold = true), 10)
+                for (i in 0 until dsh.length()) put(ui.text(dsh.optString(i), 13.5f, if (dsh.optString(i).startsWith("⏳")) Ui.DANGER else Ui.INK).apply { setTextIsSelectable(true) }, 3)
+            } }
             val sheets = f.optJSONArray("sheets")
             if (sheets != null && sheets.length() > 1) {
                 val row = LinearLayout(m).apply { orientation = LinearLayout.HORIZONTAL }
