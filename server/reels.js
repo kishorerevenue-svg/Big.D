@@ -85,12 +85,19 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     [/టీమిండియా|భారత క్రికెట్|team india/i, "India national cricket team"], [/ఐపీఎల్|\bipl\b/i, "Indian Premier League match"], [/phone|ఫోన్|mobile|మొబైల్/i, "smartphone closeup"], [/bike|బైక్|motorcycle/i, "motorbike riding"], [/\bcar\b|కారు|కార్ల|suv|ev\b|ఎలక్ట్రిక్/i, "sports car driving"],
     [/team ?india|టీమిండియా|టీమ్ ఇండియా|భారత క్రికెట్|india cricket/i, "cricket stadium crowd"], [/cricket|క్రికెట్|ipl|t20|టీ20|odi|test match|పరుగులు|వికెట్/i, "cricket match stadium"], [/kabaddi|కబడ్డీ/i, "sports competition"], [/football|ఫుట్‌బాల్/i, "football stadium"],
     [/space|isro|ఇస్రో|nasa|rocket|రాకెట్|ఉపగ్రహ|satellite/i, "rocket launch"], [/\bai\b|కృత్రిమ మేధ|robot|రోబో/i, "robot technology"], [/movie|సినిమా|film|trailer|ట్రైలర్/i, "cinema theatre"],
-    [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"], [/rain|వర్ష/i, "rain clouds"],
+    [/train|రైలు/i, "train journey"], [/plane|flight|విమాన/i, "airplane flying"], [/jet|f-16|fighter|యుద్ధ విమాన/i, "fighter jet"], [/war|యుద్ధ|army|సైన్య/i, "military parade"],
+    // (1 Jan, the principal's check: a Tirumala hundi Short — "కాసుల వర్షం", a rain of coins — showed lightning storms) rain
+    // only for real weather words, never the money idiom; temples by their Telugu words (దేవాలయ/దేవస్థానం hide "ఆలయ" in a vowel sign)
+    [/(?<!కాసుల )(?<!కాసుల\s)(వర్షాలు|భారీ వర్ష|వర్షం పడ|వర్షం కుర|వాన)|\brain(fall|s)?\b/i, "rain clouds"],
+    [/తిరుమల|తిరుపతి|టీటీడీ|\bttd\b|tirumala|tirupati|శ్రీవారి|వెంకటేశ్వర/i, "Tirumala Venkateswara Temple"], [/హుండీ|\bhundi\b/i, "temple hundi"],
+    [/దేవాలయ|దేవస్థాన|ఆలయ|గుడి|\btemple\b/i, "hindu temple india"],
+    // (1 Jan: an IPS-promotion Short showed a night-time Earth, a world map and Ramoji Film City) police news shows police
+    [/పోలీసు|పోలీస్|ఐపీఎస్|\b(police|ips)\b/i, "india police"],
     // (31 Dec, the principal's check: a ration-shop dal Short showed bitter gourds and a Rajasthan vegetable market) food and
     // ration news shows that very food
     [/కందిపప్పు|కంది పప్పు|పప్పు|\b(dal|lentils?|pulses|toor)\b/i, "lentils dal"], [/బియ్యం|\brice\b/i, "rice grains"], [/పామాయిల్|వంట ?నూనె|palm oil|cooking oil/i, "cooking oil"],
     [/గోధుమ|wheat|atta/i, "wheat flour"], [/చక్కెర|పంచదార|\bsugar\b/i, "sugar"], [/టమోటా|టమాట|tomato/i, "tomatoes"], [/ఉల్లి|onion/i, "onions"], [/గుడ్లు|\beggs?\b/i, "eggs"],
-    [/gold|బంగారం/i, "gold jewellery"], [/temple|ఆలయ|గుడి/i, "temple"], [/farmer|రైతు|పంట/i, "farmer field"], [/school|పాఠశాల|students|విద్యార్థ/i, "students classroom"]];
+    [/gold|బంగారం/i, "gold jewellery"], [/farmer|రైతు|పంట/i, "farmer field"], [/school|పాఠశాల|students|విద్యార్థ/i, "students classroom"]];
   const queries = item => { const txt = String(item.title || "") + " " + String(item.body || "").slice(0, 300);
     // (31 Dec) the post writer's own scene words gave fireworks, a Christmas fireplace and the Statue of Liberty for cricket
     // news: when the story's words already name what to show, those come first and the writer's guess is left out

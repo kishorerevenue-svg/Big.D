@@ -212,7 +212,9 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
       .sort((a, b) => (b.reelVoice === true) - (a.reelVoice === true) || excite(b) - excite(a) || b.at - a.at);
     // (26 Dec: the owner is a government employee — the conduct rules ask for neutrality) no party politics, elections or
     // criticism of the government on our channels; such news is simply skipped
-    const POL = ch.noPolitics === false ? null : /వైసీపీ|వైఎస్సార్సీపీ|టీడీపీ|తెలుగుదేశం|జనసేన|బీజేపీ|కాంగ్రెస్|బీఆర్ఎస్|ఎన్నిక|ఓట్ల|ప్రతిపక్ష|ముఖ్యమంత్రి|మంత్రి|ఎమ్మెల్యే|ఎంపీ|ప్రధాని|సీఎం|నాయకుడు|నేత|పర్యటన|విమర్శ|ఆరోపణ|నిరసన|ధర్నా|\b(ysrcp|ycp|tdp|janasena|bjp|congress|brs|election|opposition|protest|alleg|chief minister|minister|mla|mp|cm|prime minister|leader)/i;
+    // (1 Jan, the principal's check) government officers' postings, transfers and promotions (IPS/IAS) are service matters of
+    // the owner's own employer — kept off the channel too (and nobody watches them)
+    const POL = ch.noPolitics === false ? null : /వైసీపీ|వైఎస్సార్సీపీ|టీడీపీ|తెలుగుదేశం|జనసేన|బీజేపీ|కాంగ్రెస్|బీఆర్ఎస్|ఎన్నిక|ఓట్ల|ప్రతిపక్ష|ముఖ్యమంత్రి|మంత్రి|ఎమ్మెల్యే|ఎంపీ|ప్రధాని|సీఎం|నాయకుడు|నేత|పర్యటన|విమర్శ|ఆరోపణ|నిరసన|ధర్నా|ఐపీఎస్|ఐఏఎస్|పదోన్నతి|బదిలీ|\bips officers?|\bias officers?|\b(ysrcp|ycp|tdp|janasena|bjp|congress|brs|election|opposition|protest|alleg|chief minister|minister|mla|mp|cm|prime minister|leader)/i;
     const item = items.find(i => i.reelVoice === true && !(POL && POL.test(i.title + " " + (i.body || ""))));
     if (!item) return { wait: items.length ? "the newest videos have no voice yet (new ones get our free voice)" : "no new video yet" };
     // the paper's own address (not Google's long link) in the description
