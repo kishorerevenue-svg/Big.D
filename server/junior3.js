@@ -47,6 +47,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     // steps for the same budget — and the "change it now" push comes at 40%, not 60%.)
     const TOKEN_MAX = Number(opts.tokenMax) || Number(process.env.JUNIOR_TOKENS) || (big ? 300000 : 150000);   // (the planner gives it by the task's size)
     const staged = new Map();                                // file → new content (created or changed)
+    const readSeen = {};                                     // file → [from, to] parts already read in this job
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
     let tokens = 0, checked = null, reviews = 0, planned = false, lastReview = null, firstProblems = [];
@@ -68,11 +69,20 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
         }
         return hits.length ? hits.join("\n") : "Nothing found for " + q;
       },
+      // (2 Jan, the watchdog: 16 jobs in a day, 0 done — each stopped at ~75% of its tokens after 6-20 reads. Two causes:
+      // the same file read again and again (storycraft.js 3 times in one job), and Habit's long lines (a 300-line read of
+      // server.js is ~50,000 letters). A read now gives at most ~9,000 letters, a long line is cut, and a part already read
+      // in this job is not sent again — the junior is told to search for a name or make the change.)
       read({ file, from, to }) {
         const f = rel(file); if (!allowed(f)) return "Not allowed or not a code file: " + f;
         let all; try { all = cur(f).split("\n"); } catch (e) { return "No such file: " + f; }
-        const a = Math.max(1, Number(from) || 1), b = Math.min(all.length, Math.max(a, Number(to) || a + READ_MAX - 1), a + READ_MAX - 1);
-        return f + " (" + all.length + " lines) lines " + a + "–" + b + ":\n" + all.slice(a - 1, b).map((l, i) => String(a + i).padStart(5) + "| " + l).join("\n");
+        const a = Math.max(1, Number(from) || 1), b0 = Math.min(all.length, Math.max(a, Number(to) || a + READ_MAX - 1), a + READ_MAX - 1);
+        const seen = (readSeen[f] = readSeen[f] || []), again = seen.find(([x, y]) => a >= x && b0 <= y);
+        if (again && !staged.has(f)) return "You already read " + f + " lines " + again[0] + "–" + again[1] + " in this job (it is above). Don't read it again: search for the exact name you need, or make the change now.";
+        let out = "", b = a - 1;
+        for (let i = a; i <= b0; i++) { let l = all[i - 1]; if (l.length > 260) l = l.slice(0, 240) + " …(line cut, " + l.length + " letters)"; const row = String(i).padStart(5) + "| " + l + "\n"; if (out.length + row.length > 9000 && i > a) break; out += row; b = i; }
+        seen.push([a, b]);
+        return f + " (" + all.length + " lines) lines " + a + "–" + b + (b < b0 ? " (stopped at 9,000 letters; read on from " + (b + 1) + " only if you must)" : "") + ":\n" + out;
       },
       edit({ file, find, replace }) {
         const f = rel(file); if (!allowed(f)) return "Not allowed: " + f + " (the build robot, keys and approval code are locked).";
