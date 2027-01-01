@@ -44,11 +44,11 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
     const st = homeRelay.status() || {}; if ((st.working || 0) + (st.waiting || 0) > 1) return false;
     look().catch(() => {}); return has("habit-gemma");
   }
-  async function call({ system, messages, maxTokens = 1500, predict = 0, noLesson = false, numCtx = 0 }, night = false) {
+  async function call({ system, messages, maxTokens = 1500, predict = 0, noLesson = false, numCtx = 0, noThink = false }, night = false) {
     // (16 Dec, tested: the old habit-gemma finishes long answers, the new Q4 copy doesn't yet) the night shift uses the one that finishes
     const model = night ? (process.env.PC_LONG_MODEL || (has("habit-gemma-old") ? "habit-gemma-old" : "habit-gemma")) : wanted();
     if (night) nightBusy++;
-    try { const out = await callWith(model, { system, messages, maxTokens, predict, noLesson, numCtx }, night); if (night) nightFails = 0; return out; }
+    try { const out = await callWith(model, { system, messages, maxTokens, predict, noLesson, numCtx, noThink }, night); if (night) nightFails = 0; return out; }
     catch (e) { if (night && ++nightFails >= 2) { nightRestUntil = Date.now() + 45 * 60e3; nightFails = 0; console.log("Home PC: its brain broke off twice — the night shift rests 45 minutes"); } throw e; }
     finally { if (night) nightBusy--; }
   }
@@ -68,14 +68,14 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
       return out;
     }
   }
-  async function callOnce(model, { system, messages, maxTokens = 1500, predict = 0, noLesson = false, numCtx = 0 }, night, cpu) {
+  async function callOnce(model, { system, messages, maxTokens = 1500, predict = 0, noLesson = false, numCtx = 0, noThink = false }, night, cpu) {
     const msgs = [{ role: "system", content: String(system || "") }].concat((messages || []).map(m => ({ role: m.role, content: typeof m.content === "string" ? m.content
       : (m.content || []).filter(c => c.type === "text").map(c => c.text).join("\n") })));
     const r = await fetch(homeRelay.url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(night ? 290000 : 300000), body: JSON.stringify({
-      model, stream: false, keep_alive: "30m", messages: msgs, options: Object.assign({ num_ctx: numCtx || (night ? fitCtx(msgs, predict || 700) : 8192), num_predict: predict || Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 }, cpu ? { num_gpu: 0 } : {}) }) });
+      model, stream: false, keep_alive: "30m", messages: msgs, ...(noThink ? { think: false } : {}), options: Object.assign({ num_ctx: numCtx || (night ? fitCtx(msgs, predict || 700) : 8192), num_predict: predict || Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 }, cpu ? { num_gpu: 0 } : {}) }) });
     const j = await r.json().catch(() => ({}));
     const text = String((j.message || {}).content || "").trim();
-    if (!r.ok || !text) { stats.failed++; throw Object.assign(new Error("home big brain: " + (j.error || (r.ok ? "empty answer (" + (j.done_reason || "no reason") + ", " + (j.eval_count || 0) + " tokens)" : r.status) || "empty")), { status: 503 }); }
+    if (!r.ok || !text) { stats.failed++; throw Object.assign(new Error("home big brain: " + (j.error || (r.ok ? "empty answer (" + (j.done_reason || "no reason") + ", " + (j.eval_count || 0) + " tokens; " + (j.message && j.message.thinking ? "went to thinking: " + String(j.message.thinking).slice(0, 60) : "content " + JSON.stringify(String((j.message || {}).content || "").slice(0, 30))) + ")" : r.status) || "empty")), { status: 503 }); }
     stats.answered++; if (night) stats.night = (stats.night || 0) + 1;
     if (night && onWork && !noLesson) { try { onWork({ system, messages, text }); } catch (e) { } }   // 🎓 every answer becomes a lesson (pclearn.js)
     return { text, model, sources: [], via: night ? "home-night" : "home-big" };
