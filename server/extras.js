@@ -439,9 +439,44 @@ Reply with JSON only:
         if (g2 && Array.isArray(g2.grounds) && g2.grounds.length >= g.grounds.length - 1) { console.log("Court instructions: " + lost.length + " fact(s) the officer gave were missing — added"); g = g2; }
       }
     } catch (e) { }
+    // 3c) (1 Jan, the owner's court tests: "the house-tax point only came in the checks") the petitioner's usual claims
+    // (house tax, current bill, ration card, "no notice", "30 years") each get the office's standard reply in point 9 when
+    // the grounds don't answer them yet — by code, from an OPEN list (server/rebuttals.json) that grows with each case
+    try {
+      const R = JSON.parse(fs.readFileSync(path.join(__dirname, "rebuttals.json"), "utf8")).items || [];
+      const claims = JSON.stringify((facts && facts.petitionerClaims) || []) + " " + JSON.stringify(((facts && facts.wp) || {}).prayers || []);
+      const paperTxt = JSON.stringify((facts && facts.records) || []) + " " + JSON.stringify((facts && facts.officeActions) || []);
+      const gtxt = () => JSON.stringify(g.grounds || []);
+      const rec = ((facts && facts.records) || []).find(r => /notice|section\s*6|show\s*cause/i.test(JSON.stringify(r)) && r.ref);
+      for (const it of R) {
+        if (!new RegExp(it.claim, "i").test(claims)) continue;
+        if (new RegExp(it.answered, "i").test(gtxt())) continue;
+        if (it.needs && !new RegExp(it.needs, "i").test(paperTxt)) continue;
+        const ground = String(it.ground).replace("{notice}", rec ? "the notice in " + rec.ref + (rec.date ? " dated " + rec.date : "") : "a notice [verify: Rc.No. and date]");
+        if (Array.isArray(g.grounds)) { const at = Math.max(0, g.grounds.length - 1);   // before the closing "all averments denied"
+          g.grounds.splice(/denied|strict proof/i.test(String(g.grounds[at] || "")) ? at : g.grounds.length, 0, ground); console.log("Court instructions: the usual reply to '" + it.id + "' added"); }
+      }
+    } catch (e) { console.error("Court rebuttals:", e.message); }
+    // 3d) every finding of the code's cross-check (the numbered lines the server put in the words) must be in point 9:
+    // one whose survey number / named person / key word is in no ground goes in, in the check's own words
+    try {
+      const finds = words.split("\n").filter(l => /^\d+\. [A-Z“"]/.test(l) && /paper|petition|Sy\.No|addressed|consent|classif/i.test(l)).slice(0, 8);
+      for (const f of finds) {
+        const gt = JSON.stringify(g.grounds || []).toLowerCase();
+        const marks = [].concat((f.match(/Sy\.No\s*[\d\/-]+/g) || []).map(x => x.replace(/Sy\.No\s*/, "")), (f.match(/only to (?:Sri |Smt\. )?([A-Z][a-z]+(?: [A-Z][a-z]+)?)/) || []).slice(1),
+          /tank|water body/i.test(f) ? ["tank"] : [], /consent|vakalat/i.test(f) ? ["consent"] : []).map(x => x.toLowerCase());
+        if (!marks.length || marks.every(m => gt.includes(m))) continue;
+        const ground = f.replace(/^\d+\.\s*/, "").replace(/^[A-Z' ]{8,}:\s*/, "").replace(/\s*(—\s*)?(Say this first|point it out|say its classification|Say this)[\s\S]*$/i, "").replace(/\s+—\s+so\s+/, "; so ").replace(/, the paper the petition attacks\)/g, ", the impugned notice)").replace(/“([^”]+)”\s*\(/, "The $1 (").trim();
+        if (ground.length > 30 && Array.isArray(g.grounds)) { g.grounds.splice(Math.min(1, g.grounds.length), 0, ground + (/\.$/.test(ground) ? "" : ".")); console.log("Court instructions: a cross-check finding was missing from point 9 — added"); }
+      }
+    } catch (e) { console.error("Court cross-check cover:", e.message); }
     // 4) the self-check: citations only from the checked list; numbers and dates only from the papers/words
     const source = (words + " " + JSON.stringify(facts)).toLowerCase().replace(/\s+/g, "");
     const checks = [], cites = law.law.map(x => x.cite);
+    // (31 Dec test: the VRO's possession check was missed) who holds the land on the ground decides most writs: when the
+    // papers don't say, the officer is told to get the VRO's spot report before signing
+    if (!String((facts && facts.possession) || "").trim() || /claim/i.test(String(facts.possession)))
+      checks.push("🔎 Get the VRO's spot verification report: who is in possession of " + (((facts && facts.land) || {}).syNo ? "Sy.No." + facts.land.syNo : "the land") + " now, and since when (with a mahazar / photos).");
     // (1 Jan, the exam: "…Hinch Lal Tiwari v. Kamala Devi, (2001) 6 SCC 496 and Jagpal Singh v. State of Punjab…" — the
     // citation's tail ran on to "and Jagpal Singh v", so a RIGHT judgment was not found in the list and both were cut,
     // leaving "water body.. State of Punjab".) A citation ends at its page number.

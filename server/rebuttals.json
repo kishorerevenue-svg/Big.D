@@ -1,0 +1,15 @@
+{
+  "_about": "An OPEN list (grows with every case the owner checks): a claim the petitioner commonly makes → the office's standard reply. Code adds the reply to point 9 when the claim is in the petition and the grounds don't answer it yet. 'needs' = the papers must show this, or the reply is not written. Replies never state a fact the papers don't have: anything else is written as [verify].",
+  "items": [
+    { "id": "house-tax", "claim": "house\\s*tax|property\\s*tax|panchayat\\s*tax|tax\\s*receipt|ఇంటి\\s*పన్ను|ఇంటి పన్ను", "answered": "house\\s*tax|property\\s*tax|tax\\s*receipt",
+      "ground": "Payment of house tax to the Gram Panchayat, even if true, is only a local-body levy on the structure; it does not confer any title or right over the land, which is decided only by the revenue records." },
+    { "id": "current-bill", "claim": "electricity|current\\s*bill|power\\s*(supply|connection)|service\\s*connection|కరెంటు", "answered": "electricity|power\\s*connection|service\\s*connection",
+      "ground": "Electricity service connections and bills are given for the building; they do not confer any title or right over the land." },
+    { "id": "id-cards", "claim": "ration\\s*card|aadhaar|aadhar|voter\\s*(id|card)|ఆధార్|రేషన్", "answered": "ration|aadhaar|aadhar|voter",
+      "ground": "Ration card, Aadhaar and voter identity cards only show residence; they are not documents of title to the land." },
+    { "id": "no-notice", "claim": "without\\s*(any\\s*)?(notice|opportunity)|no\\s*(show\\s*cause\\s*)?notice|natural\\s*justice|without\\s*following\\s*the\\s*procedure", "needs": "section\\s*6|show\\s*cause|notice\\s*under", "answered": "opportunity|notice\\s*(was\\s*)?(issued|served)|section\\s*6",
+      "ground": "The averment that no opportunity was given is not correct: {notice} was issued to the person concerned, giving time to show cause / remove the encroachment, as required under law." },
+    { "id": "long-stay", "claim": "(last|past|for)\\s*\\d+\\s*years|since\\s*(19|20)\\d\\d|long\\s*possession|ancestral", "answered": "long\\s*(possession|occupation|stay)|years\\s*of\\s*occupation|mere\\s*occupation",
+      "ground": "Mere long occupation does not by itself confer any right over Government land; the nature of the land and of the occupation are as per the revenue records ([verify] RSR / Adangal / the VRO's spot report)." }
+  ]
+}
