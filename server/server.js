@@ -323,9 +323,10 @@ async function examOwn(q) {
   const user = (papers ? "THEIR PAPERS:\n" + papers + "\n\n" : "") + (cc ? cc + "\n\n" : "") + (tb ? tb + "\n\n" : "") + "REQUEST:\n" + q;
   const t0 = Date.now();
   if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
-  if (ownPieces && (ctx.papersDocs || []).length) { try { return Object.assign(await ownPiecewise(q, ctx.papersDocs, cc), { seconds: Math.round((Date.now() - t0) / 1000) }); } catch (e) { console.error("Own brain piecewise:", e.message); } }
+  let pieceNote = ownPieces ? "no papers found" : "off";
+  if (ownPieces && (ctx.papersDocs || []).length) { try { return Object.assign(await ownPiecewise(q, ctx.papersDocs, cc), { seconds: Math.round((Date.now() - t0) / 1000) }); } catch (e) { pieceNote = "piece by piece failed: " + String(e.message || e).slice(0, 200); console.error("Own brain piecewise:", e.message); } }
   try { const out = await pcBig.call({ system: sys, messages: [{ role: "user", content: user.slice(0, 9000) }], predict: 1100, noLesson: true }, true);
-    return { brain: "habit-gemma (home PC) " + (out.model || ""), seconds: Math.round((Date.now() - t0) / 1000), crossCheck: cc ? cc.split("\n").filter(l => /^\d+\. /.test(l)) : [], text: String(out.text || "").slice(0, 14000) };
+    return { brain: "habit-gemma (home PC) " + (out.model || ""), pieceNote, seconds: Math.round((Date.now() - t0) / 1000), crossCheck: cc ? cc.split("\n").filter(l => /^\d+\. /.test(l)) : [], text: String(out.text || "").slice(0, 14000) };
   } catch (e) { return { error: String(e.message || e).slice(0, 300), seconds: Math.round((Date.now() - t0) / 1000) }; }
 }
 async function examAsk(q, lang = "auto", history = []) {
