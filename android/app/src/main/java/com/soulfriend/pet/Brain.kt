@@ -18,6 +18,9 @@ class Brain(private val store: Store) {
     private val history = mutableListOf<JSONObject>()
 
     fun clear() = history.clear()
+    /** 💬 (1 Jan) which section's chat box this brain is (work / watch / me): its own conversation, and the server reads
+     *  the question in that section's sense first */
+    var section = ""
     /** (18 Dec) asked over the lock screen: nothing from the life book goes with the question (anyone holding the phone could ask) */
     var noDiary = false
 
@@ -57,7 +60,7 @@ class Brain(private val store: Store) {
             .put("messages", messages).put("lang", store.lang).put("pet", store.petKind)
             .put("now", OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString())
             .put("tz", ZoneId.systemDefault().id)
-            .put("todos", todos).put("notes", notes)
+            .put("todos", todos).put("notes", notes).put("section", section)
             .put("memories", JSONArray().also { a -> (store.memories() + store.noticedLines()).forEach { a.put(it) } })   // (and what Habit noticed, when they allowed it)
             .put("learn", store.learnShare && !drafting)
             .put("faces", PuppyView.FACES)          // 😌 this app draws the new faces (and a story's face line by line)

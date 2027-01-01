@@ -219,6 +219,7 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             }
             ACTION_PET -> { pet.kind = PuppyView.kindOf(store.petKind); pet.mood = PuppyView.Mood.EXCITED; showBubble(PuppyView.hello(pet.kind), 4000) }
             ACTION_ASK -> { showPetAgain(); intent.getStringExtra("text")?.takeIf { it.isNotBlank() }?.let { q ->
+                askSection = intent.getStringExtra("section") ?: ""
                 pet.mood = PuppyView.Mood.THINKING; showBubble("“$q”\n…", 0); askBrain(q, byVoice = store.voiceOn, context = intent.getStringExtra("context") ?: "", ears = false) } }
             ACTION_LOOK_DONE -> lookDone(intent.getStringExtra("path"), intent.getStringExtra("ask") ?: "", intent.getBooleanExtra("back", true), intent.getStringExtra("problem") ?: "")
         }
@@ -1781,6 +1782,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         recognizer?.let { r -> recDone = r; try { r.cancel() } catch (e: Exception) { } }
         endEar(); setListening(false); unhushSoon(); lastPartial = ""
     }
+    /** 💬 each section's chat box keeps its own conversation (My work, Watch, Me) */
+    private val sectionBrains = HashMap<String, Brain>()
+    private var askSection = ""
     private fun askBrain(text: String, byVoice: Boolean, context: String = "", ears: Boolean = true) {
         lastQuestion = text
         if (byVoice && ears && peakNow > -50f) ownerPeak = peakNow
@@ -1803,7 +1807,9 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             if (convoOn) endConvo(quiet = true)
         }, 60_000)
         val ask = {
-            brain.ask(if (context.isBlank()) text else "[$context]\n$text", onReply = { json -> if (askNo == no) { askNo = 0; closeThinkingEars(); handleReply(json, byVoice = byVoice) } }, onError = { err ->
+            val sec = askSection; askSection = ""
+            val b = if (sec.isBlank()) brain else sectionBrains.getOrPut(sec) { Brain(store).also { it.section = sec } }
+            b.ask(if (context.isBlank()) text else "[$context]\n$text", onReply = { json -> if (askNo == no) { askNo = 0; closeThinkingEars(); handleReply(json, byVoice = byVoice) } }, onError = { err ->
                 if (askNo == no) {
                     askNo = 0; closeThinkingEars()
                     Trouble.note(this, "no_answer", Regex("\\d{3}").find(err)?.value ?: if (err.contains("internet", true) || err.contains("ఇంటర్నెట్")) "net" else "other")

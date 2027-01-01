@@ -428,14 +428,14 @@ class MainActivity : Activity() {
             "pet" -> petPage()
             "tasks" -> tasksPage()
             "me" -> mePage()
-            "trend" -> { watchSwitch(); pageHeader("🔥 " + t("Trending", "ట్రెండింగ్"), t("What India is talking about today, and what people say", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, జనాలు ఏమంటున్నారు")); trending.build() }
+            "trend" -> { watchSwitch(); sectionChat("watch"); pageHeader("🔥 " + t("Trending", "ట్రెండింగ్"), t("What India is talking about today, and what people say", "ఈరోజు ఇండియా దేని గురించి మాట్లాడుతోంది, జనాలు ఏమంటున్నారు")); trending.build() }
             "files" -> filesPage()
             "code" -> { tab = "files"; work.view = "program"; program.newChat(); work.build() }
             "messages" -> messages.build()
             "safety" -> safetyPage()
             "channel" -> channels.page()
             "vault" -> vaultPage()
-            "feedback" -> { if (social.screen == "feed") watchSwitch(); social.build() }
+            "feedback" -> { if (social.screen == "feed") { watchSwitch(); sectionChat("watch") }; social.build() }
             "translate" -> translate.build()
             "family" -> family.build()
             "govt" -> govt.build()
@@ -588,6 +588,34 @@ class MainActivity : Activity() {
 
     /** Where Back goes from a page opened inside a tab (Office desk → My work, Pet → Me, …). */
     internal fun backOf(p: String): String = TAB_OF[p]?.takeIf { it != p && it != "trend" } ?: "home"
+    /** 💬 (1 Jan, the owner: "a separate chat box in each section") a chat box at the top of My work, Watch and Me: the
+     *  question goes to the pet with its section, and each section keeps its own conversation (the pet answers on screen). */
+    internal fun sectionChat(section: String) {
+        val te = store.lang == "te"
+        val hint = when (section) {
+            "work" -> if (te) "💬 నా పని గురించి అడగండి (లేఖ, కోర్టు కేసు, రిజిస్టర్…)" else "💬 Ask about your work (a letter, a court case, a register…)"
+            "watch" -> if (te) "💬 వీడియోలు, వార్తల గురించి అడగండి" else "💬 Ask about videos and news"
+            else -> if (te) "💬 రిమైండర్, కుటుంబం, మందుల గురించి అడగండి" else "💬 Ask about reminders, family, medicines"
+        }
+        val box = android.widget.EditText(this).apply {
+            this.hint = hint; textSize = 14.5f; setTextColor(Ui.INK); setHintTextColor(Ui.MUTED); maxLines = 4
+            background = ui.round(Ui.SURFACE, 22, Ui.LINE); setPadding(dp(16), dp(10), dp(16), dp(10))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val go = {
+            val q = box.text.toString().trim()
+            if (q.length >= 2) {
+                box.setText("")
+                try { startService(Intent(this, PetService::class.java).setAction(PetService.ACTION_ASK).putExtra("text", q).putExtra("section", section)) } catch (e: Exception) { toast(if (te) "పెట్‌ని ఆన్ చేయండి" else "Turn the pet on first") }
+            }
+        }
+        box.setOnEditorActionListener { _, _, _ -> go(); true }
+        add(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(box, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Ico.view(this@MainActivity, R.drawable.ic_send, Color.WHITE, 20, 44, if (te) "పంపు" else "Send", ui.round(Ui.TEAL, 22)) { go() }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) })
+        }, 6)
+    }
     /** 🔥 / 📰 the switch at the top of Watch. */
     internal fun watchSwitch() {
         val te = store.lang == "te"
@@ -600,6 +628,7 @@ class MainActivity : Activity() {
     /** 👤 Me: your pet, reminders, family & SOS, vault and the rest that is about you. */
     private fun mePage() {
         pageHeader(t("Me", "నేను"), t("Your pet, reminders, family, vault and settings", "మీ పెట్, రిమైండర్లు, కుటుంబం, వాల్ట్, సెట్టింగ్స్"))
+        sectionChat("me")
         fun row(icon: Int, label: String, sub: String, onClick: () -> Unit) = ui.card(Ui.SURFACE).apply {
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -1889,6 +1918,7 @@ class MainActivity : Activity() {
     // =================== 4. FILES ===================
     private fun filesPage() {
         // 🗂 My work: the office desk sits on top of the letters and files list
+        if (work.view == "") sectionChat("work")
         if (work.view == "" && BuildConfig.MESSAGE_REPLIES) add(ui.card(Ui.TEAL_SOFT).apply {
             addView(ui.text("🗂 " + t("Office desk", "ఆఫీస్ డెస్క్"), 16f, Ui.TEAL_DARK, bold = true))
             val line = desk.topLine()
