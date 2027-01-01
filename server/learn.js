@@ -583,7 +583,7 @@ module.exports = function makeLearn({ DATA_DIR, API_BASE, API_KEY, MODEL, SMART_
         try { const out = await pcBig.call(o, true); stats.pcNight = (stats.pcNight || 0) + 1; return out; } catch (e) { console.error("AI: the home PC's night shift failed:", String(e.message).slice(0, 100)); }
       }
       if (o.low && geminiKey() && !late()) {
-        try { const out = await callGemini(o, true); stats.gemini++; return out; } catch (e) { console.error("AI: Gemini (background) failed:", e.status || "", String(e.message).slice(0, 100)); }
+        try { const out = await callGemini(o, true); stats.gemini++; return out; } catch (e) { if (e.gemBudget) gemBudgetSkips++; else console.error("AI: Gemini (background) failed:", e.status || "", String(e.message).slice(0, 100)); }
       }
       if (((hard && !long) || o.bulk) && openRoomy()) { const out = await tryOpen(); if (out) return out; }
       if (o.low && !openRoomy()) throw Object.assign(new Error("background work waits: the free brains' room is kept for the junior, the Lab and people"), { status: 429 });
