@@ -268,7 +268,7 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     // (1 Jan, test 3: half the scenes were a bare blue screen) a small pool of the SUBJECT's own photos, found once and
     // used in turn, is the picture of any scene whose own search found nothing
     const pool = [];
-    { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/)[0], an.split(/\s+/)[0] + " city", an.split(/\s+/)[0] + " beach"])].filter(x => x && x.length > 2);
+    { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, ...an.split(/\s+/).filter(w => w.length >= 5 && !/^(about|their|which|where)$/i.test(w))])].filter(x => x && x.length > 2);
       for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length)); if (got) pool.push(got); } catch (e) { } } }
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i], v = sc.visual || {};
@@ -281,6 +281,9 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
         try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
       if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") photos.push(pool[i % pool.length]);
       if (!photos.length && v.type === "photo") v.type = "statement";
+      // (1 Jan, test 5: a statement's photo is blurred and darkened behind it, so the frame looked like a bare blue screen)
+      // a statement that found its photo is shown as a photo scene — every sentence its own picture
+      if (photos.length && v.type === "statement") v.type = "photo";
       if (v.type === "map" && Array.isArray(v.places) && v.places.length) { try { v._map = await mapFor(v.places.slice(0, 6), W, H); } catch (e) { v._map = null; } }
       if (v._map) photos.length = 0;   // the real map is the picture (no dimmed photo under it)
       clips.push(await sceneClip(sc, i, photos, W, H, durs[i] + (i < scenes.length - 1 ? XF : 0), work, brand));
@@ -330,6 +333,12 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
   ];
   const SMISS = path.join(DATA_DIR, "sound-misses.json");
   async function soundBed(scenes, durs, work) {
+    // (1 Jan, test 5: a cyclone video came with no sound words at all) a scene with none gets one from its own words when
+    // they name a sound of nature or a place (rain, thunder, waves, wind, engine, crowd, birds, fire, splash) — whole words only
+    const NAT = [/\b(rain|rains|rainfall|storm|downpour|monsoon)\b|వర్ష/i, /\b(thunder|lightning)\b|ఉరుము|పిడుగు/i, /\b(sea|ocean|waves?|coast|beach|shore)\b|సముద్ర|అలల|తీర/i, /\b(wind|winds|cyclone|gale)\b|గాలి|తుఫాను|తుపాను/i,
+      /\b(traffic|engine|vehicles?|auto|rickshaw|bus|truck)\b/i, /\b(crowd|market|festival|people gathered)\b|జనం|సంత|జాతర/i, /\b(birds?|forest|village morning)\b|పక్షి|అడవి/i, /\b(fire|flames?)\b|మంట|అగ్ని/i, /\b(flood|flooded|splash|puddle)\b|వరద/i];
+    const NAT_WORD = ["rain", "thunder", "sea waves", "wind", "traffic engine", "crowd", "birds", "fire", "water splash"];
+    for (const sc of scenes) if (!sc.sound && sc.say) { const t = String(sc.en || "") + " " + String(sc.label || "") + " " + String(sc.say || ""); const k = NAT.findIndex(re => re.test(t)); if (k >= 0) sc.sound = NAT_WORD[k]; }
     if (!scenes.some(s => s.sound)) return "";
     const parts = []; let miss = {}; try { miss = JSON.parse(fs.readFileSync(SMISS, "utf8")); } catch (e) { }
     for (let i = 0; i < scenes.length; i++) {
