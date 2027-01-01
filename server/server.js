@@ -278,12 +278,13 @@ async function examOwn(q) {
   const ctx = { uid: "claude-exam", fileWho: "claude-exam", exam: true };
   let cc = ""; try { cc = await crossCheckFor(q, ctx); } catch (e) { }
   let tb = ""; try { tb = tableFind.forQuestion(q, "claude-exam", false); } catch (e) { }
-  const papers = (ctx.papersDocs || []).map(d => "=== " + d.title + " ===\n" + String(d.text).slice(0, 5000)).join("\n\n");
-  const sys = "You are Habit, an office assistant in a Tahsildar office in Andhra Pradesh. Think first, then write. " + THINK_FIRST.replace(/fill "plan" in your JSON with your thinking/, "write your THINKING under the heading PLAN").replace(/Then write the document from that plan[^]*$/, "Then under the heading DOCUMENT write the document from that plan. For court written instructions use the 14-point proforma (1 W.P. No., 2 District, 3 Mandal & Village, 4 Sy.No. & extent, 5 classification, 6 petitioners, 7 respondents, 8 possession, 9 brief facts as numbered points, 10 interim orders, 11 counter filed?, 12 officer to contact, 13 enclosures, 14 request to the GP). Reply in the language asked.");
+  const papers = (ctx.papersDocs || []).map(d => "=== " + d.title + " ===\n" + String(d.text).slice(0, 2600)).join("\n\n");
+  // (1 Jan: the first try broke off — the home PC's old card holds only a small window) a short system line, the papers, the findings
+  const sys = "You are Habit, office assistant in a Tahsildar office, Andhra Pradesh. Write written instructions to the Government Pleader in the 14-point proforma: 1 W.P.No, 2 District, 3 Mandal & Village, 4 Sy.No & extent, 5 classification, 6 petitioners, 7 respondents, 8 possession, 9 brief facts as numbered points (use every finding of the cross-check), 10 interim orders, 11 counter filed, 12 officer to contact, 13 enclosures, 14 request to the GP. Only facts from the papers; unknown = [fill]. English.";
   const user = (papers ? "THEIR PAPERS:\n" + papers + "\n\n" : "") + (cc ? cc + "\n\n" : "") + (tb ? tb + "\n\n" : "") + "REQUEST:\n" + q;
   const t0 = Date.now();
   if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
-  try { const out = await pcBig.call({ system: sys, messages: [{ role: "user", content: user.slice(0, 16000) }], maxTokens: 2200 }, true);
+  try { const out = await pcBig.call({ system: sys, messages: [{ role: "user", content: user.slice(0, 9000) }], predict: 1100, noLesson: true }, true);
     return { brain: "habit-gemma (home PC) " + (out.model || ""), seconds: Math.round((Date.now() - t0) / 1000), crossCheck: cc ? cc.split("\n").filter(l => /^\d+\. /.test(l)) : [], text: String(out.text || "").slice(0, 14000) };
   } catch (e) { return { error: String(e.message || e).slice(0, 300), seconds: Math.round((Date.now() - t0) / 1000) }; }
 }

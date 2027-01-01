@@ -53,7 +53,7 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
     finally { if (night) nightBusy--; }
   }
   // (16 Dec) the window holds the question AND the whole answer, so the PC's Ollama never has to shift it (that broke long answers)
-  const fitCtx = (msgs, predict) => Math.min(12288, Math.max(4096, Math.ceil((msgs.reduce((n, m) => n + String(m.content || "").length, 0) / 2 + predict + 400) / 1024) * 1024));
+  const fitCtx = (msgs, predict) => Math.min(12288, Math.max(4096, Math.ceil((msgs.reduce((n, m) => { const t = String(m.content || ""); const te = (t.match(/[\u0C00-\u0C7F]/g) || []).length; return n + (t.length - te) / 3.5 + te / 1.3; }, 0) + predict + 400) / 1024) * 1024));   // (1 Jan) Telugu letters cost far more tokens than English
   // (20 Dec: the PC's Ollama keeps breaking off — "read tcp …" and empty answers — the old GT 740 card (4 GB) can't hold
   // the long windows) after a break the same question is tried once on the PC's processor only (num_gpu 0: slower, but
   // steady with 16 GB memory); when that works, the PC stays on its processor for 6 hours and the log says so.
@@ -68,16 +68,16 @@ module.exports = function makePcBig({ homeRelay, onWork = null }) {
       return out;
     }
   }
-  async function callOnce(model, { system, messages, maxTokens = 1500 }, night, cpu) {
+  async function callOnce(model, { system, messages, maxTokens = 1500, predict = 0, noLesson = false }, night, cpu) {
     const msgs = [{ role: "system", content: String(system || "") }].concat((messages || []).map(m => ({ role: m.role, content: typeof m.content === "string" ? m.content
       : (m.content || []).filter(c => c.type === "text").map(c => c.text).join("\n") })));
     const r = await fetch(homeRelay.url + "/api/chat", { method: "POST", signal: AbortSignal.timeout(night ? 290000 : 300000), body: JSON.stringify({
-      model, stream: false, keep_alive: "30m", messages: msgs, options: Object.assign({ num_ctx: night ? fitCtx(msgs, 700) : 8192, num_predict: Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 }, cpu ? { num_gpu: 0 } : {}) }) });
+      model, stream: false, keep_alive: "30m", messages: msgs, options: Object.assign({ num_ctx: night ? fitCtx(msgs, predict || 700) : 8192, num_predict: predict || Math.min(Number(maxTokens) || 1500, night ? 700 : 8000), temperature: 0.4 }, cpu ? { num_gpu: 0 } : {}) }) });
     const j = await r.json().catch(() => ({}));
     const text = String((j.message || {}).content || "").trim();
     if (!r.ok || !text) { stats.failed++; throw Object.assign(new Error("home big brain: " + (j.error || r.status || "empty")), { status: 503 }); }
     stats.answered++; if (night) stats.night = (stats.night || 0) + 1;
-    if (night && onWork) { try { onWork({ system, messages, text }); } catch (e) { } }   // 🎓 every answer becomes a lesson (pclearn.js)
+    if (night && onWork && !noLesson) { try { onWork({ system, messages, text }); } catch (e) { } }   // 🎓 every answer becomes a lesson (pclearn.js)
     return { text, model, sources: [], via: night ? "home-night" : "home-big" };
   }
   function status() { return { cpuOnlyUntil: cpuUntil ? new Date(cpuUntil).toISOString() : "", wanted: wanted() || "none (this card can't run a bigger brain)", vram: vram(), ready: ok(), downloaded: tags.names, ...stats }; }
