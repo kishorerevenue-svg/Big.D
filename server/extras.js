@@ -442,7 +442,10 @@ Reply with JSON only:
     // 4) the self-check: citations only from the checked list; numbers and dates only from the papers/words
     const source = (words + " " + JSON.stringify(facts)).toLowerCase().replace(/\s+/g, "");
     const checks = [], cites = law.law.map(x => x.cite);
-    const CITE = /\(?\b(19|20)\d\d\)?\s*(Supp\.?\s*)?\(?\d*\)?\s*(SCC|SCR|AIR|ALD|ALT|ALJ|ALR|SCALE)\b[^,;.)]*|\bAIR\s+(19|20)\d\d\s+\w+\s+\d+/g;
+    // (1 Jan, the exam: "…Hinch Lal Tiwari v. Kamala Devi, (2001) 6 SCC 496 and Jagpal Singh v. State of Punjab…" — the
+    // citation's tail ran on to "and Jagpal Singh v", so a RIGHT judgment was not found in the list and both were cut,
+    // leaving "water body.. State of Punjab".) A citation ends at its page number.
+    const CITE = /\(?\b(19|20)\d\d\)?\s*(Supp\.?\s*)?\(?\d*\)?\s*(SCC|SCR|AIR|ALD|ALT|ALJ|ALR|SCALE)\b(?:\s*\(\w+\))?\s*\d+|\bAIR\s+(19|20)\d\d\s+\w+\s+\d+/g;
     // (31 Dec, the exam: "vests absolutely inキュリティ the Government" — a brain slip into another script) stray CJK/Korean
     // letters never go into an office paper
     const grounds = (Array.isArray(g.grounds) ? g.grounds : []).map(x => str(x, 1500).replace(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]+/g, "").replace(/\s{2,}/g, " ")).filter(Boolean).slice(0, 12).map(t => {
@@ -453,7 +456,7 @@ Reply with JSON only:
         const ok = cites.some(c => c.replace(/\s+/g, "").includes(cm.replace(/\s+/g, "")));
         if (!ok) checks.push("⚖️ A judgment Habit was not sure of was taken out (" + m.trim().slice(0, 80) + "). Add it only after checking it in the law report.");
         return ok ? m : "";
-      }).replace(/\(\s*[;,]?\s*\)/g, "").replace(/;\s*\)/g, ")").replace(/\(\s*;\s*/g, "(").replace(/\s+([,.;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
+      }).replace(/([.;])\s*(?:and|&)\s+(?=[A-Z])/g, "$1 ").replace(/\.\s*\./g, ".").replace(/\(\s*[;,]?\s*\)/g, "").replace(/;\s*\)/g, ")").replace(/\(\s*;\s*/g, "(").replace(/\s+([,.;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
     });
     const TOKENS = /\b\d+\s*[\/-]\s*\d+[A-Za-z]?\b|\bAc\.?\s*\d+[.\-]\d+|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b|\b(?:No|Nos)\.?\s*[\w./-]*\d[\w./-]*/gi;
     const seenTok = new Set();

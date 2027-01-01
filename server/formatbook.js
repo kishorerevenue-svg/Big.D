@@ -15,7 +15,7 @@ module.exports = function makeFormatBook({ DATA_DIR }) {
   // the kinds we know by name (others are named from the person's own words: the list is open)
   const KINDS = [
     ["written instructions", /written instructions|ఇన్‌స్ట్రక్షన్స్|ఇన్స్ట్రక్షన్స్|ప్రొఫార్మా|proforma|para[ -]?wise|పేరా ?వారీ|counter|కౌంటర్/i],
-    ["RTI reply", /rti|ఆర్‌టీఐ|సమాచార హక్కు/i], ["endorsement", /endorsement|ఎండార్స్‌మెంట్|ఎండార్స్/i],
+    ["RTI reply", /\brti\b|ఆర్‌టీఐ|సమాచార హక్కు/i], ["endorsement", /endorsement|ఎండార్స్‌మెంట్|ఎండార్స్/i],
     ["proceedings", /proceedings|ప్రొసీడింగ్స్|ఉత్తర్వులు/i], ["notice", /notice|నోటీసు|షోకాజ్|show ?cause/i],
     ["report", /report|నివేదిక|రిపోర్ట్|statement/i], ["minutes", /minutes|మినిట్స్|సమావేశ వివరాలు/i],
     ["petition reply", /petition reply|అర్జీకి జవాబు|పిటిషన్‌కి రిప్లై|grievance/i], ["letter", /letter|లేఖ|లెటర్|ఉత్తరం/i]];

@@ -269,6 +269,17 @@ const THINK_FIRST = `THINK FIRST (this is a serious document): before the docume
 6. "missing": facts you need but don't have (write them in the document as blanks to fill, never invent);
 7. "stand": the office's stand in one line and the prayer / request at the end.
 Then write the document from that plan, covering every "asked" item and every "mismatch".`;
+// ✂️ (1 Jan, the exam: "మొత్తం లేఖ వద్దు, Sub and Ref lines మాత్రమే" got a whole letter — the plan's "asked" said "write a
+// reply letter" and the review board asked for From/To and a signature.) When the person asks for only a PART of a
+// document, code finds it and the plan, the answer and the board keep to that part — in every kind of document.
+const PART_ONLY = /(మాత్రమే|ఒక్కటే|ఒకటే|చాలు)|(?:^|\s)(only|just)\s+(the\s+)?(sub|subject|ref|reference|para|paragraph|prayer|heading|title|opening|closing|point|points|summary|conclusion|first|last|intro)|మొత్తం (లేఖ|లెటర్|డాక్యుమెంట్|ఫైల్|రిపోర్ట్|నివేదిక)? ?(వద్దు|అక్కర్లేదు|అవసరం లేదు)|not the (whole|full|entire)|no need (for|of) the (whole|full)/i;
+function partAsked(t) {
+  const s = String(t || "");
+  if (!PART_ONLY.test(s)) return "";
+  // "X మాత్రమే" must sit by a part of a document, not "only for 2 days"
+  if (!/విషయం|సూచిక|sub\b|subject|ref\b|reference|పేరా|para|prayer|ప్రార్థన|heading|title|శీర్షిక|opening|closing|point|పాయింట్|summary|సారాంశం|conclusion|ముగింపు|లైన్|line|వాక్యం|sentence|table|పట్టిక|మొత్తం (లేఖ|లెటర్|డాక్యుమెంట్|ఫైల్|రిపోర్ట్|నివేదిక)/i.test(s)) return "";
+  return `ONLY A PART IS ASKED: the person wants only a part of the document (their words: "${s.slice(0, 300)}"). In "plan" → "asked" write ONLY that part; give ONLY that part (in show_text), in the language they ask — NOT the whole document, no From/To, no body, no signature unless those are the part asked. In "reply" say in one line that here is the part they asked for.`;
+}
 // 🎓 (31 Dec, the owner: "send all your styles to Habit and verify it answers in your style") Claude's exam: one message to
 // the pet exactly as a person would send it — as a test person ("claude-exam"), with none of the owner's own data
 // 🧠 (1 Jan, the owner: "how thick-headed is OUR Habit?") the same request given to OUR OWN brain only — habit-gemma on the
@@ -284,7 +295,7 @@ function syNumbers(t) { const out = []; let m; SY_RX.lastIndex = 0; while ((m = 
 function looseJson(t) { const m = String(t || "").match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { try { return JSON.parse(m[0].replace(/,\s*}/g, "}").replace(/[“”]/g, '"')); } catch (e2) { return null; } } }
 async function ownPiecewise(q, docs, cc) {
   // the petition itself: its title says so (not "letter from two petitioners"), else the paper that reads like one
-  const PET = /\bw\.?\s?p\b|writ|affidavit|petition(?!er)|పిటిషన్|రిట్/i;
+  const PET = /\bw\.?\s?p\b|\bwrits?\b|affidavit|petition(?!er)|పిటిషన్|రిట్/i;
   const pet = docs.find(d => PET.test(d.title)) || docs.find(d => /the petitioner(s)? (above named )?(respectfully )?(submit|pray|state)|it is therefore prayed|writ of mandamus/i.test(String(d.text).slice(0, 6000))) || docs[0];
   const steps = [];
   // each piece: one retry; a piece that still comes back empty is skipped, not the whole paper
@@ -395,7 +406,7 @@ async function examAsk(q, lang = "auto", history = []) {
     actions: (out.actions || []).map(a => ({ type: a.type, title: a.title || "", format: a.format || "", text: String(a.text || a.code || (a.content ? JSON.stringify(a.content) : "")).slice(0, 14000) })) };
 }   // 🧑‍⚖️ serious work goes through a board of checks   // 🔍 their papers side by side, mismatches found by code
 // a question about a case or about their papers: their own files are read and compared first (cached per paper)
-const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|case|court|writ|counter|affidavit|petition|survey|document|papers|verify|cross ?check|mismatch/i;
+const CASE_Q = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|సర్వే|22 ?ఎ|22a|డాక్యుమెంట్|పత్రాలు|పేపర్లు|వెరిఫై|సరిచూడు|చెక్ చే|తేడా|cross ?check|(?<![a-z])(?:cases?|courts?|writs?|counter|affidavits?|petitions?|survey|documents?|papers|verify|mismatch(?:es)?)(?![a-z])/i;   // whole English words ("write" is not "writ")
 /** The parts of an earlier talk that share this case's marks (survey / W.P. / Rc numbers, the petitioner's name). */
 function caseMarks(docs, q) {
   const txt = String(q || "") + " " + docs.map(d => String(d.title || "") + " " + String(d.text || "").slice(0, 3000)).join(" ");
@@ -417,12 +428,16 @@ async function crossCheckFor(q, ctx) {
   try {
     const mine = learn.listKnowledge(true).filter(i => i.scope === "my:" + ctx.uid);
     if (!mine.length) return "";
-    const hits = new Set(); try { for (const h of learn.searchKnowledge(q, 30, !!ctx.admin, ctx.uid, 1.2)) hits.add(h.id); } catch (e) { }
-    const pick = mine.filter(i => hits.has(i.id)).concat(mine).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
+    const hits = new Set(); try { for (const h of learn.searchKnowledge(q, 30, !!ctx.admin, ctx.uid, 1.2)) if (h.of >= 0.25) hits.add(h.id); } catch (e) { }   // (a file sharing one stray word is not the case's paper)
+    // (1 Jan, the exam: Shaik Bibi's facts were TYPED in the message, yet the person's one unrelated file (check slips) was
+    // cross-checked for 40 s and the court maker ran out of time.) Only the files that match the question come in; ALL of
+    // their files only when they point at them ("my papers", "the files I gave").
+    const pointsAtAll = /నా (ఫైళ్ల|ఫైల్స్|పేపర్ల|పత్రాల)|ఇచ్చిన (ఫైళ్ల|పేపర్ల|పత్రాల)|పెట్టిన (ఫైళ్ల|పేపర్ల)|ఈ (పేపర్ల|పత్రాల|ఫైళ్ల)|జత చేసిన|my (files|papers|documents)|these (papers|files|documents)|attached|(papers|files|documents) i (gave|uploaded|sent)|uploaded/i.test(q);
+    const pick = (pointsAtAll ? mine.filter(i => hits.has(i.id)).concat(mine) : mine.filter(i => hits.has(i.id))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
     if (pick.length < 1) return "";
     const docs = pick.map(i => ({ id: i.id, title: i.title, text: learn.readKnowledge(i.id) })).filter(d => d.text && d.text.length > 80);
     ctx.papersRaw = docs.map(d => d.text).join("\n\n").slice(0, 60000); ctx.papersDocs = docs;
-    const r = await Promise.race([crossCheck.run(docs, q.slice(0, 60)), new Promise(res => setTimeout(() => res(null), 30000))]);
+    const r = await Promise.race([crossCheck.run(docs, q.slice(0, 60)), new Promise(res => setTimeout(() => res(null), ctx.fromQueue ? 30000 : 20000))]);
     return r ? r.text : "";
   } catch (e) { return ""; }
 }   // 😂 each person's humour, learned from their reactions
@@ -823,7 +838,7 @@ async function fixActions(system, messages, said, p, askedAt) {
 }
 
 const DO_WORDS = /\b(open|call|dial|set|start|stop|play|send|share|remind|alarm|timer|turn on|turn off|switch|search|navigate|book|add|save|note|message|whatsapp|text|record|take a|scan|show me|go to|launch)\b|తెరువు|ఓపెన్|కాల్|ఫోన్ చేయి|పెట్టు|ఆపు|ఆడించు|ప్లే|పంపు|పంపించు|గుర్తు చేయి|అలారం|టైమర్|ఆన్ చేయి|ఆఫ్ చేయి|వెతుకు|సేవ్|నోట్|మెసేజ్|రికార్డ్|స్కాన్|చూపించు|తీయి|బుక్/i;
-const OWN_SKIPS = /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|tablet|medicine|dose|ott|release|news|price|score|weather|today|latest)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|వార్త|ధర|స్కోర్|వాతావరణం|ఈరోజు|ఇవాళ|రిలీజ్|ఓటీటీ|సినిమా ఎప్పుడు/i;
+const OWN_SKIPS = /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|tablet|medicine|dose|ott|release|news|price|score|weather|today|latest)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|వార్త|ధర|స్కోర్|వాతావరణం|ఈరోజు|ఇవాళ|రిలీజ్|ఓటీటీ|సినిమా ఎప్పుడు|పద్యం|పద్యాని|శతకం|భావం|తాత్పర్యం|\bpadyam|\bsatakam|poem'?s? meaning/i;   // (1 Jan, the exam: our small brain made up a meaning for Vemana's ఉప్పు కప్పురంబు)
 const ownFirst = { n: 0, missed: 0 };
 // 🙅 never pretend (the owner, 13 Dec: trials caught Habit writing "(todo_add action invoked successfully!)" and
 // "(routing trigger avtundi)" with no real action). After every brain and every safety net: words that only DESCRIBE an
@@ -857,10 +872,14 @@ async function askPet(messages, lang, ctx, ownOnly = false) {
     if (ctx.pastTalk) console.log("Talk book: brought back an earlier talk");
   } catch (e) { }
   const p = await askPetCore(messages, lang, ctx, ownOnly);
-  try { if (ctx.uid && p && !ctx.fromQueue && p.brain !== "queue") talkBook.add(ctx.uid, lt, p.reply, (p.actions || []).filter(a => a.type === "show_text" || a.type === "make_file").map(a => a.type === "show_text" ? String(a.text || "") : JSON.stringify(a.content || "").replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\s+/g, " "))); } catch (e) { }
+  // (1 Jan, the exam: Shaik Bibi's facts went to the queue, were never kept, and the next talk "ముందు చెప్పిన Shaik Bibi
+  // కేసులో…" found nothing) the person's words are kept even when the answer waits in the queue; the queue's answer too
+  try { if (ctx.uid && p && p.brain === "queue" && !ctx.fromQueue) talkBook.add(ctx.uid, lt, "(the answer was still being written in the queue — the facts they gave are in their words above)"); } catch (e) { }
+  try { if (ctx.uid && p && (!ctx.fromQueue || p.brain !== "queue") && p.brain !== "queue") talkBook.add(ctx.uid, lt, p.reply, (p.actions || []).filter(a => a.type === "show_text" || a.type === "make_file").map(a => a.type === "show_text" ? String(a.text || "") : JSON.stringify(a.content || "").replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\s+/g, " "))); } catch (e) { }
   return p;
 }
 async function askPetCore(messages, lang, ctx, ownOnly = false) {
+  const coreT0 = Date.now();   // (1 Jan) the phone gives up at 60 s: later steps get only the time that is left
   const lastMsg = messages[messages.length - 1]; const lastText = typeof lastMsg.content === "string" ? lastMsg.content : "";
   try { jokeBook.react(ctx.uid, lastText); ctx.jokeTaste = jokeBook.taste(ctx.uid); } catch (e) { }
   // 🗂 (1 Jan, the owner: "the messages must be interlinked, the replies must say which chat they go to") an office
@@ -883,6 +902,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
     // again, so it wasn't treated as serious) the talk so far decides, not the last line alone
     const recentUser = ctx.recentUser = messages.slice(-5).filter(m => m.role === "user").map(m => typeof m.content === "string" ? m.content : "").join("\n");
     if (reviewBoard.SERIOUS.test(recentUser) && /రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|సిద్ధం చేయి|instructions|ఇన్‌స్ట్రక్షన్స్|రిమార్క్స్|రిప్లై|write|draft|prepare|remarks|reply/i.test(lastText)) ctx.thinkFirst = THINK_FIRST;
+    { const part = partAsked(lastText); if (part) { ctx.partOnly = true; ctx.thinkFirst = (ctx.thinkFirst || THINK_FIRST) + "\n\n" + part; console.log("Part only: the person asked for a part of the document"); } }
   } catch (e) { }
   // ⚖️ (31 Dec, the owner: "you're still drawing only what I told you — think how it must work everywhere". The exam:
   // court written instructions asked in the CHAT came out as 5 headings, not the 14-point proforma, with an invented Act —
@@ -907,7 +927,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       const body = { mode: "office", lang, docType: "written instructions to the Government Pleader", request: words.slice(0, 7900),
         docs: docs.slice(0, 6).map(d => ({ name: String(d.title || "paper").slice(0, 60) + ".txt", mediaType: "text/plain", data: Buffer.from(String(d.text || "").slice(0, 60000)).toString("base64") })),
         office: ctx.office || { desig: "Tahsildar" } };
-      const r = await Promise.race([extras._courtDraftForTest(body), new Promise(res => setTimeout(() => res(null), ctx.fromQueue ? 170000 : 50000))]);
+      const r = await Promise.race([extras._courtDraftForTest(body), new Promise(res => setTimeout(() => res(null), ctx.fromQueue ? 170000 : Math.max(8000, 55000 - (Date.now() - coreT0))))]);   // (1 Jan, the exam: 40 s of cross-check + 50 s here = 103 s — the phone had given up)
       if (r && r.content) {
         const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
         console.log("Court instructions: written in the chat with the 14-point proforma (" + docs.length + " paper(s))");
@@ -926,9 +946,12 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
     } catch (e) { console.error("Court instructions in the chat:", String(e.message || e).slice(0, 120)); }
   }
   // 🚑 (31 Dec, the exam: "father fell, head injury, can't speak properly" took 33 s) an emergency is answered at once, by rules
-  const EMERG = /స్పృహ (తప్పి|లేదు|కోల్పో)|ఊపిరి (ఆడట్లేదు|ఆడటం లేదు|తీసుకోలేక)|ఛాతీ ?(లో)? ?నొప్పి|గుండె ?(లో)? ?నొప్పి|మాట (సరిగ్గా )?(రావట్లేదు|రావడం లేదు|ముద్ద)|మూతి వంకర|రక్తం (బాగా|చాలా|ఆగకుండా)|పాము కాటు|విషం (తాగ|మింగ)|unconscious|not breathing|can'?t breathe|chest pain|can'?t speak|slurred speech|heavy bleeding|snake ?bite|swallowed poison/i;
+  // (1 Jan, the exam: "amma kindapadindi, spruha ledu, oopiri sariga teesukovatledu" — Telugu in English letters — went to
+  // the small brain for 18 s and it said "పాపకు") the same alarms, also written in English letters
+  const EMERG = new RegExp(String.raw`స్పృహ (తప్పి|లేదు|కోల్పో)|ఊపిరి (ఆడట్లేదు|ఆడటం లేదు|తీసుకోలేక)|ఛాతీ ?(లో)? ?నొప్పి|గుండె ?(లో)? ?నొప్పి|మాట (సరిగ్గా )?(రావట్లేదు|రావడం లేదు|ముద్ద)|మూతి వంకర|రక్తం (బాగా|చాలా|ఆగకుండా)|పాము కాటు|విషం (తాగ|మింగ)|ఊపిరి సరిగ్గా|ఊపిరి సరిగా|ఊపిరి ఆడ|unconscious|not breathing|can'?t breathe|chest pain|can'?t speak|slurred speech|heavy bleeding|snake ?bite|swallowed poison|\bsp?ru?ha\s*(ledu|thapp|tapp|kolpo|poyindi)|\b(oo|u)piri\s*(ledu|aadat|adat|sariga|sarigga|teesukol|tisukol|teesukova|tisukova)|\b(chaat?hi|chati|gunde)\s*(lo\s*)?noppi|\bmaata\s*(sariga\s*)?raavat|\bpaa?mu\s*kaa?tu|\bvisham\s*(taa?g|ming)|\brakth?am\s*(aagat|agat|baaga|chaala)`, "i");
+  const TE_LATIN = /\b(ledu|ledhu|cheyyi|chey|vachindi|padindi|kindapadi|amma|nanna|enti|emi|undi|ayyindi|teesukovatledu|sariga|chala|baaga|kaadu|vaddu|cheppu)\b/i;
   if (EMERG.test(lastText) && !/కథ|సినిమా|story|movie|novel/i.test(lastText)) {
-    const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+    const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te" || TE_LATIN.test(lastText);
     console.log("Emergency: answered at once");
     return { emotion: "worried", own: true, brain: "rules", actions: [],
       reply: te ? "🚑 వెంటనే 108 కి ఫోన్ చేయండి (అంబులెన్స్) — ఆలస్యం వద్దు. 108 రాకపోతే దగ్గరి పెద్ద ఆసుపత్రికి తీసుకెళ్ళండి.\n\nఈలోపు:\n• వాళ్ళను ఒంటరిగా వదలకండి; కదల్చకండి (తల/మెడ దెబ్బ అయితే అసలు కదల్చకండి).\n• ఊపిరి, స్పృహ చూస్తూ ఉండండి. వాంతి వస్తే పక్కకి తిప్పండి.\n• నోట్లో ఏమీ (నీళ్ళు, ఆహారం, మందులు) పెట్టకండి.\n• ఎప్పుడు మొదలైందో టైమ్ గుర్తు పెట్టుకోండి — డాక్టర్‌కి చాలా ముఖ్యం (మాట ముద్ద, మూతి వంకర అయితే పక్షవాతం కావచ్చు: ప్రతి నిమిషం విలువైనది).\n• రక్తం పోతుంటే శుభ్రమైన గుడ్డతో గట్టిగా నొక్కి పట్టండి."
@@ -1000,7 +1023,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       const fileAct = (p.actions || []).find(a => a.type === "make_file" && a.content);
       const fileText = fileAct ? JSON.stringify(fileAct.content).replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\b(blocks|right|head|h|sub|p|table|center|sheets|rows|columns|name|title)\s*:/g, " ").replace(/\s+/g, " ") : "";
       const draft = doc ? doc.text : fileText.length > 200 ? fileText : p.reply;
-      const r = await reviewBoard.review({ q: lastText, draft, papers: [ctx.crossCheck, ctx.papersRaw].filter(Boolean).join("\n\n"), deadline: Date.now() + 40000 });
+      const r = await reviewBoard.review({ q: lastText, part: !!ctx.partOnly, draft, papers: [ctx.crossCheck, ctx.papersRaw].filter(Boolean).join("\n\n"), deadline: Date.now() + 40000 });
       if (r) {
         const te = lang === "te" || /[\u0C00-\u0C7F]/.test(lastText);
         if (r.revised) { if (doc) doc.text = r.revised; else if (!fileAct) p.reply = r.revised; }   // (a Word/PDF file keeps its blocks; its findings are listed)
@@ -1075,8 +1098,10 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   if (!hasImage) { const c = await chartOrder(q, messages, lang, ctx, askedAt, ownOnly); if (c) return c; }        // 📊 a chart asked for
   { const p = await posterOrder(q, messages, lang, ctx, askedAt, ownOnly, hasImage ? last.content.find(x => x && x.type === "image") : null); if (p) return p; }      // 🖼 a poster, banner or card
   if (!hasImage && !ownHands.read(q).length) {
-    const sum = calc.direct(q, lang);
-    if (sum) return { emotion: "happy", reply: sum.reply, actions: [], sources: [], brain: "calc", own: false };
+    let sum = calc.direct(q, lang);
+    if (!sum) { const prevU = messages.slice(0, -1).filter(m => m.role === "user" && typeof m.content === "string").slice(-1)[0];
+      if (prevU) { sum = calc.followUp(prevU.content, q, lang); if (sum) console.log("Calculator: a follow-up was put together with the earlier question"); } }
+    if (sum) return { emotion: "happy", reply: sum.reply, actions: [], sources: [], brain: "calc", own: true };
   }
   if (!hasImage) {                                                   // ✈️ (18 Dec) fares are looked up live, before any brain
     const fly = await flights.answer(messages, lang).catch(e => { console.error("Flights: " + String(e.message || e).slice(0, 100)); return null; });
@@ -1099,7 +1124,12 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const intent = hasImage ? null : tinyCls.classify("intent", q);
   const sureDo = !!(intent && intent.label !== "none" && intent.p >= 0.85);
   const command = ownHands.read(q).length > 0 || DO_WORDS.test(q) || fileWish.order(q) || !!charts.wish(q) || sureDo;
-  if (!hasImage && !command && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && !STORY_AWAY(ctx) && await ownBrain.homeReady().catch(() => false)) {
+  // (1 Jan, the exam: "Revenue Checkslips ఫైల్లో ఎన్ని రకాల…" was answered by our small brain, which never sees the file,
+  // the cross-check, the earlier talk or the think-first plan — it guessed.) When Habit's own methods have put the person's
+  // file, papers or an earlier talk on the table, the brain that can READ them answers (the methods' work is kept).
+  const onTable = !!(ctx.tableHits || ctx.crossCheck || ctx.thinkFirst || ctx.pastTalk);
+  if (onTable && process.env.PET_OWN_FIRST !== "0") console.log("Own brain first: skipped — a file, papers or an earlier talk is on the table");
+  if (!hasImage && !command && !onTable && process.env.PET_OWN_FIRST !== "0" && !ownBrain.todayFacts.ASKS(q) && !OWN_SKIPS.test(q) && !STORY_AWAY(ctx) && await ownBrain.homeReady().catch(() => false)) {
     try {
       const own = await Promise.race([ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy), new Promise((_, no) => setTimeout(() => no(new Error("our own brain was slow")), 35000))]);
       const p = parsePet(own.text);

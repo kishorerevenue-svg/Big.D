@@ -16,7 +16,7 @@ module.exports = [
   ["office", "Time limits and follow-ups", "When work has a deadline (court, RTI, a petition, a scheme): write the last date, count back the steps with their own dates, and say what must happen today. Remind before, not after.",
     /గడువు|డెడ్‌లైన్|ఆఖరు తేదీ|లోపు|deadline|last date|within \d+ days|time limit/i],
   ["office", "RTI reply shape", "An RTI reply: the application number and date, each point asked with its own answer or the record supplied, what is not held by this office (and where it may be), and the appeal authority with its address. Facts only, no explanation of motives.",
-    /ఆర్‌టీఐ|సమాచార హక్కు|rti|right to information|pio|first appeal/i],
+    /ఆర్‌టీఐ|సమాచార హక్కు|\brti\b|right to information|\bpio\b|first appeal/i],
 
   // ---- Telugu language ----
   ["telugu", "Telugu that people speak", "Write Telugu the way the person talks: simple spoken words, short sentences, English words they use (bus, office, phone) kept as they are. For an office letter use the formal written Telugu instead. Never mix both styles in one piece.",
