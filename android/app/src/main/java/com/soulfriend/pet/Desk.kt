@@ -103,10 +103,17 @@ class DeskPage(private val m: MainActivity) {
             if (done > 0) put(ui.text("✅ ఈరోజు పూర్తైనవి: $done", 13.5f, Ui.MUTED), 6)
         }, 12)
 
+        // 🔗 (1 Jan) interlinked: replies to give, "maybe" instructions, and the desk's own watch
+        d.optJSONObject("health")?.let { hl ->
+            if (hl.optInt("msgs") > 0) m.add(ui.text("📊 గత ${hl.optInt("days")} రోజులు: ${hl.optInt("msgs")} మెసేజ్‌లు · ${hl.optInt("found")} ఆదేశాలు" +
+                (if (!hl.isNull("right")) " · సరైనవి ${hl.optInt("right")}%" else "") + (if (!hl.isNull("caught")) " · పట్టుకున్నవి ${hl.optInt("caught")}%" else "") +
+                " · కలిపినవి ${hl.optInt("linked")} · రిమైండర్లు ${hl.optInt("reminders")} · జవాబులు ${hl.optInt("replied")}", 12.5f, Ui.MUTED), 8)
+        }
         section("🔴 గడువు దాటినవి", d.optJSONArray("late"), Ui.DANGER_SOFT)
         section("🟡 ఈరోజు గడువు", d.optJSONArray("today_"), Ui.SUN_SOFT)
         section("🗓 రాబోయేవి", d.optJSONArray("soon"), Ui.SURFACE)
         section("📌 తేదీ లేనివి", d.optJSONArray("nodate"), Ui.SURFACE)
+        maybeCard(d.optJSONArray("maybe"))
         addBox()
         pendCard(d.optJSONArray("pend") ?: JSONArray())
         m.add(ui.text("ఆఫీస్ మెసేజ్‌లు Habit సర్వర్‌లో 30 రోజులు మాత్రమే ఉంటాయి. ఉచిత cloud AI లకు పంపబడవు. సారాంశం మీ ఇంటి PC brain రాస్తుంది.", 12.5f, Ui.MUTED), 14)
@@ -177,7 +184,20 @@ class DeskPage(private val m: MainActivity) {
                 (if (wait.isNotEmpty()) "\n⏳ ఇంకా ${wait.size}: " + wait.joinToString(", ") else ""), 13f, Ui.TEAL_DARK), 6)
         }
         if (t.optString("note").startsWith("📊")) put(ui.text(t.optString("note"), 13f, Ui.MUTED), 4)
-        val b = listOf(
+        // 🔗 the messages joined to this instruction (reminders, the same order again, questions about it)
+        val th = t.optJSONArray("thread")
+        if (th != null && th.length() > 0) {
+            val rem = t.optInt("reminded")
+            put(ui.text("🔗 ${th.length()} మెసేజ్‌లు దీనికి కలిపాం" + (if (rem > 0) " · 🔔 $rem సార్లు గుర్తు చేశారు" else ""), 13f, if (rem > 0) Ui.DANGER else Ui.TEAL_DARK), 4)
+            if (id in open) for (k in 0 until th.length()) th.optJSONObject(k)?.let { x -> put(ui.text("↳ ${x.optString("from")} (${x.optString("chat")}): ${x.optString("text")}", 13f, Ui.MUTED).apply { setTextIsSelectable(true) }, 4) }
+        }
+        // 💬 the reply it needs, and WHERE it goes
+        val rp = t.optJSONObject("reply")
+        val replied = t.optJSONObject("replied")
+        if (replied != null) put(ui.text("✅ జవాబిచ్చాం → ${replied.optString("chat")}", 13f, Ui.TEAL_DARK), 4)
+        else if (rp != null && rp.optBoolean("must")) put(ui.text("💬 జవాబు ఇవ్వాలి → \"${rp.optString("chat")}\" (${rp.optString("to")})", 13f, Ui.DANGER), 4)
+        val b = listOfNotNull(
+            if (rp != null) ui.button(if (replied != null) "💬 మళ్ళీ జవాబు" else "💬 జవాబు పంపండి", if (rp.optBoolean("must") && replied == null) "sun" else "soft") { replyDialog(id, rp.optString("chat"), rp.optString("text")) } else null,
             ui.button("✅ పూర్తైంది", "primary") { setTask(id, "done") },
             ui.button(if (t.has("ask")) "🔔 గుర్తుచేయండి" else "📣 VROలను అడగండి") { askVros(id, t.has("ask")) },
             ui.button("📊 Excel") { pickXlsx(id) },
@@ -222,6 +242,33 @@ class DeskPage(private val m: MainActivity) {
     }
 
     // ================= 📣 part 3: asking the VRO group, and who has sent it =================
+    /** 💬 the answer to the group the instruction came from: read, change if needed, send (through its Reply, or WhatsApp). */
+    private fun replyDialog(id: String, chat: String, text0: String) {
+        val box = ui.input("జవాబు", text0, multi = true)
+        val wrap = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(m.dp(18), m.dp(8), m.dp(18), 0) }
+        wrap.addView(ui.text("→ \"$chat\" గ్రూపుకి, మీ పేరుతో వెళ్తుంది.", 13.5f, Ui.TEAL_DARK))
+        wrap.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = m.dp(10) })
+        AlertDialog.Builder(m).setTitle("💬 జవాబు").setView(wrap)
+            .setPositiveButton("పంపండి") { _, _ ->
+                val text = box.text.toString().trim(); if (text.length < 3) { m.toast("జవాబు రాయండి."); return@setPositiveButton }
+                openGroup(chat, text)
+                post("/api/desk/replied", JSONObject().put("id", id).put("chat", chat).put("text", text)) { load() }
+            }.setNegativeButton("వద్దు", null).show()
+    }
+    /** 🤔 messages the rules weren't sure of: one tap makes them a task, or drops them. */
+    private fun maybeCard(a: JSONArray?) {
+        if (a == null || a.length() == 0) return
+        m.add(ui.label("🤔 ఇవి ఆదేశాలేమో?  ${a.length()}"), 18)
+        for (i in 0 until a.length()) a.optJSONObject(i)?.let { x ->
+            m.add(ui.card(Ui.SURFACE).apply {
+                addView(ui.text(x.optString("text"), 14f, Ui.INK))
+                put(ui.text("${x.optString("from")} · ${x.optString("chat")}", 12.5f, Ui.MUTED), 4)
+                put(ui.row(ui.button("✅ ఆదేశమే", "primary") { post("/api/desk/promote", JSONObject().put("sig", x.optString("sig"))) { load() } },
+                    ui.button("కాదు", "ghost") { post("/api/desk/promote", JSONObject().put("sig", x.optString("sig")).put("drop", true)) { load() } }), 8)
+            }, 8)
+        }
+    }
+
     private fun askVros(id: String, remind: Boolean) {
         m.io.execute {
             val r = Net.post(store, "/api/desk/askdraft", JSONObject().put("id", id).put("remind", remind), timeoutMs = 20_000)
@@ -250,6 +297,10 @@ class DeskPage(private val m: MainActivity) {
     /** Through that group's own notification Reply button when Habit has one; otherwise WhatsApp opens with the words ready. */
     private fun sendToGroup(id: String, chat: String, text: String) {
         if (text.length < 5) { m.toast("మెసేజ్ రాయండి."); return }
+        openGroup(chat, text)
+        post("/api/desk/asked", JSONObject().put("id", id).put("chat", chat).put("text", text)) {}
+    }
+    private fun openGroup(chat: String, text: String) {
         val inc = MessageHub.recentGroup(chat)
         val sent = inc != null && MessageHub.send(m, inc, text)
         if (sent) m.toast("✅ \"$chat\" కి పంపాను.")
@@ -260,7 +311,6 @@ class DeskPage(private val m: MainActivity) {
             try { m.startActivity(Intent(i).setPackage("com.whatsapp")) } catch (e: Exception) {
                 try { m.startActivity(Intent(i).setPackage("com.whatsapp.w4b")) } catch (e2: Exception) { m.startActivity(Intent.createChooser(i, "Send")) } }
         }
-        post("/api/desk/asked", JSONObject().put("id", id).put("chat", chat).put("text", text)) {}
     }
 
     // ================= 📊 part 2: remarks in their own Excel file =================
