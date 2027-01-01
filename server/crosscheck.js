@@ -168,6 +168,16 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
         }
       }
     }
+    // (2 Jan, the 22-A paper exam) the petition calls it private / bought land, but a Government record on the SAME survey
+    // number says it is ASSIGNED land (D.Form patta / DKT, non-alienation): a sale or gift of it is not valid — say so
+    const ASSIGNED = /\b(assigned|D\.?\s*Form|DKT|non-alienation|inalienable|లావణి|డీకేటీ|అసైన్)/i;
+    for (const pt of petitions) { const claimed = sysOf(pt.text); if (!claimed.length || !/private|patta|purchased|sale deed|gift|own land|పట్టా|కొన్న/i.test(pt.text)) continue;
+      for (const d of docs) { if (d === pt || PETN.test(d.text.slice(0, 1500))) continue; const a2 = d.text.match(ASSIGNED); if (!a2) continue;
+        const same = sysOf(d.text).filter(x => claimed.includes(x)); if (!same.length) continue;
+        const dkt = (d.text.match(/(?:DKT|D\.?\s*Form)[^.\n]{0,40}?No\.?\s*([\d\/]+)/i) || [])[1], non = /non-alienation|inalienable/i.test(d.text);
+        F(`“${d.title}” shows Sy.No ${same.join(", ")} is ASSIGNED Government land${dkt ? " (D.Form patta / DKT No." + dkt + ")" : ""}${non ? " with the condition of non-alienation" : ""}, while the petition calls it private land: say this — a sale or gift of it is not valid.`,
+          `As per ${d.title.replace(/\s+/g, " ").trim()}, Sy.No ${same.join(", ")} is Government land assigned${dkt ? " under D.Form patta (DKT) No." + dkt : ""}${non ? " with the condition of non-alienation" : ""}. It is not private patta land as claimed; any sale or gift of it is void${/22[\s-]*\(?A\)?/i.test(pt.text + d.text) ? ", and it is rightly placed in the prohibited list under Section 22-A of the Registration Act" : ""}.`); }
+    }
     for (const d of docs) { const n = d.text.match(NOCONSENT); if (n) { const fm = [...d.text.slice(Math.max(0, n.index - 600), n.index).matchAll(/(?:^|\n)\s*From\s*:?\s*([^\n]{4,90})/gi)].pop(), from = fm ? fm[1] : "";
       const dt = (d.text.slice(Math.max(0, n.index - 700), n.index).match(/dt\.?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i) || [])[1];
       F(`In “${d.title}”${from ? " " + from.trim() : " some petitioners"} wrote: “${d.text.slice(n.index, n.index + 110).replace(/\s+/g, " ").trim()}…” — they did not authorise the case: point it out (the petition is not maintainable for them; ask the GP to bring it to the Court's notice).`,
