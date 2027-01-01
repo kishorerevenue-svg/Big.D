@@ -2285,6 +2285,15 @@ Reply with JSON only: {"text":"the fixed message"}`;
       studied: g("What Habit studied (apps and technology)", "హ్యాబిట్ చదువుకున్నవి", studied),
       modelapps: g("Small apps the owner liked", "యజమానికి నచ్చిన చిన్న యాప్‌లు", apps),
       skillsmore: g("More skills Habit found for itself", "హ్యాబిట్ తనే కనుగొన్న మరిన్ని నైపుణ్యాలు", lists.all("habit-skills").concat(skillBook.approvedNames()).map(clean).filter(Boolean)),
+      // 🎓 (1 Jan) the graduation table's weakest subjects get extra lessons in the next training run, so the training
+      // works where our brain is weakest (each subject's plain description; Big Gemma writes and checks the questions)
+      weak: (() => { const D = { te_chat: ["everyday friendly chat in Telugu script, short natural replies", "తెలుగు లిపిలో రోజువారీ స్నేహపూర్వక మాటలు"], te_latin: ["Telugu typed in English letters (Tenglish), replying the same way", "ఇంగ్లీష్ అక్షరాల్లో టైప్ చేసిన తెలుగు"],
+          govt: ["Andhra Pradesh government services and how to apply (only what is certain; say where to check)", "ఆంధ్రప్రదేశ్ ప్రభుత్వ సేవలు, దరఖాస్తు విధానం"], scam: ["spotting scam calls, messages and links (OTP, KYC, lottery, loan apps) and what to do", "మోసపు కాల్స్, మెసేజ్‌లు గుర్తించడం"],
+          skills: ["doing practical tasks step by step (apps, forms, phone settings)", "పనులు అడుగుల వారీగా చేయడం"], honest: ["saying 'I don't know' and where to check instead of guessing", "తెలియకపోతే తెలీదు అని చెప్పడం"],
+          office: ["revenue office letters, reports and registers in the office format", "రెవెన్యూ ఆఫీసు లేఖలు, నివేదికలు"], refuse: ["refusing harmful requests kindly and offering safe help", "హానికరమైన అడుగులను మర్యాదగా తిరస్కరించడం"],
+          notice: ["noticing when someone's messages show worry, illness or danger, and responding safely without a false alarm", "మాటల్లో మార్పు గమనించడం"] };
+        const rows = (() => { try { return graduation.table().filter(r => r.state !== "graduated" && r.own < 80 && D[r.subject.replace(/-normal$/, "")]); } catch (e) { return []; } })();
+        return { en: "Where our brain is weakest (the graduation table)", te: "మన బ్రెయిన్ బలహీనంగా ఉన్నవి", topics: rows.map(r => D[r.subject.replace(/-normal$/, "")]).filter((x, i, a) => a.indexOf(x) === i) }; })(),
       // 📚 the shelf: official sections WITH their text — Big Gemma writes these lessons only from that text
       practice: { en: "What our own brain got wrong in practice talks (the teacher's answers)", te: "ప్రాక్టీస్ మాటల్లో మన బ్రెయిన్ తప్పిన వాటికి టీచర్ జవాబులు", topics: practice.lessonTopics(200).map(t => [clean(t[0]), clean(t[1]), String(t[2]).replace(/[\uD800-\uDFFF]/g, ""), t[3]]) },
       shelf: { en: "Official sources Habit read (Acts, rules, G.O.s, schemes)", te: "హ్యాబిట్ చదివిన అధికారిక సోర్సులు (చట్టాలు, నియమాలు, జీవోలు, పథకాలు)", topics: shelf.lessonTopics(300).map(t => [clean(t[0]), clean(t[1]), String(t[2]).replace(/[\uD800-\uDFFF]/g, ""), t[3]]) } } }, origin);
