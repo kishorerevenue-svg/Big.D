@@ -14,7 +14,7 @@ module.exports = function makeExplainer({ DATA_DIR, learn, reels, freeVoice = nu
   const DIR = path.join(DATA_DIR, "explainer"); try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
   const FONTS = path.join(__dirname, "fonts"), FFMPEG = "ffmpeg", FPS = 30;
   const run = (cmd, args, ms = 600000) => new Promise((res, rej) => execFile(cmd, args, { timeout: ms, maxBuffer: 1 << 26 }, (e, out, err) => e ? rej(new Error(String(err || e.message).slice(-400))) : res(String(out))));
-  const KINDS = ["photo", "split", "counter", "chapter", "map", "calendar", "statement"];
+  const KINDS = ["photo", "split", "counter", "chapter", "map", "calendar", "statement", "compare"];
   const SYS = `You write the SCRIPT of a Telugu explainer video, scene by scene, like the best Telugu explainer channels: a hook question first, then the story in chapters, numbers that matter, and a clear ending. Use ONLY the facts given (never invent a number, date or name). Spoken Telugu, simple and lively; each "say" is 1-2 short sentences (8-30 words).
 For EVERY scene choose the picture that explains that sentence best:
 - "photo": a real photo of the person / place / thing named — give "q": 2-4 English words to search it (the name itself, e.g. "Jordan Aqaba port");
@@ -23,8 +23,12 @@ For EVERY scene choose the picture that explains that sentence best:
 - "chapter": the start of a part — "no" (1, 2, 3…), "title" (Telugu, 1-3 words), "q";
 - "map": a route or places in order — "places": [{"en": "English name", "te": "Telugu name"}…] (2-6);
 - "calendar": a date or month — "date" (Telugu, e.g. "ఫిబ్రవరి 2018"), "q";
-- "statement": a strong line or a question with no picture of its own — "q" for a background photo.
+- "statement": a strong line or a question with no picture of its own — "q" for a background photo;
+- "compare": a BEFORE / AFTER (or this vs that) — "qs": [before search, after search], "a": Telugu word for the left (e.g. "ముందు"), "b": for the right (e.g. "తర్వాత").
 "label": the 1-3 Telugu words for the screen (the key words of that sentence, like "ఒకే దారి!", "మూడు చోట్ల ఎందుకు?", "1,700 కి.మీ."), never a whole sentence.
+"key": the 1-2 words OF THE "say" itself to light up in the subtitle (copied exactly from "say").
+"en": the same sentence in short plain English (at most 12 words) — a small second subtitle line.
+When the video is a LIST of steps / ways / reasons / tips, give each of those scenes "step": {"no": 1, "of": total, "title": "2-4 word name of the step", "tag": "a tiny 'from → to' or key phrase, e.g. 'పొడి → వాన'"} — the screen shows a step tracker and the last screen ticks them all.
 14 to 24 scenes. Answer JSON only: {"title": "Telugu title", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
 
   async function plan(topic, facts = "", n = 18) {
@@ -32,7 +36,8 @@ For EVERY scene choose the picture that explains that sentence best:
       messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." }] });
     const t = String(out.text || ""); let j = null; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { }
     if (!j || !Array.isArray(j.scenes) || j.scenes.length < 4) throw new Error("the script didn't come");
-    j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), visual: Object.assign({ type: "statement" }, s.visual || {}) }))
+    j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), key: String(s.key || "").slice(0, 30), en: String(s.en || "").slice(0, 90),
+        step: s.step && Number(s.step.no) ? { no: Number(s.step.no), of: Number(s.step.of) || 0, title: String(s.step.title || "").slice(0, 30), tag: String(s.step.tag || "").slice(0, 30) } : null, visual: Object.assign({ type: "statement" }, s.visual || {}) }))
       .map(s => (KINDS.includes(s.visual.type) ? s : Object.assign(s, { visual: Object.assign(s.visual, { type: "statement" }) })));
     return j;
   }
@@ -87,7 +92,12 @@ For EVERY scene choose the picture that explains that sentence best:
   const ORANGE = "&H0030A0F5&", NAVY = "&H00331A0B&", WHITE = "&H00FFFFFF&";
   function assHead(W, H) {
     return `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
-      `Style: Label,Hind Guntur,${Math.round(H * 0.072)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.018)},0,2,40,40,${Math.round(H * 0.11)},1\n` +
+      `Style: Label,Hind Guntur,${Math.round(H * 0.072)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.018)},0,2,40,40,${Math.round(H * 0.25)},1\n` +
+      // (1 Jan, the owner's example reel) the spoken line as a subtitle with its key word lit, and a small English line
+      `Style: Sub,Hind Guntur,${Math.round(H * 0.05)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(H * 0.004))},${Math.max(1, Math.round(H * 0.003))},2,60,60,${Math.round(H * 0.125)},1\n` +
+      `Style: SubEn,Hind Guntur,${Math.round(H * 0.032)},&H00E8E8E8,&H00E8E8E8,&H00000000,&H90000000,0,0,0,0,100,100,0,0,1,${Math.max(1, Math.round(H * 0.003))},1,2,60,60,${Math.round(H * 0.075)},1\n` +
+      `Style: Chip,Hind Guntur,${Math.round(H * 0.042)},&H00FFFFFF,&H00FFFFFF,&H0014141A,&H0014141A,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.012)},0,7,${Math.round(W * 0.04)},40,${Math.round(H * 0.1)},1\n` +
+      `Style: Tag,DejaVu Sans Mono,${Math.round(H * 0.028)},&H0066FFB8,&H0066FFB8,&H0014141A,&H0014141A,0,0,0,0,100,100,0,0,3,${Math.round(H * 0.008)},0,7,${Math.round(W * 0.04)},40,${Math.round(H * 0.175)},1\n` +
       `Style: Big,Hind Guntur,${Math.round(H * 0.15)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.022)},0,5,40,40,40,1\n` +
       `Style: Small,Hind Guntur,${Math.round(H * 0.058)},&H00FFFFFF,&H00FFFFFF,&H00331A0B,&H00331A0B,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.01)},0,5,10,10,10,1\n` +
       `Style: Draw,Hind Guntur,20,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n` +
@@ -104,8 +114,29 @@ For EVERY scene choose the picture that explains that sentence best:
     return s;
   }
   const pop = `{\\fscx70\\fscy70\\t(0,180,\\fscx105\\fscy105)\\t(180,280,\\fscx100\\fscy100)}`;
+  const NEON = "&H0066FFB8&";   // the reel's neon green (BGR)
+  /** the subtitle: the spoken line (its key word lit in neon), and the short English line under it */
+  function subtitles(sc, d) {
+    let t = esc(sc.say); if (t.length > 110) t = t.slice(0, 108).replace(/\s+\S*$/, "") + "…";
+    const key = esc(sc.key);
+    if (key && t.includes(key)) t = t.replace(key, `{\\c${NEON}\\3c&H00143A14&\\bord6}${key}{\\c&H00FFFFFF&\\3c&H00000000&\\bord3}`);
+    return ev(0.05, d, "Sub", t, 3) + (sc.en ? ev(0.15, d, "SubEn", esc(sc.en), 3) : "");
+  }
+  /** a step of a list: the "3/12 Rain Shader" chip, its small tag, and the dots across the top filled up to this step */
+  function stepBar(st, W, H, d) {
+    if (!st || !st.no) return "";
+    const of = Math.max(st.no, st.of || st.no), y = Math.round(H * 0.06), x0 = Math.round(W * 0.06), x1 = Math.round(W * 0.84);
+    let s = ev(0, d, "Draw", `{\\an7\\pos(0,0)\\1c&H00FFFFFF&\\1a&H90&\\bord0\\shad0\\p1}${rect(x0, y - 1, x1 - x0, 3)}{\\p0}`, 2);
+    for (let k = 1; k <= of; k++) { const x = Math.round(x0 + (x1 - x0) * (k - 1) / Math.max(1, of - 1)); const on = k <= st.no;
+      s += ev(0, d, "Draw", `{\\an5\\pos(${x},${y})\\1c${on ? NEON : "&H00FFFFFF&"}\\1a&H${on ? "00" : "70"}&\\bord0\\shad0\\p1}m -7 0 b -7 -9 7 -9 7 0 b 7 9 -7 9 -7 0{\\p0}`, 2); }
+    const cur = Math.round(x0 + (x1 - x0) * (st.no - 1) / Math.max(1, of - 1));
+    s += ev(0, d, "Draw", `{\\an5\\pos(${cur},${y})\\1c${NEON}\\3c&H00FFFFFF&\\bord3\\shad0\\fscx60\\fscy60\\t(0,250,\\fscx100\\fscy100)\\p1}m -16 0 b -16 -21 16 -21 16 0 b 16 21 -16 21 -16 0{\\p0}`, 2);
+    s += ev(0.1, d, "Chip", `{\\c${NEON}}${st.no}/${of}{\\c&H00FFFFFF&}  ${esc(st.title)}`, 3);
+    if (st.tag) s += ev(0.3, d, "Tag", esc(st.tag), 3);
+    return s;
+  }
   function sceneAss(sc, W, H, d, brand) {
-    let s = assHead(W, H) + frame(W, H, d) + (brand ? ev(0, d, "Brand", esc(brand)) : "");
+    let s = assHead(W, H) + frame(W, H, d) + (brand ? ev(0, d, "Brand", esc(brand)) : "") + stepBar(sc.step, W, H, d) + (sc.visual && sc.visual.type === "checklist" ? "" : subtitles(sc, d));
     const v = sc.visual || {}, lab = esc(sc.label);
     if (v.type === "counter") {
       const n = Number(String(v.n || "").replace(/[^\d.]/g, "")) || 0, steps = 24, dur = Math.min(1.6, d * 0.5);
@@ -143,6 +174,18 @@ For EVERY scene choose the picture that explains that sentence best:
       if (lab && lab !== esc(v.date)) s += ev(0.5, d, "Label", pop + lab);
     } else if (v.type === "statement") {
       s += ev(0.1, d, "Big", `{\\an5\\pos(${Math.round(W / 2)},${Math.round(H * 0.46)})\\fs${Math.round(H * 0.09)}}${pop}${lab || esc(sc.say).slice(0, 40)}`);
+    } else if (v.type === "compare") {   // ముందు | తర్వాత: the two photos side by side, a neon line between, a word over each
+      s += ev(0, d, "Draw", `{\\an7\\pos(0,0)\\1c${NEON}\\bord0\\shad0\\p1}${rect(Math.round(W / 2) - 3, 0, 6, H)}{\\p0}`, 2);
+      s += ev(0.1, d, "Chip", `{\\an8\\pos(${Math.round(W * 0.25)},${Math.round(H * 0.25)})\\3c&H003C3CF0&}${esc(v.a || "ముందు")}`, 3);
+      s += ev(0.1, d, "Chip", `{\\an8\\pos(${Math.round(W * 0.75)},${Math.round(H * 0.25)})\\3c&H00148C14&}${esc(v.b || "తర్వాత")}`, 3);
+    } else if (v.type === "checklist") {   // the last screen: every step ticked, then the call to action
+      const items = v.items || [], cols = items.length > 6 ? 2 : 1, rows = Math.ceil(items.length / cols), cw = Math.round(W * (cols > 1 ? 0.4 : 0.6)), rh = Math.min(Math.round(H * 0.1), Math.round(H * 0.62 / Math.max(1, rows)));
+      const gx = Math.round((W - cols * cw - (cols - 1) * 24) / 2), gy = Math.round(H * 0.16);
+      s += ev(0, d, "Chip", `{\\an8\\pos(${Math.round(W / 2)},${Math.round(H * 0.05)})}${esc(v.title || "")}  {\\c${NEON}}${items.length}/${items.length}`, 3);
+      items.forEach((it, k) => { const c = k % cols, r = Math.floor(k / cols), x = gx + c * (cw + 24), y = gy + r * rh, t0 = 0.3 + k * Math.min(0.25, (d - 1.5) / Math.max(1, items.length));
+        s += ev(t0, d, "Draw", `{\\an7\\pos(0,0)\\1c&H0014141A&\\1a&H30&\\3c${NEON}\\bord2\\shad0\\p1}${rect(x, y, cw, rh - 10)}{\\p0}`, 2);
+        s += ev(t0, d, "SubEn", `{\\an4\\pos(${x + 16},${y + Math.round((rh - 10) / 2)})\\fs${Math.round(Math.min(rh * 0.42, H * 0.042))}\\c${NEON}}✓ {\\c&H00FFFFFF&}${k + 1}. ${esc(it)}`, 3); });
+      if (v.cta) s += ev(Math.min(d - 1, 0.5 + items.length * 0.25), d, "Label", pop + esc(v.cta));
     } else if (lab) s += ev(0.25, d, "Label", pop + lab);
     return s;
   }
@@ -159,6 +202,10 @@ For EVERY scene choose the picture that explains that sentence best:
     let fc = "", last = "[0:v]";
     const P = photos.length;
     if (v.type === "photo" && P) { fc += zoom(1, W, H, i % 2) + ",eq=brightness=-0.05[p1];" + `${last}[p1]overlay=0:0[b];`; last = "[b]"; }
+    else if (v.type === "compare" && P) {   // two halves, no gaps
+      const w = Math.round(W / 2);
+      photos.slice(0, 2).forEach((p, k) => { fc += zoom(k + 1, w, H, k % 2) + `[c${k}];` + `${last}[c${k}]overlay=${k * w}:0[b${k}];`; last = `[b${k}]`; });
+    }
     else if (v.type === "split" && P) {
       const m = Math.round(W * 0.025), w = Math.round((W - m * (P + 1)) / P), h = Math.round(H * 0.68);
       photos.forEach((p, k) => { fc += zoom(k + 1, w, h, k % 2) + `,pad=${w + 8}:${h + 8}:4:4:color=0xF5A030[p${k}];`; });
@@ -179,6 +226,9 @@ For EVERY scene choose the picture that explains that sentence best:
     let { W = 1280, H = 720, brand = "Habit", voiceFile = "", music = "", work } = opt;
     work = work || fs.mkdtempSync(path.join(DIR, "w-"));
     const scenes = script.scenes;
+    // a list video ends on its checklist: every step ticked, then the call to action (the owner's example reel)
+    { const steps = scenes.filter(x => x.step && x.step.title); if (steps.length >= 3 && !scenes.some(x => x.visual && x.visual.type === "checklist"))
+        scenes.push({ say: "", label: "", visual: { type: "checklist", title: script.title || "", items: steps.map(x => x.step.title), cta: opt.cta || "Habit ని ఫాలో అవ్వండి" }, _sec: Math.min(7, 2 + steps.length * 0.3) }); }
     // each scene lasts as long as its words (the voice's length shared by the letters of each "say")
     let total = 0; if (voiceFile) { try { total = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", voiceFile], 30000)).trim()) || 0; } catch (e) { } }
     const chars = scenes.map(s => Math.max(12, s.say.length)), sum = chars.reduce((a, b) => a + b, 0);
@@ -186,7 +236,7 @@ For EVERY scene choose the picture that explains that sentence best:
     const XF = 0.35, clips = [];
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i], v = sc.visual || {};
-      const qs = v.type === "split" ? (v.qs || []).slice(0, 3) : v.type === "map" ? [((v.places || [])[0] || {}).en].filter(Boolean) : [v.q].filter(Boolean);
+      const qs = v.type === "split" || v.type === "compare" ? (v.qs || []).slice(0, v.type === "compare" ? 2 : 3) : v.type === "checklist" ? [] : v.type === "map" ? [((v.places || [])[0] || {}).en].filter(Boolean) : [v.q].filter(Boolean);
       const photos = [];
       // (31 Dec, the first real one: a London warehouse for "the port's fame", empty screens for "Dolphin's Nose") a search
       // carries the video's subject ("… Visakhapatnam"); nothing found → a photo of the subject itself; never an empty photo scene
