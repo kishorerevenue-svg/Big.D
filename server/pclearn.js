@@ -56,7 +56,10 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
     if (learn.open.paceOk && !learn.open.paceOk()) { st.waiting.unshift(w); return false; }
     if (learn.open.dayLeft && learn.open.dayLeft() < 0.4) { st.waiting.unshift(w); return false; }
     try {
-      const out = await learn.open.call({ system: TEACH, maxTokens: 1800, messages: [{ role: "user", content: "INSTRUCTIONS:\n" + w.system.slice(0, 1800) + "\n\nREQUEST:\n" + w.prompt.slice(0, 2200) + "\n\nOURS'S ANSWER:\n" + w.ours.slice(0, 2500) }] });
+      // (1 Jan) a Gemini answer is not even SHOWN to the teacher: its lesson must be the open brain's own work, not a
+      // rewrite of Gemini's words — it answers the question from nothing (score 1 = "no answer of ours to keep")
+      const gem = w.by && !KEEPS.has(w.by);
+      const out = await learn.open.call({ system: TEACH, maxTokens: 1800, messages: [{ role: "user", content: "INSTRUCTIONS:\n" + w.system.slice(0, 1800) + "\n\nREQUEST:\n" + w.prompt.slice(0, 2200) + "\n\nOURS'S ANSWER:\n" + (gem ? "(none — write the best answer yourself; give score 1)" : w.ours.slice(0, 2500)) }] });
       const t = String(out.text || ""); const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
       const score = Math.max(1, Math.min(10, Number(j.score) || 0)), better = String(j.better || "").trim();
       st.marked++; st.avg = Math.round(((st.avg * (st.marked - 1)) + score) / st.marked * 10) / 10;
