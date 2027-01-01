@@ -9,7 +9,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile, spawn } = require("child_process");
 
-module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, ownVsTeacher, bigJobs, pushInfo, explainer, desk }) {
+module.exports = function makeMcp({ dataDir, serverDir, baseUrl, adminPassword, h, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version, models, study, career, codeBook, lists, drill, skillBook, fileDrill, wordDrill, storyDrill, flightDrill, makeDrill, shelf, letterTest, practice, pcBig, gemmaRef, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, ownVsTeacher, graduation, bigJobs, pushInfo, explainer, desk }) {
   const FILE = path.join(dataDir, "mcp-auth.json");
   let st = { clients: {}, tokens: [] };          // clients: id → { redirects, name, at }; tokens: [{ hash, kind, client, until }]
   try { st = Object.assign(st, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { }
@@ -216,6 +216,7 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
           return Object.keys(j).sort().reverse().slice(0, 14).map(d => { const c = j[d], all = Object.values(c).reduce((a, n) => a + n, 0), big = Object.entries(c).filter(([k]) => BIG.test(k)).reduce((a, [, n]) => a + n, 0);
             return { day: d, answers: all, own: all - big, big, share: all ? Math.round((all - big) * 100 / all) + "%" : "-", by: c }; })
             // 📏 (1 Jan) and how our own brain does on the SAME serious papers the teacher wrote (code's marks, newest last)
+            .concat(graduation ? [{ graduation: graduation.text() }] : [])
             .concat(ownVsTeacher ? [{ ownVsTeacher: ownVsTeacher(10).map(r => ({ at: r.at.slice(0, 16), kind: r.kind, seconds: r.ownSeconds, own: r.own.kept + "/" + r.own.findings + " findings, " + r.own.madeUpNumbers.length + " made-up, " + r.own.fills + " blanks", teacher: r.teacher.kept + "/" + r.teacher.findings + ", " + r.teacher.madeUpNumbers.length + " made-up" })) }] : []); }
         if (id.startsWith("kaggle-log") && kaggle) return (await kaggle.lastLog(id.includes(":") ? id.split(":")[1] : "gemma")) + "\n\n" + kaggle.report();   // (the nightly check reads the run's status from the report)
         if (id.startsWith("kaggle-wake") && kaggle) { const r = await kaggle.start("Claude", id.includes(":test") ? "--test" : "--full", "wake"); return JSON.stringify(r) + "\n\n" + kaggle.report(); }
@@ -273,6 +274,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         if (id === "own-last") return JSON.stringify(global.__ownJob || "none yet", null, 1);
         // 📏 own brain vs the teacher on the same real papers (newest last)
         if (id === "own-score" && ownVsTeacher) return JSON.stringify(ownVsTeacher(20), null, 1);
+        // 🎓 the graduation table (refresh: read every exam again now)
+        if (id === "graduation" && graduation) return graduation.text();
+        if (id === "graduation-refresh" && graduation) { await graduation.refresh(); return graduation.text(); }
         if (id.startsWith("ask-chain:") && examAsk) { try { const all = JSON.parse(id.slice(10)); const last = all.pop(); return JSON.stringify(await examAsk(last.content, "auto", all.slice(-8)), null, 1); } catch (e) { return "Couldn't: " + e.message; } }
         if (id.startsWith("ask:") && examAsk) { try { return JSON.stringify(await examAsk(id.slice(4), "auto"), null, 1); } catch (e) { return "Couldn't: " + e.message; } }   // 🎓 Claude's exam (also habit_ask)
         if (id === "review-board" && reviewBoard) return JSON.stringify(reviewBoard.stats(), null, 1);

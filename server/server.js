@@ -1575,6 +1575,8 @@ const shelf = require("./shelf.js")({ DATA_DIR, learn, homeRelay, SMART_MODEL })
 shelf.startStudy(lists);
 // 🗣 practice talks: our own brain answers, a big brain teaches; the corrections become lessons for the next run
 const practice = require("./practice.js")({ DATA_DIR, learn, ownBrain, shelf, homeRelay, lists });
+// 🎓 (1 Jan, blueprint) the graduation table: every subject, our brain vs the teacher, from the exams Habit already runs
+const graduation = require("./graduation.js")({ DATA_DIR, health, practice, ownVsTeacher: (n) => ownVsTeacher(n), hfReport: () => gemma.hf(false) });
 const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseUrl: () => process.env.PUBLIC_BASE_URL || "https://bigdai.tech",
   adminPassword: () => [process.env.ADMIN_PASSWORD, TEACH_PASSWORD], h: { clientIp }, brainsStatus, health, homeRelay, answers, learn, ownBrain, workshop, junior, ownerReports, selfBuild, lab, version: () => gitVersion, models, study, career, codeBook, lists, drill, skillBook,
   // 📄 the live check of PDF and PowerPoint (made-up words only): a brain writes slides, the server makes both files
@@ -1610,7 +1612,7 @@ const mcp = require("./mcp.js")({ dataDir: DATA_DIR, serverDir: __dirname, baseU
   storyDrill: () => stories.drill(q => { const m = q.split("||").map((c, i) => ({ role: i % 2 ? "assistant" : "user", content: c })), world = imagine.mode(m); return askPetRaw(m, "te", { pet: "puppy", learn: false, world, skill: skillFor(m, world) }); }),
   wordDrill: () => (extras && extras.wordDrill ? extras.wordDrill : null),
   fileDrill: () => (extras && extras.fileDrill ? { run: extras.fileDrill, report: extras.fileDrillReport } : null), shelf,
-  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, ownVsTeacher, bigJobs, explainer, desk, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
+  letterTest: () => (extras && extras.letterTest ? extras.letterTest : null), pcBig, gemmaRef: () => gemma, practice: () => { try { return practice; } catch (e) { return null; } }, kaggle, ownEar, instagram, ytUpload, ytChannels, pcLearn, crossCheck, reviewBoard, examAsk, examOwn, ownVsTeacher, graduation, bigJobs, explainer, desk, pushInfo: () => ({ push: push.status(), phones: chat.pushPhones() }) });
 
 // ---------- web server ----------
 const server = http.createServer(async (req, res) => {

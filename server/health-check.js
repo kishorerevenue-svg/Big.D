@@ -97,10 +97,10 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
     return e.ok.some(w => t.includes(w.toLowerCase()));
   };
   async function examOne(name, ask, list) {
-    const out = { brain: name, right: 0, of: 0, wrong: [], ms: 0, error: "" };
+    const out = { brain: name, right: 0, of: 0, wrong: [], ms: 0, error: "", bySubject: {} };   // (1 Jan) per subject, for the graduation table
     const t0 = Date.now();
     for (const e of list) {
-      try { const a = await ask(e.q); out.of++; if (passes(e, a)) out.right++; else { out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); out.wrongQ = (out.wrongQ || []).concat([{ q: e.q, got: String(a).slice(0, 300) }]); } }
+      try { const a = await ask(e.q); out.of++; const okk = passes(e, a); out.bySubject[e.subject] = okk ? 1 : 0; if (okk) out.right++; else { out.wrong.push(e.subject + ": " + String(a).replace(/\s+/g, " ").slice(0, 50)); out.wrongQ = (out.wrongQ || []).concat([{ q: e.q, got: String(a).slice(0, 300) }]); } }
       catch (err) { out.error = String((err.status || "") + " " + (err.message || err)).trim().slice(0, 80); break; }
     }
     out.ms = Math.round((Date.now() - t0) / Math.max(1, out.of));
@@ -114,7 +114,9 @@ module.exports = function makeHealthCheck({ dataDir, learn, ownBrain, localFacts
       brains.push(["🟣 " + m.split("/").pop(), q => learn.open.call({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300, only: m }).then(o => o.text), EXAM]);
     if (learn.geminiOn()) brains.push(["🔷 Gemini", q => learn.gemini({ system: sysFor(q), messages: [{ role: "user", content: q }], maxTokens: 300 }).then(o => o.text), EXAM]);
     // (15 Dec) the home PC answers on its processor only (no fast graphics card): 4 minutes a question, 6 questions
-    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 240000, sysFor(q)), EXAM.slice(0, 6)]);
+    // (1 Jan) the PC answers on its graphics card now, without "thinking" (a few seconds a question): all the questions, so
+    // every subject has a mark for the graduation table
+    if (await ownBrain.homeReady()) brains.push(["🏠 PC brain " + ownBrain.homeModel(), q => ownBrain.askPlain(q, "home", 240000, sysFor(q)), EXAM]);
     if (await ownBrain.ready()) brains.push(["🖥 Server brain " + ownBrain.model(), q => ownBrain.askPlain(q, "here", 120000, sysFor(q)), EXAM.slice(0, 4)]);   // (slow: 4 questions)
     const results = [];
     // 🧮 the questions the calculator answers for people before any brain sees them

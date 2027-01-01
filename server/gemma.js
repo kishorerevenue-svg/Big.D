@@ -393,7 +393,7 @@ module.exports = function makeGemma({ DATA_DIR, SERVER_DIR, ownBrain, learn, HF_
     return false;
   }
 
-  return { pushToHf, hfPushed: () => hfPushed, mark, rate, handle, teach, info, check, exportData, addLesson, ratingToLesson, startExam, stopExam, examState, flushSeen, rid, scrub, _ratings: () => ratings, _seen: () => seen };
+  return { hf, pushToHf, hfPushed: () => hfPushed, mark, rate, handle, teach, info, check, exportData, addLesson, ratingToLesson, startExam, stopExam, examState, flushSeen, rid, scrub, _ratings: () => ratings, _seen: () => seen };
 };
 module.exports.check = check;
 module.exports.NEVER = NEVER;
