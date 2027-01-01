@@ -1103,6 +1103,19 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // 🧮 our own small brains sometimes say another number than the one worked out for them: the exact one is added
   const last = messages[messages.length - 1].content;
   if (p && p.own && typeof last === "string" && typeof p.reply === "string") { const m = calc.missing(last, p.reply, lang); if (m) { p.reply += m; console.log("Calculator: a brain's reply didn't have the exact figure; added it"); } }
+  // 🎯 (1 Jan, blueprint skill 1 "understand the whole sentence" + board c-intent-loop) where the tiny intent model and the
+  // answer disagree (it was sure of a phone action the answer didn't take, or the answer took one it said "none" to), the
+  // sentence is kept (intent-misses.jsonl): the nightly check turns real misses into examples and retrains it
+  try {
+    if (p && typeof last === "string" && last.length >= 4 && last.length <= 200 && !ctx.world) {
+      const it = tinyCls.classify("intent", last), acts = (p.actions || []).map(a => a.type);
+      const PHONE = ["alarm", "call", "game", "letter", "note_save", "open_app", "open_page", "play", "reminder", "timer", "todo_add", "whatsapp"];   // (the intent model's labels)
+      const did = acts.find(a => PHONE.includes(a));
+      const sure = it && it.label !== "none" && it.p >= 0.85;
+      if ((sure && !acts.includes(it.label) && !/\?$/.test(String(p.reply || "").trim())) || (it && it.label === "none" && it.p >= 0.85 && did))
+        fs.appendFile(path.join(DATA_DIR, "intent-misses.jsonl"), JSON.stringify({ at: new Date().toISOString(), q: last.slice(0, 200), tiny: it.label, p: Math.round(it.p * 100) / 100, answer: acts.slice(0, 4), brain: p.brain }) + "\n", () => {});
+    }
+  } catch (e) { }
   // 🤷 (1 Jan, blueprint skill 16 "say 'I don't know'") a G.O. number, an Act's section or a scheme's rupee amount in an
   // everyday answer that no source gave (their papers, the library, the shelf's official text, a web look-up, the question
   // itself) may be a brain's guess: it is marked "verify" with where to check, never left to pass as a fact

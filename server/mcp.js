@@ -277,6 +277,8 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
         // 🎓 the graduation table (refresh: read every exam again now)
         // 🗺 the real map for an explainer: "map-test:Visakhapatnam|Dubai|Suez|Rotterdam" — where each place falls, and the land drawn
         if (id.startsWith("map-test:") && explainer && explainer.mapFor) { try { const r = await explainer.mapFor(id.slice(9).split("|").map(x => ({ en: x.trim() })), 1280, 720); return r ? JSON.stringify({ pts: r.pts, landShapes: r.shapes.split("m ").length - 1, chars: r.shapes.length }) : "a place wasn't found"; } catch (e) { return "Couldn't: " + e.message; } }
+        // 🎯 where the tiny intent model and the answer disagreed (newest last) — real sentences for its next training
+        if (id === "intent-misses") { try { return fs.readFileSync(path.join(dataDir, "intent-misses.jsonl"), "utf8").trim().split("\n").slice(-60).join("\n") || "none yet"; } catch (e) { return "none yet"; } }
         if (id === "graduation" && graduation) return graduation.text();
         if (id === "graduation-refresh" && graduation) { await graduation.refresh(); return graduation.text(); }
         if (id.startsWith("ask-chain:") && examAsk) { try { const all = JSON.parse(id.slice(10)); const last = all.pop(); return JSON.stringify(await examAsk(last.content, "auto", all.slice(-8)), null, 1); } catch (e) { return "Couldn't: " + e.message; } }
