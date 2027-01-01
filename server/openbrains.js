@@ -24,7 +24,11 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   const paid = m => TPM(m) > 30000;                // (the Developer plan: no daily token cap)
   const st = {};                                   // per model: { day, tokens, reqs, minute: [], restUntil, why }
   const day = () => new Date().toISOString().slice(0, 10);   // (Groq counts in UTC)
-  const of = m => { const d = day(); const s = st[m] = st[m] || { day: d, tokens: 0, reqs: 0, minute: [], restUntil: 0, why: "" }; if (s.day !== d) Object.assign(s, { day: d, tokens: 0, reqs: 0 }); return s; };
+  const of = m => { const d = day(); const s = st[m] = st[m] || { day: d, tokens: 0, reqs: 0, minute: [], restUntil: 0, why: "" }; if (s.day !== d) Object.assign(s, { day: d, tokens: 0, reqs: 0, by: {} }); return s; };
+  // (2 Jan, the watchdog: the open teachers' whole day was used by 02:00 IST and nobody knew by whom) every call's tokens
+  // are counted by the Habit file that asked (from the call's own path), so the day's eaters show up
+  const caller = () => { const st0 = String(new Error().stack || "").split("\n"); for (const l of st0) { const m = l.match(/server[\/\\]([\w-]+)\.js/); if (m && !/^(openbrains|learn)$/.test(m[1])) return m[1]; } return "?"; };
+  const spend = (s, n) => { s.tokens += n; const w = caller(); s.by = s.by || {}; s.by[w] = (s.by[w] || 0) + n; };
   const okModel = m => { const s = of(m), now = Date.now(); s.minute = s.minute.filter(t => now - t < 60e3);
     return now > s.restUntil && (paid(m) || s.tokens < TPD()) && (paid(m) || s.reqs < RPD()) && s.minute.length < (paid(m) ? 500 : RPM()); };
   const on = () => !!key() && MODELS().some(okModel);
@@ -79,7 +83,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
       throw e;
     }
     const u = data.usage || {};
-    s.tokens += Number(u.total_tokens) || (est(JSON.stringify(body.messages)) + 500);
+    spend(s, Number(u.total_tokens) || (est(JSON.stringify(body.messages)) + 500));
     const c = (data.choices || [])[0] || {};
     const text = String((c.message || {}).content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     if (!text) throw Object.assign(new Error("the open brain gave no answer (" + (c.finish_reason || "empty") + ")"), { status: 502 });
@@ -115,7 +119,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
       if (r.status === 429) { const wait = Number(r.headers.get && r.headers.get("retry-after")) || 20; s.restUntil = Date.now() + (/per day|TPD|RPD/i.test(msg) ? 3 * 3600e3 : wait * 1000); s.why = "429 " + msg.slice(0, 80); }
       throw Object.assign(new Error(msg), { status: r.status });
     }
-    const u = data.usage || {}; s.tokens += Number(u.total_tokens) || need;
+    const u = data.usage || {}; spend(s, Number(u.total_tokens) || need);
     const c = (data.choices || [])[0] || {};
     const text = String((c.message || {}).content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     if (!text) throw Object.assign(new Error("no answer (" + (c.finish_reason || "empty") + ")"), { status: 502 });
@@ -153,7 +157,7 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
       // (a brain that wrote a broken tool call: Groq says so; the caller asks it again)
       throw Object.assign(new Error(msg), { status: r.status, badCall: r.status === 400 && /tool|function|json/i.test(msg) });
     }
-    const u = data.usage || {}; s.tokens += Number(u.total_tokens) || need;
+    const u = data.usage || {}; spend(s, Number(u.total_tokens) || need);
     const c = (data.choices || [])[0] || {}, m = c.message || {};
     const calls = (m.tool_calls || []).map(tc => { let args = {}; try { args = JSON.parse((tc.function && tc.function.arguments) || "{}"); } catch (e) { args = { _bad: String((tc.function && tc.function.arguments) || "").slice(0, 200) }; } return { id: tc.id, name: tc.function && tc.function.name, args }; });
     const message = { role: "assistant", content: m.content || "", tool_calls: (m.tool_calls || []).map(tc => ({ id: tc.id, type: "function", function: { name: tc.function.name, arguments: tc.function.arguments } })) };
@@ -190,10 +194,10 @@ module.exports = function makeOpenBrains({ fetchImpl } = {}) {
   function paceOk() { const gone = (Date.now() % 86400e3) / 86400e3; return (1 - dayLeft()) <= Math.min(1, gone + 0.15); }
   function dayLeft() { const ms = MODELS().filter(m => !paid(m)); if (!ms.length) return 1; return Math.max(...ms.map(m => Math.max(0, 1 - of(m).tokens / TPD()))); }
   function status() {
-    return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
+    return { on: !!key(), models: MODELS().map(m => { const s = of(m); return { model: m, tokens: s.tokens, by: Object.entries(s.by || {}).sort((a, b) => b[1] - a[1]).slice(0, 6), tokenLimit: paid(m) ? 0 : TPD(), perMinute: TPM(m), used: s.reqs, limit: paid(m) ? 0 : RPD(), restingUntil: s.restUntil > Date.now() ? s.restUntil : 0, why: s.why }; }) };
   }
   // (13 Dec: every restart forgot today's use, so the day's room ran out unseen) the day's counts are kept across restarts
-  const dump = () => Object.fromEntries(Object.entries(st).map(([m, s]) => [m, { day: s.day, tokens: s.tokens, reqs: s.reqs, restUntil: s.restUntil, why: s.why, otpm: s.otpm, itpm: s.itpm }]));
+  const dump = () => Object.fromEntries(Object.entries(st).map(([m, s]) => [m, { day: s.day, tokens: s.tokens, by: s.by, reqs: s.reqs, restUntil: s.restUntil, why: s.why, otpm: s.otpm, itpm: s.itpm }]));
   const load = o => { for (const [m, s] of Object.entries(o || {})) if (s && s.day === day()) st[m] = Object.assign({ minute: [] }, s); };
   return { dump, load, on, call, chat, chatTools, room, dayLeft, paceOk, paid: () => MODELS().some(paid), status, est, cut, models: MODELS };
 };
