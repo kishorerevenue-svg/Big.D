@@ -698,6 +698,39 @@ def pc_work(cfg):
     return out
 
 
+def real_work(cfg, limit=400, minutes=75):
+    """(1 Jan) the LESSON LINE: real questions people asked (names, numbers and e-mails taken out on the server) that our
+    brain couldn't answer itself or that wait for a teacher's mark. The server's open teacher has too little room in a day
+    (293 were waiting), so Big Gemma (open licence) answers them here, each checked like every other lesson.
+    Only the questions come: never a Gemini or Claude answer. <you>/habit-lessons/pc-waiting.jsonl."""
+    try:
+        from huggingface_hub import hf_hub_download
+        p = hf_hub_download(lessons_repo(cfg), "pc-waiting.jsonl", repo_type="dataset", token=cfg.hf, cache_dir=BIG + "/hf", force_download=True)
+        qs = [json.loads(l).get("q", "") for l in open(p, encoding="utf-8") if l.strip()]
+    except Exception as e:
+        say("The lesson line (real questions): none yet (" + str(e)[:80] + ")")
+        return []
+    qs = [q.strip() for q in qs if 8 <= len(str(q).strip()) <= 1500][-limit:]
+    if not qs:
+        return []
+    need_teacher(cfg)
+    out, t0, tried = [], time.time(), 0
+    for q in reversed(qs):
+        if time.time() - t0 > minutes * 60:
+            break
+        tried += 1
+        lang = "te" if re.search(r"[\u0C00-\u0C7F]", q) else "en"
+        try:
+            l = teach_one(cfg, q, lang, "real question", "real")
+        except Exception:
+            l = None
+        if l:
+            l["from"] = "real"
+            out.append(l)
+    say(f"The lesson line: {len(out)} lessons from {tried} real questions (of {len(qs)} waiting), Big Gemma answered and checked")
+    return out
+
+
 def mix(cfg, teacher, own, asked, lib, people):
     """All lessons in one file for training: the owner's own lessons count three times."""
     rows, seen = [], set()
@@ -712,7 +745,7 @@ def mix(cfg, teacher, own, asked, lib, people):
     with open(os.path.join(BIG, "train.jsonl"), "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    counts = {k: sum(1 for r in rows if r["from"] == k) for k in ["teacher", "owner", "owner-asked", "library", "aya", "pc-work"]}
+    counts = {k: sum(1 for r in rows if r["from"] == k) for k in ["teacher", "owner", "owner-asked", "library", "aya", "pc-work", "real"]}
     counts["owner"] = len(own)   # the owner's lessons (each one is in the file three times)
     counts["total"] = len(rows)
     say("Lessons for training: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
@@ -1110,7 +1143,7 @@ def main():
     own, asked = owner_lessons(cfg, data)
     lib = library_lessons(cfg, data)
     people = aya(cfg)
-    cfg.pc_rows = pc_work(cfg)
+    cfg.pc_rows = pc_work(cfg) + real_work(cfg)
     counts = mix(cfg, teacher, own, asked, lib, people)
     ollama("rm " + cfg.teacher, check=False)   # room on the disk
     free_space()

@@ -297,14 +297,19 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     if (!photo && !free && !found.length && answers && answers.missed) answers.missed(question, (ctx && ctx.device) || "?");   // (it will study this)
     const msgs = messages.slice(-4).map((m, i, all) => {
       const text = Array.isArray(m.content) ? String((m.content.find(c => c.type === "text") || {}).text || "") : String(m.content || "");
-      const o = { role: m.role === "assistant" ? "assistant" : "user", content: text.slice(0, i === all.length - 1 ? 1200 : 400) };
+      let content = text.slice(0, i === all.length - 1 ? 1200 : 400);
+      // (1 Jan, the exam: with every big brain resting, our brain answered a question about the person's "Revenue Checkslips"
+      // file without ever seeing it) what Habit's own methods put on the table — the whole-file / table search and the
+      // earlier talk — comes in with the question, cut to what our brain's room holds
+      if (i === all.length - 1 && ctx && (ctx.tableHits || ctx.pastTalk)) content = [ctx.tableHits ? String(ctx.tableHits).slice(0, 3600) : "", ctx.pastTalk ? String(ctx.pastTalk).slice(0, 1200) : ""].filter(Boolean).join("\n\n") + "\n\nTHE QUESTION NOW: " + content;
+      const o = { role: m.role === "assistant" ? "assistant" : "user", content };
       if (i === all.length - 1 && photo && here && seen.vision && photo.source && photo.source.data) o.images = [photo.source.data];
       return o;
     });
     const body = {
       model: here ? model() : homeModel(), stream: false, keep_alive: "30m", format: SCHEMA,
       messages: [{ role: "system", content: prompt(lang, ctx, petInfo, found, !!(photo && here && seen.vision)) }, ...msgs],
-      options: Object.assign({ num_ctx: 4096, num_predict: 260, temperature: 0.6 }, world && world !== "sample" ? { num_predict: here ? 420 : 700, temperature: free ? 0.95 : 0.6 } : {}, here ? { num_thread: Math.max(1, os.cpus().length - 1) } : {})
+      options: Object.assign({ num_ctx: ctx && (ctx.tableHits || ctx.pastTalk) ? 6144 : 4096, num_predict: 260, temperature: 0.6 }, world && world !== "sample" ? { num_predict: here ? 420 : 700, temperature: free ? 0.95 : 0.6 } : {}, here ? { num_thread: Math.max(1, os.cpus().length - 1) } : {})
     };
     const chatOnce = async b => {
       const r = await fetch((here ? BASE : homeUrl()) + "/api/chat", { method: "POST", headers: { "x-habit-priority": "pet" }, body: JSON.stringify(b), signal: AbortSignal.timeout(here ? 80000 : 120000) });

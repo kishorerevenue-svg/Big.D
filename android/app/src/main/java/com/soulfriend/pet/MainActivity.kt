@@ -319,6 +319,7 @@ class MainActivity : Activity() {
         render()
         ChatSync.listeners.add(navRefresh)      // the number of unread chats on the Chats tab
         ChatSync.hold(this, "main")      // Habit Chat: new messages come at once while the app is open
+        Push.setup(this)                 // (1 Jan) the pet's own notes need the push even without Habit Chat (at most every few hours)
         if (BuildConfig.AUTO_CARDS && store.autoCards && AutoCards.allowed(this)) AutoCards.schedule(this)
         // a new version out? (Habit AI Lite asks the server at most every 6 hours; the card appears on Home)
         if (BuildConfig.SELF_UPDATE) { val had = Updates.waiting(store)?.code; Updates.check(store) { info -> if (info != null && info.code != had && tab == "home" && !isFinishing) render() } }

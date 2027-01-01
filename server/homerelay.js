@@ -52,7 +52,7 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
 
   // the PC helper: "any work for me?" (waits up to 25 s); its body is the PC brain's model list (a heartbeat too)
   function next(req, res, bodyBuf, name) {
-    if (!alive()) console.log("Home PC: the PC helper connected (" + String(name || "PC").slice(0, 40) + ")");
+    if (!alive()) { console.log("Home PC: the PC helper connected (" + String(name || "PC").slice(0, 40) + ")"); for (const f of onConn) setTimeout(() => { try { f(); } catch (e) { } }, 8000); }
     seen = Date.now(); pcName = String(name || "").slice(0, 40); helperVersion = Number(req.headers["x-helper-version"] || 2) || 2;
     if (req.headers["x-pc-gpu"]) pcGpu = String(req.headers["x-pc-gpu"]).slice(0, 120); if (req.headers["x-pc-ram"]) pcRam = String(req.headers["x-pc-ram"]).slice(0, 20);
     try { if (bodyBuf && bodyBuf.length) tags = JSON.parse(bodyBuf.toString("utf8")); } catch (e) { }
@@ -84,6 +84,9 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
       res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(tags));
     }
     if (!alive()) { res.writeHead(503, { "content-type": "application/json" }); return res.end('{"error":"the PC helper is not connected"}'); }
+    // 🧠 (1 Jan, tested) the home brain spent its whole token budget "thinking" and gave empty or cut answers: every chat to
+    // the home PC asks it to answer straight away, unless the caller said otherwise
+    if (subPath === "/api/chat" && bodyBuf && bodyBuf.length) { try { const j = JSON.parse(bodyBuf.toString("utf8")); if (j && j.think === undefined) { j.think = false; bodyBuf = Buffer.from(JSON.stringify(j)); } } catch (e) { } }
     const id = crypto.randomBytes(8).toString("hex");
     let timer;
     new Promise((resolve, reject) => {
@@ -116,5 +119,6 @@ module.exports = function makeHomeRelay({ dataDir, port }) {
   const canRead = () => alive() && helperVersion >= 3;
   let lastPet = 0;   // when a person last talked to the pet through the PC (the PC's own work waits while people talk)
   function status() { return { helperVersion, canRead: canRead(), gpu: pcGpu, ram: pcRam, paired: keys.length, alive: alive(), lastSeen: seen ? new Date(seen).toISOString() : "", pc: pcName, waiting: queue.length, working: taken.size, models: tags && tags.models ? tags.models.map(m => m.name) : [] }; }
-  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead, lastPet: () => lastPet };
+  const onConn = [];   // (1 Jan) work that waits for the PC to come back (e.g. a new brain made while the PC was off)
+  return { url, alive, newCode, pair, keyOk, forget, next, done, local, status, ask, canRead, lastPet: () => lastPet, onConnect: f => onConn.push(f) };
 };

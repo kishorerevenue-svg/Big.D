@@ -404,4 +404,27 @@ function tableProblems(content, te) {
   return out.slice(0, 6);
 }
 
-module.exports = { direct, block, missing, solve: safe, tableProblems };
+/** (1 Jan, the exam: "5 లక్షల లోన్ … 3 సంవత్సరాలకు EMI?" then "మరి 5 సంవత్సరాలకు అయితే?" — the follow-up has no loan amount,
+ *  so the calculator never ran and a small brain guessed ₹21,921; the right EMI is ₹10,624.) A follow-up that changes
+ *  only some numbers is put together with the earlier question: each number it gives replaces the earlier number of the
+ *  SAME kind (years, months, %, lakhs, rupees), the rest of the earlier question stays. The merged question or null. */
+const KINDS = [/(?:సంవత్సర|సంవత్సరా|ఏళ్ల|ఏళ్ళ|ఏడాది|years?|yrs?)/, /(?:నెలల|నెలలు|months?)/, /(?:%|శాతం|percent)/, /(?:లక్ష|lakhs?|lacs?)/, /(?:వేల|వేలు|thousand)/];
+function mergeFollowUp(prev, q) {
+  const P = String(prev || ""), Q = String(q || "");
+  if (!P || Q.length > 160 || !/\d/.test(Q)) return null;
+  let out = P, changed = 0;
+  for (const k of KINDS) {
+    const re = new RegExp("(\\d+(?:\\.\\d+)?)\\s*" + k.source, "i"), m = Q.match(re);
+    if (!m) continue;
+    const pr = new RegExp("\\d+(?:\\.\\d+)?(\\s*" + k.source + ")", "i");
+    if (pr.test(out)) { out = out.replace(pr, (all, unit) => m[1] + unit); changed++; }
+  }
+  return changed ? out : null;
+}
+/** The answer for a follow-up of an earlier sum ("and for 5 years?"); null when it isn't one. */
+function followUp(prevUser, q, lang, now) {
+  if (safe(q, now)) return null;
+  const merged = mergeFollowUp(prevUser, q); if (!merged || !safe(prevUser, now)) return null;
+  const r = direct(merged, lang, now); return r ? Object.assign(r, { merged }) : null;
+}
+module.exports = { direct, block, missing, solve: safe, tableProblems, followUp, mergeFollowUp };

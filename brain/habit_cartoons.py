@@ -98,6 +98,15 @@ def scenes(n, seed):
 
 
 # ---------------------------------------------------------------- pictures (SDXL)
+def vae_slices(pipe):
+    """(1 Jan) newer diffusers dropped pipe.enable_vae_slicing() — both stories runs stopped on it. Slice through the VAE itself."""
+    for f in (lambda: pipe.vae.enable_slicing(), lambda: pipe.enable_vae_slicing()):
+        try:
+            f(); return
+        except Exception:
+            pass
+
+
 def pictures(items, out_dir, steps):
     import torch
     from diffusers import StableDiffusionXLPipeline, AutoencoderKL
@@ -105,7 +114,7 @@ def pictures(items, out_dir, steps):
     vae = AutoencoderKL.from_pretrained("madebyollin/sdxl-vae-fp16-fix", torch_dtype=torch.float16)
     pipe = StableDiffusionXLPipeline.from_pretrained("stabilityai/stable-diffusion-xl-base-1.0", vae=vae, torch_dtype=torch.float16,
                                                      variant="fp16", use_safetensors=True).to("cuda")
-    pipe.enable_vae_slicing()
+    vae_slices(pipe)
     pipe.set_progress_bar_config(disable=True)
     import numpy as np
     made = []
@@ -153,7 +162,7 @@ def paint_stories(hf, user, steps, limit):
     vae = AutoencoderKL.from_pretrained("madebyollin/sdxl-vae-fp16-fix", torch_dtype=torch.float16)
     pipe = StableDiffusionXLPipeline.from_pretrained("stabilityai/stable-diffusion-xl-base-1.0", vae=vae, torch_dtype=torch.float16,
                                                      variant="fp16", use_safetensors=True).to("cuda")
-    pipe.enable_vae_slicing()
+    vae_slices(pipe)
     pipe.set_progress_bar_config(disable=True)
     import numpy as np
     api = HfApi(token=hf)

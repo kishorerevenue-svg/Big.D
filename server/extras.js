@@ -439,10 +439,48 @@ Reply with JSON only:
         if (g2 && Array.isArray(g2.grounds) && g2.grounds.length >= g.grounds.length - 1) { console.log("Court instructions: " + lost.length + " fact(s) the officer gave were missing — added"); g = g2; }
       }
     } catch (e) { }
+    // 3c) (1 Jan, the owner's court tests: "the house-tax point only came in the checks") the petitioner's usual claims
+    // (house tax, current bill, ration card, "no notice", "30 years") each get the office's standard reply in point 9 when
+    // the grounds don't answer them yet — by code, from an OPEN list (server/rebuttals.json) that grows with each case
+    try {
+      const R = JSON.parse(fs.readFileSync(path.join(__dirname, "rebuttals.json"), "utf8")).items || [];
+      const claims = JSON.stringify((facts && facts.petitionerClaims) || []) + " " + JSON.stringify(((facts && facts.wp) || {}).prayers || []);
+      const paperTxt = JSON.stringify((facts && facts.records) || []) + " " + JSON.stringify((facts && facts.officeActions) || []);
+      const gtxt = () => JSON.stringify(g.grounds || []);
+      const rec = ((facts && facts.records) || []).find(r => /notice|section\s*6|show\s*cause/i.test(JSON.stringify(r)) && r.ref);
+      for (const it of R) {
+        if (!new RegExp(it.claim, "i").test(claims)) continue;
+        if (new RegExp(it.answered, "i").test(gtxt())) continue;
+        if (it.needs && !new RegExp(it.needs, "i").test(paperTxt)) continue;
+        const ground = String(it.ground).replace("{notice}", rec ? "the notice in " + rec.ref + (rec.date ? " dated " + rec.date : "") : "a notice [verify: Rc.No. and date]");
+        if (Array.isArray(g.grounds)) { const at = Math.max(0, g.grounds.length - 1);   // before the closing "all averments denied"
+          g.grounds.splice(/denied|strict proof/i.test(String(g.grounds[at] || "")) ? at : g.grounds.length, 0, ground); console.log("Court instructions: the usual reply to '" + it.id + "' added"); }
+      }
+    } catch (e) { console.error("Court rebuttals:", e.message); }
+    // 3d) every finding of the code's cross-check (the numbered lines the server put in the words) must be in point 9:
+    // one whose survey number / named person / key word is in no ground goes in, in the check's own words
+    try {
+      const finds = words.split("\n").filter(l => /^\d+\. [A-Z“"]/.test(l) && /paper|petition|Sy\.No|addressed|consent|classif/i.test(l)).slice(0, 8);
+      for (const f of finds) {
+        const gt = JSON.stringify(g.grounds || []).toLowerCase();
+        const marks = [].concat((f.match(/Sy\.No\s*[\d\/-]+/g) || []).map(x => x.replace(/Sy\.No\s*/, "")), (f.match(/only to (?:Sri |Smt\. )?([A-Z][a-z]+(?: [A-Z][a-z]+)?)/) || []).slice(1),
+          /tank|water body/i.test(f) ? ["tank"] : [], /consent|vakalat/i.test(f) ? ["consent"] : []).map(x => x.toLowerCase());
+        if (!marks.length || marks.every(m => gt.includes(m))) continue;
+        const ground = f.replace(/^\d+\.\s*/, "").replace(/^[A-Z' ]{8,}:\s*/, "").replace(/\s*(—\s*)?(Say this first|point it out|say its classification|Say this)[\s\S]*$/i, "").replace(/\s+—\s+so\s+/, "; so ").replace(/, the paper the petition attacks\)/g, ", the impugned notice)").replace(/“([^”]+)”\s*\(/, "The $1 (").trim();
+        if (ground.length > 30 && Array.isArray(g.grounds)) { g.grounds.splice(Math.min(1, g.grounds.length), 0, ground + (/\.$/.test(ground) ? "" : ".")); console.log("Court instructions: a cross-check finding was missing from point 9 — added"); }
+      }
+    } catch (e) { console.error("Court cross-check cover:", e.message); }
     // 4) the self-check: citations only from the checked list; numbers and dates only from the papers/words
     const source = (words + " " + JSON.stringify(facts)).toLowerCase().replace(/\s+/g, "");
     const checks = [], cites = law.law.map(x => x.cite);
-    const CITE = /\(?\b(19|20)\d\d\)?\s*(Supp\.?\s*)?\(?\d*\)?\s*(SCC|SCR|AIR|ALD|ALT|ALJ|ALR|SCALE)\b[^,;.)]*|\bAIR\s+(19|20)\d\d\s+\w+\s+\d+/g;
+    // (31 Dec test: the VRO's possession check was missed) who holds the land on the ground decides most writs: when the
+    // papers don't say, the officer is told to get the VRO's spot report before signing
+    if (!String((facts && facts.possession) || "").trim() || /claim/i.test(String(facts.possession)))
+      checks.push("🔎 Get the VRO's spot verification report: who is in possession of " + (((facts && facts.land) || {}).syNo ? "Sy.No." + facts.land.syNo : "the land") + " now, and since when (with a mahazar / photos).");
+    // (1 Jan, the exam: "…Hinch Lal Tiwari v. Kamala Devi, (2001) 6 SCC 496 and Jagpal Singh v. State of Punjab…" — the
+    // citation's tail ran on to "and Jagpal Singh v", so a RIGHT judgment was not found in the list and both were cut,
+    // leaving "water body.. State of Punjab".) A citation ends at its page number.
+    const CITE = /\(?\b(19|20)\d\d\)?\s*(Supp\.?\s*)?\(?\d*\)?\s*(SCC|SCR|AIR|ALD|ALT|ALJ|ALR|SCALE)\b(?:\s*\(\w+\))?\s*\d+|\bAIR\s+(19|20)\d\d\s+\w+\s+\d+/g;
     // (31 Dec, the exam: "vests absolutely inキュリティ the Government" — a brain slip into another script) stray CJK/Korean
     // letters never go into an office paper
     const grounds = (Array.isArray(g.grounds) ? g.grounds : []).map(x => str(x, 1500).replace(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]+/g, "").replace(/\s{2,}/g, " ")).filter(Boolean).slice(0, 12).map(t => {
@@ -453,12 +491,12 @@ Reply with JSON only:
         const ok = cites.some(c => c.replace(/\s+/g, "").includes(cm.replace(/\s+/g, "")));
         if (!ok) checks.push("⚖️ A judgment Habit was not sure of was taken out (" + m.trim().slice(0, 80) + "). Add it only after checking it in the law report.");
         return ok ? m : "";
-      }).replace(/\(\s*[;,]?\s*\)/g, "").replace(/;\s*\)/g, ")").replace(/\(\s*;\s*/g, "(").replace(/\s+([,.;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
+      }).replace(/([.;])\s*(?:and|&)\s+(?=[A-Z])/g, "$1 ").replace(/\.\s*\./g, ".").replace(/\(\s*[;,]?\s*\)/g, "").replace(/;\s*\)/g, ")").replace(/\(\s*;\s*/g, "(").replace(/\s+([,.;)])/g, "$1").replace(/\s{2,}/g, " ").trim();
     });
     const TOKENS = /\b\d+\s*[\/-]\s*\d+[A-Za-z]?\b|\bAc\.?\s*\d+[.\-]\d+|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b|\b(?:No|Nos)\.?\s*[\w./-]*\d[\w./-]*/gi;
     const seenTok = new Set();
     grounds.forEach((t, i) => (t.match(TOKENS) || []).forEach(k => {
-      const n = k.toLowerCase().replace(/\s+/g, "").replace(/^nos?\.?/, "");
+      const n = k.toLowerCase().replace(/\s+/g, "").replace(/^nos?\.?/, "").replace(/[.,;:)]+$/, "");   // (1 Jan) "No.349/1." at a sentence's end is 349/1
       if (n.length < 3 || seenTok.has(n)) return; seenTok.add(n);
       if (!source.includes(n)) checks.push("🔢 Point 9, ground " + (i + 1) + ": \"" + k.trim() + "\" is not in your papers or words. Please check it.");
     }));
@@ -475,6 +513,7 @@ Reply with JSON only:
     const prayers = (Array.isArray(W.prayers) ? W.prayers : []).map(x => str(x, 800)).filter(Boolean);
     const respondents = (Array.isArray(W.respondents) ? W.respondents : []).map(x => str(x, 300)).filter(Boolean);
     const records = Array.isArray(facts.records) ? facts.records : [];
+    for (let i = grounds.length - 1; i >= 0; i--) if (/not specifically admitted|put to strict proof/i.test(grounds[i])) grounds.splice(i, 1);   // the denial comes once, last
     const generalDenial = (grounds.length + 1) + ". All averments in the affidavit not specifically admitted above are denied, and the petitioner is put to strict proof of the same.";
     const speak = String((facts.orders || {}).speaking || "").toLowerCase();
     const rows = [
@@ -487,7 +526,8 @@ Reply with JSON only:
       ["6", "Names of the Respondents", respondents.length ? respondents.join("\n") : FILL("the respondents as in the cause title")],
       ["7", "Main Prayer of the Writ Petitioner", prayers.length ? prayers.map((p, i) => "(" + ["i", "ii", "iii", "iv", "v", "vi"][i] + ") " + p).slice(0, 6).join("\n") + (str(W.interim, 600) && !prayers.some(p => /interim/i.test(p)) ? "\n(Interim) " + str(W.interim, 600) : "") : FILL("the prayer from the WP")],
       ["8", "Name of the person in possession", v(facts.possession, "who is in possession on the ground")],
-      ["9", "Brief facts narrating the grounds of rejection of the contention of the Writ Petitioner", (grounds.length ? grounds.join("\n") : FILL("the grounds")) + "\n" + generalDenial],
+      // (1 Jan) the brain numbers its own grounds, code-added ones came in bare: every ground is numbered here, once, in order
+      ["9", "Brief facts narrating the grounds of rejection of the contention of the Writ Petitioner", (grounds.length ? grounds.map((x, i) => (i + 1) + ". " + String(x).replace(/^\s*\(?\d{1,2}[.)]\s*/, "")).join("\n") : FILL("the grounds")) + "\n" + generalDenial],
       ["10", "Any speaking final orders issued? If so: a) whether served on petitioner b) date of service", speak.startsWith("yes") ? str((facts.orders || {}).details, 600) || FILL("order number, date, served on") : speak.startsWith("no") ? "No." : FILL("Yes/No (and the order details)")],
       ["11", "If final orders not issued, expected date of issue of final orders", speak.startsWith("no") ? "No action has been taken so far." : FILL("expected date, or 'No action has been taken so far.'")],
       ["12", "Whether any alternate remedy is available? If so whether it was exhausted?", str(facts.alternateRemedy, 600) || "-----"],

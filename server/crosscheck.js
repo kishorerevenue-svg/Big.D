@@ -32,7 +32,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   // and a 22A / prohibited list or a petition's claim from the paper's own words
   function byRules(doc) {
     const t = String(doc.text || "");
-    const isClaim = /petition|petitioner|prays|claims?|w\.?p\.?\s*no|writ|పిటిషన్|కోరుతున్న|క్లెయిమ్/i.test(t);
+    const isClaim = /petition|petitioner|prays|claims?|w\.?p\.?\s*no|\bwrits?\b|పిటిషన్|కోరుతున్న|క్లెయిమ్/i.test(t);
     const isList = !isClaim && /22\s*-?\s*\(?a\)?|prohibited|నిషేధ|prohibitory/i.test(t);   // a petition ABOUT the list is not the list
     const survey = [];
     const RE = /(?:sy\.?\s*no\.?|s\.\s*no\.?|survey\s*(?:no\.?|number)|సర్వే\s*(?:నెం\.?|నంబర్|నెంబర్)?)\s*:?\s*((?:\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)(?:\s*(?:,|and|&|మరియు)\s*\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)*)/gi;

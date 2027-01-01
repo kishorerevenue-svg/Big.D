@@ -56,7 +56,10 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
     if (learn.open.paceOk && !learn.open.paceOk()) { st.waiting.unshift(w); return false; }
     if (learn.open.dayLeft && learn.open.dayLeft() < 0.4) { st.waiting.unshift(w); return false; }
     try {
-      const out = await learn.open.call({ system: TEACH, maxTokens: 1800, messages: [{ role: "user", content: "INSTRUCTIONS:\n" + w.system.slice(0, 1800) + "\n\nREQUEST:\n" + w.prompt.slice(0, 2200) + "\n\nOURS'S ANSWER:\n" + w.ours.slice(0, 2500) }] });
+      // (1 Jan) a Gemini answer is not even SHOWN to the teacher: its lesson must be the open brain's own work, not a
+      // rewrite of Gemini's words — it answers the question from nothing (score 1 = "no answer of ours to keep")
+      const gem = w.by && !KEEPS.has(w.by);
+      const out = await learn.open.call({ system: TEACH, maxTokens: 1800, messages: [{ role: "user", content: "INSTRUCTIONS:\n" + w.system.slice(0, 1800) + "\n\nREQUEST:\n" + w.prompt.slice(0, 2200) + "\n\nOURS'S ANSWER:\n" + (gem ? "(none — write the best answer yourself; give score 1)" : w.ours.slice(0, 2500)) }] });
       const t = String(out.text || ""); const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
       const score = Math.max(1, Math.min(10, Number(j.score) || 0)), better = String(j.better || "").trim();
       st.marked++; st.avg = Math.round(((st.avg * (st.marked - 1)) + score) / st.marked * 10) / 10;
@@ -76,13 +79,16 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
 
   /** The pairs go next to the owner's lessons on Hugging Face (private), where the weekly training reads them. */
   async function push() {
-    const token = String(process.env.HF_TOKEN || "").trim(); if (!token || !st.pairs.length) return { ok: false };
+    const token = String(process.env.HF_TOKEN || "").trim(); if (!token || (!st.pairs.length && !st.waiting.length)) return { ok: false };
     const base = (process.env.HF_BASE || "https://huggingface.co").replace(/\/+$/, ""), H = { authorization: "Bearer " + token };
     const who = await fetch(base + "/api/whoami-v2", { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.json()).catch(() => ({}));
     if (!who.name) return { ok: false };
     const content = Buffer.from(st.pairs.map(p => JSON.stringify(p)).join("\n"), "utf8").toString("base64");
     const body = [{ key: "header", value: { summary: "Our PC brain's work, marked by an open teacher brain", description: "" } },
-      { key: "file", value: { content, path: "pc-pairs.jsonl", encoding: "base64" } }].map(x => JSON.stringify(x)).join("\n");
+      { key: "file", value: { content, path: "pc-pairs.jsonl", encoding: "base64" } },
+      // (1 Jan) the lesson line: the waiting QUESTIONS only (already scrubbed), for Big Gemma to answer in the weekly run
+      { key: "file", value: { content: Buffer.from(st.waiting.map(w => JSON.stringify({ q: w.prompt.slice(0, 1500), real: !!w.real })).join("\n"), "utf8").toString("base64"), path: "pc-waiting.jsonl", encoding: "base64" } }]
+      .map(x => JSON.stringify(x)).join("\n");
     const r = await fetch(base + "/api/datasets/" + who.name + "/habit-lessons/commit/main", { method: "POST", headers: Object.assign({ "content-type": "application/x-ndjson" }, H), body, signal: AbortSignal.timeout(60000) });
     if (r.ok) { st.pushedAt = Date.now(); save(); }
     return { ok: r.ok };

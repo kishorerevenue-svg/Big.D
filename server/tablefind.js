@@ -59,7 +59,17 @@ module.exports = function makeTableFind({ learn }) {
       const titleWords = String(it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(w => w.length >= 3);
       const named = titleWords.length && titleWords.filter(w => ql.includes(w)).length >= Math.min(2, titleWords.length);
       if (!named && !terms.length) continue;
-      const t = tableOf(it.id); if (!t) continue;
+      const t = tableOf(it.id);
+      if (!t) {
+        // (1 Jan, the exam: "Revenue Checkslips ఫైల్లో ఎన్ని రకాల…" — the named file is not a table, so the search jumped to
+        // ANOTHER file whose rows shared a word and answered from it.) A file named in the question is THE file: it is kept
+        // (whole) even when it is not a table, and no other file is picked in its place.
+        const tl = String(it.title || "").toLowerCase().trim();
+        const strong = titleWords.length >= 2 ? titleWords.filter(w => ql.includes(w)).length >= 2 : (tl.length >= 4 && new RegExp(tl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*(ఫైల్|ఫైలు|file|లో|register|రిజిస్టర్)", "i").test(ql));
+        if (named && strong) { const sc = 20 + titleWords.filter(w => ql.includes(w)).length + (it.scope === "my:" + uid ? 1 : 0);
+          if (!best || sc > best.score) best = { it, t: null, score: sc, named: true, whole: true }; }
+        continue;
+      }
       let score = named ? 10 : 0;
       // (31 Dec, the exam: ordinary Telugu words — "సంతకం", "పాయింట్లు" — sounded like a name in some register and the
       // register was answered instead of the case) without the file named, a survey number or an English name must
@@ -73,7 +83,27 @@ module.exports = function makeTableFind({ learn }) {
     return best;
   }
   /** the block for the brain (or "" when no table file is about the question) */
+  /** a named file that is not a table: the WHOLE text, with its parts listed by code */
+  function wholeBlock(it) {
+    const text = String(learn.readKnowledge(it.id) || "");
+    const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean);
+    const parts = lines.filter(l => l.length <= 90 && ((/[A-Z]{2,}/.test(l) && l === l.toUpperCase() && /[A-Z]/.test(l)) || /^(form|statement|register|part|chapter|section)\b/i.test(l) || /\b(check ?slip|proforma|annexure|schedule)\b/i.test(l)));
+    console.log("Table search: the named file “" + it.title + "” is not a table — given whole (" + text.length + " chars, " + parts.length + " part(s))");
+    return `THE FILE NAMED IN THE QUESTION (read WHOLE by code — answer from THIS file only, not from any other file or from general knowledge):
+File: “${it.title}” (${text.length} characters)
+Headings/parts found by code, in order (${parts.length}): ${parts.slice(0, 40).join(" | ")}
+--- the whole file ---
+${text.slice(0, 14000)}${text.length > 14000 ? "\n… (the rest is cut)" : ""}
+--- end of the file ---
+Count and list from the file itself (each part once; a part repeated under another name is still one). If the file has a slip/heading that does not fit its part (e.g. a heading copied from another part), point it out as a mistake in the file. The whole file is right here: answer NOW from it — never say you will check, look it up or tell later.`;
+  }
   function forQuestion(q, uid = "", owner = false) {
+    { const b0 = pick(q, uid, owner); if (b0 && b0.whole) return wholeBlock(b0.it); }
+    // (1 Jan, the exam: "…Sy.No.88/3… Sub and Ref lines మాత్రమే రాయి" pulled the 348-row assignment register in because of
+    // "మొత్తం" and the survey number; an EMI question pulled in another register by "ఎంత") a request to WRITE something or
+    // a money sum is not a question about a register — unless it names a register, list or file
+    const FILE_WORDS = /రిజిస్టర్|జాబితా|లిస్ట్|ఎక్సెల్|షీట్|పట్టిక|ఫైల్|ఫైలు|register|list|sheet|excel|table|file|rows|entries|assignments?|అసైన్/i;
+    if (!FILE_WORDS.test(q) && (/రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|\b(write|draft|prepare)\b/i.test(q) || /\b(emi|interest|loan)\b|వడ్డీ|ఈఎంఐ|లోన్|అప్పు/i.test(q))) return "";
     if (!/ఎన్ని|ఎంత|ఎవరు|ఎవరెవరు|ఎవరెవరి|ఎవరికి|ఎవరి |ఏవి|ఏయే|లిస్ట్|మొత్తం|ఏ ఏ|ఏమేమి|రెండుసార్లు|వివరాలు|how many|how much|who|whose|list|total|which|all the|details|twice|duplicate|rows|entries|sheet|excel|register|table|ఎక్సెల్|రిజిస్టర్|పట్టిక|జాబితా/i.test(q)) return "";
     const b = pick(q, uid, owner); if (!b) return "";
     // the file's own name is not a filter ("Pendurthi Assg" names the file, not the village Pendurthi)

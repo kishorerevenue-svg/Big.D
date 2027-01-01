@@ -29,7 +29,9 @@ module.exports = function makeReviewBoard({ DATA_DIR, learn, lists }) {
     "tone: respectful, no blame, no opinion where a fact is needed (brain)"],
     "ways the review board checks serious work (a case, a letter, a reply, a report) before it goes out — each a separate pass");
 
-  const SERIOUS = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|లేఖ|లెటర్|రిపోర్ట్|నివేదిక|రిప్లై|జవాబు రాయి|ఆర్‌టీఐ|ప్రొసీడింగ్స్|ఎండార్స్‌మెంట్|సర్వే|22 ?ఎ|instructions|case|court|writ|counter|affidavit|petition|letter|report|reply|rti|proceedings|endorsement|survey|22a|para[ -]?wise/i;
+  const SERIOUS = /కేసు|కోర్టు|రిట్|కౌంటర్|అఫిడవిట్|పిటిషన్|లేఖ|లెటర్|రిపోర్ట్|నివేదిక|రిప్లై|జవాబు రాయి|ఆర్‌టీఐ|ప్రొసీడింగ్స్|ఎండార్స్‌మెంట్|సర్వే|22 ?ఎ|22a|para[ -]?wise|(?<![a-z])(?:instructions|cases?|courts?|writs?|counter|affidavits?|petitions?|letters?|reports?|reply|rti|proceedings|endorsements?|survey)(?![a-z])/i;
+  // (1 Jan, the exam: "Death Certificate" has "rti" inside it and "write" has "writ" — a plain question about a file was
+  // taken as an RTI reply and got "appellate authority missing". English words are matched as WHOLE words only.)
 
   // ---- the checks done by code ----
   const NUMS = /\b\d{1,4}(?:\s*\/\s*[0-9A-Za-z]{1,4}){1,3}\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b|(?:rs\.?|₹)\s*[\d,]+(?:\.\d+)?|\bac\.?\s*\d+(?:\.\d+)?\b|\b\d+(?:\.\d+)?\s*(?:acres?|cents|guntas|ఎకరాలు|సెంట్లు|గుంటలు)\b/gi;
@@ -54,7 +56,7 @@ module.exports = function makeReviewBoard({ DATA_DIR, learn, lists }) {
   const SHAPES = [
     { kind: "office letter", when: /విషయం|sub\s*:|subject\s*:|లేఖ|letter/i, need: [["From / To", /from|to\s*[,:\n]|నుండి|కు,|గారికి/i], ["Subject", /sub(ject)?\s*:|విషయం/i], ["Reference", /ref(erence)?\s*[:.]|సూచిక|సూచన\s*:|ఉల్లేఖన/i], ["Signature / designation", /tahsildar|officer|తహసీల్దార్|అధికారి|yours faithfully|signature|సంతకం/i]] },
     { kind: "court instructions / para-wise remarks", when: /para[ -]?wise|పేరా ?వారీ|instructions|counter|affidavit/i, need: [["facts with dates", /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\b(19|20)\d{2}\b/], ["para numbers answered", /para\s*\d|పేరా\s*\d|\b\d+\.\s/i], ["the prayer answered", /prayer|ప్రార్థన|prays|relief/i]] },
-    { kind: "RTI reply", when: /rti|సమాచార హక్కు/i, need: [["application number/date", /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|no\.?\s*\d/i], ["each point answered", /\b1[.)]|point\s*1|అంశం/i], ["appellate authority", /appell|అప్పీల్/i]] }];
+    { kind: "RTI reply", when: /\brti\b|సమాచార హక్కు|right to information/i, need: [["application number/date", /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|no\.?\s*\d/i], ["each point answered", /\b1[.)]|point\s*1|అంశం/i], ["appellate authority", /appell|అప్పీల్/i]] }];
   function shapeGaps(q, draft) {
     // the request decides the kind first (an RTI reply is not just "a letter"); only then the draft's own look
     const s = SHAPES.slice().reverse().find(x => x.when.test(q)) || SHAPES.find(x => x.when.test(String(draft).slice(0, 400))); if (!s) return [];
@@ -80,10 +82,12 @@ module.exports = function makeReviewBoard({ DATA_DIR, learn, lists }) {
   }
 
   /** Reviews a serious draft; gives back the findings and a revised draft (when there was time to revise). */
-  async function review({ q, draft, papers = "", deadline = Date.now() + 40000 }) {
+  async function review({ q, draft, papers = "", part = false, deadline = Date.now() + 40000 }) {
     if (!SERIOUS.test(q) || String(draft || "").length < 200) return null;
+    // a PART of a document (only the Sub/Ref lines, only the prayer) is not checked for the whole document's shape
+    if (part) q = "(ONLY A PART of a document is asked — judge that part only; never ask for the rest of the document)\n" + q;
     const t0 = Date.now(), findings = [], checks = [];
-    const code = [["numbers", numbersNotInPapers(draft, papers)], ["asked", missingPoints(q, draft)], ["shape", shapeGaps(q, draft)], ["private", privacy(draft)]];
+    const code = [["numbers", numbersNotInPapers(draft, papers)], ["asked", missingPoints(q, draft)], ["shape", part ? [] : shapeGaps(q, draft)], ["private", privacy(draft)]];
     for (const [n, f] of code) { checks.push(n); count(n, f.length); findings.push(...f); }
     // brains, in parallel, while time allows (2 at most at once — the free brains' per-minute limits)
     const left = () => deadline - Date.now();

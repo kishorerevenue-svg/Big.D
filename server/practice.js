@@ -172,5 +172,7 @@ module.exports = function makePractice({ DATA_DIR, learn, ownBrain, shelf, homeR
     const e = Object.entries(m); return e.length ? "Last 7 days by kind: " + e.map(([k, v]) => `${name(k)} ${(v.s / v.n).toFixed(1)}/10 (${v.n})`).join(" · ") + "\n" : "";
   }
   function stats() { const t = st.days[today()] || { n: 0, sum: 0, low: 0 }; return { today: t.n, avg: t.n ? t.sum / t.n : null, toLearn: st.items.filter(i => i.score < 8).length, days: st.days }; }
-  return { once, report, stats, lessonTopics, byCat };
+  /** (1 Jan) the marked talks of the last [days] days, for the graduation table: { cat, score } */
+  const items = (days = 7) => st.items.filter(i => i.at > Date.now() - days * 86400e3).map(i => ({ cat: i.cat, score: i.score }));
+  return { once, report, stats, lessonTopics, byCat, items };
 };

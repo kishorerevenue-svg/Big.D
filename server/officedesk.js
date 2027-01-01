@@ -392,6 +392,21 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
   setInterval(() => refineOne().catch(() => { busy = false; }), 4 * 60e3).unref();
 
   // ---------- ✔ Claude's daily check (only desks whose person turned it on) ----------
+  // 🔔 (1 Jan) which Habit person owns this desk (the same phone), so the desk can leave them a morning note
+  function bind(id, uid) { if (!id || !uid || !fs.existsSync(file(id))) return; const d = load(id); if (d.uid !== uid) { d.uid = uid; save(id); } }
+  /** The morning line of every desk that has work: [{ uid, title, text }] (today's deadlines, late work, replies to give). */
+  function mornings() {
+    const out = [];
+    for (const f of fs.readdirSync(DIR).filter(x => x.endsWith(".json"))) {
+      const id = f.slice(0, -5), d = load(id); if (!d.uid || !d.tasks.length) continue;
+      const nb = notebook(id), late = nb.late.length, today = nb.today_.length, must = nb.mustReply || 0;
+      if (!late && !today && !must) continue;
+      const bits = [today ? `ఈరోజు గడువు ${today}` : "", late ? `గడువు దాటినవి ${late}` : "", must ? `జవాబు ఇవ్వాల్సినవి ${must}` : ""].filter(Boolean);
+      const first = [...nb.late, ...nb.today_][0];
+      out.push({ uid: d.uid, title: "🗂 ఆఫీస్ డెస్క్: " + bits.join(" · "), text: first ? "ముందు: " + String(first.short || first.text || first.full || "").slice(0, 160) + (first.chat ? " (" + first.chat + ")" : "") : "" });
+    }
+    return out;
+  }
   function forCheck(days = 2) {
     const out = [];
     for (const f of fs.readdirSync(DIR).filter(x => x.endsWith(".json"))) {
@@ -466,7 +481,7 @@ module.exports = function makeDesk({ DATA_DIR, h, homeRelay = null, ownBrain = n
     } catch (e) { send(e.user ? 400 : 500, { error: e.user ? e.message : "Couldn't do that now." }); if (!e.user) console.error("Desk:", e.message); return true; }
   }
 
-  return { handle, take, notebook, setTask, addTask, setPend, setGroups, forCheck, checkFix, askDraft, asked, replyDraft, replied, promote, answer, health: id => health(load(id)), xlsxOpen, xlsxSay, xlsxSave, judge, dueOf, simOf, _who: who };
+  return { handle, take, notebook, setTask, addTask, setPend, setGroups, forCheck, checkFix, askDraft, asked, replyDraft, replied, promote, answer, health: id => health(load(id)), bind, mornings, xlsxOpen, xlsxSay, xlsxSave, judge, dueOf, simOf, _who: who };
 };
 module.exports.judge = judge;
 module.exports.dueOf = dueOf;
