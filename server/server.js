@@ -1122,10 +1122,10 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   try {
     if (p && typeof p.reply === "string" && !(p.sources || []).length && !ctx.thinkFirst) {
       const given = [String(last || ""), ctx.knowledge || "", ctx.crossCheck || "", ctx.papersRaw || "", ctx.tableHits || "", ctx.pastTalk || ""].join(" ").replace(/\s+/g, "").toLowerCase();
-      const claims = [...new Set((p.reply.match(/G\.?O\.?\s*(?:Ms|Rt|P)\.?\s*No\.?\s*\d+|(?:Section|సెక్షన్|Sec\.)\s*\d+[A-Z]?(?:\(\d+\))?|(?:Rs\.?|₹|రూ\.?)\s*[\d,]{4,}/gi) || []))]
-        .filter(c => !given.includes(c.replace(/\s+/g, "").toLowerCase()) && !given.includes((c.match(/[\d,]+[A-Z]?/) || [""])[0].replace(/,/g, "")))
+      const claims = [...new Set((p.reply.match(/G\.?O\.?\s*(?:Ms|Rt|P)\.?\s*No\.?\s*\d+|(?:Section|సెక్షన్|Sec\.)\s*\d+[A-Z]?(?:\(\d+\))?|(?:Rs\.?|₹|రూ\.?)\s*[\d,]{4,}|[\d,]{4,}\s*(?:రూపాయ\S*|rupees)|\S+\s+(?:వేల|లక్ష\S*|కోట్ల)\s*రూపాయ\S*|\b\w+\s+(?:thousand|lakh|crore)\s+rupees/gi) || []))]
+        .filter(c => { const d = (c.match(/\d[\d,]*[A-Z]?/) || [""])[0].replace(/,/g, ""); return !given.includes(c.replace(/\s+/g, "").toLowerCase()) && !(d && given.includes(d)); })
         // a rupee amount only counts as a claim when the answer is about a scheme / pension / government help (not a sum worked out)
-        .filter(c => !/^(Rs|₹|రూ)/i.test(c) || /పథకం|పథకాని|scheme|yojana|యోజన|pension|పింఛన్|పెన్షన్|సాయం|assistance|subsidy|సబ్సిడీ|ప్రభుత్వం ఇస్తుంది|government (gives|pays)/i.test(p.reply));
+        .filter(c => !/^(Rs|₹|రూ)|రూపాయ|rupees/i.test(c) || /పథకం|పథకాని|scheme|yojana|యోజన|pension|పింఛన్|పెన్షన్|సాయం|assistance|subsidy|సబ్సిడీ|ప్రభుత్వం ఇస్తుంది|government (gives|pays)/i.test(p.reply));
       if (claims.length) {
         const te = lang === "te" || /[\u0C00-\u0C7F]/.test(String(last || ""));
         p.reply += (te ? "\n\n⚠️ ఇవి ఖచ్చితంగా సరిచూసుకోండి (అధికారిక జీవో / చట్టం / పథకం సైట్‌లో): " : "\n\n⚠️ Please verify these on the official G.O. / Act / scheme site before relying on them: ") + claims.slice(0, 4).join(", ");
