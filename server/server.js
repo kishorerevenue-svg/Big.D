@@ -85,7 +85,7 @@ function takeNewBrain() {
 // 🔔 the office desk's morning note, 8:41 India time, once a day
 let deskMorningDay = "";
 setInterval(() => { try { const ist = new Date(Date.now() + 5.5 * 3600e3), d = ist.toISOString().slice(0, 10);
-  if (deskMorningDay !== d && ist.getUTCHours() === 8 && ist.getUTCMinutes() >= 41) { deskMorningDay = d; for (const m of desk.mornings()) petNotes.add(m.uid, m.title, m.text, "desk", "desk-morning"); } } catch (e) { } }, 60e3).unref();
+  if (deskMorningDay !== d && ist.getUTCHours() === 8 && ist.getUTCMinutes() >= 41) { deskMorningDay = d; desk.mornings().then(ms => { for (const m of ms) petNotes.add(m.uid, m.title, m.text, "desk", "desk-morning"); }).catch(() => {}); } } catch (e) { } }, 60e3).unref();
 homeRelay.onConnect(() => { if (fs.existsSync(path.join(DATA_DIR, "pc-new-brain.json"))) takeNewBrain(); });
 const ownerReports = require("./ownerreports.js")({ dataDir: DATA_DIR });   // 📝 the owner's problem reports (for Claude)
 const lists = require("./growlists.js")({ dataDir: DATA_DIR, learn });   // 🌱 idea lists that grow by themselves
