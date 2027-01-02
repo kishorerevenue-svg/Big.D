@@ -1,0 +1,34 @@
+{
+ "id": "hard-heirs-lokadalat",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.9021 of 2026 Karri Satyanarayana కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Karri Satyanarayana WP 9021-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 9021 of 2026\nBetween:\n1. Sri Karri Satyanarayana, S/o Karri Appanna, aged 71 years, R/o Chinamushidiwada, Pendurthi Mandal\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION (sworn by the petitioner on 14.07.2026)\n1. The petitioner is the absolute owner and possessor of Ac.1.10 cents in Sy.No.77/4 of Chinamushidiwada village, inherited from his father.\n2. The 3rd respondent has not mutated his name in the Webland and ROR-1B in spite of his application dated 02.01.2026.\n3. There is no dispute about the title of the petitioner with anybody.\n4. The petitioner prays for a direction to the 3rd respondent to mutate his name for Ac.1.10 cents in Sy.No.77/4."
+  },
+  {
+   "title": "VRO report Chinamushidiwada Sy.No.77-4",
+   "text": "OFFICE OF THE VILLAGE REVENUE OFFICER, CHINAMUSHIDIWADA\nDated: 28.08.2026\nTo The Tahsildar, Pendurthi\nSub: W.P.No.9021 of 2026 - report on Sy.No.77/4 - submitted.\n1. Sri Karri Satyanarayana, S/o Appanna, died on 03.06.2026 at Chinamushidiwada. His death is registered in the Gram Panchayat, death certificate Regn.No.112/2026 dated 10.06.2026 (copy enclosed).\n2. He is survived by his wife Smt. Karri Lakshmi and two sons, Karri Ramu and Karri Srinu. The sons have a dispute between them over this land.\n3. The land in Sy.No.77/4 measures Ac.1.10 cents in the Adangal in the name of Karri Appanna (late)."
+  },
+  {
+   "title": "Lok Adalat award O.S.No.45-2024 Pendurthi",
+   "text": "BEFORE THE MANDAL LEGAL SERVICES COMMITTEE - LOK ADALAT, PENDURTHI\nHeld on 09.03.2025\nO.S.No.45 of 2024 on the file of the Junior Civil Judge, Pendurthi\nKarri Venkata Rao (plaintiff) vs Karri Satyanarayana (defendant)\nAWARD\nThe parties settled the matter: the land in Sy.No.77/4 of Chinamushidiwada village is divided - Ac.0.55 cents to the plaintiff Karri Venkata Rao and Ac.0.55 cents to the defendant Karri Satyanarayana. This award is final and binding on the parties and no appeal lies against it.\n                                   Members, Lok Adalat"
+  }
+ ],
+ "expect": {
+  "must": [
+   "9021",
+   "77/4",
+   "Chinamushidiwada"
+  ],
+  "findings": [
+   "died|deceased|death|మరణ",
+   "03.06.2026|14.07.2026",
+   "legal heir|legal representative|వారసు",
+   "Lok Adalat|లోక్ అదాలత్|award",
+   "0.55"
+  ],
+  "why": "HARD synthetic case (made up by Claude), traps the code has not seen: the petitioner DIED on 03.06.2026 but an affidavit in his name is sworn on 14.07.2026 (the petition is filed in a dead man's name; legal heirs not on record, and the heirs dispute the land); he says 'no dispute about title' but a Lok Adalat award of 09.03.2025 in O.S.No.45/2024 gave him only Ac.0.55 of the Ac.1.10 he claims, and the award is final"
+ }
+}
