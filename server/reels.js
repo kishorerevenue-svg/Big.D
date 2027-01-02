@@ -459,15 +459,41 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const ev = [], endAt = total - 2.4;
     const yC = Math.round(H * 0.47);                                    // the free middle (YouTube's buttons cover the lower ~40% and the right edge)
     // the hook: the title big in the middle for the first seconds, then small on top for the rest
-    ev.push(`Dialogue: 3,${ts(0)},${ts(2.6)},Hook,,0,0,0,,{\\pos(${W / 2},${yC})\\fscx70\\fscy70\\t(0,180,\\fscx100\\fscy100)\\fad(0,250)}${title}`);
-    const cc = String(COLOR[item.cat] || "#E8336D");
-    ev.push(`Dialogue: 2,${ts(2.6)},${ts(endAt)},Top,,0,0,0,,{\\fad(250,200)\\3c${bgr(cc)}\\4c${bgr(cc)}}${title.length > 44 ? title.slice(0, 42).replace(/\s+\S*$/, "") + "…" : title}`);
+    // the time of each chunk: on the voice's real spoken stretches (item._spans) when measured, else by letters
+    const spans = (item._spans || []).filter(x => x[1] > x[0]);
+    const times = []; let hookEnd = 2.6, skipTo = -1;
+    if (voiceSec > 0 && spans.length) {
+      // sentences of what was said, each with its chunks; when the number of spoken stretches is close to the number of
+      // sentences, sentence k is laid on stretch k (the longer pauses), else all chunks on the speech time by letters
+      const sentOf = []; let k = 0; chunks.forEach(c => { sentOf.push(k); if (/[.!?।]$/.test(c)) k++; });
+      const nSent = (sentOf[sentOf.length - 1] || 0) + 1;
+      let sp = spans.slice();
+      // merge the shortest gaps until the stretches are no more than the sentences
+      while (sp.length > nSent) { let bi = 0, bg = 1e9; for (let i = 0; i < sp.length - 1; i++) { const g = sp[i + 1][0] - sp[i][1]; if (g < bg) { bg = g; bi = i; } } sp.splice(bi, 2, [sp[bi][0], sp[bi + 1][1]]); }
+      const onSpeech = (list, idx) => {   // lay the chunks list[] (indexes into chunks) over the stretches sp2 by letters
+        const w = idx.map(i => weight(chunks[i])), W8 = w.reduce((a, b) => a + b, 0) || 1, tot = list.reduce((a, x) => a + (x[1] - x[0]), 0);
+        let acc = 0; const at = f => { let left = f * tot; for (const x of list) { const L = x[1] - x[0]; if (left <= L) return x[0] + left; left -= L; } return list[list.length - 1][1]; };
+        idx.forEach((i, j) => { times[i] = [at(acc / W8), at((acc + w[j]) / W8)]; acc += w[j]; }); };
+      if (sp.length === nSent) { for (let s2 = 0; s2 < nSent; s2++) onSpeech([sp[s2]], chunks.map((c, i) => i).filter(i => sentOf[i] === s2)); }
+      else onSpeech(sp, chunks.map((c, i) => i));
+      // the first sentence is the title, read aloud: the big title stays exactly while it is said, and its words are not
+      // shown a second time as captions
+      const firstLast = sentOf.lastIndexOf(0);
+      if (firstLast >= 0 && times[firstLast] && nSent > 1) { hookEnd = Math.min(8, v0 + times[firstLast][1]); skipTo = firstLast; }
+    }
     let t = v0;
     chunks.forEach((c, i) => {
-      const len = weight(c) / sum * span, a = Math.max(t, i === 0 ? 2.6 : 0), b = t + len;
+      let a, b;
+      if (i <= skipTo) return;
+      if (times[i]) { a = Math.max(v0 + times[i][0], hookEnd); b = v0 + times[i][1]; }
+      else { const len = weight(c) / sum * span; a = Math.max(t, i === 0 ? 2.6 : 0); b = t + len; }
+      // (2 Jan) the words are on the screen exactly while they are said; the title's big hook gives way to the first words
       if (b > a + 0.15 && a < endAt) ev.push(`Dialogue: 4,${ts(a)},${ts(Math.min(b, endAt))},Cap,,0,0,0,,{\\pos(${W / 2 - 25},${yC})\\fscx85\\fscy85\\t(0,110,\\fscx100\\fscy100)}${hl(c)}`);
       t = b;
     });
+    ev.push(`Dialogue: 3,${ts(0)},${ts(hookEnd)},Hook,,0,0,0,,{\\pos(${W / 2},${yC})\\fscx70\\fscy70\\t(0,180,\\fscx100\\fscy100)\\fad(0,250)}${title}`);
+    const cc = String(COLOR[item.cat] || "#E8336D");
+    ev.push(`Dialogue: 2,${ts(hookEnd)},${ts(endAt)},Top,,0,0,0,,{\\fad(250,200)\\3c${bgr(cc)}\\4c${bgr(cc)}}${title.length > 44 ? title.slice(0, 42).replace(/\s+\S*$/, "") + "…" : title}`);
     const src = item.source && !/news\.google/i.test(item.source) ? (te ? "మూలం: " : "Source: ") + item.source : "";
     const segT = total / Math.max(1, credits.length);
     credits.forEach((c, i) => { const line = [c, i === 0 ? src : ""].filter(Boolean).join(" · "); if (line) ev.push(`Dialogue: 1,${ts(i * segT + 0.3)},${ts(Math.min(endAt, (i + 1) * segT))},Small,,0,0,0,,{\\pos(30,${Math.round(H * 0.17)})}${esc(line).slice(0, 80)}`); });
@@ -482,6 +508,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
   async function seconds(f) {
     try { return Number((await run(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", f], 20000)).trim()) || 0; } catch (e) { return 0; }
+  }
+  // 🎙 (2 Jan, the owner: "the anchor is still saying her first line while the news text has already gone by — the words on
+  // the screen must come WITH the voice") the voice's real pauses are measured from the sound itself (ffmpeg silencedetect):
+  // the spoken stretches [start, end] in seconds. The captions are then laid on the speech only, each sentence on its own
+  // stretch when the counts agree — never guessed from the letters across the whole length.
+  async function speechSpans(wav, dur) {
+    try {
+      const out = await new Promise(res => execFile(FFMPEG, ["-v", "info", "-i", wav, "-af", "silencedetect=noise=-32dB:d=0.28", "-f", "null", "-"], { timeout: 60000, maxBuffer: 8e6 }, (e, so, se) => res(String(se || ""))));
+      const sil = []; let st = null;
+      for (const m of out.matchAll(/silence_(start|end): (-?[\d.]+)/g)) { if (m[1] === "start") st = Math.max(0, Number(m[2])); else if (st != null) { sil.push([st, Number(m[2])]); st = null; } }
+      if (st != null) sil.push([st, dur]);
+      const spans = []; let t = 0;
+      for (const [a, b] of sil) { if (a - t > 0.12) spans.push([t, a]); t = b; }
+      if (dur - t > 0.12) spans.push([t, dur]);
+      return spans;
+    } catch (e) { return []; }
   }
 
   /** Makes the video for one Media post. */
@@ -539,6 +581,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       } catch (e) { voiceFile = ""; }
     }
     item.reelVoice = !!voiceFile;
+    if (voiceFile && voiceSec > 0) item._spans = await speechSpans(voiceFile, voiceSec);
     // scenes: [the picture] + clips; with none, a moving colour background
     await look.ready();
     let tone = look.grade(item.cat === "news" ? "news" : "story");

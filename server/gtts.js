@@ -32,7 +32,9 @@ module.exports = function makeGtts({ DATA_DIR }) {
     if (st.day !== day) { st.day = day; st.used = 0; }
     if (st.used >= CAP()) throw new Error("today's Gemini voice count is used");
     const m = await model();
-    const prompt = (style || "Read this Telugu news aloud like an energetic, warm Telugu TV news presenter: clear, lively, natural pace, with excitement on the big words. Read only the text:") + "\n\n" + text;
+    // (2 Jan, the owner: in one Short the voice first said "I am … anchor" — words that were not in the text, so the captions
+    // ran ahead of the voice) the voice reads the text WORD FOR WORD: no greeting, no name, no channel, nothing added
+    const prompt = (style || "Read this Telugu news aloud like an energetic, warm Telugu TV news presenter: clear, lively, natural pace, with excitement on the big words.") + " Read ONLY the text below, word for word, from its first word: do not add any greeting, introduction, your name, the channel's name or any closing line.\n\n" + text;
     const r = await fetch(BASE() + "/v1beta/models/" + encodeURIComponent(m) + ":generateContent", { method: "POST", signal: AbortSignal.timeout(120000),
       headers: { "x-goog-api-key": key(), "content-type": "application/json" },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES.includes(voice) ? voice : "Puck" } } } } }) });
