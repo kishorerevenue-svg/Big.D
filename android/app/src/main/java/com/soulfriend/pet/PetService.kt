@@ -240,6 +240,10 @@ class PetService : Service(), TextToSpeech.OnInitListener {
         tts?.shutdown()
         removeBubble(); closePanel(); hideCloseTarget(); hideRemote(); closeDanger(); voiceMode = false
         tuck?.let { try { wm.removeView(it) } catch (e: Exception) { } }; tuck = null
+        // (1 Jan night, the owner: "the coloured bar at the bottom stays after I close the pet") the listening light is its own
+        // window: it is taken away NOW (no fade — the service is going, so a fade's end would never come)
+        glow?.let { it.animate().cancel(); try { wm.removeViewImmediate(it) } catch (e: Exception) { } }; glow = null
+        fading.forEach { try { it.animate().cancel(); wm.removeViewImmediate(it) } catch (e: Exception) { } }; fading.clear()
         petSmart?.cancel(); petSmart = null
         try { wm.removeView(pet) } catch (e: Exception) { }
         super.onDestroy()
@@ -1646,10 +1650,13 @@ class PetService : Service(), TextToSpeech.OnInitListener {
             PixelFormat.TRANSLUCENT).apply { gravity = if (edge) Gravity.TOP or Gravity.START else Gravity.BOTTOM or Gravity.START }
         try { wm.addView(v, lp); glow = v; v.alpha = 0f; v.animate().alpha(1f).setDuration(220).start(); GlowView.buzz(this, st) } catch (e: Exception) { }
     }
+    private val fading = mutableListOf<GlowView>()   // lights still fading out (taken away at once if the pet closes meanwhile)
     private fun hideGlow() {
         val v = glow ?: return
-        glow = null
-        v.animate().alpha(0f).setDuration(260).withEndAction { try { wm.removeView(v) } catch (e: Exception) { } }.start()
+        glow = null; fading.add(v)
+        v.animate().alpha(0f).setDuration(260).withEndAction { fading.remove(v); try { wm.removeView(v) } catch (e: Exception) { } }.start()
+        // a fade that never ends (the light's window hidden or the app paused) must not leave the light on the screen
+        main.postDelayed({ if (fading.remove(v)) try { wm.removeView(v) } catch (e: Exception) { } }, 1500)
     }
 
     // ---------------- asking the brain ----------------
