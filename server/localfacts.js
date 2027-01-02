@@ -21,7 +21,9 @@ module.exports = function makeLocalFacts({ ownerLesson } = {}) {
     try { lesson = ownerLesson ? ownerLesson(s) : null; } catch (e) { }
     if (lesson) out.push("- The app owner's own answer to this question: " + String(lesson.a).slice(0, 700));
     const facts = out.length ? "Habit's own knowledge (checked; trust this over your memory, and use it naturally):\n" + out.join("\n") : "";
-    return [facts, calc.block(s)].filter(Boolean).join("\n\n");
+    // 🏞️ (2 Jan) a land question also gets Habit's land guide: every route (what is barred, what IS possible, where, who, appeal)
+    let land = ""; try { land = require("./landlaw.js").block(s); } catch (e) { }
+    return [facts, land, calc.block(s)].filter(Boolean).join("\n\n");
   }
   return { block, FACTS };
 };
