@@ -682,11 +682,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (proper.length && !proper.some(w => t.includes(w))) return false;
       // (2 Jan, Habit's heat reel: 4 of 8 scenes bare with the stock key set) the stock sites search by meaning and their
       // photo words ("man wiping sweat") seldom repeat the search's words: their top photos for an everyday idea are kept
-      if (x.stock && !proper.length) return true;
       // (2 Jan, the heat reel: "buttermilk glass" brought a burning light BULB of glass, "cotton clothes" baby shoes) one
       // word of a two-word search is not enough: at least two of its words must be in the title (the subject's photo is better)
-      const hit = words.filter(w => t.includes(w.replace(/[^a-z0-9]/g, ""))).length;
-      return !words.length || (opt.all ? hit === words.length : hit >= (opt.loose ? 1 : Math.min(2, words.length))); };
+      // (2 Jan, the dengue reel: "government hospital India" brought the German Reichstag — "government" and "India"
+      // matched) place and filler words don't count: two of the search's OWN words must be in the photo's words
+      const own = words.filter(w => !/^(the|and|with|from|india|indian|andhra|pradesh|telangana|visakhapatnam|vizag|state|district|new)$/.test(w.replace(/[^a-z]/g, "")) && !/^(keep|always|every|your|their|when|with|from|into|onto|make|take|give|close|open|empty|drink|avoid|wear|call|after|before|during)$/.test(w));
+      const hit = own.filter(w => t.includes(w.replace(/[^a-z0-9]/g, ""))).length;
+      return !own.length || (opt.all ? hit === own.length : hit >= (opt.loose ? 1 : Math.min(2, own.length))); };
     // (2 Jan, the re-runs: every photo that matched was "used in the last hour", so nothing was shown AND the stock sites were
     // never asked — they are asked while no UNUSED matching photo is in hand)
     const fresh = () => lists.filter(x => named(x) && (opt.reuse || !usedPh.has(x.url)));

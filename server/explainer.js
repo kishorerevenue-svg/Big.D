@@ -150,17 +150,20 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
   const ts = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = (s % 60).toFixed(2).padStart(5, "0"); return `${h}:${String(m).padStart(2, "0")}:${x}`; };
   const ORANGE = "&H0030A0F5&", NAVY = "&H00331A0B&", WHITE = "&H00FFFFFF&";
   function assHead(W, H) {
+    // (2 Jan, the first upright reels: words sized by the height ran to 3 lines and over each other) letters are sized by the
+    // SHORT side, so an upright 720x1280 reel has the same letters as a 1280x720 one; the big label sits higher when upright
+    const U = H > W ? Math.round(W * 1.35) : H, LV = H > W ? 0.34 : 0.25;
     return `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
-      `Style: Label,Hind Guntur,${Math.round(H * 0.072)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.018)},0,2,40,40,${Math.round(H * 0.25)},1\n` +
+      `Style: Label,Hind Guntur,${Math.round(U * 0.072)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.018)},0,2,40,40,${Math.round(H * LV)},1\n` +
       // (1 Jan, the owner's example reel) the spoken line as a subtitle with its key word lit, and a small English line
-      `Style: Sub,Hind Guntur,${Math.round(H * 0.05)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(H * 0.004))},${Math.max(1, Math.round(H * 0.003))},2,60,60,${Math.round(H * 0.125)},1\n` +
-      `Style: SubEn,Hind Guntur,${Math.round(H * 0.032)},&H00E8E8E8,&H00E8E8E8,&H00000000,&H90000000,0,0,0,0,100,100,0,0,1,${Math.max(1, Math.round(H * 0.003))},1,2,60,60,${Math.round(H * 0.075)},1\n` +
-      `Style: Chip,Hind Guntur,${Math.round(H * 0.042)},&H00FFFFFF,&H00FFFFFF,&H0014141A,&H0014141A,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.012)},0,7,${Math.round(W * 0.04)},40,${Math.round(H * 0.1)},1\n` +
-      `Style: Tag,DejaVu Sans Mono,${Math.round(H * 0.028)},&H0066FFB8,&H0066FFB8,&H0014141A,&H0014141A,0,0,0,0,100,100,0,0,3,${Math.round(H * 0.008)},0,7,${Math.round(W * 0.04)},40,${Math.round(H * 0.175)},1\n` +
-      `Style: Big,Hind Guntur,${Math.round(H * 0.15)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.022)},0,5,40,40,40,1\n` +
-      `Style: Small,Hind Guntur,${Math.round(H * 0.058)},&H00FFFFFF,&H00FFFFFF,&H00331A0B,&H00331A0B,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.01)},0,5,10,10,10,1\n` +
+      `Style: Sub,Hind Guntur,${Math.round(U * 0.05)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(H * 0.004))},${Math.max(1, Math.round(H * 0.003))},2,60,60,${Math.round(H * 0.125)},1\n` +
+      `Style: SubEn,Hind Guntur,${Math.round(U * 0.032)},&H00E8E8E8,&H00E8E8E8,&H00000000,&H90000000,0,0,0,0,100,100,0,0,1,${Math.max(1, Math.round(H * 0.003))},1,2,60,60,${Math.round(H * 0.075)},1\n` +
+      `Style: Chip,Hind Guntur,${Math.round(U * 0.042)},&H00FFFFFF,&H00FFFFFF,&H0014141A,&H0014141A,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.012)},0,7,${Math.round(W * 0.04)},40,${Math.round(H * 0.1)},1\n` +
+      `Style: Tag,Hind Guntur,${Math.round(U * 0.028)},&H0066FFB8,&H0066FFB8,&H0014141A,&H0014141A,0,0,0,0,100,100,0,0,3,${Math.round(H * 0.008)},0,7,${Math.round(W * 0.04)},40,${Math.round(H * 0.175)},1\n` +
+      `Style: Big,Hind Guntur,${Math.round(U * 0.15)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.022)},0,5,40,40,40,1\n` +
+      `Style: Small,Hind Guntur,${Math.round(U * 0.058)},&H00FFFFFF,&H00FFFFFF,&H00331A0B,&H00331A0B,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.01)},0,5,10,10,10,1\n` +
       `Style: Draw,Hind Guntur,20,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n` +
-      `Style: Brand,Hind Guntur,${Math.round(H * 0.032)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.008)},0,9,24,24,20,1\n\n` +
+      `Style: Brand,Hind Guntur,${Math.round(U * 0.032)},&H00FFFFFF,&H00FFFFFF,&H0030A0F5,&H0030A0F5,-1,0,0,0,100,100,0,0,3,${Math.round(H * 0.008)},0,9,24,24,20,1\n\n` +
       `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
   }
   const ev = (a, b, style, text, layer = 1) => `Dialogue: ${layer},${ts(a)},${ts(b)},${style},,0,0,0,,${text}\n`;
@@ -367,13 +370,14 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     const len = durs.reduce((a, b) => a + b, 0);
     // 🐶 (2 Jan, the owner: "reels are made with animation now — like the examples") the Habit puppy presents the reel: it
     // stands in the corner, its mouth moving with the voice, blinking, swaying, hopping when a new step starts
-    let pupDir = "", pupIn = -1;
+    let pupDir = "", pupIn = -1, pupEnd = 0;
     if (voiceFile && opt.presenter !== false) { try {
       const starts = []; let acc = 0; durs.forEach((d, i) => { if (scenes[i] && scenes[i].step && scenes[i].step.no) starts.push(acc.toFixed(2)); acc += d; });
       pupDir = path.join(work, "pup"); const hpx = Math.round(H > W ? H * 0.2 : H * 0.3);
       await run(process.env.PYTHON || "python3", [path.join(__dirname, "toon", "presenter.py"), voiceFile, String(len.toFixed(2)), pupDir, String(hpx), [...new Set(starts)].join(",")], 300000);
+      pupEnd = scenes.length && scenes[scenes.length - 1].visual && scenes[scenes.length - 1].visual.type === "checklist" ? len - durs[durs.length - 1] + 0.2 : len + 1;
       if (fs.existsSync(path.join(pupDir, "00000.png"))) pupIn = clips.length + (voiceFile ? 1 : 0) + (music ? 1 : 0) + (bed ? 1 : 0); } catch (e) { console.error("Explainer presenter:", String(e.message).slice(0, 160)); } }
-    if (pupIn >= 0) fc += `[${pupIn}:v]fps=30,format=rgba[pup];${last}[pup]overlay=x=W-w-${Math.round(W * 0.01)}:y=${H > W ? "H*0.47" : "H*0.36"}:eof_action=pass[pv];[pv]format=yuv420p[v]`;
+    if (pupIn >= 0) fc += `[${pupIn}:v]fps=30,format=rgba[pup];${last}[pup]overlay=x=W-w-${Math.round(W * 0.01)}:y=${H > W ? "H*0.57" : "H*0.36"}:eof_action=pass:enable='lt(t,${pupEnd.toFixed(2)})'[pv];[pv]format=yuv420p[v]`;
     else fc += `${last}format=yuv420p[v]`;
     const vi = clips.length, mi = clips.length + (voiceFile ? 1 : 0);
     // the voice on top; music and the sound bed low under it (the sound a little louder than the music, it is the scene's own)
