@@ -79,7 +79,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
           const title = String(x.en || "").replace(/^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s*(tip|step|precaution|way|reason|place|one|spot)?\s*[:,-]?\s*(is|are|was|the|comes|we have)?\s*/i, "").split(/[.!?;]/)[0].split(/\s+/).slice(0, 4).join(" ");
           const lab = String(x.label || "").replace(/^\s*(\d+[.)]|first|second|third|fourth|fifth|మొదటి(ది)?|రెండో(ది)?|మూడో(ది)?|నాలుగో(ది)?|నాల్గో(ది)?|ఐదో(ది)?)\s*[:.,-]?\s*/i, "").trim();
           const te = String(x.say || "").includes(":") ? String(x.say).split(":")[1].trim().split(/\s+/).slice(0, 3).join(" ").replace(/[,.;!]+$/, "").replace(/\s+(మరియు|and|ఇంకా)$/i, "") : "";
-          x.step = { no: k + 1, of, title: String(lab && lab.length >= 2 ? lab : te || title).slice(0, 30), tag: "" }; }); }
+          x.step = { no: k + 1, of, title: String(lab && lab.length >= 2 && !/^(జాగ్రత్త|చిట్కా|స్టెప్|అడుగు|మార్గం|ప్రదేశం|కారణం|tip|step|way|place|reason)[ంలు]*$/i.test(lab) ? lab : te || title).slice(0, 30), tag: "" }; }); }
     }
     return j;
   }
@@ -299,7 +299,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     const XF = 0.35, clips = [];
     // (1 Jan, test 3: half the scenes were a bare blue screen) a small pool of the SUBJECT's own photos, found once and
     // used in turn, is the picture of any scene whose own search found nothing
-    const pool = [];
+    const pool = []; let poolUse = null;
     { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/).slice(-2).join(" ")])].filter(x => x && x.length > 2);
       for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length), { all: true }); if (got) pool.push(got); } catch (e) { } }
       // nothing whose title names every word: the whole subject once more, a title naming one of its words is enough
@@ -321,7 +321,8 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       const anchor = String(opt.anchor || "").trim();
       for (const q0 of qs) { const q = anchor && !q0.toLowerCase().includes(anchor.toLowerCase().split(/\s+/)[0]) ? q0 + " " + anchor.split(/\s+/)[0] : q0;
         try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
-      if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") photos.push(pool[i % pool.length]);
+      // (2 Jan: ONE subject photo, a swimming pool, filled all 8 scenes) each subject photo stands in at most twice a video
+      if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") { poolUse = poolUse || new Map(); const p = pool.find(x => (poolUse.get(x) || 0) < 2); if (p) { poolUse.set(p, (poolUse.get(p) || 0) + 1); photos.push(p); } }
       if (!photos.length && v.type === "photo") v.type = "statement";
       // (1 Jan, test 5: a statement's photo is blurred and darkened behind it, so the frame looked like a bare blue screen)
       // a statement that found its photo is shown as a photo scene — every sentence its own picture
