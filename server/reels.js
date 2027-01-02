@@ -275,7 +275,12 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     }
     for (const q of qs) {
       let list = []; try { list = await openverse(q, names.includes(q)); } catch (e) { lastError = "Openverse: " + e.message; }
-      if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat((await commons(q)).filter(x => !names.includes(q) || q.toLowerCase().split(/\s+/).filter(w => w.length >= 4).every(w => String(x.title || "").toLowerCase().includes(w)))); } catch (e) { lastError = "Commons: " + e.message; } }
+      if (list.filter(x => !PHOTO_SEEN.includes(x.id)).length < 2) { try { list = list.concat((await commons(q)).filter(x => { const t = String(x.title || "").toLowerCase(), qw = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
+        // (2 Jan, the principal's check: a top-phones Short got NASA robots and a DRDO aircraft from Commons' full-text search for a
+        //  general scene) Commons searches the whole page text, so a general query's photo must name a subject word in its own title too
+        if (names.includes(q)) return qw.every(w => t.includes(w));
+        const sw = qw.filter(w => !/^(closeup|close|lights?|abstract|macro|night|view|india|indian|people|technology|driving|riding|walking|playing)$/.test(w));
+        return !sw.length || sw.some(w => t.includes(w)); })); } catch (e) { lastError = "Commons: " + e.message; } }
       for (const x of list) {
         if (out.length >= want) break;
         if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id) || foreign(x.title) || wrongTeam(x.title)) continue;
