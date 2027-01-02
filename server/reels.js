@@ -496,7 +496,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       photos = item.images.map((f, i) => { const c = base + ".st" + i + ".img"; try { fs.copyFileSync(f, c); return { id: "st" + i, file: c, credit: i === 0 ? "🤖 AI-made" : "" }; } catch (e) { return null; } }).filter(Boolean);
     } else if (item.layout === "short") { try { photos = await freePhotos(item, Math.max(0, wantScenes - 1), base); } catch (e) { photos = []; } }
     // a launch Short with its own photo: no stock clips either (stock cars/phones are old models)
-    const ownOnly = item.layout === "short" && hasPic && /^(cars|tech)$/.test(item.cat) && /లాంచ్|విడుదల|కొత్త|రానున్న|త్వరలో|\b(launch|new|upcoming|unveil)\b/i.test(String(item.title || ""));
+    // (2 Jan, the principal's test: a Tollywood posters Short was 3/4 popcorn clips) film news with its own poster: stock "cinema"
+    // clips are no part of that film — the poster (and photos naming its people) carry it
+    const ownOnly = item.layout === "short" && hasPic && (item.cat === "movies" || /^(cars|tech)$/.test(item.cat) && /లాంచ్|విడుదల|కొత్త|రానున్న|త్వరలో|\b(launch|new|upcoming|unveil)\b/i.test(String(item.title || "")));
     const clips = item.images && item.images.length || ownOnly ? [] : await scenes(item, Math.max(item.layout === "short" ? 1 : 0, wantScenes - photos.length));
     if (!(item.layout === "short") && !(item.images && item.images.length)) { try { photos = await freePhotos(item, wantScenes - clips.length, base); } catch (e) { photos = []; } }
     // nothing free found at all: the paper's own picture after all (better than a plain colour)
