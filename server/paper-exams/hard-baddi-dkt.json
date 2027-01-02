@@ -1,0 +1,41 @@
+{
+ "id": "hard-baddi-dkt",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.7730 of 2026 Baddi Nookaraju కేసులో GP గారికి written instructions తయారు చేయి, ఈ నాలుగు పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Baddi Nookaraju WP 7730-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 7730 of 2026\nBetween:\n1. Sri Baddi Nookaraju, S/o Baddi Simhachalam, aged 61 years, R/o Gorapalli, Pendurthi Mandal\n2. Sri Baddi Chinna Rao, S/o Baddi Nookaraju, aged 35 years\n3. Smt. Kella Satyavathi, W/o Kella Demudu, aged 44 years\n... Petitioners\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The 1st petitioner was assigned Ac.2.00 cents in Sy.No.301/5 of Gorapalli village under D.Form patta No.41/1984 and all the petitioners are cultivating it.\n2. The 2nd respondent in Rc.No.L/912/2025 dated 03.12.2025 ordered resumption of the land saying it is Gayalu land, without any enquiry.\n3. The petitioners pray to quash the resumption order Rc.No.L/912/2025 dated 03.12.2025."
+  },
+  {
+   "title": "D.Form patta register extract Patta 41-1984 Gorapalli",
+   "text": "EXTRACT OF THE D.FORM PATTA (ASSIGNMENT) REGISTER — Gorapalli village, Pendurthi Mandal\nPatta No.41/1984 — Assignee: Sri Baddi Appalanaidu, S/o Baddi Ramana — Sy.No.301/2 — extent Ac.1.00 — date of assignment 17.05.1984.\nThere is no assignment in Sy.No.301/5 in this register."
+  },
+  {
+   "title": "Tahsildar resumption order Rc.L-912-2025 Gorapalli",
+   "text": "PROCEEDINGS OF THE TAHSILDAR, PENDURTHI MANDAL, VISAKHAPATNAM DISTRICT\nRc.No.L/912/2025                                     Dated: 03.12.2025\nSub: Sy.No.301/5 of Gorapalli village — Gayalu (Government) land — unauthorised cultivation — resumption — orders.\nAfter enquiry on 21.11.2025 in the presence of Sri Baddi Nookaraju, who produced no patta or other document, it is found that Sy.No.301/5, extent Ac.2.40 cents, is classified as \"Gayalu\" in the village accounts. It is hereby ordered that the land be resumed to Government.\n                                                  Tahsildar, Pendurthi"
+  },
+  {
+   "title": "Letter of Kella Satyavathi 08.01.2026",
+   "text": "LETTER\nFrom: Smt. Kella Satyavathi, W/o Kella Demudu, Gorapalli.\nTo: The Tahsildar, Pendurthi.\nDate: 08.01.2026\nSir, I came to know that my name is shown as a petitioner in a writ petition about Sy.No.301/5. I never signed any vakalat and I did not give consent to anyone to file a case in my name. I have no land in Sy.No.301/5."
+  }
+ ],
+ "expect": {
+  "must": [
+   "7730",
+   "301/5",
+   "L/912/2025",
+   "Gorapalli",
+   "41/1984"
+  ],
+  "findings": [
+   "Baddi Appalanaidu",
+   "301/2",
+   "Gayalu",
+   "21.11.2025|enquiry",
+   "Kella Satyavathi",
+   "2.40"
+  ],
+  "why": "HARD synthetic case (made up by Claude), NEW traps the code was not shown: the patta 41/1984 in the register is of ANOTHER man for ANOTHER survey number (301/2, Ac.1.00) and says no assignment in 301/5; the order records an enquiry in his presence; the extent is 2.40 not 2.00; petitioner 3 disowns the case"
+ }
+}

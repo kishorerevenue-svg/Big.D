@@ -153,16 +153,16 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
           let seg = d.text.slice(i0, i0 + 2500); const cut = seg.slice(250).search(/\n\s*(LETTER|FROM\s*:|ORDER|PROCEEDINGS OF|ENDORSEMENT|REPRESENTATION)\b/i); if (cut > 0) seg = seg.slice(0, 250 + cut);
           const its = sysOf(seg);
           // (2 Jan, the paper exam: our brain left out the notice's date) the GP sentences carry the paper's own date
-          const dt = (seg.match(/Dated?\s*[:.]?\s*(\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d)/i) || [])[1], refTxt = m[0].trim() + (dt && !m[0].includes(dt) ? " dated " + dt : "");
+          const dt = (seg.match(/Dated?\s*[:.]?\s*(\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d)/i) || [])[1], refTxt = m[0].trim() + (dt && !m[0].includes(dt) ? " dated " + dt : ""); const kindW = /\bnotice\b/i.test(seg.slice(0, 600)) ? "notice" : "proceedings";
           const tag = "“" + d.title + "” (" + m[0].trim() + ", the paper the petition attacks)";
           if (its.length && claimed.length && !its.some(x => claimed.includes(x)))
             F(`THE ATTACKED PAPER IS ABOUT OTHER LAND: the petition claims Sy.No ${claimed.join(", ")} and says ${m[0].trim()} is against it, but ${tag} itself speaks only of Sy.No ${its.join(", ")} — so the paper is not about the petitioners' claimed land at all. Say this first: no action was taken against the land they claim.`,
-              `The impugned notice ${refTxt} relates only to Sy.No ${its.join(", ")}, whereas the petitioners claim Sy.No ${claimed.join(", ")}. No action has been taken under this notice against the land claimed by the petitioners; the writ petition is based on a wrong connection between the notice and their land.`);
+              `The impugned ${kindW} ${refTxt} relates only to Sy.No ${its.join(", ")}, whereas the petitioners claim Sy.No ${claimed.join(", ")}. No action has been taken under this notice against the land claimed by the petitioners; the writ petition is based on a wrong connection between the notice and their land.`);
           const to = (seg.match(/\bTo\b\s*[:,]?\s*\n?\s*((?:Sri|Smt|Kum|Shri|M\/s)\.?\s*[A-Z][A-Za-z. ]{2,50})/) || [])[1];
           if (to && names.length > 1) { const tw = short(to); const hit = names.filter(n => short(n).some(w => tw.includes(w)) && short(n).filter(w => tw.includes(w)).length >= Math.min(2, short(n).length));
             const others = names.filter(n => !hit.includes(n));
             if (others.length) F(`${tag} is addressed only to ${to.trim()}; it is not addressed to ${others.join(", ")} — they are not affected by it and have no cause of action on it.`,
-              `The impugned notice ${refTxt} is addressed only to ${to.trim().replace(/[,.]\s*$/, "")}; it is not addressed to ${others.join(", ")}. They are not affected by it and have no cause of action to challenge it.`); }
+              `The impugned ${kindW} ${refTxt} is addressed only to ${to.trim().replace(/[,.]\s*$/, "")}; it is not addressed to ${others.join(", ")}. They are not affected by it and have no cause of action to challenge it.`); }
           // (2 Jan, the HARD paper exams) what the attacked paper really is, against what the petition says it is:
           // a show-cause notice is not an order (the petition is premature); who passed it (a respondent or not); what the
           // paper records about notice and hearing; and how old it is (delay)
@@ -174,8 +174,9 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
             const resp = (pt.text.split(/\bAND\b/)[1] || "").split(/Respondents/i)[0] || "";
             if (by && !/tahsildar|mandal revenue/i.test(by) && !new RegExp(by.trim().split(/\s+/).slice(-2).join("\\s+"), "i").test(resp)) F(`${tag} was passed by the ${by.trim()}, who is NOT a respondent in the petition (it blames the Tahsildar): say who passed it and that the proper authority is not made a party.`,
               `The impugned proceedings ${m[0].trim()}${dt ? " dated " + dt : ""} were passed by the ${by.trim()}, not by the Tahsildar; the ${by.trim()} is not arrayed as a respondent.`);
-            if (!isSC && /without (?:any )?(?:notice|hearing|giving (?:any )?opportunity|enquiry)/i.test(pt.text) && /after (?:issuing )?notice|notice to both|hearing both|heard both|were heard|was heard|after hearing/i.test(seg)) F(`${tag} itself records notice and a hearing, though the petition says it was done without notice: say so.`,
-              `Contrary to the petition, the impugned proceedings ${m[0].trim()} record that notice was given and the parties were heard before the order was passed.`);
+            if (!isSC && /without (?:any )?(?:notice|hearing|giving (?:any )?opportunity|enquiry)/i.test(pt.text) && /after (?:issuing )?notice|notice to both|hearing both|heard both|were heard|was heard|after hearing|after (?:an? )?enquiry|enquiry (?:on|dated|held)|in the presence of/i.test(seg)) { const when = (seg.match(/(?:enquiry|hearing|heard)[^.]{0,40}?(\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d)/i) || [])[1];
+              F(`${tag} itself records notice / an enquiry / a hearing${when ? " on " + when : ""}, though the petition says it was done without it: say so.`,
+              `Contrary to the petition, the impugned proceedings ${m[0].trim()} record that ${/enquiry|presence/i.test(seg) ? "an enquiry was held" + (when ? " on " + when : "") + " in the presence of the party" : "notice was given and the parties were heard" + (when ? " on " + when : "")} before the order was passed.`); }
             const yr = Number((dt || "").slice(-4)), wpY = Number((pt.text.match(/W\.?\s*P\.?\s*No\.?[^\n]{0,20}?of\s*((?:19|20)\d\d)/i) || [])[1]) || new Date().getFullYear();
             if (yr && wpY - yr >= 3 && !doneP.has("delay|" + pt.title + "|" + ref) && doneP.add("delay|" + pt.title + "|" + ref)) F(`${tag} is of ${dt}: the petition comes ${wpY - yr} years later — say there is delay and laches.`,
               `The impugned proceedings are dated ${dt}; the writ petition is filed about ${wpY - yr} years later, and it is liable to be dismissed on the ground of delay and laches.`);
@@ -187,10 +188,20 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
               : /road|bata|dari|cart|రోడ్డు|బాట|దారి/i.test(full) ? "a road (communal Government land)" : /burial|smasan|grave|శ్మశాన/i.test(full) ? "a burial ground (communal Government land)"
               : /hill|konda|gutta|కొండ|గుట్ట/i.test(full) ? "a hill (Government land)" : /forest|అటవీ/i.test(full) ? "forest land" : "Government land";
             F(`${tag} says the land in it is “${full}” — ${kind}: say its classification and that it cannot be regularised or claimed.`,
-              `As per the impugned notice ${refTxt}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${full}” — ${kind} — which cannot be regularised or claimed by any private person.`); }
+              `As per the impugned ${kindW} ${refTxt}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${full}” — ${kind} — which cannot be regularised or claimed by any private person.`); }
         }
       }
     }
+    // (2 Jan, a new hard case) the petition rests on a patta / assignment number, but the REGISTER shows that number is of
+    // another person or another survey number, or says there is no assignment in the claimed land
+    for (const pt of petitions) { const claimed = sysOf(pt.text), names = petitionersOf(pt.text);
+      for (const pm of pt.text.matchAll(/(?:D\.?\s*Form\s*)?patta\s*(?:No\.?|number)\s*([\d]+\/\d{2,4})/gi)) { const no = pm[1];
+        for (const d of docs) { if (d === pt || !d.text.includes(no)) continue; const seg = d.text.slice(Math.max(0, d.text.indexOf(no) - 80), d.text.indexOf(no) + 260);
+          const who = (seg.match(/Assignee\s*[:\-]\s*(?:Sri|Smt|Kum)?\.?\s*([A-Z][A-Za-z. ]{2,40}?)(?=[,;(—]|\s+S\/o|\s+W\/o|$)/i) || [])[1], sys = sysOf(seg.replace(/no assignment in\s*Sy\.?\s*No\.?\s*[\d\/A-Z]+/gi, " ")), none = (d.text.match(/no assignment in\s*Sy\.?\s*No\.?\s*([\d\/A-Z]+)/i) || [])[1];
+          const otherMan = who && names.length && !names.some(n => short(n).filter(w => short(who).includes(w)).length >= 2), otherLand = sys.length && claimed.length && !sys.some(x => claimed.includes(x));
+          if (otherMan || otherLand || none) F(`“${d.title}” shows patta No.${no} ${who ? "is of " + who.trim() : ""}${sys.length ? " for Sy.No " + sys.join(", ") : ""}${none ? " and that there is NO assignment in Sy.No " + none : ""} — not the petitioner's claimed Sy.No ${claimed.join(", ")}: say the claimed patta does not relate to this land.`,
+            `As per ${d.title}, patta No.${no}${who ? " stands in the name of " + who.trim() : ""}${sys.length ? " for Sy.No " + sys.join(", ") : ""}${none ? "; there is no assignment in Sy.No " + none : ""}. It does not relate to Sy.No ${claimed.join(", ")} claimed by the petitioners, and their claim of assignment is not supported by the record.`);
+          break; } } }
     // (2 Jan, the HARD paper exam) the affidavit says no other case is pending, but another paper shows a suit on the same
     // survey number — suppression of a material fact; and the land record shows ANOTHER (or a deceased) pattadar
     for (const pt of petitions) { const claimed = sysOf(pt.text); if (!claimed.length) continue;
@@ -208,8 +219,10 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     // (2 Jan, the 22-A paper exam) the petition calls it private / bought land, but a Government record on the SAME survey
     // number says it is ASSIGNED land (D.Form patta / DKT, non-alienation): a sale or gift of it is not valid — say so
     const ASSIGNED = /\b(assigned|D\.?\s*Form|DKT|non-alienation|inalienable|లావణి|డీకేటీ|అసైన్)/i;
-    for (const pt of petitions) { const claimed = sysOf(pt.text); if (!claimed.length || !/private|patta|purchased|sale deed|gift|own land|పట్టా|కొన్న/i.test(pt.text)) continue;
-      for (const d of docs) { if (d === pt || PETN.test(d.text.slice(0, 1500))) continue; const a2 = d.text.match(ASSIGNED); if (!a2) continue;
+    // (2 Jan, a new hard case: a petition that ITSELF claims an assignment was told "the register shows assigned land, not
+    // private" — wrong) only a petition calling it private / bought land, against a paper that says it IS assigned
+    for (const pt of petitions) { const claimed = sysOf(pt.text); if (!claimed.length || !/private|purchased|sale deed|gift deed|own land|absolute owner|పట్టా భూమి|కొన్న/i.test(pt.text) || /assigned|D\.?\s*Form|DKT|assignment/i.test(pt.text)) continue;
+      for (const d of docs) { if (d === pt || PETN.test(d.text.slice(0, 1500))) continue; const a2 = d.text.match(ASSIGNED); if (!a2 || /no assignment in/i.test(d.text)) continue;
         const same = sysOf(d.text).filter(x => claimed.includes(x)); if (!same.length) continue;
         const dkt = (d.text.match(/(?:DKT|D\.?\s*Form)[^.\n]{0,40}?No\.?\s*([\d\/]+)/i) || [])[1], non = /non-alienation|inalienable/i.test(d.text);
         F(`“${d.title}” shows Sy.No ${same.join(", ")} is ASSIGNED Government land${dkt ? " (D.Form patta / DKT No." + dkt + ")" : ""}${non ? " with the condition of non-alienation" : ""}, while the petition calls it private land: say this — a sale or gift of it is not valid.`,
