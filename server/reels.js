@@ -673,7 +673,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     q = String(q || "").trim(); if (q.length < 3) return "";
     const words = q.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
     const lists = [];
-    const named = x => !words.length || words[opt.all ? "every" : "some"](w => String(x.title || "").toLowerCase().includes(w));
+    // (2 Jan, the Vizag reel: "Simhachalam temple" brought a Chinese temple wall, "Dolphin's Nose Visakhapatnam" a waterfall
+    // hill — any ONE word was enough, so "temple" or "Visakhapatnam" alone matched) when the search names a place or a thing
+    // (a capitalised word that is not the subject added by the explainer), the photo's title must carry THAT name
+    const GENERIC = /^(the|and|with|from|india|indian|andhra|pradesh|telangana|visakhapatnam|vizag|city|beach|temple|road|museum|park|hill|river|lake|district|village|state|new)$/i;
+    const proper = q.split(/\s+/).map(w => w.replace(/[^A-Za-z]/g, "")).filter(w => w.length >= 4 && /^[A-Z]/.test(w) && !GENERIC.test(w)).map(w => w.toLowerCase());
+    const named = x => { const t = String(x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ");
+      if (proper.length && !proper.some(w => t.includes(w))) return false;
+      return !words.length || words[opt.all ? "every" : "some"](w => t.includes(w.replace(/[^a-z0-9]/g, ""))); };
     try { lists.push(...(await commons(q))); } catch (e) { }
     // (1 Jan) Commons needs EVERY word of a search in a file: a long search ("rushikonda beach water sports Visakhapatnam")
     // often finds none — it is shortened to its first 3, then 2 words before giving up
