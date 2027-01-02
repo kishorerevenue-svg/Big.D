@@ -216,9 +216,9 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
   // Wikimedia Commons: every file there is free to use (CC BY / BY-SA / public domain); no key, generous limits
   async function commons(q) {
     const c = st.wc && st.wc[q];
-    if (c && c.v === 3 && Date.now() - c.at < 3 * 86400e3) return c.list;
+    if (c && c.v === 4 && Date.now() - c.at < 3 * 86400e3) return c.list;
     const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=" + encodeURIComponent("filetype:bitmap " + q) +
-      "&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1400";
+      "&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1280";   // (2 Jan) a standard thumbnail step: Wikimedia refuses many odd widths
     const r = await fetch(u, { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech; videos)" }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error("Commons said " + r.status);
     const j = await r.json();
@@ -228,7 +228,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       .filter(({ p, i }) => { const m = i.extmetadata || {}; return !POLITICAL.test((String(p.title || "") + " " + strip((m.ImageDescription || {}).value) + " " + strip((m.Categories || {}).value) + " " + strip((m.Artist || {}).value)).toLowerCase()); })
       .map(({ p, i }) => { const m = i.extmetadata || {}; return { id: "wc" + p.pageid, url: i.thumburl || i.url, title: String(p.title || ""),
         credit: "📷 " + strip((m.Artist || {}).value).slice(0, 26) + " · " + strip((m.LicenseShortName || {}).value || "Wikimedia Commons").slice(0, 20) }; });
-    st.wc = st.wc || {}; st.wc[q] = { at: Date.now(), v: 3, list };
+    st.wc = st.wc || {}; st.wc[q] = { at: Date.now(), v: 4, list };
     for (const k of Object.keys(st.wc)) if (Date.now() - st.wc[k].at > 7 * 86400e3) delete st.wc[k];
     saveSt();
     return list;
@@ -306,9 +306,10 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       if (!(await publicUrl(url))) return false;
       let r;
       try { r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Habit-AI/1.0; +https://bigdai.tech)" } }); }
-      catch (e) { return false; }
+      catch (e) { if (Date.now() - (global.__picSaid2 || 0) > 3600e3) { global.__picSaid2 = Date.now(); console.error("Reels: a photo would not come: " + String(e.message).slice(0, 80) + " from " + new URL(url).host); } return false; }
       if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { url = new URL(r.headers.get("location"), url).toString(); continue; }
-      if (!r.ok || !/^image\//i.test(r.headers.get("content-type") || "")) return false;
+      // (2 Jan: 54 of 60 photo downloads failed and nobody knew why) say once an hour why a photo would not come
+      if (!r.ok || !/^image\//i.test(r.headers.get("content-type") || "")) { if (Date.now() - (global.__picSaid || 0) > 3600e3) { global.__picSaid = Date.now(); console.error("Reels: a photo would not come: HTTP " + r.status + " " + (r.headers.get("content-type") || "") + " from " + new URL(url).host); } return false; }
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length < 3000 || buf.length > 8 * 1024 * 1024) return false;
       fs.writeFileSync(out, buf); return true;

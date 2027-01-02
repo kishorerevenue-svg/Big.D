@@ -351,10 +351,8 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       const anchor = String(opt.anchor || "").trim();
       for (const q0 of qs) { const q = anchor && !q0.toLowerCase().includes(anchor.toLowerCase().split(/\s+/)[0]) ? q0 + " " + anchor.split(/\s+/)[0] : q0;
         try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
-      // (2 Jan, Habit's cyber reel: one rupee-and-lock photo stood in 5 scenes) a scene whose search found nothing tries its
-      // OWN English line's main words once more before it borrows a subject photo
-      if (!photos.length && sc.en && !["map", "checklist"].includes(v.type)) { const w = String(sc.en).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(x => x.length > 3 && !/^(this|that|with|from|your|they|them|have|will|should|must|when|what|then|than|very|more|most|also|into|about|first|second|third|fourth|fifth|step|tips?|ways?)$/.test(x)).slice(0, 3).join(" ");
-        if (w && w !== String(v.q || "").toLowerCase()) { try { const got = await reels.photoFor(w, path.join(work, "pe" + i)); if (got) photos.push(got); } catch (e) { } } }
+      // (2 Jan) the search from the scene's English line was taken out again: it brought a drum kit for "water drums" and a
+      // least-squares diagram for "three least hour" — a subject photo is better than a wrong one
       // (2 Jan: ONE subject photo, a swimming pool, filled all 8 scenes) each subject photo stands in at most twice a video
       if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") { poolUse = poolUse || new Map(); const p = pool.find(x => (poolUse.get(x) || 0) < 2); if (p) { poolUse.set(p, (poolUse.get(p) || 0) + 1); photos.push(p); } }
       // (2 Jan) what each scene searched and which photo came, so a wrong photo is seen without opening the video
