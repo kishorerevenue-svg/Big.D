@@ -1167,14 +1167,17 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   try {
     if (p && ctx.thinkFirst && (p.own || ownOnly) && ctx.uid && !ctx.fromQueue) {
       const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te" || TE_LATIN.test(lastText);   // (2 Jan: Telugu in English letters got the English message)
-      const j = bigJobs.add(ctx.uid, messages, lang, lastText);
+      const askDoc = /రాయ|రాసి|తయారు చే|డ్రాఫ్ట్|\b(?:rayi|raayi|rasi|raasi|rayandi|rayali)\b|proforma|ప్రొఫార్మా|remarks|రిమార్క్స్|draft|write|prepare|letter|లెటర్|లేఖ|petition|పిటిషన్|instructions|దరఖాస్తు|application|notice|నోటీసు|counter|affidavit|report|రిపోర్ట్|memo/i.test(String(lastText).replace(NEG_DOC, " ")) || (ctx.docs || []).length > 0;
+      // (2 Jan, Claude's exam: a land QUESTION in the queue came back as "I made a petition letter for you" with no answer
+      // to the question) a question waits as a question: the big brain is told to answer it, not to write a document
+      const qMsgs = askDoc ? messages : messages.slice(0, -1).concat([{ role: "user", content: String(lastText) + "\n\n(Answer this QUESTION fully in simple words: what is not allowed, what IS possible, every route that applies — where to apply, who decides, the appeal and its time, today's position. Do not write a letter or a document unless it is asked for.)" }]);
+      const j = bigJobs.add(ctx.uid, qMsgs, lang, lastText);
       console.log("Big jobs: serious work waits for a big brain (" + bigJobs.waiting() + " waiting)");
       // (2 Jan, Claude's exam: a person's law QUESTION — "my father's assigned land is in the 22-A list, my brother sold it,
       // do I get a share?" — was told "this is a serious document") a question is told it is a serious question, a
       // document request that it is a document
       // (2 Jan, Claude's exam: "…verify cheyyalsina points matrame cheppu, full draft vaddu" was told "this is a serious
       // document" — "draft" was read, "vaddu" (don't) was not) a document word they say NO to is not a document asked
-      const askDoc = /రాయ|రాసి|తయారు చే|డ్రాఫ్ట్|\b(?:rayi|raayi|rasi|raasi|rayandi|rayali)\b|proforma|ప్రొఫార్మా|remarks|రిమార్క్స్|draft|write|prepare|letter|లెటర్|లేఖ|petition|పిటిషన్|instructions|దరఖాస్తు|application|notice|నోటీసు|counter|affidavit|report|రిపోర్ట్|memo/i.test(String(lastText).replace(NEG_DOC, " ")) || (ctx.docs || []).length > 0;
       return { emotion: "thinking", own: true, brain: "queue", actions: [], queued: j.id,
         reply: te ? (askDoc ? "ఇది సీరియస్ డాక్యుమెంట్ — చిన్న బ్రెయిన్‌తో తప్పుగా రాయను." : "ఇది ముఖ్యమైన చట్ట/భూమి ప్రశ్న — చిన్న బ్రెయిన్‌తో తప్పు జవాబు చెప్పను.") + " పెద్ద బ్రెయిన్లు ఈ నిమిషం బిజీగా ఉన్నాయి. ఖాళీ కాగానే (సాధారణంగా కొన్ని నిమిషాల్లో) పూర్తిగా ఆలోచించి రాసి మీ 'నా ఫైళ్లు'లో పెడతాను; మీరు తర్వాత నాతో మాట్లాడినప్పుడు ఇక్కడే చూపిస్తాను. ఈలోపు పేపర్లు ఏమైనా ఉంటే 'నా ఫైళ్లు'లో పెట్టండి. 🙏"
           : (askDoc ? "This is a serious document — I won't write it with the small brain." : "This is an important law / land question — I won't answer it with the small brain.") + " The big brains are busy this minute; as soon as one is free (usually in a few minutes) I'll think it through, write it in full and keep it in your 'My files', and show it here the next time you talk to me. Meanwhile, put any papers in 'My files'. 🙏" };

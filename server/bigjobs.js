@@ -16,7 +16,8 @@ module.exports = function makeBigJobs({ DATA_DIR, learn, run, onReady = null }) 
     const j = { id: Date.now().toString(36), uid, messages: messages.slice(-6), lang, asked: String(asked).slice(0, 300), at: Date.now(), tries: 0, state: "waiting" };
     db.jobs.push(j); db.stats.added++; db.jobs = db.jobs.slice(-200); save(); return j;
   }
-  const docOf = p => { const a = (p.actions || []).find(x => x.type === "show_text" && String(x.text || "").length > 200); if (a) return a.text;
+  // (2 Jan) the longest paper in the answer, never the review board's notes ("🧑‍⚖️ … checked"), is what is kept
+  const docOf = p => { const a = (p.actions || []).filter(x => x.type === "show_text" && String(x.text || "").length > 200 && !/^\s*🧑‍⚖️|సరిచూశాను — ఇవి చూడండి|checked it 7 ways/.test(String(x.text).slice(0, 200))).sort((x, y) => String(y.text).length - String(x.text).length)[0]; if (a) return a.text;
     const f = (p.actions || []).find(x => x.type === "make_file" && x.content); if (f) return JSON.stringify(f.content).replace(/\\n/g, "\n").replace(/[{}\[\]"]+/g, " ").replace(/\s+/g, " ");
     return String(p.reply || ""); };
   async function tick() {
