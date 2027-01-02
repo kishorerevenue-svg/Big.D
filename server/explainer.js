@@ -67,9 +67,12 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
       const found = [...new Set(hits.filter(k => k >= 0))];
       if (found.length >= 3 && found.includes(0) && found.includes(1)) { const of = Math.max(...found) + 1, seen = new Set();
         j.scenes.forEach((x, i) => { const k = hits[i]; if (k < 0 || seen.has(k)) return; seen.add(k);
-          const title = String(x.en || "").replace(/^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s*(tip|step|precaution|way|reason)?\s*[:,-]?\s*/i, "").split(/\s+/).slice(0, 4).join(" ");
+          // (2 Jan, the Vizag reel: the label "1. ఆర్కే బీచ్" was dropped for starting with its number and the step read
+          // "is RK Beach. Watching") the label without its number is the title; the English is cut at its first full stop
+          const title = String(x.en || "").replace(/^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s*(tip|step|precaution|way|reason|place|one|spot)?\s*[:,-]?\s*(is|are|was|the|comes|we have)?\s*/i, "").split(/[.!?;]/)[0].split(/\s+/).slice(0, 4).join(" ");
+          const lab = String(x.label || "").replace(/^\s*(\d+[.)]|first|second|third|fourth|fifth|మొదటి(ది)?|రెండో(ది)?|మూడో(ది)?|నాలుగో(ది)?|నాల్గో(ది)?|ఐదో(ది)?)\s*[:.,-]?\s*/i, "").trim();
           const te = String(x.say || "").includes(":") ? String(x.say).split(":")[1].trim().split(/\s+/).slice(0, 3).join(" ").replace(/[,.;!]+$/, "").replace(/\s+(మరియు|and|ఇంకా)$/i, "") : "";
-          x.step = { no: k + 1, of, title: String(x.label && !ORD.some(re => re.test(x.label)) ? x.label : te || title).slice(0, 30), tag: "" }; }); }
+          x.step = { no: k + 1, of, title: String(lab && lab.length >= 2 ? lab : te || title).slice(0, 30), tag: "" }; }); }
     }
     return j;
   }
@@ -293,6 +296,9 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
     { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/).slice(-2).join(" ")])].filter(x => x && x.length > 2);
       for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length), { all: true }); if (got) pool.push(got); } catch (e) { } }
       // nothing whose title names every word: the whole subject once more, a title naming one of its words is enough
+      // (2 Jan, Habit's own Vizag reel right after Claude's: every Vizag photo was "used in the last hour", so the pool came
+      // out empty and 10 of 19 scenes were bare) the subject's own photos may repeat an earlier video's — never a bare screen
+      for (const q of tries) { if (pool.length >= 3) break; try { const got = await reels.photoFor(q, path.join(work, "poolr" + pool.length), { all: true, reuse: true }); if (got && !pool.includes(got)) pool.push(got); } catch (e) { } }
       if (!pool.length && an) { try { const got = await reels.photoFor(an, path.join(work, "poolb"), { reuse: true }); if (got) pool.push(got); } catch (e) { } } }
     // ((1 Jan, test 6) a Bengal CAT came from the word "Bengal" alone: the pool searches the whole subject and its last two
     // words, and a photo counts only when its title names EVERY main word)
@@ -314,6 +320,9 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
       if (v._map) photos.length = 0;   // the real map is the picture (no dimmed photo under it)
       clips.push(await sceneClip(sc, i, photos, W, H, durs[i] + (i < scenes.length - 1 ? XF : 0), work, brand));
     }
+    // how many scenes got a picture — a video of bare screens must show in the log, not only on the screen
+    { const bare = scenes.filter(x => x.visual && x.visual.type === "statement").length;
+      console.log(`Explainer: pictures for ${scenes.length - bare} of ${scenes.length} scene(s)` + (pool.length ? `, ${pool.length} subject photo(s)` : ", no subject photo found") + (bare ? ` — ${bare} bare` : "")); }
     // join with quick moves
     const out = path.join(DIR, "explainer-" + Date.now() + ".mp4");
     const args = ["-y", "-v", "error"]; clips.forEach(c => args.push("-i", c));
