@@ -1160,6 +1160,25 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       }
     }
   } catch (e) { }
+  // 📎 (2 Jan, the PGRS paper exam: one brain's reply left out the grievance token, the application number and the village)
+  // a letter made from their papers must cite the papers' own reference numbers: code finds them in the papers and adds any
+  // the letter left out to its "Ref" part — a reply never loses which grievance / application / notice it answers
+  try {
+    const docsP = ctx.papersDocs || [];
+    if (p && docsP.length && (p.actions || []).some(a => a.type === "make_file" && a.content && Array.isArray(a.content.blocks) || a.type === "show_text" && String(a.text || "").length > 200)) {
+      const REF = /\b(Token\s*No\.?|Application\s*No\.?|Rc\.?\s*No\.?|Lr\.?\s*No\.?|Ref\.?\s*No\.?|Grievance\s*(?:ID|No\.?)|O\.?S\.?\s*No\.?|W\.?P\.?\s*No\.?)\s*[:.]?\s*([A-Z]{0,6}[\/-]?[\w\/-]*\d[\w\/-]*)(?:\s*(?:dated|dt\.?)\s*(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4}))?/gi;
+      const found = new Map(); for (const d of docsP) for (const m of String(d.text || "").matchAll(REF)) { const v = m[2].replace(/[\/.-]+$/, ""); if (v.length >= 3 && !found.has(v)) found.set(v, m[1].replace(/\s+/g, " ").trim() + " " + v + (m[3] ? " dated " + m[3] : "")); if (found.size >= 6) break; }
+      const fileAct = (p.actions || []).find(a => a.type === "make_file" && a.content && Array.isArray(a.content.blocks)), doc = (p.actions || []).find(a => a.type === "show_text" && String(a.text || "").length > 200);
+      const body = fileAct ? JSON.stringify(fileAct.content) : String(doc.text);
+      const miss = [...found.entries()].filter(([v]) => !body.includes(v)).map(([, t]) => t);
+      if (miss.length) {
+        if (fileAct) { const bl = fileAct.content.blocks, ri = bl.findIndex(b => b && typeof b.ref === "string"); const add = miss.map(t => t).join("\n");
+          if (ri >= 0) bl[ri].ref = bl[ri].ref + "\n" + add; else { const si = bl.findIndex(b => b && b.sub); bl.splice(si >= 0 ? si + 1 : 0, 0, { ref: "Ref: " + add }); } }
+        else doc.text = "Ref: " + miss.join("; ") + "\n\n" + doc.text;
+        console.log("Letter: " + miss.length + " reference(s) from their papers added (the brain left them out)");
+      }
+    }
+  } catch (e) { }
   // 🧮 our own small brains sometimes say another number than the one worked out for them: the exact one is added
   const last = messages[messages.length - 1].content;
   if (p && p.own && typeof last === "string" && typeof p.reply === "string") { const m = calc.missing(last, p.reply, lang); if (m) { p.reply += m; console.log("Calculator: a brain's reply didn't have the exact figure; added it"); } }
