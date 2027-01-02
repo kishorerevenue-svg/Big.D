@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 
-module.exports = function makeAnimStory({ DATA_DIR, reels, freeVoice }) {
+module.exports = function makeAnimStory({ DATA_DIR, reels, freeVoice, learn }) {
   const DIR = path.join(DATA_DIR, "explainer"); try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) { }
   const FONTS = path.join(__dirname, "fonts");
   const run = (cmd, args, ms = 900000) => new Promise((res, rej) => execFile(cmd, args, { timeout: ms, maxBuffer: 1 << 26 }, (e, out, err) => e ? rej(new Error(String(err || e.message).slice(-500))) : res(String(out) + String(err || ""))));
@@ -111,5 +111,27 @@ module.exports = function makeAnimStory({ DATA_DIR, reels, freeVoice }) {
     try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
     return { file: out, name, seconds: Number(total.toFixed(1)), scenes: scenes.length, voice: by };
   }
-  return { make };
+  // 🧠 Habit writes its own animated story: the brain is given the world's parts (what can move) and one finished story as
+  // the model of the craft (a question that hooks, one action per scene, the camera going where the action is, labels on
+  // the parts, the payoff, one safety line, a share line). The list of worlds grows: each toon/<world>.py tells its parts.
+  const WORLDS = {
+    ground: { fits: /భూమి|నీరు|నీళ్ళ|నీటి|బోరు|బోర్|గుంత|ఇంకుడు|భూగర్భ|వర్షపు|సొరంగ|పునాది|సెప్టిక్|డ్రిప్|వేర్లు|groundwater|borewell|soak|recharge|rain ?water|tunnel|foundation|septic|drip|roots|underground/i,
+      parts: "rain, runoff (rain water running off the roof to the road), dig (a pit being dug, 0..1), boulder / gravel / sand (the pit's three layers filling, bottom to top), pipe (the roof pipe into the pit), flow (water in the pipe), seep (water going down through the soil), filter (mud stopped on the sand), aquifer (the water table, 0 low .. 1 high), bore (water level inside the borewell), pump (the hand pump giving water), lid (a cover on the pit), worker (a man with a spade), dry (cracked dry ground), glow (the pit lit up)",
+      places: "house with roof x 70-330 y 310-560; road x 470-900; ground surface y 560; pit x 385-505, y 560-810 (sand 575-643, gravel 643-727, boulders 727-810); borewell x 622 from y 560 down; water table y 1380 (low) .. 1120 (high). Camera x 300-600, y 450-1000, zoom 0.7 (whole world) .. 2.0 (close)" } };
+  async function plan(topic) {
+    const w = Object.entries(WORLDS).find(([k, v]) => v.fits.test(topic)); if (!w) throw new Error("no animated world fits this topic yet");
+    let example = ""; try { example = fs.readFileSync(path.join(__dirname, "toon", w[0] + ".example.json"), "utf8"); } catch (e) { }
+    const SYS = `You write a short animated explainer video in simple spoken Telugu for families in Andhra Pradesh and Telangana, as a JSON story for a drawn, moving world.
+The world "${w[0]}" has these moving parts (each a number 0..1 in "to"): ${w[1].parts}.
+Places in the world: ${w[1].places}.
+Write 10-14 scenes. Each scene: "say" = one or two short spoken sentences; "to" = the parts that change in this scene; "cam" = {x,y,z} where the action is; "tags" = 0-2 labels {text (1-3 Telugu words), x, y, tx, ty, at (seconds into the scene)} pointing at a part.
+The craft: scene 1 is a question that hooks ("… ఎక్కడికి పోతున్నాయి?"); show the problem; then ONE action per scene, in order, each moving a part; the camera goes close for small things, wide for the big picture; the payoff; one safety line; the last scene asks to share.
+Only true, standard, practical advice; numbers only when they are standard ("సుమారు" when approximate). No brand names.
+Return ONLY JSON: {"title": "…", "world": "${w[0]}", "start": {…}, "cam": {…}, "scenes": [ … ]}.` + (example ? "\n\nA finished story in this world, for the craft (do not copy its words; write the new topic):\n" + example : "");
+    const out = await learn.callClaude({ patient: true, search: false, maxTokens: 5000, system: SYS, messages: [{ role: "user", content: "Topic: " + topic }] });
+    const t = String(out && out.text || ""); const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+    if (!Array.isArray(j.scenes) || j.scenes.length < 6) throw new Error("the story came too short");
+    j.world = w[0]; j.by = out.model || out.brain || ""; return j;
+  }
+  return { make, plan, WORLDS };
 };

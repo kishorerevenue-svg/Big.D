@@ -315,6 +315,14 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
             global.__animJob = Object.assign(global.__animJob, { state: "ready", url: BASE() + "/explainer/" + r.name, seconds: r.seconds, scenes: r.scenes, voice: r.voice, sheet }); }
           catch (e) { global.__animJob = Object.assign(global.__animJob, { state: "failed", error: String(e.message || e).slice(0, 400) }); } })();
           return "Started: ask anim-last in 3-8 minutes."; }
+        // 🧠 "anim:<topic>" — Habit writes the story itself, then makes it
+        if (id.startsWith("anim:") && global.__animStory) { if (global.__animJob && global.__animJob.state === "making") return "One is being made already.";
+          const topic = id.slice(5).trim(); global.__animJob = { state: "making", title: "[Habit's own] " + topic, at: Date.now() };
+          (async () => { try { const j = await global.__animStory.plan(topic); global.__animJob.script = j; const r = await require("./busy").during("animated story", () => global.__animStory.make(j)); const sheet = r.file + ".jpg";
+            await new Promise(res => require("child_process").execFile("ffmpeg", ["-v", "error", "-y", "-i", r.file, "-vf", "fps=" + (12 / Math.max(12, r.seconds)).toFixed(3) + ",scale=300:-1,tile=6x2", "-frames:v", "1", sheet], () => res()));
+            global.__animJob = Object.assign(global.__animJob, { state: "ready", url: BASE() + "/explainer/" + r.name, seconds: r.seconds, scenes: r.scenes, voice: r.voice, by: j.by, sheet }); }
+          catch (e) { global.__animJob = Object.assign(global.__animJob, { state: "failed", error: String(e.message || e).slice(0, 400) }); } })();
+          return "Started (Habit writes the story): ask anim-last in 4-10 minutes."; }
         if (id === "anim-last") { const j = global.__animJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;
           return { _content: [{ type: "text", text: JSON.stringify(t, null, 1) }, ...(img ? [{ type: "image", data: img, mimeType: "image/jpeg" }] : [])] }; }
         if (id === "explainer-last") { const j = global.__exJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;
