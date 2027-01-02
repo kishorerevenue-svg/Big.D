@@ -305,6 +305,18 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
             global.__exJob = Object.assign(global.__exJob, { state: "ready", url: BASE() + "/explainer/" + require("path").basename(r.file), seconds: r.seconds, scenes: r.scenes, title: r.title, voice: r.voice, sounds: (r.sounds || []).join(", ") || "none", kinds: r.script.scenes.map(s => s.visual.type).join(","), photos: r.script.scenes.map((s, i) => (i + 1) + ". " + String(s.label || "") + ": " + (s._photo || "")), sheet });
           } catch (e) { global.__exJob = Object.assign(global.__exJob, { state: "failed", error: String(e.message || e).slice(0, 300) }); } })();
           return "Started (hand-written script): ask explainer-last in 3-6 minutes."; }
+        // 🎞️ (2 Jan) an animated story: "anim-story:{json}" — {"title","world":"ground","scenes":[{"say","to":{…},"cam":{…},"tags":[…]}]}; "anim-last" shows it
+        if (id.startsWith("anim-story:") && global.__animStory) { if (global.__animJob && global.__animJob.state === "making") return "One is being made already.";
+          let j; try { j = JSON.parse(id.slice(11)); } catch (e) { return "bad JSON: " + e.message; }
+          if (!j || !Array.isArray(j.scenes) || j.scenes.length < 3) return "scenes needed";
+          global.__animJob = { state: "making", title: String(j.title || ""), at: Date.now() };
+          (async () => { try { const r = await require("./busy").during("animated story", () => global.__animStory.make(j)); const sheet = r.file + ".jpg";
+            await new Promise(res => require("child_process").execFile("ffmpeg", ["-v", "error", "-y", "-i", r.file, "-vf", "fps=" + (12 / Math.max(12, r.seconds)).toFixed(3) + ",scale=300:-1,tile=6x2", "-frames:v", "1", sheet], () => res()));
+            global.__animJob = Object.assign(global.__animJob, { state: "ready", url: BASE() + "/explainer/" + r.name, seconds: r.seconds, scenes: r.scenes, voice: r.voice, sheet }); }
+          catch (e) { global.__animJob = Object.assign(global.__animJob, { state: "failed", error: String(e.message || e).slice(0, 400) }); } })();
+          return "Started: ask anim-last in 3-8 minutes."; }
+        if (id === "anim-last") { const j = global.__animJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;
+          return { _content: [{ type: "text", text: JSON.stringify(t, null, 1) }, ...(img ? [{ type: "image", data: img, mimeType: "image/jpeg" }] : [])] }; }
         if (id === "explainer-last") { const j = global.__exJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;
           return { _content: [{ type: "text", text: JSON.stringify(t, null, 1) }, ...(img ? [{ type: "image", data: img, mimeType: "image/jpeg" }] : [])] }; }
         if (id === "push-status" && pushInfo) return JSON.stringify(pushInfo(), null, 1);
