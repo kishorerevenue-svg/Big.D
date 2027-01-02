@@ -88,8 +88,40 @@ module.exports = function makeYtChannels({ DATA_DIR, yt, media, reels, ownBrain,
     for (const p of ((j.mostread || {}).articles || [])) out.push({ kind: "mostread", p });
     if (j.tfa) out.push({ kind: "featured", p: j.tfa });
     const used = new Set(st.factsUsed || []);
-    return out.filter(t => t.p && t.p.extract && t.p.extract.length > 250 && (t.p.originalimage || t.p.thumbnail) && !used.has(t.p.title)
-      && !SAD.test(t.p.extract + " " + (t.event || "")) && !NOPOL.test(t.p.extract + " " + (t.event || "")) && !/\b(person|people|singer|actor|actress|footballer|cricketer)\b/i.test(t.p.description || ""));
+    // 🇮🇳 (2 Jan, the owner: "Indian history is watched with interest — history is not party politics") Indian history is
+    // asked for on its own: a page from India's history categories (and their sub-categories, so the list grows by itself)
+    try { out.push(...(await indiaHistory(used))); } catch (e) { }
+    const ok = out.filter(t => t.p && t.p.extract && t.p.extract.length > 250 && (t.p.originalimage || t.p.thumbnail) && !used.has(t.p.title)
+      && !SAD.test(t.p.extract + " " + (t.event || "")) && !politicsNow(t) && !/\b(person|people|singer|actor|actress|footballer|cricketer)\b/i.test(t.p.description || ""));
+    // India's own history first, then the rest
+    return ok.sort((x, y) => INDIA_RX.test(y.p.extract + " " + (y.p.description || "")) - INDIA_RX.test(x.p.extract + " " + (x.p.description || "")));
+  }
+  // (2 Jan) the old rule threw out every page with the word "party", "minister" or "president" — so the freedom struggle,
+  // the Constitution, kings and their ministers, the whole of Indian history, never reached the channel. What the
+  // government employee's rules keep out is TODAY's party politics: a page about a politician or an election, or a
+  // present-day party, or politics after 1980. History stays.
+  const INDIA_RX = /\b(India|Indian|Andhra|Telangana|Telugu|Hyderabad|Visakhapatnam|Vijayanagara|Mughal|Maratha|Chola|Maurya|Gupta|Satavahana|Kakatiya|Rashtrakuta|Chalukya|Pallava|Delhi Sultanate|Hampi|Golconda|Bengal|Madras|Bombay|Mysore|Travancore|Rajput|Sikh)\b/;
+  function politicsNow(t) {
+    const d = String(t.p.description || ""), x = String(t.p.extract || "") + " " + String(t.event || ""), yr = Number(t.year) || 0;
+    if (/politician|political party|election|political leader|\bMLA\b|\bMP\b|member of (?:parliament|the legislative)/i.test(d)) return true;
+    if (/\b(BJP|Bharatiya Janata|TDP|Telugu Desam|YSRCP|YSR Congress|Janasena|Jana Sena|BRS|Bharat Rashtra Samithi|TRS|Aam Aadmi|Shiv Sena|Trinamool)\b/i.test(x)) return true;
+    if (yr >= 1980 && NOPOL.test(x)) return true;
+    if (!yr && NOPOL.test(x) && /\b(19[89]\d|20\d\d)\b/.test(x) && /\b(election|elected|sworn in|campaign|protest)\w*/i.test(x)) return true;
+    return false;
+  }
+  const HIST_SEEDS = ["History of India", "History of Andhra Pradesh", "Indian independence movement", "Empires and kingdoms of India", "Battles involving India", "Archaeological sites in India", "Forts in India", "Ancient India", "Medieval India", "Indian inventions", "History of science and technology in India", "Dynasties of India"];
+  async function indiaHistory(used) {
+    const H = { "User-Agent": "HabitAI/1.0 (bigdai.tech)" }, api = "https://en.wikipedia.org/w/api.php?format=json&origin=*&";
+    let cat = HIST_SEEDS[Math.floor(Math.random() * HIST_SEEDS.length)], pages = [];
+    for (let depth = 0; depth < 3; depth++) {
+      const j = await fetch(api + "action=query&list=categorymembers&cmlimit=200&cmtitle=" + encodeURIComponent("Category:" + cat), { headers: H, signal: AbortSignal.timeout(15000) }).then(r => r.json());
+      const m = (j.query || {}).categorymembers || [], subs = m.filter(x => x.ns === 14), pg = m.filter(x => x.ns === 0 && !/^(List|Timeline|Outline|Index) of/i.test(x.title) && !used.has(x.title));
+      pages = pg; if (pg.length >= 5 && (Math.random() < 0.5 || !subs.length)) break;
+      if (!subs.length) break; cat = subs[Math.floor(Math.random() * subs.length)].title.replace(/^Category:/, "");
+    }
+    const pick = pages.sort(() => Math.random() - 0.5).slice(0, 4), out = [];
+    for (const x of pick) { try { const p = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(x.title.replace(/ /g, "_")), { headers: H, signal: AbortSignal.timeout(15000) }).then(r => r.json()); if (p && p.extract) out.push({ kind: "india-history", p }); } catch (e) { } }
+    return out;
   }
   const FACTS_SYS = "You write Telugu YouTube Shorts for the channel \"నిజాలు\" (true, surprising facts — history, wars and battles, machines, space, nature, records). Use ONLY the facts in the Wikipedia text given — never add a number, date or claim that is not in it. Simple spoken Telugu (English names may stay). Tell it like an exciting story, with some detail: who, when, what happened, why it was amazing. Answer JSON: {\"title\": \"a hook title in Telugu, under 60 characters, true, no clickbait lies\", \"script\": \"what the voice says, in Telugu, 350-600 characters: a gripping first line, then the story with 3-4 real details from the text, end with a wow line or a question for the viewer\", \"ok\": true}. No gory details. If the text has nothing surprising, answer {\"ok\": false}.";
   const parse = t => { try { const a = String(t || ""), i = a.indexOf("{"), k = a.lastIndexOf("}"); return JSON.parse(a.slice(i, k + 1)); } catch (e) { return null; } };

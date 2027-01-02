@@ -249,7 +249,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     // no device or vehicle at all in the free photos of a launch (every archive phone/car is an old one)
     // (31 Dec, the principal's test: a new-Mercedes Short filled with old American highway traffic) with the story's own photo,
     // a launch gets no general fillers at all: its real photo repeats (closer, moving another way) instead
-    if (launch) qs = qs.filter(q => !BRANDY.test(q) && !/phone|mobile|smartphone|car\b|cars\b|bike|motor|suv|scooter|laptop|gadget|iphone|robot/i.test(q)).concat(item._noGeneric ? [] : item.cat === "cars" ? ["auto show lights", "car headlights night"] : item.cat === "tech" ? ["technology lights abstract", "circuit board macro"] : []);
+    if (launch) qs = qs.filter(q => !BRANDY.test(q) && !/phone|mobile|smartphone|car\b|cars\b|bike|motor|suv|scooter|laptop|gadget|iphone|robot/i.test(q)).concat(item._noGeneric ? [] : item.cat === "cars" ? ["auto show lights", "car headlights night"] : []);   // (2 Jan, the owner: a "2027 top phones" Short showed NASA / DRDO photos — "technology lights abstract" on the archives is space and defence pictures) a tech launch gets no archive fillers: the story's own photos and the drawn spec cards
     qs = [...new Set(qs)].slice(0, 6);
     // (31 Dec, the principal's check: an India cricket Short showed the CAMBODIA cricket team) a photo naming a country or
     // national team the story doesn't speak of is someone else's — dropped
@@ -261,7 +261,13 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       ["canada", "కెనడా"], ["hong kong", "హాంకాంగ్"], ["malaysia", "మలేషియా"], ["thailand", "థాయ్"], ["singapore", "సింగపూర్"], ["china", "చైనా"],
       ["japan", "జపాన్"], ["germany", "జర్మనీ"], ["france", "ఫ్రాన్స్"], ["italy", "ఇటలీ"], ["spain", "స్పెయిన్"], ["brazil", "బ్రెజిల్"],
       ["argentina", "అర్జెంటీనా"], ["russia", "రష్యా"], ["ukraine", "ఉక్రెయిన్"], ["papua", "పాపువా"], ["uae", "యూఏఈ|దుబాయ్"], ["usa", "అమెరికా|యూఎస్"]];
-    const foreign = t => { t = String(t || "").toLowerCase(); return LANDS.some(([en, te]) => new RegExp("\\b" + en + "\\b").test(t) && !storyText.includes(en) && !new RegExp(te).test(storyText)); };
+    // (2 Jan, the owner: NASA and DRDO photos in a phones Short) a photo from ANOTHER FIELD — space, rockets, defence, the
+    // military, a laboratory, a government body — that the story does not speak of is someone else's story: dropped
+    const FIELDS = [[/\b(nasa|isro|esa|spacex|rocket|satellite|launch vehicle|space ?craft|space station|astronaut|orbit\w*|mars|lunar|moon)\b/, /నాసా|ఇస్రో|రాకెట్|ఉపగ్రహ|అంతరిక్ష|చంద్ర|space|rocket|satellite|isro|nasa/i],
+      [/\b(drdo|missile|army|navy|air force|military|defen[cs]e|soldier|tank|warship|fighter jet|weapon)\b/, /డీఆర్డీఓ|క్షిపణి|సైన్య|ఆర్మీ|నేవీ|రక్షణ|defen[cs]e|military|army|missile|drdo/i],
+      [/\b(laboratory|lab|scientist|research (?:centre|center|institute)|university)\b/, /ల్యాబ్|శాస్త్రవేత్త|పరిశోధన|lab|scientist|research|university/i]];
+    const otherField = t => { t = String(t || "").toLowerCase(); return FIELDS.some(([en, st]) => en.test(t) && !st.test(storyText)); };
+    const foreign = t => { t = String(t || "").toLowerCase(); return otherField(t) || LANDS.some(([en, te]) => new RegExp("\\b" + en + "\\b").test(t) && !storyText.includes(en) && !new RegExp(te).test(storyText)); };
     // (31 Dec, the next test: an Irish batsman at Lord's for India's cricket year) an India cricket story with no names found
     // (the free brains were busy) shows only photos that name India
     const indiaCricket = /భారత|టీమిండియా|టీమ్ ఇండియా|ఇండియా|\bindia/.test(storyText) && /క్రికెట్|\bcricket/.test(storyText);
@@ -699,6 +705,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const named = x => { const t = String(x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ");
       if (proper.length && !proper.some(w => t.includes(w))) return false;
       if (wantsIndia && !x.stock && !INDIA.test(t)) return false;
+      // (2 Jan) a space / defence / laboratory photo for a search that is not about that field is another story's picture
+      if (!x.stock && /\b(nasa|isro|drdo|rocket|missile|satellite|spacecraft|astronaut|army|navy|military|warship|weapon|laboratory|powerhouse|arrester)\b/.test(t) && !/\b(nasa|isro|drdo|rocket|missile|satellite|space|astronaut|army|navy|military|defen[cs]e|lab|laboratory|power|arrester)\b/i.test(q + " " + (opt.topic || ""))) return false;
       // (2 Jan, Habit's heat reel: 4 of 8 scenes bare with the stock key set) the stock sites search by meaning and their
       // photo words ("man wiping sweat") seldom repeat the search's words: their top photos for an everyday idea are kept
       // (2 Jan, the heat reel: "buttermilk glass" brought a burning light BULB of glass, "cotton clothes" baby shoes) one
