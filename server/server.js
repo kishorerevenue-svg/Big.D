@@ -389,9 +389,14 @@ async function ownLetter(q, docs) {
   // code: a sentence with a number in no paper was made up — it goes
   const known = all + " " + q;
   const kept = body.split(/(?<=[.!?])\s+(?=[A-Z0-9(])/).filter(sn => { const bad = (sn.replace(/^\s*\d+[.)]\s*/, "").match(/\d+(?:[\/.-]\d+)*/g) || []).filter(n => n.length > 1 && !known.includes(n)); if (bad.length) steps.push("made-up number(s) " + bad.join(", ") + " → sentence dropped"); return !bad.length; }).join(" ").replace(/\s+(?=\(?\d{1,2}[.)]\s)/g, "\n");
+  // (2 Jan, the RDO report exam) the office note's item-by-item status (ready / received / NOT yet received / awaited) is
+  // written by code as the enclosure list — a report never claims a paper is sent that has not come yet
+  const stat = [...all.matchAll(/^\s*\(?([a-z0-9]{1,2})[.)]\s*([^\n]{3,80}?)\s*[-–—:]\s*((?:NOT yet received|not received|awaited|pending|ready|received|enclosed)[^\n]{0,140})/gim)]
+    .map(m => "  " + m[1] + ") " + m[2].trim() + " — " + (/not yet|not received|awaited|pending/i.test(m[3]) ? "NOT enclosed: " + m[3].trim().replace(/^NOT yet received/i, "not yet received") + "; it will be sent on receipt" : "enclosed (" + m[3].trim() + ")"));
+  if (stat.length) steps.push("enclosures by code: " + stat.length);
   const text = ["FROM: The Tahsildar, Pendurthi Mandal, Visakhapatnam District.", "TO: " + who, refs.size ? "Ref: " + [...refs.values()].join("; ") : "", "Sub: " + sub,
     (sy.length || vil.length) ? "Land: " + (sy.length ? "Sy.No " + sy.join(", ") : "") + (vil.length ? " of " + vil.join(", ") + " village" : "") : "", "", kept || "[fill — the body]", "",
-    "Encl: " + docs.map(d => d.title).join("; "), "", "Tahsildar, Pendurthi"].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+    stat.length ? "Encl:\n" + stat.join("\n") : "Encl: " + docs.map(d => d.title).join("; "), "", "Tahsildar, Pendurthi"].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
   return { brain: "habit-gemma (home PC), code frame", steps, text };
 }
 // 📏 (1 Jan, the owner: "watch how Habit learns — is it right, does it really improve") after the teacher writes a serious
@@ -1210,6 +1215,9 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       // the reference too: added when the letter leaves the village out
       { const vil = [...new Set(docsP.flatMap(d => [...String(d.text || "").matchAll(VILLAGE_RX)].map(m => m[1])))].slice(0, 2), syx = [...new Set(docsP.flatMap(d => syNumbers(d.text)))].slice(0, 3);
         if (vil.length && !vil.some(v => body.includes(v))) miss.push("Land: " + (syx.length ? "Sy.No " + syx.join(", ") + " of " : "") + vil.join(", ") + " village"); }
+      // (2 Jan, the RDO report exam) a paper says an item is NOT yet received / awaited, and the letter never says so
+      { const pend = [...new Set(docsP.flatMap(d => [...String(d.text || "").matchAll(/^[^\n]*\b(?:NOT yet received|not received|awaited)\b[^\n]*/gim)].map(m => m[0].replace(/^\s*\(?[a-z0-9]{1,2}[.)]\s*/i, "").trim())))].slice(0, 3);
+        if (pend.length && !/not yet|awaited|pending|yet to be received|will be sent|అందలేదు|రావాల్సి/i.test(body)) miss.push("Note (still pending): " + pend.join("; ")); }
       if (miss.length) {
         if (fileAct) { const bl = fileAct.content.blocks, ri = bl.findIndex(b => b && typeof b.ref === "string"); const add = miss.map(t => t).join("\n");
           if (ri >= 0) bl[ri].ref = bl[ri].ref + "\n" + add; else { const si = bl.findIndex(b => b && b.sub); bl.splice(si >= 0 ? si + 1 : 0, 0, { ref: "Ref: " + add }); } }

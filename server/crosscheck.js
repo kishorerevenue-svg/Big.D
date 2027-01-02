@@ -375,7 +375,9 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   // the date, the pending suit O.S.No.214/2025 and the hearing on 25.09.2025, all written in the office note) every sentence
   // of their papers that carries a reference number or a date is handed over word for word, so a reply gives the real reason
   function keyLines(docs) {
-    const out = [], REFD = /\b(?:(?:Rc|O\.?S|W\.?P|C\.?C|Doc|Application|Token|G\.?O|Ms|Crl|File|Case|Sy)\.?\s*No\.?|MUT\/|PGRS\/)|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b/i;
+    // (2 Jan, the RDO report exam: "cultivation … up to 2022-23" and "FMB sketch — NOT yet received" were left out) a crop
+    // year (2022-23) and a line saying what is still pending / not received count too
+    const out = [], REFD = /\b(?:(?:Rc|O\.?S|W\.?P|C\.?C|Doc|Application|Token|G\.?O|Ms|Crl|File|Case|Sy|Proc)\.?\s*No\.?|MUT\/|PGRS\/)|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b|\b(?:19|20)\d\d-\d\d\b|\bnot yet (?:received|done|sent)|\bawaited\b|\bpending\b/i;
     for (const d of docs) for (const sn of String(d.text).replace(/\s+/g, " ").split(/(?<=[.!?])(?<!\b(?:No|Sy|Rc|Sri|Smt|Dr|Ac|Doc|Ms|Mr|Mrs|vs|Dt|dt|Kum|Sh)\.)\s+(?=[A-Z(])/)) { const t = sn.trim(); if (t.length > 25 && t.length < 400 && REFD.test(t)) out.push("• “" + String(d.title).slice(0, 50) + "”: " + t); if (out.length >= 16) break; }
     return out.length ? "\n\nWHAT THEIR PAPERS SAY, WORD FOR WORD (the sentences with a number or a date — use the ones that answer the request, with who, when and why; never a vague \"under process\" when the reason is here):\n" + out.join("\n") : "";
   }
