@@ -33,8 +33,10 @@ module.exports = function makeVidPics({ DATA_DIR }) {
     log("“" + job.title + "” waits for " + job.scenes.filter(s => !s.skip).length + " painted pictures (" + id + ")");
     return job;
   }
-  const jobs = () => st.jobs.filter(j => j.state === "paint").slice(0, 4).map(j => ({ id: j.id, title: j.title, negative: NEGATIVE,
-    scenes: j.scenes.map((s, k) => ({ k, prompt: s.skip ? "" : s.prompt })) }));
+  // (2 Jan) a reel handed to one Kaggle run is not handed to the next run for 12 hours (no painting the same reel twice)
+  const jobs = () => { const out = st.jobs.filter(j => j.state === "paint" && !(j.handedAt && Date.now() - j.handedAt < 12 * 3600e3)).slice(0, 4);
+    out.forEach(j => { j.handedAt = Date.now(); }); if (out.length) save();
+    return out.map(j => ({ id: j.id, title: j.title, negative: NEGATIVE, scenes: j.scenes.map((s, k) => ({ k, prompt: s.skip ? "" : s.prompt })) })); };
 
   let repo = "";
   async function repoName() {
