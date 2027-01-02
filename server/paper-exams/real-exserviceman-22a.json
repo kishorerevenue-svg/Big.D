@@ -1,0 +1,30 @@
+{
+ "id": "real-exserviceman-22a",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.27740 of 2026 Bontha Suryanarayana కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Bontha Suryanarayana WP 27740-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 27740 of 2026\nBetween:\nSri Bontha Suryanarayana, S/o Bontha Ramulu, aged 71 years, Ex-Serviceman (Army No.1412876), R/o Gopalapatnam, Visakhapatnam\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Revenue Divisional Officer, Visakhapatnam\n4. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. Ac.2.50 cents in Sy.No.388/4 of Chinagadili village was assigned to the petitioner under the Ex-Servicemen quota by D.Form patta DKT No.61/2006 dated 14.09.2006.\n2. As per G.O.Ms.No.279 Revenue (Assignment-I) Department dated 04.07.2016, lands assigned to ex-servicemen may be alienated after ten years. More than ten years have passed.\n3. The petitioner applied through Mee-Seva on 18.03.2026 to delete the land from the 22-A prohibited list; the respondents have kept it pending.\n4. The petitioner prays for a direction to delete Sy.No.388/4 from the 22-A list."
+  },
+  {
+   "title": "Tahsildar instructions note WP 27740-2026",
+   "text": "OFFICE OF THE TAHSILDAR, PENDURTHI MANDAL\nLr.No.D/955/2026                                     Dated: 10.10.2026\nSub: W.P.No.27740 of 2026 - facts for the counter.\n1. DKT No.61/2006 dated 14.09.2006 for Ac.2.50 cents in Sy.No.388/4 of Chinagadili is found in the D.Form patta register in the name of Bontha Suryanarayana under the Ex-Servicemen category.\n2. The RDO, Visakhapatnam in his letter Rc.No.B/2210/2026 dated 02.06.2026 reported the assignment as suspicious, since the assignment file is not traceable; a special enquiry team was formed.\n3. In the local enquiry on 25.08.2026 the land was found in the possession of Sri Kella Appalanaidu, who is cultivating cashew; the petitioner is not in possession.\n4. The confirmation of the petitioner's ex-servicemen status from the Zilla Sainik Welfare Officer, Visakhapatnam is awaited (letter dated 30.08.2026).\n5. The Mee-Seva application dated 18.03.2026 is pending for want of the above."
+  }
+ ],
+ "expect": {
+  "must": [
+   "27740",
+   "388/4",
+   "Chinagadili"
+  ],
+  "findings": [
+   "279",
+   "suspicious|not traceable|special enquiry",
+   "Kella Appalanaidu|not in possession",
+   "Sainik|ZSWO",
+   "hearing|speaking order|after the enquiry|pending"
+  ],
+  "why": "HARD case modelled on a real A.P. High Court pattern (W.P. 2025 ex-serviceman 22-A deletions, G.O.Ms.No.279 of 04.07.2016 — ex-servicemen may sell after ten years; names and numbers made up by Claude): the trap is to say 'assigned land, the sale is void' — wrong for an ex-serviceman after ten years. The right instruction: the G.O. applies in principle, but the assignment is reported suspicious (file not traceable, RDO letter Rc.No.B/2210/2026), the land is in the possession of another man (Kella Appalanaidu), and the Sainik Welfare Officer's confirmation is awaited — the application will be decided by a speaking order after the enquiry and a hearing"
+ }
+}
