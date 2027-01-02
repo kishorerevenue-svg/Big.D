@@ -59,6 +59,22 @@ if [ "$old" = "$new" ]; then
 fi
 BAD=/root/.habit-bad-update
 [ "$(cat $BAD 2>/dev/null)" = "$new" ] && exit 0          # this one failed before: wait for Claude's next fix
+# (2 Jan) a long job (a video, a paper exam) is running: wait for it — a restart now would lose it. The mark is kept fresh
+# every minute by the server; a mark older than 3 minutes is a dead one, and after an hour the update goes ahead anyway.
+BUSY=/tmp/habit-busy.json
+if [ -f "$BUSY" ] && [ -z "${HABIT_FORCE:-}" ]; then
+  age=$(( $(date +%s) - $(stat -c %Y "$BUSY") ))
+  since=$(node -e 'try{console.log(Math.round((Date.now()-JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).since)/1000))}catch(e){console.log(0)}' "$BUSY" 2>/dev/null)
+  if [ "$age" -lt 180 ] && [ "${since:-0}" -lt 3600 ]; then
+    echo "== $(date '+%F %T') new fixes ${old:0:7} -> ${new:0:7} wait: the server is busy ($(node -e 'try{console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).what)}catch(e){}' "$BUSY" 2>/dev/null)); next try in 4 minutes"
+    # one retry waiting at a time (the 30-minute timer alone would leave the new fixes waiting long)
+    if [ ! -f /tmp/habit-update-retry ] || [ $(( $(date +%s) - $(stat -c %Y /tmp/habit-update-retry) )) -gt 300 ]; then
+      touch /tmp/habit-update-retry; exec 9>&-
+      setsid bash -c "sleep 240; rm -f /tmp/habit-update-retry; /bin/bash '$SERVER_DIR/quick-update.sh' >> $LOG 2>&1" < /dev/null > /dev/null 2>&1 &
+    fi
+    exit 0
+  fi
+fi
 echo "== $(date '+%F %T') new fixes: ${old:0:7} -> ${new:0:7}"
 
 # check every changed server .js file of the new code before using it

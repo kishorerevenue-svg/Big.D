@@ -417,7 +417,7 @@ function paperMark(text, c, docs, cc) {
 async function paperExam(only = "") {
   if (paperBusy) return { busy: true };
   if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
-  paperBusy = true; const rows = [];
+  paperBusy = true; const rows = []; const busyId = require("./busy").start("paper exam" + (only ? " " + only : ""));
   try {
     for (const c of paperCases().filter(c => !only || c.id === only)) {
       const t0 = Date.now(), docs = c.docs.map((d, i) => ({ id: "exam-" + c.id + "-" + i, title: d.title, text: d.text }));
@@ -438,7 +438,7 @@ async function paperExam(only = "") {
       rows.push(row); fs.appendFileSync(path.join(DATA_DIR, "paper-exam.jsonl"), JSON.stringify(row) + "\n");
       console.log("Paper exam " + c.id + ": " + row.mark.pct + "% (" + (row.mark.must || "-") + " facts, " + (row.mark.findings || "-") + " findings, " + ((row.mark.madeUp || []).length) + " made-up) in " + row.seconds + " s" + (err ? " · " + err : ""));
     }
-  } finally { paperBusy = false; }
+  } finally { paperBusy = false; require("./busy").done(busyId); }
   try { graduation.refresh(); } catch (e) { }
   return rows;
 }
