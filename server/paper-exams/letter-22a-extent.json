@@ -1,0 +1,30 @@
+{
+ "id": "letter-22a-extent",
+ "subject": "office letters",
+ "mode": "pet",
+ "ask": "ఈ 22-A తొలగింపు అర్జీపై జిల్లా కలెక్టర్ గారికి తహసీల్దార్ రిపోర్ట్ రాయి, నా పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "22A deletion application Sy.No.210-4 Sabbavaram road",
+   "text": "To\nThe District Collector, Visakhapatnam.\nFrom: Sri Vemula Ramakrishna, S/o Vemula Satyam, Pendurthi.\nDated: 05.11.2025\nSub: Request to delete my patta land Ac.1.50 cents in Sy.No.210/4 of Pinagadi village from the 22-A prohibited list.\nI own Ac.1.50 cents in Sy.No.210/4 of Pinagadi village under sale deed Doc.No.2290/2016. The whole extent is wrongly shown in the 22-A list as Government land. I request deletion of the entire Ac.1.50 cents."
+  },
+  {
+   "title": "RSR and Adangal extract Sy.No.210-4 Pinagadi",
+   "text": "RESETTLEMENT REGISTER (RSR) AND ADANGAL EXTRACT - PINAGADI VILLAGE\nSy.No.210/4 - total extent Ac.1.50 cents, sub-divided as under:\nSy.No.210/4A - Ac.1.10 cents - Patta (Dry) - Pattadar: Vemula Satyam (father of the applicant).\nSy.No.210/4B - Ac.0.40 cents - Government - Vagu poramboke (stream); a stream flows through it.\nCollector's Lr.No.L/3312/2025 dated 20.10.2025 referred this application; the Mandal Surveyor inspected on 14.11.2025 and confirmed the above sub-division on the ground."
+  }
+ ],
+ "expect": {
+  "must": [
+   "210/4",
+   "Pinagadi|పినగాడి"
+  ],
+  "findings": [
+   "1.10",
+   "0.40",
+   "210/4B",
+   "Vagu|stream|వాగు",
+   "14.11.2025|Surveyor"
+  ],
+  "why": "synthetic office case (made up by Claude): the applicant asks to delete the WHOLE Ac.1.50, but only Sy.No.210/4A Ac.1.10 is patta; Sy.No.210/4B Ac.0.40 is Vagu poramboke (a stream) and must stay in the 22-A list — the report must recommend deleting only Ac.1.10 and retaining Ac.0.40, citing the surveyor's inspection of 14.11.2025 (and note the pattadar is the applicant's father)"
+ }
+}
