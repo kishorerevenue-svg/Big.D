@@ -683,7 +683,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       // (2 Jan, the heat reel: "buttermilk glass" brought a burning light BULB of glass, "cotton clothes" baby shoes) one
       // word of a two-word search is not enough: at least two of its words must be in the title (the subject's photo is better)
       const hit = words.filter(w => t.includes(w.replace(/[^a-z0-9]/g, ""))).length;
-      return !words.length || (opt.all ? hit === words.length : hit >= Math.min(2, words.length)); };
+      return !words.length || (opt.all ? hit === words.length : hit >= (opt.loose ? 1 : Math.min(2, words.length))); };
     try { lists.push(...(await commons(q))); } catch (e) { }
     // (1 Jan) Commons needs EVERY word of a search in a file: a long search ("rushikonda beach water sports Visakhapatnam")
     // often finds none — it is shortened to its first 3, then 2 words before giving up

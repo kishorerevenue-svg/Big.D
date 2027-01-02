@@ -32,6 +32,7 @@ For EVERY scene choose the picture that explains that sentence best:
 When the video is a LIST of steps / ways / reasons / tips, give each of those scenes "step": {"no": 1, "of": total, "title": "2-4 word name of the step", "tag": "a tiny 'from → to' or key phrase, e.g. 'పొడి → వాన'"} — the screen shows a step tracker and the last screen ticks them all.
 "subject": the video's main place or thing in 1-3 plain ENGLISH words, the way a photo site would name it (e.g. "Visakhapatnam", "Jordan", "monsoon flood") — every photo search carries it.
 Every scene must say something a viewer can USE or CHECK: a name, a number, a time, a place, a helpline (108 ambulance, 100 / 112 police, 1930 cyber crime, 14416 Tele-MANAS) where it fits — never an empty line like "be careful" or "it is special". In a list video each step is ONE scene with its own concrete fact (what to do, where, when), and the "q" of a step names the real thing a photographer would photograph ("buttermilk glass", "RK Beach Visakhapatnam"), never an idea ("safety", "trip").
+The viewers are Telugu people in India: use facts about India / Andhra Pradesh / Telangana; leave out another country's numbers unless the video is about that country.
 The last scene asks the viewer to share it with family or to follow (the channel's call).
 About the number of scenes asked (a reel is short: no extra filler scenes). Answer JSON only: {"title": "Telugu title", "subject": "English", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
 
@@ -51,7 +52,10 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     if (!j || !Array.isArray(j.scenes) || j.scenes.length < 4) throw new Error("the script didn't come");
     j._by = by;
     j.subject = String(j.subject || "").replace(/[^A-Za-z0-9 .'-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
-    j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: String(s.say).slice(0, 300), label: String(s.label || "").slice(0, 40), key: String(s.key || "").slice(0, 30), en: String(s.en || "").slice(0, 90), sound: String(s.sound || "").slice(0, 40),
+    // (2 Jan, Habit's heat reel: 3-sentence lines ran past the screen and made a 101 s reel) a line keeps its first two
+    // sentences, about 200 letters at most
+    const two = x => { const p = String(x).match(/(?:[^.!?।]|\.(?=\d))+[.!?।]+/g) || [String(x)]; let o = p.slice(0, 2).join("").trim() || String(x); if (o.length > 220) o = (p[0] || o).trim(); return o.slice(0, 240); };
+    j.scenes = j.scenes.filter(s => s && s.say).map(s => ({ say: two(s.say), label: String(s.label || "").slice(0, 40), key: String(s.key || "").slice(0, 30), en: String(s.en || "").slice(0, 90), sound: String(s.sound || "").slice(0, 40),
         step: s.step && Number(s.step.no) ? { no: Number(s.step.no), of: Number(s.step.of) || 0, title: String(s.step.title || "").slice(0, 30), tag: String(s.step.tag || "").slice(0, 30) } : null, visual: Object.assign({ type: "statement" }, s.visual || {}) }))
       .map(s => (KINDS.includes(s.visual.type) ? s : Object.assign(s, { visual: Object.assign(s.visual, { type: "statement" }) })));
     // code repairs what a weaker brain left out: (1) a scene with no photo search searches its own English line's main
@@ -302,7 +306,10 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       // (2 Jan, Habit's own Vizag reel right after Claude's: every Vizag photo was "used in the last hour", so the pool came
       // out empty and 10 of 19 scenes were bare) the subject's own photos may repeat an earlier video's — never a bare screen
       for (const q of tries) { if (pool.length >= 3) break; try { const got = await reels.photoFor(q, path.join(work, "poolr" + pool.length), { all: true, reuse: true }); if (got && !pool.includes(got)) pool.push(got); } catch (e) { } }
-      if (!pool.length && an) { try { const got = await reels.photoFor(an, path.join(work, "poolb"), { reuse: true }); if (got) pool.push(got); } catch (e) { } } }
+      if (!pool.length && an) { try { const got = await reels.photoFor(an, path.join(work, "poolb"), { reuse: true }); if (got) pool.push(got); } catch (e) { } }
+      // (2 Jan, Habit's heat reel: 7 of 10 scenes bare — no photo title says "heat stroke") last, any photo naming ONE main
+      // word of the subject ("heat", "summer") is still the subject's picture
+      for (const q of tries) { if (pool.length >= 2) break; try { const got = await reels.photoFor(q, path.join(work, "pooll" + pool.length), { reuse: true, loose: true }); if (got) pool.push(got); } catch (e) { } } }
     // ((1 Jan, test 6) a Bengal CAT came from the word "Bengal" alone: the pool searches the whole subject and its last two
     // words, and a photo counts only when its title names EVERY main word)
     for (let i = 0; i < scenes.length; i++) {
@@ -325,7 +332,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     }
     // how many scenes got a picture — a video of bare screens must show in the log, not only on the screen
     { const bare = scenes.filter(x => x.visual && x.visual.type === "statement").length;
-      console.log(`Explainer: pictures for ${scenes.length - bare} of ${scenes.length} scene(s)` + (pool.length ? `, ${pool.length} subject photo(s)` : ", no subject photo found") + (bare ? ` — ${bare} bare` : "")); }
+      console.log(`Explainer: pictures for ${scenes.length - bare} of ${scenes.length} scene(s)` + (pool.length ? `, ${pool.length} subject photo(s)` : ", no subject photo found") + (bare ? ` — ${bare} bare` : "") + (process.env.PEXELS_API_KEY || process.env.PIXABAY_API_KEY ? "" : " (no free stock-photo key set)")); }
     // join with quick moves
     const out = path.join(DIR, "explainer-" + Date.now() + ".mp4");
     const args = ["-y", "-v", "error"]; clips.forEach(c => args.push("-i", c));
