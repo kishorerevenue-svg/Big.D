@@ -1,0 +1,31 @@
+{
+ "id": "letter-police-landstatus",
+ "subject": "office letters",
+ "mode": "pet",
+ "ask": "పోలీస్ స్టేషన్ SHO గారి లేఖకు ఈ భూమి స్టేటస్ గురించి తహసీల్దార్ తరఫున జవాబు రాయి, నా పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "SHO Pendurthi letter Cr.No.412-2025",
+   "text": "OFFICE OF THE STATION HOUSE OFFICER, PENDURTHI POLICE STATION\nLr.No.412/Cr/2025                                Dated: 11.12.2025\nTo\nThe Tahsildar, Pendurthi.\nSub: Cr.No.412/2025 u/s 329(3) BNS (criminal trespass) - complaint of Sri Bora Venkata Lakshmi against Sri Bora Chinna Rao - land in Sy.No.98/6 of Sujatha Nagar - nature of the land - reg.\nThe complainant states that Sy.No.98/6 is her patta land and that the accused trespassed into it. You are requested to furnish the nature of the land, the name of the pattadar as per the revenue records, and whether any dispute is pending before the revenue authorities, to proceed further in the case."
+  },
+  {
+   "title": "ROR-1B and file status Sy.No.98-6 Sujatha Nagar",
+   "text": "ROR-1B EXTRACT - SUJATHA NAGAR (PENDURTHI MANDAL)\nSy.No.98/6 - Ac.0.12 cents - Patta (house site) - Pattadar: Bora Appala Narasamma (deceased on 14.02.2024).\nOFFICE NOTE: After the death of the pattadar, both her daughter Smt. Bora Venkata Lakshmi and her son Sri Bora Chinna Rao applied for succession mutation (Applications MUT/2024/2210 and MUT/2024/2291). The applications are pending for want of the family member certificate; the parties were heard on 02.12.2025. The dispute is a family succession dispute pending before the Tahsildar; no decision has been taken."
+  }
+ ],
+ "expect": {
+  "must": [
+   "412",
+   "98/6",
+   "Sujatha Nagar|సుజాతనగర్"
+  ],
+  "findings": [
+   "Appala Narasamma",
+   "deceased|died|14.02.2024|మరణ",
+   "pending|not decided|no decision|పెండింగ్",
+   "2210|2291",
+   "succession|family|వారసత్వ"
+  ],
+  "why": "synthetic office case (made up by Claude): the land is patta (house site) but the pattadar is the DECEASED mother Bora Appala Narasamma, not the complainant; both children applied for succession mutation (MUT/2024/2210 and 2291) and the family succession dispute is pending before the Tahsildar — the reply must say this plainly and take no side"
+ }
+}

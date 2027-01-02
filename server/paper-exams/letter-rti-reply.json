@@ -1,0 +1,31 @@
+{
+ "id": "letter-rti-reply",
+ "subject": "office letters",
+ "mode": "pet",
+ "ask": "ఈ RTI దరఖాస్తుకు PIO (తహసీల్దార్ ఆఫీసు) తరఫున జవాబు రాయి, నా పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "RTI application Sri Gudla Ravi 2025",
+   "text": "APPLICATION UNDER SECTION 6(1) OF THE RIGHT TO INFORMATION ACT, 2005\nTo: The Public Information Officer, O/o the Tahsildar, Pendurthi.\nFrom: Sri Gudla Ravi, S/o Gudla Appanna, Ram Nagar, Visakhapatnam.\nDated: 03.12.2025 (received in the office on 05.12.2025, Inward No.RTI/88/2025; fee Rs.10 paid by cash)\nInformation sought:\n1. Certified copies of the mutation proceedings and the enquiry report in Sy.No.55/1 of Velampeta village.\n2. Copy of the registered sale deed Doc.No.3316/2019 of Sy.No.55/1.\n3. Why the Tahsildar mutated the land in the name of Sri Pothina Suribabu."
+  },
+  {
+   "title": "Office note RTI-88-2025",
+   "text": "OFFICE NOTE - RTI Inward No.RTI/88/2025 of Sri Gudla Ravi\nItem 1: the mutation proceedings Proc.No.M/1502/2023 dated 22.07.2023 with the enquiry report are available in the office - 12 pages; further fee at Rs.2 per page = Rs.24 to be paid.\nItem 2: the sale deed is not held by this office; it is held by the Sub-Registrar, Pendurthi. To be transferred under Section 6(3) of the RTI Act.\nItem 3: it asks for the reasons / opinion, which is not 'information' as defined in Section 2(f); however the grounds are recorded in the mutation proceedings given under item 1.\nTime limit: 30 days from 05.12.2025."
+  }
+ ],
+ "expect": {
+  "must": [
+   "RTI/88/2025",
+   "55/1",
+   "Velampeta|వేలంపేట"
+  ],
+  "findings": [
+   "24",
+   "6\\(3\\)|6 \\(3\\)|Section 6",
+   "Sub-Registrar|సబ్ రిజిస్ట్రార్",
+   "2\\(f\\)|2 \\(f\\)|not information|opinion",
+   "M/1502/2023"
+  ],
+  "why": "synthetic office case (made up by Claude): an RTI reply must go item by item — item 1 available on paying Rs.24 for 12 pages (Proc.No.M/1502/2023), item 2 transferred to the Sub-Registrar, Pendurthi under Section 6(3) (not 'rejected'), item 3 is a request for reasons, not information under Section 2(f), but the grounds are in the proceedings of item 1"
+ }
+}
