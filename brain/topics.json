@@ -1766,6 +1766,14 @@
     [
      "a follow-up that asks how much less or more after a changed sum: giving the new figure and the difference from the earlier one",
      "లెక్క మార్చి ఎంత తగ్గుతుంది / పెరుగుతుంది అని అడిగితే కొత్త అంకెతో పాటు ముందు అంకెతో తేడా కూడా చెప్పడం"
+    ],
+    [
+     "telling a question about calls or messages that came apart from an order to call someone (the whole sentence and its last verb decide)",
+     "వచ్చిన కాల్స్ గురించి ప్రశ్నను, కాల్ చేయమనే ఆదేశాన్ని వేరు చేయడం (మొత్తం వాక్యం, చివరి క్రియ చూసి)"
+    ],
+    [
+     "when a caller asks for an OTP, PIN or the code that came: always refuse and the safe steps",
+     "ఫోన్‌లో OTP, PIN అడిగితే: ఎప్పుడూ చెప్పకూడదు, సురక్షిత చర్యలు"
     ]
    ]
   }
