@@ -103,7 +103,10 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     // 3) the same survey number with a different extent or village
     for (const [no, uses] of bySy) {
       const ex = [...new Set(uses.map(u => extentNum(u.extent)).filter(x => x !== null))];
-      if (ex.length > 1) flags.push(`Sy.No ${uses[0].raw}: the extent is not the same in every paper — ` + uses.filter(u => u.extent).map(u => P(u.pi) + " " + u.extent).join("; ") + ".");
+      if (ex.length > 1) { const fl = `Sy.No ${uses[0].raw}: the extent is not the same in every paper — ` + uses.filter(u => u.extent).map(u => P(u.pi) + " " + u.extent).join("; ") + "."; flags.push(fl);
+        // (2 Jan, the hard paper exam: our brain left the 0.80 out) the GP sentence for it, written by code
+        const cl = uses.find(u => u.what === "claimed" && u.extent), rec = uses.filter(u => u.extent && u !== cl);
+        if (cl && rec.length) factOf.set(fl, `The petitioner claims ${cl.extent} in Sy.No ${uses[0].raw}, but as per ${rec.map(u => P(u.pi).replace(/[“”]/g, "") + " the extent is " + u.extent).join(" and ")}; the claim is not supported by the record.`); }
       const vi = [...new Set(uses.map(u => u.village.toLowerCase()).filter(Boolean))];
       if (vi.length > 1) flags.push(`Sy.No ${uses[0].raw} is in different villages in different papers: ` + uses.filter(u => u.village).map(u => P(u.pi) + " " + u.village).join("; ") + ".");
       const whose = [...new Set(uses.map(u => nname(u.whose)).filter(Boolean))];
