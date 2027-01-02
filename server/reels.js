@@ -696,9 +696,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // (2 Jan, the hand-written cyber reel: Commons and Openverse have almost no photos of ideas like "OTP message" or
     // "drinking water bottle" — half the scenes were a bare screen) free stock photos (Pexels, then Pixabay) when a key is
     // set: their photos are of everyday things, and each carries the words that describe it
-    if (!lists.filter(named).length && PEXELS()) { try { const r = await fetch(PEXELS_API + "/v1/search?per_page=12&orientation=landscape&query=" + encodeURIComponent(q.slice(0, 80)), { headers: { authorization: PEXELS() }, signal: AbortSignal.timeout(12000) }); const j = await r.json();
+    if (!lists.filter(named).length && PEXELS()) { try { const r = await fetch(PEXELS_API + "/v1/search?per_page=12&orientation=landscape&query=" + encodeURIComponent(q.slice(0, 80)), { headers: { authorization: PEXELS() }, signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
+      // (2 Jan) the stock key is set but scenes stayed bare: say once an hour what the stock site answered
+      if ((!r.ok || !(j.photos || []).length) && Date.now() - (global.__pxSaid || 0) > 3600e3) { global.__pxSaid = Date.now(); console.error("Reels: Pexels gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
       for (const p of (j.photos || [])) lists.push({ stock: true, id: "px" + p.id, url: (p.src || {}).large2x || (p.src || {}).large, title: String(p.alt || "") + " " + String(p.url || "").replace(/.*\/photo\//, "").replace(/-\d+\/?$/, "").replace(/-/g, " ") }); } catch (e) { } }
-    if (!lists.filter(named).length && PIXABAY()) { try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json();
+    if (!lists.filter(named).length && PIXABAY()) { try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
+      if ((!r.ok || !(j.hits || []).length) && Date.now() - (global.__pbSaid || 0) > 3600e3) { global.__pbSaid = Date.now(); console.error("Reels: Pixabay gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
       for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.largeImageURL || h.webformatURL, title: String(h.tags || "") }); } catch (e) { } }
     const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);
     for (const x of lists.filter(named).slice(0, 8)) {
