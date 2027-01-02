@@ -39,7 +39,16 @@ module.exports = function makeBigJobs({ DATA_DIR, learn, run, onReady = null }) 
   setInterval(() => tick().catch(() => {}), 3 * 60e3).unref();
   function ready(uid) { const out = db.jobs.filter(j => j.uid === uid && j.state === "ready").filter((j, i, a) => a.findIndex(x => x.asked === j.asked) === i);
     for (const j of db.jobs) if (j.uid === uid && j.state === "ready") j.state = "given"; for (const j of out) j.state = "given"; if (out.length) save(); return out; }
+  // (2 Jan, Claude's exam: "show the answer to what I asked before" got the small brain repeating the question back —
+  // the queue's answer had been given once and then could not be found) the person's earlier answers, newest first,
+  // found again by their words; waiting ones are said to be waiting
+  function recent(uid, q) {
+    const mine = db.jobs.filter(j => j.uid === uid && j.state !== "gave-up").sort((a, b) => (b.doneAt || b.at) - (a.doneAt || a.at));
+    const words = String(q || "").toLowerCase().split(/[\s,.?!]+/).filter(w => w.length >= 4);
+    const score = j => words.filter(w => j.asked.toLowerCase().includes(w)).length;
+    return mine.map(j => ({ j, s: score(j) })).sort((a, b) => b.s - a.s || 0).map(x => x.j).slice(0, 3);
+  }
   const waiting = () => db.jobs.filter(j => j.state === "waiting").length;
   const stats = () => Object.assign({ waiting: waiting(), ready: db.jobs.filter(j => j.state === "ready").length }, db.stats, { last: db.jobs.slice(-5).map(j => ({ asked: j.asked.slice(0, 60), state: j.state, tries: j.tries })) });
-  return { add, tick, ready, waiting, stats };
+  return { add, tick, ready, recent, waiting, stats };
 };

@@ -1357,6 +1357,16 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const q = hasImage ? String((last.content[1] && last.content[1].text) || "") : String(last.content || "");
   // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
   // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
+  // 📄 (2 Jan) "show the answer to what I asked before" — the queue's written answers are given again by code, no brain guesses
+  if (!hasImage && ctx.uid && bigJobs && /(ముందు|ఇంతకు ముందు|ఇందాక|నిన్న|earlier|before|previous)[^.?!]{0,40}(అడిగ|చెప్ప|asked)|జవాబు (చూపించు|ఇవ్వు|ఏమైంది|ఎక్కడ)|(show|give|where is) (me )?(the|my) (answer|reply|document)/i.test(q)) {
+    const got = bigJobs.recent(ctx.uid, q).filter(j => j.state === "ready" || j.state === "given" || j.state === "waiting");
+    if (got.length) { const te = /[\u0C00-\u0C7F]/.test(q) || lang === "te";
+      const done = got.filter(j => j.state !== "waiting"), wait = got.filter(j => j.state === "waiting");
+      const acts = done.slice(0, 2).map(d => { let text = ""; try { text = d.file ? String(learn.readKnowledge(d.file) || "") : ""; } catch (e) { }
+        return { type: "show_text", title: "📄 " + String(d.asked || "").slice(0, 60), text: text || String(d.reply || "") }; });
+      return { emotion: "happy", brain: "code", actions: acts, reply: (done.length ? (te ? "📄 మీరు ముందు అడిగినది ఇదిగో: " : "📄 Here is what you asked before: ") + done.slice(0, 2).map(d => "“" + d.asked.slice(0, 60) + "”").join(", ") : "") +
+        (wait.length ? (te ? (done.length ? " · " : "") + "ఇంకా రాస్తున్నాను: " : (done.length ? " · " : "") + "Still being written: ") + wait.map(d => "“" + d.asked.slice(0, 50) + "”").join(", ") : "") }; }
+  }
   if (!hasImage) { const l = learnedOrder(q, lang, ctx); if (l) return l; }                                       // 📚 "did you learn X?" from facts
   if (!hasImage) { const w = await webOrder(q, messages, lang, ctx, askedAt, ownOnly); if (w) return w; }          // 🌐 a website, step by step
   if (!hasImage) { const m = await mailOrder(q, messages, lang, ctx, askedAt, ownOnly); if (m) return m; }         // ✉️ their e-mail
@@ -1477,7 +1487,12 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   const KNOW = /ఎందుకు|వివరంగా|వివరించు|అంటే ఏమిటి|అంటే ఏంటి|ఏమిటి|ఏంటి కారణం|కారణం|చరిత్ర|ఎలా వచ్చింది|ఎలా పనిచేస్తుంది|\b(why|explain|what is|what are|history of|how does|how do|reason)\b/i;
   if (ctx.phone && !KNOW.test(q)) return { reply: "", emotion: "happy", actions: [], usePhone: true, why };
   if (await ownBrain.ready()) {
-    try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy); return keepPlayPromise(q, ownHands.give(q, strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean })), messages); }
+    try { const own = await ownBrain.pet(messages, lang, ctx, PETS[ctx.pet] || PETS.puppy);
+      // (2 Jan, Claude's exam: asked "show the answer to what I asked before", the small brain said the question back —
+      // "⚖️ show the answer to the land question.") a reply that only repeats the question is no answer: the self brain speaks
+      { const wq = new Set(String(q).toLowerCase().split(/[\s,.?!]+/).filter(w => w.length >= 3)), wr = String(parsePet(own.text).reply || "").replace(/[^\p{L}\p{N}\s]/gu, " ").toLowerCase().split(/\s+/).filter(w => w.length >= 3);
+        if (wr.length && wr.length <= wq.size + 3 && wr.filter(w => wq.has(w)).length >= Math.max(2, wr.length * 0.6)) throw new Error("it only repeated the question"); }
+      return keepPlayPromise(q, ownHands.give(q, strip({ ...parsePet(own.text), actions: [], sources: own.sources, brain: "own", own: true, clean: own.clean })), messages); }
     catch (e) { console.error("Our own brain couldn't answer:", e.message); }
   }
   return ownHands.give(q, await selfBrain.answer(q, lang, sctx, { strong: false, info }));
