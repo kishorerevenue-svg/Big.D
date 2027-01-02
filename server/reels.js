@@ -307,10 +307,10 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
       if (!(await publicUrl(url))) return why("notPublic");
       let r;
       try { r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Habit-AI/1.0; +https://bigdai.tech)" } }); }
-      catch (e) { if (Date.now() - (global.__picSaid2 || 0) > 3600e3) { global.__picSaid2 = Date.now(); console.error("Reels: a photo would not come: " + String(e.message).slice(0, 80) + " from " + new URL(url).host); } return why("http" + r.status); }
+      catch (e) { if (Date.now() - (global.__picSaid2 || 0) > 3600e3) { global.__picSaid2 = Date.now(); console.error("Reels: a photo would not come: " + String(e.message).slice(0, 80) + " from " + new URL(url).host); } return why("error"); }
       if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { url = new URL(r.headers.get("location"), url).toString(); continue; }
       // (2 Jan: 54 of 60 photo downloads failed and nobody knew why) say once an hour why a photo would not come
-      if (!r.ok || !/^image\//i.test(r.headers.get("content-type") || "")) { if (Date.now() - (global.__picSaid || 0) > 3600e3) { global.__picSaid = Date.now(); console.error("Reels: a photo would not come: HTTP " + r.status + " " + (r.headers.get("content-type") || "") + " from " + new URL(url).host); } return false; }
+      if (!r.ok || !/^image\//i.test(r.headers.get("content-type") || "")) { if (Date.now() - (global.__picSaid || 0) > 3600e3) { global.__picSaid = Date.now(); console.error("Reels: a photo would not come: HTTP " + r.status + " " + (r.headers.get("content-type") || "") + " from " + new URL(url).host); } return why("http" + r.status); }
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length < 3000 || buf.length > 8 * 1024 * 1024) return why("size" + (buf.length < 3000 ? "Small" : "Big"));
       fs.writeFileSync(out, buf); return true;
