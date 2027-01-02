@@ -467,6 +467,9 @@ function paperMark(text, c, docs, cc) {
 }
 async function paperExam(only = "") {
   if (paperBusy) return { busy: true };
+  // (2 Jan: every paper exam started in the first minute after a restart failed — the PC helper checks in again only after
+  // a short while) it waits up to 3 minutes for the PC to come back before giving up
+  for (let w = 0; w < 36 && !homeRelay.alive(); w++) await new Promise(r => setTimeout(r, 5000));
   if (!homeRelay.alive()) return { error: "the home PC isn't connected" };
   paperBusy = true; const rows = []; const busyId = require("./busy").start("paper exam" + (only ? " " + only : ""));
   try {
