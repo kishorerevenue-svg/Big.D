@@ -47,7 +47,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
     // steps for the same budget — and the "change it now" push comes at 40%, not 60%.)
     const TOKEN_MAX = Number(opts.tokenMax) || Number(process.env.JUNIOR_TOKENS) || (big ? 300000 : 150000);   // (the planner gives it by the task's size)
     const staged = new Map();                                // file → new content (created or changed)
-    const readSeen = {};                                     // file → [from, to] parts already read in this job
+    const readSeen = {}, editVer = {};                                     // file → [from, to] parts already read in this job
     const original = new Map();
     const steps = [];                                        // what the junior did (for the owner to watch)
     let tokens = 0, checked = null, reviews = 0, planned = false, lastReview = null, firstProblems = [];
@@ -77,11 +77,13 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
         const f = rel(file); if (!allowed(f)) return "Not allowed or not a code file: " + f;
         let all; try { all = cur(f).split("\n"); } catch (e) { return "No such file: " + f; }
         const a = Math.max(1, Number(from) || 1), b0 = Math.min(all.length, Math.max(a, Number(to) || a + READ_MAX - 1), a + READ_MAX - 1);
-        const seen = (readSeen[f] = readSeen[f] || []), again = seen.find(([x, y]) => a >= x && b0 <= y);
-        if (again && !staged.has(f)) return "You already read " + f + " lines " + again[0] + "–" + again[1] + " in this job (it is above). Don't read it again: search for the exact name you need, or make the change now.";
+        // (2 Jan, a one-line job: after its edit the junior read the same changed file 6 times in a row) a read is "already
+        // seen" for the file's CURRENT version: an edit makes a new version, and reading that one part again once is fine
+        const ver = (editVer[f] || 0), seen = (readSeen[f] = readSeen[f] || []), again = seen.find(([x, y, v]) => a >= x && b0 <= y && (v || 0) === ver);
+        if (again) return "You already read " + f + " lines " + again[0] + "–" + again[1] + " in this job (it is above). Don't read it again: search for the exact name you need, or make the change now.";
         let out = "", b = a - 1;
         for (let i = a; i <= b0; i++) { let l = all[i - 1]; if (l.length > 260) l = l.slice(0, 240) + " …(line cut, " + l.length + " letters)"; const row = String(i).padStart(5) + "| " + l + "\n"; if (out.length + row.length > 9000 && i > a) break; out += row; b = i; }
-        seen.push([a, b]);
+        seen.push([a, b, ver]);
         return f + " (" + all.length + " lines) lines " + a + "–" + b + (b < b0 ? " (stopped at 9,000 letters; read on from " + (b + 1) + " only if you must)" : "") + ":\n" + out;
       },
       edit({ file, find, replace }) {
@@ -97,7 +99,7 @@ module.exports = function makeJunior3({ repo, open, lessonsFor, appMap, review }
         }
         if (!original.has(f)) original.set(f, src);
         const out = src.replace(fd, () => String(replace || ""));
-        staged.set(f, out); checked = null;
+        staged.set(f, out); checked = null; editVer[f] = (editVer[f] || 0) + 1;
         const at = out.indexOf(String(replace || "")); const line = at >= 0 ? out.slice(0, at).split("\n").length : 1;
         return "Edited " + f + " around line " + line + ". " + (out.split("\n").length - src.split("\n").length >= 0 ? "+" : "") + (out.split("\n").length - src.split("\n").length) + " lines.";
       },
