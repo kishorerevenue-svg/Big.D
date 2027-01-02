@@ -32,6 +32,7 @@ For EVERY scene choose the picture that explains that sentence best:
 When the video is a LIST of steps / ways / reasons / tips, give each of those scenes "step": {"no": 1, "of": total, "title": "2-4 word name of the step", "tag": "a tiny 'from → to' or key phrase, e.g. 'పొడి → వాన'"} — the screen shows a step tracker and the last screen ticks them all.
 "subject": the video's main place or thing in 1-3 plain ENGLISH words, the way a photo site would name it (e.g. "Visakhapatnam", "Jordan", "monsoon flood") — every photo search carries it.
 Every scene must say something a viewer can USE or CHECK: what exactly to do (e.g. "no phone at the dinner table", "drink water before you feel thirsty"), or a name, number, time, place or helpline (108 ambulance, 100 / 112 police, 1930 cyber crime, 14416 Tele-MANAS) where it fits — never an empty line like "be careful" or "it is special". A number or a year goes in ONLY when the facts give it FOR THIS TOPIC: never tie in unrelated history, people or years from the facts (a tip about children's phones has no "park opened in 1968"). In a list video each step is ONE scene with its own concrete fact (what to do, where, when), and the "q" of a step names the real thing a photographer would photograph ("buttermilk glass", "RK Beach Visakhapatnam"), never an idea ("safety", "trip").
+Health: give only the standard advice of India's health authorities (prevention, hygiene, when to see a doctor, helplines 108 / 104); never tell people to take a vaccine, medicine, tablet or dose unless the topic itself is about it and the facts say it is approved and given in India.
 The viewers are Telugu people in India: use facts about India / Andhra Pradesh / Telangana; leave out another country's numbers unless the video is about that country.
 The last scene asks the viewer to share it with family or to follow (the channel's call).
 About the number of scenes asked (a reel is short: no extra filler scenes). Answer JSON only: {"title": "Telugu title", "subject": "English", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
@@ -85,6 +86,15 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
           const te = String(x.say || "").includes(":") ? String(x.say).split(":")[1].trim().split(/\s+/).slice(0, 3).join(" ").replace(/[,.;!]+$/, "").replace(/\s+(మరియు|and|ఇంకా)$/i, "") : "";
           x.step = { no: k + 1, of, title: String(lab && lab.length >= 2 && !/^(జాగ్రత్త|చిట్కా|స్టెప్|అడుగు|మార్గం|ప్రదేశం|కారణం|tip|step|way|place|reason)[ంలు]*$/i.test(lab) ? lab : te || title).slice(0, 30), tag: "" }; }); }
     }
+    // (2 Jan, the dengue reel said "take the dengue vaccine" — not generally given in India) a scene telling people to take a
+    // vaccine / medicine / tablet, when the topic is not about one, becomes the standard line: see a doctor, no self-medication
+    if (!/vaccin|టీకా|వ్యాక్సిన్|medicine|మందు|tablet|మాత్ర/i.test(String(topic))) for (const x of j.scenes) {
+      const t = String(x.say || "") + " " + String(x.en || "");
+      if (/vaccin|టీకా|వ్యాక్సిన్|\bmedicines?\b|\btablets?\b|\bdose\b|paracetamol|antibiotic|మాత్రలు|మాత్ర వేసు|మందులు వేసు|మందు వేసు/i.test(t) && !/doctor|డాక్టర్|వైద్యుల|without a doctor|సొంతంగా మందులు/i.test(t)) {
+        x.say = (String(x.say).match(/^\s*[^:]{2,20}:\s*/) || [""])[0] + "లక్షణాలు కనిపిస్తే సొంతంగా మందులు వేసుకోకుండా, వెంటనే దగ్గరి ప్రభుత్వ ఆసుపత్రిలో డాక్టర్‌ను కలవండి.";
+        x.en = "If you have symptoms, do not self-medicate; see a doctor at the nearest government hospital."; x.key = "డాక్టర్‌ను కలవండి";
+        x.label = "డాక్టర్‌ను కలవండి"; if (x.step) x.step.title = "డాక్టర్‌ను కలవండి"; if (x.visual) x.visual.q = "doctor patient India hospital";
+        console.log("Explainer: a scene advising a vaccine / medicine was replaced by the standard see-a-doctor line"); } }
     // (2 Jan, the kids-phone reel: the big screen word was "మొదటి చిట్కా" — "first tip" — on every step) a label that is only
     // a number + "tip / step" shows the step's own title instead
     for (const x of j.scenes) if (x.step && x.step.title && /^\s*(?:\d+[.)]?|మొదటి|రెండో|రెండవ|మూడో|మూడవ|నాలుగో|నాల్గో|ఐదో|ఐదవ|ఆరో|ఏడో|first|second|third|fourth|fifth)?\s*(?:చిట్కా|జాగ్రత్త|స్టెప్|అడుగు|మార్గం|ప్రదేశం|కారణం|tip|step|way|place|reason)[ంలు]*\s*[:!.]?\s*$/i.test(x.label || "")) x.label = x.step.title;
