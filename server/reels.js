@@ -304,13 +304,16 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
     let url = u;
     for (let hop = 0; hop < 4 && url; hop++) {
       const why = k => { const ps = global.__phStat = global.__phStat || {}; ps["why_" + k] = (ps["why_" + k] || 0) + 1; return false; };
+      // (2 Jan: 81 downloads in a row got "429 too many" from pixabay.com) a host that says "too many" rests 10 minutes
+      const host = (() => { try { return new URL(url).host; } catch (e) { return ""; } })(); global.__hostRest = global.__hostRest || {};
+      if (global.__hostRest[host] > Date.now()) return why("resting");
       if (!(await publicUrl(url))) return why("notPublic");
       let r;
       try { r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Habit-AI/1.0; +https://bigdai.tech)" } }); }
       catch (e) { if (Date.now() - (global.__picSaid2 || 0) > 3600e3) { global.__picSaid2 = Date.now(); console.error("Reels: a photo would not come: " + String(e.message).slice(0, 80) + " from " + new URL(url).host); } return why("error"); }
       if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { url = new URL(r.headers.get("location"), url).toString(); continue; }
       // (2 Jan: 54 of 60 photo downloads failed and nobody knew why) say once an hour why a photo would not come
-      if (!r.ok || !/^image\//i.test(r.headers.get("content-type") || "")) { if (Date.now() - (global.__picSaid || 0) > 3600e3) { global.__picSaid = Date.now(); console.error("Reels: a photo would not come: HTTP " + r.status + " " + (r.headers.get("content-type") || "") + " from " + new URL(url).host); } return why("http" + r.status); }
+      if (!r.ok || !/^image\//i.test(r.headers.get("content-type") || "")) { if (Date.now() - (global.__picSaid || 0) > 3600e3) { global.__picSaid = Date.now(); console.error("Reels: a photo would not come: HTTP " + r.status + " " + (r.headers.get("content-type") || "") + " from " + new URL(url).host); } if (r.status === 429 || r.status === 403) global.__hostRest[host] = Date.now() + 600e3; return why("http" + r.status); }
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length < 3000 || buf.length > 8 * 1024 * 1024) return why("size" + (buf.length < 3000 ? "Small" : "Big"));
       fs.writeFileSync(out, buf); return true;
@@ -703,7 +706,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       for (const p of (j.photos || [])) lists.push({ stock: true, id: "px" + p.id, url: (p.src || {}).large2x || (p.src || {}).large, title: String(p.alt || "") + " " + String(p.url || "").replace(/.*\/photo\//, "").replace(/-\d+\/?$/, "").replace(/-/g, " ") }); } catch (e) { } };
     const askPixabay = async () => { if (!PIXABAY() || askedPb) return; askedPb = true; try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
       if ((!r.ok || !(j.hits || []).length) && Date.now() - (global.__pbSaid || 0) > 3600e3) { global.__pbSaid = Date.now(); console.error("Reels: Pixabay gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
-      for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.largeImageURL || h.webformatURL, title: String(h.tags || "") }); } catch (e) { } };
+      for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.webformatURL ? String(h.webformatURL).replace(/_640(\.\w+)$/, "_960$1") : h.largeImageURL, title: String(h.tags || "") }); } catch (e) { } };
  const stockFirst = async () => { await askPixabay(); if (!fresh().length) await askPexels(); };
     const everyday = !proper.length && (PIXABAY() || PEXELS());
     try { if (!everyday) lists.push(...(await commons(q))); } catch (e) { }
