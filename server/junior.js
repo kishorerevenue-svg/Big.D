@@ -478,7 +478,10 @@ function brainForJunior() {
     if (busy || !(st.requests || []).some(x => x.status === "new")) return;
     if (!learn.open.on() && !(learn.juniorGemOk && learn.juniorGemOk())) return;
     // paced through the day: when the open brains' room is used faster than the day goes, wait (Gemini's junior share may go on)
-    if (learn.open.paceOk && !learn.open.paceOk() && !(learn.juniorGemOk && learn.juniorGemOk())) return;
+    // (2 Jan: a one-line job Claude gave waited an hour — the day's pace was behind, so the loop never started) an owner's /
+    // Claude's own request (not a 🧪 Lab idea or 🎯 mission) does not wait for the day's pace
+    const ownerJob = (st.requests || []).some(x => x.status === "new" && !/^(🧪|🎯)/.test(String(x.text || "")));
+    if (!ownerJob && learn.open.paceOk && !learn.open.paceOk() && !(learn.juniorGemOk && learn.juniorGemOk())) return;
     run(0).then(r => { if (r && !r.busy) console.log("Junior: picked up waiting jobs" + (r.made != null ? " (" + r.made + " made)" : "")); }).catch(() => {});
   }, 15 * 60e3).unref();
 
