@@ -280,7 +280,7 @@ module.exports = function makeReels({ DATA_DIR, media, voice, freeVoice = null }
         //  general scene) Commons searches the whole page text, so a general query's photo must name a subject word in its own title too
         if (names.includes(q)) return qw.every(w => t.includes(w));
         const sw = qw.filter(w => !/^(closeup|close|lights?|abstract|macro|night|view|india|indian|people|technology|driving|riding|walking|playing)$/.test(w));
-        return !sw.length || sw.some(w => t.includes(w)); })); } catch (e) { lastError = "Commons: " + e.message; } }
+        return !qw.length || (sw.length ? sw : qw).some(w => t.includes(w)); })); } catch (e) { lastError = "Commons: " + e.message; } }
       for (const x of list) {
         if (out.length >= want) break;
         if (PHOTO_SEEN.includes(x.id) || out.some(o => o.id === x.id) || foreign(x.title) || wrongTeam(x.title)) continue;
