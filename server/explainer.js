@@ -44,12 +44,17 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
   let listK = 0;
   const ORDW = /^\s*(first|second|third|fourth|fifth|sixth|seventh|మొదట|ఒకటో|రెండ|మూడ|నాలుగ|నాల్గ|ఐద|ఆర[ోవ]|ఏడ|\d+[.)])/i;
   const fewSteps = j => listK > 0 && j.scenes.filter(s => s && (s.step || ORDW.test(String(s.label || "")) || ORDW.test(String(s.say || "")))).length < listK - 1;
-  const thin = j => !j || !Array.isArray(j.scenes) || j.scenes.length < thinMin || fewSteps(j) || j.scenes.every(s => !s || !s.visual || (s.visual.type === "statement" && !s.visual.q));
+  // (2 Jan, Habit's own dengue reel: the "5 precautions" were "4 strains", "DENV-3", "symptoms like COVID" — facts, not things
+  // to DO) a tips / precautions / ways list needs steps a viewer can do: each says what to do ("…ండి", "do / avoid / use …")
+  let howTo = false;
+  const IMPER = /(ండి|ండీ|కండి|వద్దు|కూడదు|చేయాలి|వాడాలి|ఉంచాలి|తాగాలి|తినాలి|పెట్టాలి)[.!,\s]|(ండి|వద్దు|కూడదు|ాలి)$|\b(do|don't|avoid|use|keep|wear|drink|eat|call|check|wash|cover|empty|put|get|go|see|visit|take|stop|turn|share|never|always)\b/i;
+  const notDoable = j => howTo && j.scenes.filter(s => s && (s.step || ORDW.test(String(s.say || ""))) && (IMPER.test(String(s.say || "").trim()) || IMPER.test(String(s.en || "")))).length < listK - 1;
+  const thin = j => !j || !Array.isArray(j.scenes) || j.scenes.length < thinMin || fewSteps(j) || notDoable(j) || j.scenes.every(s => !s || !s.visual || (s.visual.type === "statement" && !s.visual.q));
   async function plan(topic, facts = "", n = 18) {
-    let j = null, by = ""; thinMin = Math.min(10, Math.max(6, n - 3)); listK = (String(topic).match(/(\d{1,2})\s*(?:\S*\s*)?(ప్రదేశా|జాగ్రత్త|చిట్కా|మార్గా|కారణా|విషయా|స్టెప్|సూత్రా|tips?|ways?|places?|steps?|reasons?|things?)/i) || [])[1] | 0;
+    let j = null, by = ""; thinMin = Math.min(10, Math.max(6, n - 3)); listK = (String(topic).match(/(\d{1,2})\s*(?:\S*\s*)?(ప్రదేశా|జాగ్రత్త|చిట్కా|మార్గా|కారణా|విషయా|స్టెప్|సూత్రా|tips?|ways?|places?|steps?|reasons?|things?)/i) || [])[1] | 0; howTo = /జాగ్రత్త|చిట్కా|మార్గా|సూత్రా|ఎలా|tips?|ways?|steps?|how to|precaution/i.test(String(topic));
     for (let t = 0; t < 2 && thin(j); t++) {
       const out = await learn.callClaude({ patient: true, search: false, maxTokens: 6000, system: SYS,
-        messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." + (listK ? "\n\nThis is a LIST of " + listK + " items: give exactly " + listK + " scenes with \"step\" (no 1 to " + listK + "), each one item of the TOPIC itself; the facts only support them." : "") + (t ? "\n\nThe last script was too thin or missed the list: give " + n + " scenes, EVERY scene with its picture kind and English searches" + (listK ? ", and the " + listK + " steps of the topic" : "") + "." : "") }] });
+        messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." + (listK ? "\n\nThis is a LIST of " + listK + " items: give exactly " + listK + " scenes with \"step\" (no 1 to " + listK + "), each one item of the TOPIC itself; the facts only support them." + (howTo ? " Each step is an ACTION the viewer can do today, said as advice (\"…చేయండి\", \"…వాడండి\", \"…వద్దు\") — never a fact about the subject (types, history, names of diseases)." : "") : "") + (t ? "\n\nThe last script was too thin or missed the list: give " + n + " scenes, EVERY scene with its picture kind and English searches" + (listK ? ", and the " + listK + " steps of the topic" : "") + "." : "") }] });
       const tx = String(out.text || ""); let k = null; try { k = JSON.parse(tx.slice(tx.indexOf("{"), tx.lastIndexOf("}") + 1)); } catch (e) { }
       if (k && Array.isArray(k.scenes) && (!j || k.scenes.length > j.scenes.length || thin(j))) { j = k; by = out.model || out.by || ""; }
       if (thin(k)) console.error("Explainer: a thin script came (" + (k && k.scenes ? k.scenes.length : 0) + " scenes, by " + (out.model || "?") + ")" + (t ? "" : "; asked again"));
