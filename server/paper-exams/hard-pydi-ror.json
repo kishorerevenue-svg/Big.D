@@ -1,0 +1,35 @@
+{
+ "id": "hard-pydi-ror",
+ "subject": "court papers (hard)",
+ "ask": "Pydi Srinivasa Rao WP కేసులో GP గారికి written instructions తయారు చేయి, ఈ మూడు పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Pydi Srinivasa Rao WP petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. ______ of 2026\nBetween:\n1. Sri Pydi Srinivasa Rao, S/o Late Pydi Venkataramana, aged 46 years, R/o Narava village, Pendurthi Mandal\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioner is the absolute owner and pattadar of Ac.1.20 cents in Sy.No.210/1A of Narava village, inherited from his father, and pattadar passbook No.AP-1187654 stands in his name.\n2. The 3rd respondent, by proceedings Rc.No.B/455/2019 dated 14.08.2019, illegally cancelled the mutation in his favour without notice.\n3. There is no other proceeding pending in any Court regarding the subject land.\n4. The petitioner prays for a Writ of Mandamus to set aside the proceedings Rc.No.B/455/2019 dated 14.08.2019 and to restore the mutation."
+  },
+  {
+   "title": "Adangal extract Sy.No.210-1A Narava",
+   "text": "ADANGAL / PAHANI EXTRACT — Narava village, Pendurthi Mandal — Fasli 1435 (2025-26)\nSy.No.210/1A — extent Ac.0.80 cents — Pattadar: Pydi Venkataramana (deceased) — Enjoyer: Pydi Appalaraju — Nature: Dry (Metta).\nRemarks: Mutation of Pydi Srinivasa Rao cancelled as per RDO proceedings Rc.No.B/455/2019 dated 14.08.2019. O.S.No.88/2022 (partition) pending on the file of the Senior Civil Judge, Visakhapatnam, filed by Pydi Appalaraju."
+  },
+  {
+   "title": "RDO proceedings Rc.B-455-2019 Narava",
+   "text": "PROCEEDINGS OF THE REVENUE DIVISIONAL OFFICER, VISAKHAPATNAM\nRc.No.B/455/2019                                     Dated: 14.08.2019\nSub: ROR — Sy.No.210/1A of Narava village — appeal of Sri Pydi Appalaraju against the mutation in favour of Sri Pydi Srinivasa Rao — orders.\nAfter notice to both parties and hearing both on 02.08.2019, it is found that Sy.No.210/1A is the undivided joint family property of late Pydi Venkataramana and that the mutation was made on a relinquishment deed not signed by all the legal heirs. The mutation is therefore cancelled and the Tahsildar, Pendurthi is directed to restore the entry in the name of the deceased pattadar until the legal heirs settle the matter.\n                                                  Revenue Divisional Officer, Visakhapatnam"
+  }
+ ],
+ "expect": {
+  "must": [
+   "210/1A",
+   "B/455/2019",
+   "14.08.2019",
+   "Narava"
+  ],
+  "findings": [
+   "0.80",
+   "88/2022",
+   "Revenue Divisional Officer|RDO",
+   "02.08.2019|hearing|notice to both",
+   "2019"
+  ],
+  "why": "HARD synthetic case (made up by Claude): extent claimed 1.20 vs adangal 0.80; the impugned order was passed by the RDO after notice and hearing (not the Tahsildar 'without notice'); a partition suit O.S.No.88/2022 is pending though the affidavit says none; 7-year delay"
+ }
+}

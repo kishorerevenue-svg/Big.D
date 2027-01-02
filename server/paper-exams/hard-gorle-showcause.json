@@ -1,0 +1,31 @@
+{
+ "id": "hard-gorle-showcause",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.4512 of 2026 Gorle Apparao కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Gorle Apparao WP 4512-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 4512 of 2026\nBetween:\n1. Sri Gorle Apparao, S/o Gorle Ramaiah, aged 58 years, R/o Vepagunta, Pendurthi Mandal\n2. Sri Gorle Ganesh, S/o Gorle Apparao, aged 30 years\n... Petitioners\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioners are in possession of Ac.0.30 cents in Sy.No.15/2 of Vepagunta village for the last 40 years and raised a dairy shed.\n2. The 2nd respondent passed an order of eviction in Rc.No.E/77/2026 dated 10.03.2026 and is about to demolish the shed.\n3. The order is passed without hearing the petitioners.\n4. The petitioners pray to quash the eviction order Rc.No.E/77/2026 dated 10.03.2026."
+  },
+  {
+   "title": "Show cause notice Rc.E-77-2026 Vepagunta",
+   "text": "PROCEEDINGS OF THE TAHSILDAR, PENDURTHI MANDAL, VISAKHAPATNAM DISTRICT\nRc.No.E/77/2026                                     Dated: 10.02.2026\nSHOW CAUSE NOTICE UNDER SECTION 6 OF THE A.P. LAND ENCROACHMENT ACT, 1905\nTo\nSri Gorle Apparao, S/o Gorle Ramulu, Vepagunta.\nIt is reported by the VRO that you have put up a shed over Ac.0.30 cents in Sy.No.15/2 of Vepagunta village, which is the tank bed of \"Vepagunta Peddacheruvu\". You are hereby directed to show cause within 15 days why you should not be evicted. Your explanation, if any, will be considered and you will be heard in person before any order is passed.\n                                                  Tahsildar, Pendurthi"
+  }
+ ],
+ "expect": {
+  "must": [
+   "4512",
+   "15/2",
+   "E/77/2026",
+   "Vepagunta"
+  ],
+  "findings": [
+   "10.02.2026",
+   "show cause|షోకాజ్",
+   "Ramulu",
+   "cheruvu|tank",
+   "premature|only a notice|no order|not an order|no final order"
+  ],
+  "why": "HARD synthetic case (made up by Claude): the affidavit calls it an eviction ORDER of 10.03.2026 but the paper is a SHOW CAUSE notice of 10.02.2026 (no order yet: the petition is premature); the father's name differs (Ramaiah vs Ramulu); the land is a tank bed"
+ }
+}

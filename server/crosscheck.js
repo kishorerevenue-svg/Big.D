@@ -35,13 +35,16 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     const isClaim = /petition|petitioner|prays|claims?|w\.?p\.?\s*no|\bwrits?\b|పిటిషన్|కోరుతున్న|క్లెయిమ్/i.test(t);
     const isList = !isClaim && /22\s*-?\s*\(?a\)?|prohibited|నిషేధ|prohibitory/i.test(t);   // a petition ABOUT the list is not the list
     const survey = [];
-    const RE = /(?:sy\.?\s*no\.?|s\.\s*no\.?|survey\s*(?:no\.?|number)|సర్వే\s*(?:నెం\.?|నంబర్|నెంబర్)?)\s*:?\s*((?:\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)(?:\s*(?:,|and|&|మరియు)\s*\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)*)/gi;
+    const RE = /(?:sy\.?\s*no\.?|(?<!o\.?\s*)s\.\s*no\.?|survey\s*(?:no\.?|number)|సర్వే\s*(?:నెం\.?|నంబర్|నెంబర్)?)\s*:?\s*((?:\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)(?:\s*(?:,|and|&|మరియు)\s*\d+[A-Za-z]?(?:\s*\/\s*[0-9A-Za-z]+)*)*)/gi;
     let m;
     while ((m = RE.exec(t))) {
       const rest = t.slice(m.index + m[0].length), nextSy = rest.search(/sy\.?\s*no|survey\s*no|సర్వే/i);
       const after = t.slice(m.index, m.index + m[0].length + (nextSy >= 0 ? Math.min(nextSy, 160) : 160));   // only up to the next survey number
-      const ext = (after.match(/ac\.?\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:acres?|ఎకరాలు|ఎకరం|cents|సెంట్లు|guntas|గుంటలు|sq\.?\s*(?:yds?|yards|ft))/i) || [""])[0];
-      const who = (after.match(/pattadar\s+([A-Z][A-Za-z. ]{2,30}?)(?=[.,;]|$)/) || t.slice(Math.max(0, m.index - 160), m.index).match(/(?:Sri|Smt|Shri)\.?\s+([A-Z][A-Za-z. ]{2,30}?)(?=[,;]| who| is| claims|$)/) || [, ""])[1].trim();
+      // (2 Jan, the hard paper exam: "Ac.1.20 cents in Sy.No.210/1A" — the extent stood BEFORE the number and was missed, so
+      // 1.20 claimed against 0.80 in the adangal was never compared) the 40 letters before the number are read too
+      const EXT = /ac\.?\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:acres?|ఎకరాలు|ఎకరం|cents|సెంట్లు|guntas|గుంటలు|sq\.?\s*(?:yds?|yards|ft))/i;
+      const ext = (after.match(EXT) || t.slice(Math.max(0, m.index - 40), m.index).match(new RegExp("(" + EXT.source + ")[^.;\\n]{0,20}$", "i")) || [""])[0].replace(/\s+in\s*$/i, "");
+      const who = (after.match(/pattadar\s*[:\s-]\s*([A-Z][A-Za-z. ]{2,30}?)(?=[.,;(—]|\s—|$)/) || t.slice(Math.max(0, m.index - 160), m.index).match(/(?:Sri|Smt|Shri)\.?\s+([A-Z][A-Za-z. ]{2,30}?)(?=[,;]| who| is| claims|$)/) || [, ""])[1].trim();
       for (const no of m[1].split(/\s*(?:,|and|&|మరియు)\s*/)) survey.push({ no: no.replace(/\s+/g, ""), village: "", extent: ext, whose: /govern|poramboke|ప్రభుత్వ/i.test(after) ? "Government" : who, what: isList ? "in list" : isClaim ? "claimed" : "mentioned" });
     }
     return { kind: isList ? "22A prohibited list" : isClaim ? "petition / claim" : "record", date: (t.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/) || [""])[0], refs: [], people: [], survey,
@@ -122,7 +125,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   // addressed to, the land's classification. Also: a petitioner who wrote that they never agreed to the case. Done on the
   // raw text by rules: no brain needed, so it works even when every brain is busy.
   const REF = /\b(?:Rc|R\.C|Roc|Proc|Lr|Ref|File|Endt|D\.Dis|C\.No|O\.A|Notice)\.?\s*No\.?\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-.()]{2,30}[A-Z0-9)])/gi;
-  const SY = /(?:Sy\.?\s*No\.?|S\.\s*No\.?|R\.?S\.?\s*No\.?|survey\s*(?:no\.?|number)|సర్వే\s*(?:నెం\.?|నంబరు|నంబర్|నెంబర్)?)\s*[:.]?\s*(\d{1,4}(?:\s*\/\s*[0-9A-Z]{1,4}){0,3})/gi;
+  const SY = /(?:Sy\.?\s*No\.?|(?<!O\.?\s*)S\.\s*No\.?|R\.?S\.?\s*No\.?|survey\s*(?:no\.?|number)|సర్వే\s*(?:నెం\.?|నంబరు|నంబర్|నెంబర్)?)\s*[:.]?\s*(\d{1,4}(?:\s*\/\s*[0-9A-Z]{1,4}){0,3})/gi;
   const normRef = r => String(r).toUpperCase().replace(/[^A-Z0-9\/]/g, "").replace(/\/+$/, "");
   const sysOf = t => [...new Set([...String(t).matchAll(SY)].map(m => m[1].replace(/\s+/g, "")))];
   const PETN = /writ petition|petitioner|affidavit|పిటిషనర్|రిట్ పిటిషన్|అఫిడవిట్/i;
@@ -136,6 +139,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   const factOf = new Map();
   function challenged(docs) {
     const flags = []; const F = (flag, fact) => { flags.push(flag); if (fact) factOf.set(flag, fact); };
+    const doneP = new Set();
     const petitions = docs.filter(d => PETN.test(d.text.slice(0, 3000)));
     for (const pt of petitions) {
       const claimed = sysOf(pt.text), names = petitionersOf(pt.text);
@@ -159,6 +163,23 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
             const others = names.filter(n => !hit.includes(n));
             if (others.length) F(`${tag} is addressed only to ${to.trim()}; it is not addressed to ${others.join(", ")} — they are not affected by it and have no cause of action on it.`,
               `The impugned notice ${refTxt} is addressed only to ${to.trim().replace(/[,.]\s*$/, "")}; it is not addressed to ${others.join(", ")}. They are not affected by it and have no cause of action to challenge it.`); }
+          // (2 Jan, the HARD paper exams) what the attacked paper really is, against what the petition says it is:
+          // a show-cause notice is not an order (the petition is premature); who passed it (a respondent or not); what the
+          // paper records about notice and hearing; and how old it is (delay)
+          if (!doneP.has(pt.title + "|" + ref + "|" + d.title)) { doneP.add(pt.title + "|" + ref + "|" + d.title);
+            const isSC = /show[\s-]*cause|why\s+(?:you\s+)?should\s+not|explanation[^.]{0,40}within|షోకాజ్/i.test(seg) && !/\bit is (?:hereby )?ordered\b|(?<!before (?:any |an )?)orders? (?:is|are) (?:hereby )?passed|hereby evicted|is (?:therefore )?cancelled|are cancelled/i.test(seg);
+            if (isSC && /\border\b|quash|set aside/i.test(pt.text)) F(`${tag} is only a SHOW-CAUSE notice — it asks for an explanation and promises a hearing; no order has been passed. The petition calls it an order: say the writ petition is premature.`,
+              `The impugned ${m[0].trim()}${dt ? " dated " + dt : ""} is only a show-cause notice calling for an explanation; no final order has been passed. The writ petition is premature and is liable to be dismissed; the petitioners may submit their explanation before the authority.`);
+            const by = (seg.match(/PROCEEDINGS OF THE\s+([A-Z][A-Za-z ,.]{3,60}?)(?:,|\n|$)/i) || [])[1];
+            const resp = (pt.text.split(/\bAND\b/)[1] || "").split(/Respondents/i)[0] || "";
+            if (by && !/tahsildar|mandal revenue/i.test(by) && !new RegExp(by.trim().split(/\s+/).slice(-2).join("\\s+"), "i").test(resp)) F(`${tag} was passed by the ${by.trim()}, who is NOT a respondent in the petition (it blames the Tahsildar): say who passed it and that the proper authority is not made a party.`,
+              `The impugned proceedings ${m[0].trim()}${dt ? " dated " + dt : ""} were passed by the ${by.trim()}, not by the Tahsildar; the ${by.trim()} is not arrayed as a respondent.`);
+            if (!isSC && /without (?:any )?(?:notice|hearing|giving (?:any )?opportunity|enquiry)/i.test(pt.text) && /after (?:issuing )?notice|notice to both|hearing both|heard both|were heard|was heard|after hearing/i.test(seg)) F(`${tag} itself records notice and a hearing, though the petition says it was done without notice: say so.`,
+              `Contrary to the petition, the impugned proceedings ${m[0].trim()} record that notice was given and the parties were heard before the order was passed.`);
+            const yr = Number((dt || "").slice(-4)), wpY = Number((pt.text.match(/W\.?\s*P\.?\s*No\.?[^\n]{0,20}?of\s*((?:19|20)\d\d)/i) || [])[1]) || new Date().getFullYear();
+            if (yr && wpY - yr >= 3 && !doneP.has("delay|" + pt.title + "|" + ref) && doneP.add("delay|" + pt.title + "|" + ref)) F(`${tag} is of ${dt}: the petition comes ${wpY - yr} years later — say there is delay and laches.`,
+              `The impugned proceedings are dated ${dt}; the writ petition is filed about ${wpY - yr} years later, and it is liable to be dismissed on the ground of delay and laches.`);
+          }
           // (2 Jan, the paper exam: a "Poramboke (Road)" notice was called "a water body") the classification as the paper
           // writes it (with its bracket: "Poramboke (Road)"), and its KIND said rightly — water body, road, burial ground, hill…
           const cls = seg.match(WATER); if (cls) { const full = (seg.slice(Math.max(0, cls.index - 40), cls.index + 60).match(/[“"']([^”"']{3,50})[”"']/) || [])[1] || cls[0];
@@ -168,6 +189,20 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
             F(`${tag} says the land in it is “${full}” — ${kind}: say its classification and that it cannot be regularised or claimed.`,
               `As per the impugned notice ${refTxt}, ${its.length ? "Sy.No " + its.join(", ") : "the land in it"} is classified as “${full}” — ${kind} — which cannot be regularised or claimed by any private person.`); }
         }
+      }
+    }
+    // (2 Jan, the HARD paper exam) the affidavit says no other case is pending, but another paper shows a suit on the same
+    // survey number — suppression of a material fact; and the land record shows ANOTHER (or a deceased) pattadar
+    for (const pt of petitions) { const claimed = sysOf(pt.text); if (!claimed.length) continue;
+      for (const d of docs) { if (d === pt) continue; const same = sysOf(d.text).filter(x => claimed.includes(x)); if (!same.length) continue;
+        const suit = d.text.match(/\b(O\.?\s*S\.?\s*No\.?\s*\d+\/\d{4}|A\.?\s*S\.?\s*No\.?\s*\d+\/\d{4}|suit\s+No\.?\s*\d+\/\d{4})[^.\n]{0,120}?(pending|filed)/i);
+        if (suit && /no (?:other )?(?:proceeding|suit|case|litigation)s?[^.]{0,40}pending|not filed any/i.test(pt.text) && !pt.text.includes(suit[1].replace(/\s+/g, "")) && !pt.text.includes(suit[1]))
+          F(`“${d.title}” shows ${suit[1]} ${suit[2]} on Sy.No ${same.join(", ")}, but the affidavit says no other case is pending — suppression of a material fact: say so.`,
+            `The petitioner has suppressed that ${suit[1]} is ${suit[2]} in respect of Sy.No ${same.join(", ")} (as per ${d.title}), while stating in the affidavit that no other proceeding is pending. The writ petition is liable to be dismissed for suppression of material facts.`);
+        const pd = d.text.match(/Pattadar\s*[:\-]\s*([A-Z][A-Za-z. ]{2,40}?)\s*(\((?:deceased|late|died)\)|—|,|\n)/i);
+        if (pd && /pattadar|passbook/i.test(pt.text)) { const names = petitionersOf(pt.text); const nm = pd[1].trim();
+          if (names.length && !names.some(n => short(n).filter(w => short(nm).includes(w)).length >= 2)) F(`“${d.title}” shows the pattadar of Sy.No ${same.join(", ")} as ${nm}${/deceased|late|died/i.test(pd[2]) ? " (deceased)" : ""}, not the petitioner who claims to be pattadar: say so.`,
+            `As per ${d.title}, the pattadar of Sy.No ${same.join(", ")} is ${nm}${/deceased|late|died/i.test(pd[2]) ? " (deceased)" : ""}, and not the petitioner; the petitioner's claim to be the pattadar is not supported by the revenue record.`); }
       }
     }
     // (2 Jan, the 22-A paper exam) the petition calls it private / bought land, but a Government record on the SAME survey
@@ -203,7 +238,10 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
         const l = refDates.get(ref) || []; if (!l.some(x => x.dd === dd && x.title === d.title)) l.push({ dd, title: d.title, as: m[0].trim() }); refDates.set(ref, l);
       }
       for (const m of t.matchAll(/((?:Smt|Sri|Kum|Shri)\.?\s*)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\s*,\s*(S\/o|W\/o|D\/o|H\/o)\.?\s*((?:Late\s+)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})/g)) {
-        const who = m[2].trim(), k = who.toLowerCase(), r = (m[3] + " " + m[4]).replace(/\s+/g, " ").trim();
+        // (2 Jan, the hard paper exam: "To\nSri Gorle Apparao" was read as the person "To Sri Gorle Apparao", so his father's
+        // different name in the notice was never compared) words before the name — To, From, Sri, Smt — are taken off
+        const who = m[2].trim().replace(/^(?:(?:To|From|Sri|Smt|Kum|Shri|Mr|Mrs|Ms|Dr)\.?\s+)+/, ""), k = who.toLowerCase(), r = (m[3] + " " + m[4]).replace(/\s+/g, " ").trim();
+        if (who.split(/\s+/).length < 2) continue;
         const l = rel.get(k) || []; if (!l.some(x => x.r.toLowerCase() === r.toLowerCase())) l.push({ who, r, title: d.title }); rel.set(k, l);
       }
     }
