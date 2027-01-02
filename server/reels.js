@@ -707,11 +707,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if ((!r.ok || !(j.hits || []).length) && Date.now() - (global.__pbSaid || 0) > 3600e3) { global.__pbSaid = Date.now(); console.error("Reels: Pixabay gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
       for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.largeImageURL || h.webformatURL, title: String(h.tags || "") }); } catch (e) { } }
     const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);
-    for (const x of lists.filter(named).slice(0, 8)) {
-      if (usedPh.has(x.url) && !opt.reuse) continue;   // (the subject pool may repeat a photo of an earlier video: better than an empty screen)
+    // (2 Jan) the first 8 matches were tried even when all were used ones — the fresh stock photos after them never came:
+    // the unused ones go first (the subject pool may repeat a photo of an earlier video: better than an empty screen)
+    const order = [...lists.filter(x => named(x) && !usedPh.has(x.url)), ...(opt.reuse ? lists.filter(x => named(x) && usedPh.has(x.url)) : [])];
+    const ps = global.__phStat = global.__phStat || {};
+    for (const x of order.slice(0, 8)) {
       const out = base + ".img";
-      if (await picture(x.url, out)) { usedPh.set(x.url, now); return out; }
+      if (await picture(x.url, out)) { usedPh.set(x.url, now); const k = String(x.id || "").startsWith("px") ? "pexels" : String(x.id || "").startsWith("pb") ? "pixabay" : /openverse/i.test(String(x.url)) || x.ov ? "openverse" : "commons/other"; ps[k] = (ps[k] || 0) + 1; return out; }
+      ps.failedDownload = (ps.failedDownload || 0) + 1;
     }
+    ps.none = (ps.none || 0) + 1;
     return "";
   }
   return { handle, stats, has, make, tick, file, photoFor, gtts, musicFile: cat => musicFor({ cat }) };

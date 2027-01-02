@@ -340,7 +340,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     }
     // how many scenes got a picture — a video of bare screens must show in the log, not only on the screen
     { const bare = scenes.filter(x => x.visual && x.visual.type === "statement").length;
-      console.log(`Explainer: pictures for ${scenes.length - bare} of ${scenes.length} scene(s)` + (pool.length ? `, ${pool.length} subject photo(s)` : ", no subject photo found") + (bare ? ` — ${bare} bare` : "") + (process.env.PEXELS_API_KEY || process.env.PIXABAY_API_KEY ? "" : " (no free stock-photo key set)")); }
+      console.log(`Explainer: pictures for ${scenes.length - bare} of ${scenes.length} scene(s)` + (pool.length ? `, ${pool.length} subject photo(s)` : ", no subject photo found") + (bare ? ` — ${bare} bare` : "") + (process.env.PEXELS_API_KEY || process.env.PIXABAY_API_KEY ? "" : " (no free stock-photo key set)") + " · photos so far: " + JSON.stringify(global.__phStat || {})); }
     // join with quick moves
     const out = path.join(DIR, "explainer-" + Date.now() + ".mp4");
     const args = ["-y", "-v", "error"]; clips.forEach(c => args.push("-i", c));
