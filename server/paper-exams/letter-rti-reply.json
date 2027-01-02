@@ -21,9 +21,9 @@
   ],
   "findings": [
    "24",
-   "6\\(3\\)|6 \\(3\\)|Section 6",
-   "Sub-Registrar|సబ్ రిజిస్ట్రార్",
-   "2\\(f\\)|2 \\(f\\)|not information|opinion",
+   "6(3)|6 (3)",
+   "Sub-Registrar|Sub Registrar|సబ్ రిజిస్ట్రార్",
+   "2(f)|2 (f)|not information|opinion",
    "M/1502/2023"
   ],
   "why": "synthetic office case (made up by Claude): an RTI reply must go item by item — item 1 available on paying Rs.24 for 12 pages (Proc.No.M/1502/2023), item 2 transferred to the Sub-Registrar, Pendurthi under Section 6(3) (not 'rejected'), item 3 is a request for reasons, not information under Section 2(f), but the grounds are in the proceedings of item 1"
