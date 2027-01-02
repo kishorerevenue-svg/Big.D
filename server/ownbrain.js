@@ -285,7 +285,9 @@ ${found.length ? found.join("\n\n") : "(none)"}`;
     // (13 Dec: with every cloud brain resting, the server's tiny brain answered "section 2A of the Inam Act" with ENO tablets.)
     // The tiny brain here doesn't answer law, medicine or money rules: an honest "ask me again shortly" is better than a wrong answer.
     if (here && !photo && /\b(section|sec\.?|act|g\.?\s?o\.?|rule|rules|regulation|tablet|medicine|dose|mg|loan|interest|tax)\b|సెక్షన్|చట్టం|జీవో|నిబంధన|మందు|మాత్ర|డోస్|పన్ను|వడ్డీ/i.test(question)) {
-      const te = /[\u0C00-\u0C7F]/.test(question) || lang === "te";
+      // (2 Jan, Claude's exam: "…EMI entha? motham interest entha kadatham?" — Telugu in English letters — got an English line
+      // above the Telugu sum) Telugu typed in English letters is Telugu
+      const te = /[\u0C00-\u0C7F]/.test(question) || lang === "te" || /\b(entha|enta|enthaa|nelaki|nelakii|kadatham|kattali|kattalsindi|teeskunte|teesukunte|tisukunte|motham|mottam|vaddi|rupayalu|cheppu|kavali|undi|ledu|enti|emi|ayithe|aite|antha)\b/i.test(question);
       // (31 Dec, Claude's exam: an EMI question got "I must read the Act" — the exact sum is worked out by the calculator below it)
       if (/\b(loan|interest|emi)\b|లోన్|రుణం|వడ్డీ|ఈఎంఐ/i.test(question) && !/\b(section|act|g\.?\s?o|rule)\b|సెక్షన్|చట్టం|జీవో|నిబంధన/i.test(question))
         return { text: JSON.stringify({ reply: te ? "లెక్క కింద ఖచ్చితంగా ఇచ్చాను. వడ్డీ రేటు, ఫీజులు మీ బ్యాంక్ ఇచ్చిన పత్రంలో ఒకసారి సరిచూసుకోండి." : "The exact sum is below. Please check the rate and fees on your bank's own paper.", emotion: "thinking" }), sources: [], clean: true };

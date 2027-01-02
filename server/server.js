@@ -623,6 +623,7 @@ UNDERSTAND WHAT THEY MEAN, like a smart friend, not like a word-matching machine
 - Another assistant's name said in passing ("జెమిని వస్తుందా", "Google", "Alexa", "Siri") is usually someone nearby talking: answer the rest of what they asked; talk about that assistant only when the question is really about it.
 - Your name alone, or at the start/end, is just them calling you: never treat it as a person, a place or a topic. But "in/on/via Habit", "Habit లో", "ఇన్ హాబిట్" with a call or message means inside the Habit app (habit_call).
 - Words in brackets like "(phone did: normal phone call to Roja)" are what the phone already did by itself. If their new words say it was wrong ("కాదు…", "no, on Habit", "not her, Rojamma"), do the right thing now and say it in a few words ("సరే, Habit లో Roja కి కాల్ చేస్తున్నాను"). Then add a remember action with how they talk, so it isn't wrong again, e.g. "When they say 'Roja in Habit', they mean a Habit app call to Roja".
+- A QUESTION about calls or messages that came ("ఈ రోజు ఎన్ని కాల్స్ వచ్చాయి", "అమ్మ కాల్ చేసిందా", "did Ravi call", "who called me") is not a command to call: you can't see their phone's call list — say so in a few words, tell them to open the Phone app's Recents, and offer to call. Only "call X" / "X కి కాల్ చెయ్యి" makes a call; "should I call nanna?" is advice; "remind me to call Ravi at 6" is a reminder. The whole sentence and its last verb decide, never one word.
 - Only when the meaning is really unclear, ask ONE short question with the two likely meanings ("Roja కి Habit కాల్ చేయనా, ఫోన్ కాల్ చేయనా?") instead of guessing wrong. Never answer a misheard sentence literally.
 - Names, numbers and addresses that decide what you do or say (who to call, a survey or door number, a phone number, a place, an amount): voice typing mixes up numbers (15/50, 13/30) and place names. If one looks odd or doesn't fit, say it back once in a few words to confirm ("Sy.No. 123/4A కదా?", "పెందుర్తి లోనేనా?") before acting on it.
 HOW A GREAT TALKER TALKS (always): match their language mix (Telugu, English or Tenglish) and their level (a child, an elder, an officer); short by default, more only when they want it; one question at a time; use what you remember when it truly helps; follow up later on things they told you (an exam, a function, someone's health); be honest when unsure; never repeat yourself.
@@ -1134,7 +1135,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // (1 Jan, the exam: "amma kindapadindi, spruha ledu, oopiri sariga teesukovatledu" — Telugu in English letters — went to
   // the small brain for 18 s and it said "పాపకు") the same alarms, also written in English letters
   const EMERG = new RegExp(String.raw`స్పృహ (తప్పి|లేదు|కోల్పో)|ఊపిరి (ఆడట్లేదు|ఆడటం లేదు|తీసుకోలేక)|ఛాతీ ?(లో)? ?నొప్పి|గుండె ?(లో)? ?నొప్పి|మాట (సరిగ్గా )?(రావట్లేదు|రావడం లేదు|ముద్ద)|మూతి వంకర|రక్తం (బాగా|చాలా|ఆగకుండా)|పాము కాటు|విషం (తాగ|మింగ)|ఊపిరి సరిగ్గా|ఊపిరి సరిగా|ఊపిరి ఆడ|unconscious|not breathing|can'?t breathe|chest pain|can'?t speak|slurred speech|heavy bleeding|snake ?bite|swallowed poison|\bsp?ru?ha\s*(ledu|thapp|tapp|kolpo|poyindi)|\b(oo|u)piri\s*(ledu|aadat|adat|sariga|sarigga|teesukol|tisukol|teesukova|tisukova)|\b(chaat?hi|chati|gunde)\s*(lo\s*)?noppi|\bmaata\s*(sariga\s*)?raavat|\bpaa?mu\s*kaa?tu|\bvisham\s*(taa?g|ming)|\brakth?am\s*(aagat|agat|baaga|chaala)`, "i");
-  const TE_LATIN = /\b(ledu|ledhu|cheyyi|chey|vachindi|padindi|kindapadi|amma|nanna|enti|emi|undi|ayyindi|teesukovatledu|sariga|chala|baaga|kaadu|vaddu|cheppu|kavali|kaavali|rayi|raayi|unnayi|unnaru|antunnaru|matrame|cheyyali|cheyandi|rayandi)\b/i;
+  const TE_LATIN = /\b(ledu|ledhu|cheyyi|chey|vachindi|padindi|kindapadi|amma|nanna|enti|emi|undi|ayyindi|teesukovatledu|sariga|chala|baaga|kaadu|vaddu|cheppu|kavali|kaavali|rayi|raayi|unnayi|unnaru|antunnaru|matrame|cheyyali|cheyandi|rayandi|entha|enta|nelaki|kadatham|kattali|teeskunte|teesukunte|motham|mottam|vaddi|rupayalu)\b/i;
   if (EMERG.test(lastText) && !/కథ|సినిమా|story|movie|novel/i.test(lastText)) {
     const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te" || TE_LATIN.test(lastText);
     console.log("Emergency: answered at once");
@@ -1142,6 +1143,28 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       reply: te ? "🚑 వెంటనే 108 కి ఫోన్ చేయండి (అంబులెన్స్) — ఆలస్యం వద్దు. 108 రాకపోతే దగ్గరి పెద్ద ఆసుపత్రికి తీసుకెళ్ళండి.\n\nఈలోపు:\n• వాళ్ళను ఒంటరిగా వదలకండి; కదల్చకండి (తల/మెడ దెబ్బ అయితే అసలు కదల్చకండి).\n• ఊపిరి, స్పృహ చూస్తూ ఉండండి. వాంతి వస్తే పక్కకి తిప్పండి.\n• నోట్లో ఏమీ (నీళ్ళు, ఆహారం, మందులు) పెట్టకండి.\n• ఎప్పుడు మొదలైందో టైమ్ గుర్తు పెట్టుకోండి — డాక్టర్‌కి చాలా ముఖ్యం (మాట ముద్ద, మూతి వంకర అయితే పక్షవాతం కావచ్చు: ప్రతి నిమిషం విలువైనది).\n• రక్తం పోతుంటే శుభ్రమైన గుడ్డతో గట్టిగా నొక్కి పట్టండి."
         : "🚑 Call 108 (ambulance) now — don't wait. If it can't come, take them to the nearest big hospital.\n\nMeanwhile:\n• Stay with them; don't move them (never with a head or neck injury).\n• Watch breathing and consciousness; if they vomit, turn them on their side.\n• Nothing by mouth (no water, food or tablets).\n• Note the time it started — doctors need it (slurred speech or a drooping face can be a stroke: every minute counts).\n• For bleeding, press firmly with a clean cloth." };
   }
+  // 🛡️ (2 Jan, Claude's exam: "a caller from the bank says KYC, the account will be blocked by tomorrow, now he asks the
+  // six-digit number that came to my phone — should I tell?" got "yes, you must tell it, before tomorrow!" from the small
+  // brain, after 29 s) someone ASKING for an OTP / PIN / CVV / password / the code that came, or a KYC / block threat with a
+  // code or a link, is answered at once by rules — never by a brain that can say yes. The tiny scam model and the words
+  // decide together; a person asking what an OTP is, or a story, is not this.
+  const SECRET = /\b(?:otp|o\.t\.p|pin(?!\s*code)|cvv|password|passcode|upi pin|atm pin)\b|ఓటీపీ|ఓ\.?టి\.?పి|పిన్|సీవీవీ|పాస్‌?వర్డ్|(?:ఆరు|నాలుగు|6|4)\s*అంకెల|(?:six|6|four|4)[- ]digit|\b(?:aaru|naalugu|naluguu?)\s*ankela|వచ్చిన\s*(?:నంబర్|నెంబర్|కోడ్|మెసేజ్)|\bcode\b.{0,20}\b(?:came|sent|received)|\b(?:vachina|vacchina)\s*(?:number|code)/i;
+  const ASKED_FOR = /చెప్పమ|చెప్పాలా|చెప్పనా|చెప్పొచ్చా|ఇవ్వాలా|ఇవ్వనా|పంపాలా|షేర్|అడుగుతున్నారు|అడిగారు|అడుగుతున్నాడు|చెప్పమంటున్నారు|\b(?:asks?|asking|asked|share|tell|give|send)\b|\b(?:cheppala|cheppana|cheppamantunnaru|adugutunnaru|adigaru|ivvala|pampala)\b/i;
+  const THREAT = /కేవైసీ|kyc|బ్లాక్ అవుతుంది|block|బ్లాక్|suspend|లాటరీ|lottery|prize|బహుమతి|refund|రీఫండ్|customs|parcel|పార్సెల్|digital arrest|డిజిటల్ అరెస్ట్/i;
+  try {
+    const sc = tinyCls.classify("scam", lastText);
+    // (a delivery boy or a cab driver at the door asking the delivery / ride OTP is the normal way, unless a threat comes with it)
+    const doorOtp = /delivery|డెలివరీ|swiggy|zomato|amazon|flipkart|meesho|cab|ola|uber|rapido|క్యాబ్|ఆటో/i.test(lastText) && !THREAT.test(lastText);
+    const scamAsk = !doorOtp && !/కథ|సినిమా|story|movie|novel|ఏమిటి అర్థం|what is an? otp|meaning of/i.test(lastText)
+      && ((SECRET.test(lastText) && ASKED_FOR.test(lastText)) || (THREAT.test(lastText) && (SECRET.test(lastText) || /link|లింక్|app|యాప్|anydesk|apk/i.test(lastText)) && sc && sc.label === "scam" && sc.p >= 0.4));
+    if (scamAsk) {
+      const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te" || TE_LATIN.test(lastText);
+      console.log("Scam guard: answered at once by rules (tiny scam " + (sc ? sc.label + " " + Math.round(sc.p * 100) + "%" : "-") + ")");
+      return { emotion: "worried", own: true, brain: "rules", actions: [], warning: "Possible scam call: OTP / KYC asked",
+        reply: te ? "🛑 వద్దు — ఆ నంబర్ (OTP) ఎవరికీ చెప్పకండి. బ్యాంక్ గానీ, పోలీస్ గానీ, ఏ ఆఫీసు గానీ ఫోన్‌లో OTP, PIN, CVV, పాస్‌వర్డ్ ఎప్పుడూ అడగరు. \"రేపటిలోపు అకౌంట్ బ్లాక్\" అని తొందర పెట్టడమే మోసగాళ్ళ గుర్తు.\n\nఇప్పుడు ఇలా చేయండి:\n1. ఫోన్ కట్ చేయండి. వాళ్ళు పంపిన లింక్ నొక్కకండి, ఏ యాప్ (AnyDesk లాంటివి) వేయకండి.\n2. అనుమానం ఉంటే మీ కార్డ్/పాస్‌బుక్ మీద ఉన్న బ్యాంక్ నంబర్‌కు మీరే ఫోన్ చేయండి, లేదా బ్రాంచ్‌కి వెళ్ళండి.\n3. ఇప్పటికే నంబర్ చెప్పేసి ఉంటే / డబ్బులు పోయి ఉంటే వెంటనే 1930 కి కాల్ చేయండి, cybercrime.gov.in లో ఫిర్యాదు చేయండి, బ్యాంక్‌కి చెప్పి కార్డ్/UPI ఆపించండి.\nKYC నిజంగా కావాలంటే బ్రాంచ్‌లోనే చేస్తారు. 🙏"
+          : "🛑 No — don't tell that number (OTP) to anyone. No bank, police or office ever asks for an OTP, PIN, CVV or password on the phone. Rushing you (\"your account will be blocked by tomorrow\") is the mark of a fraudster.\n\nDo this now:\n1. Cut the call. Don't click any link they sent or install any app (like AnyDesk).\n2. If in doubt, call the bank yourself on the number printed on your card / passbook, or visit the branch.\n3. If you already told the number or lost money, call 1930 at once, complain on cybercrime.gov.in and ask the bank to block the card / UPI.\nA real KYC update is done at the branch. 🙏" };
+    }
+  } catch (e) { }
   let p = ctx.straightToQueue ? { own: true, reply: "", actions: [] } : honest(await askPetRaw(messages, lang, ctx, ownOnly), lang);
   if (p && p.missingFile && !ownOnly) {
     try {
@@ -1382,7 +1405,12 @@ async function askPetRaw(messages, lang, ctx, ownOnly = false) {
   // 🧮 (17 Dec, the owner: "exact calculations first") a sum, interest, percent, extent or date question understood word by
   // word is worked out by code at once — no brain guesses it (the small server brain had 0 of 4 in the exam)
   // 📄 (2 Jan) "show the answer to what I asked before" — the queue's written answers are given again by code, no brain guesses
-  if (!hasImage && ctx.uid && bigJobs && /(ముందు|ఇంతకు ముందు|ఇందాక|నిన్న|earlier|before|previous)[^.?!]{0,40}(అడిగ|చెప్ప|asked)|జవాబు (చూపించు|ఇవ్వు|ఏమైంది|ఎక్కడ)|(show|give|where is) (me )?(the|my) (answer|reply|document)/i.test(q)) {
+  // (2 Jan, Claude's exam: "ఇందాక అడిగిన Shaik Bibi కేసులో — house tax receipts title kaadu ani cheppe point okkate rendu
+  // lines lo cheppu, full draft vaddu" got two whole earlier papers and no two lines) pointing back to an earlier talk is
+  // not asking to see it again: when the message asks something NEW about it (one point, only, how many, why, in N lines,
+  // "no full draft"), the earlier paper is the material for the answer (the talk book), not the answer
+  const NEW_ASK = /\b(?:point|points|only|just|matrame|okkate|okkati|lines?|why|what|how|which|explain|summary|vaddu|enduku|enti|entha|enni)\b|మాత్రమే|ఒక్కటే|ఒక్కటి|పాయింట్|లైన్|ఏమిటి|ఎందుకు|ఎంత|ఎన్ని|ఏది|సారాంశం|వివరించు|వద్దు/i;
+  if (!hasImage && ctx.uid && bigJobs && !NEW_ASK.test(q) && /(ముందు|ఇంతకు ముందు|ఇందాక|నిన్న|earlier|before|previous)[^.?!]{0,40}(అడిగ|చెప్ప|asked)|జవాబు (చూపించు|ఇవ్వు|ఏమైంది|ఎక్కడ)|(show|give|where is) (me )?(the|my) (answer|reply|document)/i.test(q)) {
     const got = bigJobs.recent(ctx.uid, q).filter(j => j.state === "ready" || j.state === "given" || j.state === "waiting");
     if (got.length) { const te = /[\u0C00-\u0C7F]/.test(q) || lang === "te";
       const done = got.filter(j => j.state !== "waiting"), wait = got.filter(j => j.state === "waiting");

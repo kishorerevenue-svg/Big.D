@@ -105,6 +105,8 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
     return best;
   }
 
+  // a question about the calls / messages that came (not a command to call)
+  const PHONE_LOG = /(?:ఎన్ని|ఎన్నిసార్లు|ఎవరు|ఎవరెవరు|ఏ\s*కాల్|మిస్డ్|how many|who|did|any|missed|enni|evaru|evarevaru)[^?]{0,40}(?:కాల్|మెసేజ్|\bcalls?\b|\bmessages?\b|\bsms\b)(?![\p{L}\p{M}])|(?:కాల్|ఫోన్|మెసేజ్|కాల్స్|call|calls|message|messages)\s*(?:\S+\s*){0,2}(?:చేసింది|చేశాడు|చేసాడు|చేశారు|చేసారు|చేసిందా|చేశాడా|చేసాడా|చేశారా|చేసారా|వచ్చాయి|వచ్చింది|వచ్చాయా|వచ్చిందా|వచ్చిందీ|chesindi|chesinda|chesadu|chesada|chesaru|chesara|vachayi|vachindi|vachaya|vachinda|came|come|received)/iu;
   // ---------- replies ----------
   function R(skill, reply, emotion = "happy", extra = {}) {
     stats.answered++; stats.skills[skill] = (stats.skills[skill] || 0) + 1;
@@ -392,6 +394,13 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
       const g = h >= 4 && h < 12 ? say(te, "శుభోదయం", "Good morning") : h >= 12 && h < 17 ? say(te, "శుభ మధ్యాహ్నం", "Good afternoon") : h >= 17 && h < 22 ? say(te, "శుభ సాయంత్రం", "Good evening") : say(te, "నమస్తే", "Hello");
       return R("chat", say(te, `${g}! 🐾 నేను ఇక్కడే ఉన్నాను. వార్తలు, పంచాంగం, ఒక కథ, ఒక జోక్, లేదా రిమైండర్ — ఏం కావాలో చెప్పండి.`, `${snd}${g}! 🐾 I'm here. Ask me for the news, today's panchangam, a story, a joke or a reminder.`), "excited");
     }
+    // 📞 (2 Jan, Claude's exam: "ఈ రోజు అమ్మ ఎన్నిసార్లు కాల్ చేసింది?" got a news story about a shooting — "కాల్" was found
+    // inside "కాల్పుల") a QUESTION about their own calls / messages (how many came, who called, did amma call) is read by the
+    // whole sentence: it is about the phone's call list, which Habit can't see — said honestly, with where to look and an
+    // offer to call; never a Media post that only shares a word. "call Ravi" / "should I call nanna" are not this.
+    if (PHONE_LOG.test(q) && !/(?:చెయ్యి|చేయి|చెయ్|చేయనా|చెయ్యనా|చేయాలా|చెయ్యాలా|cheyyi|chey|cheyana|cheyala|cheyyala)\s*[?.!]*$|^(?:please\s+)?call\s|\b(?:should|shall) i call\b|remind|గుర్తు చే|రిమైండ/i.test(q))
+      return R("phonelog", say(te, "📞 మీ ఫోన్‌లోని కాల్ లిస్ట్ (ఎవరు ఎప్పుడు కాల్ చేశారు) నేను చూడలేను — అది మీ ఫోన్‌లోనే ఉంటుంది. ఫోన్ యాప్ తెరిచి 'Recents / ఇటీవలి కాల్స్' చూడండి; మిస్డ్ కాల్స్ ఎరుపు రంగులో ఉంటాయి. ఎవరికైనా ఇప్పుడు కాల్ చేయాలంటే 'అమ్మకు కాల్ చెయ్యి' అని చెప్పండి. 🐾",
+        "📞 I can't see your phone's call list (who called and when) — it stays on your phone. Open the Phone app and look at 'Recents'; missed calls are shown in red. To call someone now, just say 'call Amma'. 🐾"), "thinking");
     try {
       const quick = chat(q, te, ctx, info) || panchangam(q, te) || festivals(q, te);
       if (quick) return quick;
