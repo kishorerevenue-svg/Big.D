@@ -31,13 +31,16 @@ For EVERY scene choose the picture that explains that sentence best:
 "sound" (optional): 1-4 English words for the real sound under that scene, only where it helps the feeling (e.g. "heavy rain", "auto engine", "water splash", "sea waves", "crowd", "wind", "whoosh", "clock ticking", "heartbeat", "birds"); leave it out for plain talk.
 When the video is a LIST of steps / ways / reasons / tips, give each of those scenes "step": {"no": 1, "of": total, "title": "2-4 word name of the step", "tag": "a tiny 'from → to' or key phrase, e.g. 'పొడి → వాన'"} — the screen shows a step tracker and the last screen ticks them all.
 "subject": the video's main place or thing in 1-3 plain ENGLISH words, the way a photo site would name it (e.g. "Visakhapatnam", "Jordan", "monsoon flood") — every photo search carries it.
-14 to 24 scenes. Answer JSON only: {"title": "Telugu title", "subject": "English", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
+Every scene must say something a viewer can USE or CHECK: a name, a number, a time, a place, a helpline (108 ambulance, 100 / 112 police, 1930 cyber crime, 14416 Tele-MANAS) where it fits — never an empty line like "be careful" or "it is special". In a list video each step is ONE scene with its own concrete fact (what to do, where, when), and the "q" of a step names the real thing a photographer would photograph ("buttermilk glass", "RK Beach Visakhapatnam"), never an idea ("safety", "trip").
+The last scene asks the viewer to share it with family or to follow (the channel's call).
+About the number of scenes asked (a reel is short: no extra filler scenes). Answer JSON only: {"title": "Telugu title", "subject": "English", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
 
   // a script is THIN when it is short or every scene is the plain "statement" with no photo search (1 Jan: a weak backup
   // brain answered with 7 bare statements — a blue screen for the whole video)
-  const thin = j => !j || !Array.isArray(j.scenes) || j.scenes.length < 10 || j.scenes.every(s => !s || !s.visual || (s.visual.type === "statement" && !s.visual.q));
+  let thinMin = 10;
+  const thin = j => !j || !Array.isArray(j.scenes) || j.scenes.length < thinMin || j.scenes.every(s => !s || !s.visual || (s.visual.type === "statement" && !s.visual.q));
   async function plan(topic, facts = "", n = 18) {
-    let j = null, by = "";
+    let j = null, by = ""; thinMin = Math.min(10, Math.max(6, n - 3));
     for (let t = 0; t < 2 && thin(j); t++) {
       const out = await learn.callClaude({ patient: true, search: false, maxTokens: 6000, system: SYS,
         messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." + (t ? "\n\nThe last script was too thin: give " + n + " scenes, EVERY scene with its picture kind and English searches, steps for a list." : "") }] });
@@ -396,8 +399,25 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
   }
 
   /** topic (+ facts) → script → voice → video */
+  // (2 Jan, the reel test: Habit's own "5 places in Vizag" ran 116 s with 19 scenes and generic lines, Claude's 64 s with 8
+  // — and its facts were EMPTY: the Telugu topic was looked up on Wikipedia as a title and found nothing) a list topic
+  // ("5 ప్రదేశాలు", "7 tips") gets hook + intro + one scene a step + the ending; facts are gathered when too few came
+  function scenesFor(topic) { const m = String(topic).match(/(\d{1,2})\s*(?:\S*\s*)?(ప్రదేశా|జాగ్రత్త|చిట్కా|మార్గా|కారణా|విషయా|స్టెప్|సూత్రా|tips?|ways?|places?|steps?|reasons?|things?|facts?)/i) || String(topic).match(/(?:top|టాప్)\s*(\d{1,2})/i);
+    const k = m ? Number(m[1]) : 0; return k >= 2 && k <= 12 ? k + 4 : 12; }
+  async function gatherFacts(topic) {
+    let qs = /[\u0C00-\u0C7F]/.test(topic) ? [] : [topic];
+    if (!qs.length) { try { const o = await learn.callClaude({ patient: true, search: false, maxTokens: 300, system: "Give 1-3 short English Wikipedia search phrases that hold the FACTS for this video topic. JSON only: {\"searches\": [\"...\"]}",
+        messages: [{ role: "user", content: topic }] }); const t = String(o.text || ""); qs = (JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)).searches || []).map(String).filter(x => /[A-Za-z]/.test(x)).slice(0, 3); } catch (e) { } }
+    const out = [];
+    for (const q of qs) { if (out.join("\n").length > 8000) break;
+      try { const r = await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=2&prop=extracts&explaintext=1&exsectionformat=plain&gsrsearch=" + encodeURIComponent(q), { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
+        const j = await r.json(); for (const pg of Object.values((j.query || {}).pages || {})) if (pg.extract && pg.extract.length > 300) out.push("[" + pg.title + "] " + pg.extract.slice(0, 4000)); } catch (e) { } }
+    if (out.length) console.log("Explainer: facts gathered for “" + String(topic).slice(0, 50) + "” from " + out.length + " Wikipedia page(s) (" + qs.join(" · ") + ")");
+    return out.join("\n\n").slice(0, 9000);
+  }
   async function make(topic, facts = "", opt = {}) {
-    const script = opt.script || await plan(topic, facts, opt.n || 18);
+    if (!opt.script && String(facts || "").length < 600) { const more = await gatherFacts(topic).catch(() => ""); if (more) facts = (facts ? facts + "\n\n" : "") + more; }
+    const script = opt.script || await plan(topic, facts, opt.n || scenesFor(topic));
     const work = fs.mkdtempSync(path.join(DIR, "w-"));
     let voiceFile = "";
     let by = "none";
