@@ -411,11 +411,11 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     let pupDir = "", pupIn = -1, pupEnd = 0;
     if (voiceFile && opt.presenter !== false) { try {
       const starts = []; let acc = 0; durs.forEach((d, i) => { if (scenes[i] && scenes[i].step && scenes[i].step.no) starts.push(acc.toFixed(2)); acc += d; });
-      pupDir = path.join(work, "pup"); const hpx = Math.round(H > W ? H * 0.2 : H * 0.3);
+      pupDir = path.join(work, "pup"); const hpx = Math.round(H > W ? H * 0.155 : H * 0.3);   // (2 Jan) upright: smaller and below the big label box, above the subtitles
       await run(process.env.PYTHON || "python3", [path.join(__dirname, "toon", "presenter.py"), voiceFile, String(len.toFixed(2)), pupDir, String(hpx), [...new Set(starts)].join(",")], 300000);
       pupEnd = scenes.length && scenes[scenes.length - 1].visual && scenes[scenes.length - 1].visual.type === "checklist" ? len - durs[durs.length - 1] + 0.2 : len + 1;
       if (fs.existsSync(path.join(pupDir, "00000.png"))) pupIn = clips.length + (voiceFile ? 1 : 0) + (music ? 1 : 0) + (bed ? 1 : 0); } catch (e) { console.error("Explainer presenter:", String(e.message).slice(0, 160)); } }
-    if (pupIn >= 0) fc += `[${pupIn}:v]fps=30,format=rgba[pup];${last}[pup]overlay=x=W-w-${Math.round(W * 0.01)}:y=${H > W ? "H*0.57" : "H*0.36"}:eof_action=pass:enable='lt(t,${pupEnd.toFixed(2)})'[pv];[pv]format=yuv420p[v]`;
+    if (pupIn >= 0) fc += `[${pupIn}:v]fps=30,format=rgba[pup];${last}[pup]overlay=x=W-w-${Math.round(W * 0.01)}:y=${H > W ? "H*0.67" : "H*0.36"}:eof_action=pass:enable='lt(t,${pupEnd.toFixed(2)})'[pv];[pv]format=yuv420p[v]`;
     else fc += `${last}format=yuv420p[v]`;
     const vi = clips.length, mi = clips.length + (voiceFile ? 1 : 0);
     // the voice on top; music and the sound bed low under it (the sound a little louder than the music, it is the scene's own)
