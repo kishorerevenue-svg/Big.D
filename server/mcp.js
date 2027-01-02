@@ -289,6 +289,18 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
             global.__exJob = Object.assign(global.__exJob, { state: "ready", url: BASE() + "/explainer/" + require("path").basename(r.file), seconds: r.seconds, scenes: r.scenes, title: r.title, voice: r.voice, sounds: (r.sounds || []).join(", ") || "none", kinds: r.script.scenes.map(s => s.visual.type).join(","), sheet }); })()
             .catch(e => { global.__exJob = Object.assign(global.__exJob, { state: "failed", why: String(e.message || e).slice(0, 300) }); });
           return "Started: ask with id explainer-last in 3-6 minutes."; }
+        // 🎬 (2 Jan, the owner: "you make a reel in full shape, give Habit the same prompt, see how it makes it") the same engine
+        // with a script written by hand: "explainer-script:{json}" — {"topic": "...", "script": {"title","subject","scenes":[…]}}
+        if (id.startsWith("explainer-script:") && explainer) { if (global.__exJob && global.__exJob.state === "making") return "One is being made already.";
+          let j; try { j = JSON.parse(id.slice(17)); } catch (e) { return "bad JSON: " + e.message; }
+          if (!j || !j.script || !Array.isArray(j.script.scenes) || j.script.scenes.length < 4) return "script.scenes needed";
+          const topic = String(j.topic || j.script.title || "script"); j.script.scenes = j.script.scenes.map(x => Object.assign({ label: "", key: "", en: "", sound: "", step: null, visual: { type: "statement" } }, x));
+          global.__exJob = { state: "making", topic: "[hand-written] " + topic, at: Date.now() };
+          (async () => { try { const r = await explainer.make(topic, "", Object.assign({ script: j.script }, j.series ? { series: j.series } : {})); const sheet = r.file + ".jpg";
+            await new Promise(res => require("child_process").execFile("ffmpeg", ["-v", "error", "-y", "-i", r.file, "-vf", "fps=" + (12 / Math.max(12, r.seconds)).toFixed(3) + ",scale=427:-1,tile=4x3", "-frames:v", "1", sheet], () => res()));
+            global.__exJob = Object.assign(global.__exJob, { state: "ready", url: BASE() + "/explainer/" + require("path").basename(r.file), seconds: r.seconds, scenes: r.scenes, title: r.title, voice: r.voice, sounds: (r.sounds || []).join(", ") || "none", kinds: r.script.scenes.map(s => s.visual.type).join(","), sheet });
+          } catch (e) { global.__exJob = Object.assign(global.__exJob, { state: "failed", error: String(e.message || e).slice(0, 300) }); } })();
+          return "Started (hand-written script): ask explainer-last in 3-6 minutes."; }
         if (id === "explainer-last") { const j = global.__exJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;
           return { _content: [{ type: "text", text: JSON.stringify(t, null, 1) }, ...(img ? [{ type: "image", data: img, mimeType: "image/jpeg" }] : [])] }; }
         if (id === "push-status" && pushInfo) return JSON.stringify(pushInfo(), null, 1);
