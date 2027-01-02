@@ -365,7 +365,16 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     let fc = "", last = "[0:v]", off = 0;
     for (let i = 1; i < clips.length; i++) { off += durs[i - 1]; fc += `${last}[${i}:v]xfade=transition=${tr[(i - 1) % tr.length]}:duration=${XF}:offset=${off.toFixed(2)}[x${i}];`; last = `[x${i}]`; }
     const len = durs.reduce((a, b) => a + b, 0);
-    fc += `${last}format=yuv420p[v]`;
+    // 🐶 (2 Jan, the owner: "reels are made with animation now — like the examples") the Habit puppy presents the reel: it
+    // stands in the corner, its mouth moving with the voice, blinking, swaying, hopping when a new step starts
+    let pupDir = "", pupIn = -1;
+    if (voiceFile && opt.presenter !== false) { try {
+      const starts = []; let acc = 0; durs.forEach((d, i) => { if (scenes[i] && scenes[i].step && scenes[i].step.no) starts.push(acc.toFixed(2)); acc += d; });
+      pupDir = path.join(work, "pup"); const hpx = Math.round(H > W ? H * 0.2 : H * 0.3);
+      await run(process.env.PYTHON || "python3", [path.join(__dirname, "toon", "presenter.py"), voiceFile, String(len.toFixed(2)), pupDir, String(hpx), [...new Set(starts)].join(",")], 300000);
+      if (fs.existsSync(path.join(pupDir, "00000.png"))) pupIn = clips.length + (voiceFile ? 1 : 0) + (music ? 1 : 0) + (bed ? 1 : 0); } catch (e) { console.error("Explainer presenter:", String(e.message).slice(0, 160)); } }
+    if (pupIn >= 0) fc += `[${pupIn}:v]fps=30,format=rgba[pup];${last}[pup]overlay=x=W-w-${Math.round(W * 0.01)}:y=${H > W ? "H*0.47" : "H*0.36"}:eof_action=pass[pv];[pv]format=yuv420p[v]`;
+    else fc += `${last}format=yuv420p[v]`;
     const vi = clips.length, mi = clips.length + (voiceFile ? 1 : 0);
     // the voice on top; music and the sound bed low under it (the sound a little louder than the music, it is the scene's own)
     const bi = clips.length + (voiceFile ? 1 : 0) + (music ? 1 : 0), ins = [];
@@ -373,6 +382,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     const lab = [voiceFile && "[va]", music && "[ma]", bed && "[ba]"].filter(Boolean);
     if (lab.length > 1) fc += ";" + ins.join(";") + ";" + lab.join("") + `amix=inputs=${lab.length}:duration=longest:dropout_transition=0:normalize=0[a]`;
     else if (lab.length === 1) fc += ";" + ins.join(";") + ";" + lab[0] + "anull[a]";
+    if (pupIn >= 0) args.push("-framerate", "15", "-i", path.join(pupDir, "%05d.png"));
     args.push("-filter_complex", fc, "-map", "[v]");
     if (lab.length) args.push("-map", "[a]", "-c:a", "aac", "-b:a", "128k");
     args.push("-t", len.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", out);
