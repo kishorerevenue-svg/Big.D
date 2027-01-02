@@ -349,7 +349,9 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       // (31 Dec, the first real one: a London warehouse for "the port's fame", empty screens for "Dolphin's Nose") a search
       // carries the video's subject ("… Visakhapatnam"); nothing found → a photo of the subject itself; never an empty photo scene
       const anchor = String(opt.anchor || "").trim();
-      for (const q0 of qs) { const q = anchor && !q0.toLowerCase().includes(anchor.toLowerCase().split(/\s+/)[0]) ? q0 + " " + anchor.split(/\s+/)[0] : q0;
+      // (2 Jan, the kids-phone reel: "mobile" added to "children reading books" brought a US Navy "Naval Mobile Construction"
+      // photo) the subject's word is added only to a short search (1-2 words), and only a place or a name (capital letter)
+      for (const q0 of qs) { const aw = anchor.split(/\s+/)[0] || "", q = anchor && q0.split(/\s+/).length <= 2 && /^[A-Z]/.test(aw) && !q0.toLowerCase().includes(aw.toLowerCase()) ? q0 + " " + aw : q0;
         try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
       // (2 Jan) the search from the scene's English line was taken out again: it brought a drum kit for "water drums" and a
       // least-squares diagram for "three least hour" — a subject photo is better than a wrong one
