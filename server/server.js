@@ -410,7 +410,8 @@ function ownScore(text, docs, cc) {
   const keyOf = l => (l.match(/\d+(?:[\/.-]\d+)+|\b\d{3,}\b/g) || []).concat((l.match(/“([^”]{3,40})”/g) || []).slice(0, 1));
   const kept = finds.filter(l => { const k = l.match(/Sy\.No\s*([\d\/-]+)/g) || []; const nm = (l.match(/only to (?:Sri |Smt\. )?([A-Z][a-z]+ [A-Z][a-z]+)/) || [])[1]; return (nm && t.includes(nm)) || k.some(x => t.includes(x.replace(/Sy\.No\s*/, ""))) || /tank|water body/i.test(l) && /tank|water body/i.test(t) || /consent|vakalat/i.test(l) && /consent|vakalat/i.test(t); }).length;
   // not counted as made up: today's date/year on the letter, and judgment citations — e.g. "(2011) 11 SCC 396", "AIR 1977 SC 486" (the court maker keeps only checked ones)
-  const bare = t.replace(/\(?(?:19|20)\d\d\)?\s*\d*\s*(?:SCC|SCR|AIR|ALT|ALD|APLJ|SC|AP)\b[\s\d()A-Za-z.]{0,20}?\d+/g, " ").replace(/\b\d{2}[.\/-]\d{2}[.\/-]20\d\d\b/g, d => known.includes(d) ? d : " ").replace(/\/20\d\d\/[A-Z]\b|\b20(2[6-9])\b/g, " ");
+  // (2 Jan: "the A.P. Rights in Land and Pattadar Pass Books Act, 1971" was counted as a made-up 1971) the year of a law's name is not a fact of the case
+  const bare = t.replace(/\b(?:Act|Rules|Code|Regulations?|Ordinance)\s*,?\s*(?:of\s*)?(?:18|19|20)\d\d\b/g, " ").replace(/\(?(?:19|20)\d\d\)?\s*\d*\s*(?:SCC|SCR|AIR|ALT|ALD|APLJ|SC|AP)\b[\s\d()A-Za-z.]{0,20}?\d+/g, " ").replace(/\b\d{2}[.\/-]\d{2}[.\/-]20\d\d\b/g, d => known.includes(d) ? d : " ").replace(/\/20\d\d\/[A-Z]\b|\b20(2[6-9])\b/g, " ");
   const made = [...new Set((bare.match(/\d+(?:[\/.-]\d+)*/g) || []).filter(n => n.length > 2 && !known.includes(n)))];
   return { findings: finds.length, kept, madeUpNumbers: made.slice(0, 6), fills: (t.match(/\[fill/g) || []).length, chars: t.length };
 }
