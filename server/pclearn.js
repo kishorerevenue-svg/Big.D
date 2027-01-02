@@ -55,8 +55,12 @@ Reply with JSON only: {"score": <1-10>, "why": "one short line", "better": "your
   /** The teacher marks one piece (open brains only, at the day's pace, so people and the junior keep their room). */
   async function markOne() {
     const w = st.waiting.shift(); if (!w) return false;
-    if (learn.open.paceOk && !learn.open.paceOk()) { st.waiting.unshift(w); return false; }
-    if (learn.open.dayLeft && learn.open.dayLeft() < 0.4) { st.waiting.unshift(w); return false; }
+    // (2 Jan, the watchdog: by 09:00 IST the feeds, the model box and the lists had used the teachers' room, and teaching
+    // stopped at 40% left while background work goes on to 35% — teaching came LAST) teaching our brain comes first: it
+    // waits only when the day's room is nearly gone (15% kept for people; an exam mistake is taught down to 5%)
+    const floor = w.exam ? 0.05 : 0.15;
+    if (learn.open.dayLeft && learn.open.dayLeft() < floor) { st.waiting.unshift(w); return false; }
+    if (!w.exam && learn.open.paceOk && !learn.open.paceOk() && learn.open.dayLeft && learn.open.dayLeft() < 0.5) { st.waiting.unshift(w); return false; }
     try {
       // (1 Jan) a Gemini answer is not even SHOWN to the teacher: its lesson must be the open brain's own work, not a
       // rewrite of Gemini's words — it answers the question from nothing (score 1 = "no answer of ours to keep")
