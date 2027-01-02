@@ -174,8 +174,11 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
       const n = Number(String(v.n || "").replace(/[^\d.]/g, "")) || 0, steps = 24, dur = Math.min(1.6, d * 0.5);
       // a year counts up as a year ("1964", never "1,964")
       const isYear = n >= 1000 && n <= 2100 && n % 1 === 0 && (!v.unit || /సంవత్సర|ఏడాది|year/i.test(String(v.unit)));
-      const fmt = x => (n % 1 ? x.toFixed(1) : isYear ? String(Math.round(x)) : Math.round(x).toLocaleString("en-IN"));
-      for (let i = 0; i <= steps; i++) { const a = dur * i / steps, b = i === steps ? d : dur * (i + 1) / steps; s += ev(a, b, "Big", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.42)})}${fmt(n * (1 - Math.pow(1 - i / steps, 3)))}`); }
+      // (2 Jan: the cyber helpline came out as "1,930") a phone / helpline / code number is shown as it is, and does not count up
+      const isCode = /హెల్ప్‌లైన్|helpline|phone|ఫోన్|number|నంబర్|toll|అంబులెన్స్|ambulance|pin|code|కోడ్/i.test(String(v.unit || "") + " " + String(sc.label || ""));
+      const fmt = x => (n % 1 ? x.toFixed(1) : isYear || isCode ? String(Math.round(x)) : Math.round(x).toLocaleString("en-IN"));
+      if (isCode) { s += ev(0, d, "Big", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.42)})\\fscx60\\fscy60\\t(0,250,\\fscx100\\fscy100)}${String(v.n).replace(/[^\d]/g, "")}`); }
+      else for (let i = 0; i <= steps; i++) { const a = dur * i / steps, b = i === steps ? d : dur * (i + 1) / steps; s += ev(a, b, "Big", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.42)})}${fmt(n * (1 - Math.pow(1 - i / steps, 3)))}`); }
       if (v.unit) s += ev(0.3, d, "Small", `{\\an5\\pos(${Math.round(W * 0.3)},${Math.round(H * 0.62)})}${pop}${esc(v.unit)}`);
       if (lab && lab.replace(/\D/g, "") !== String(v.n).replace(/\D/g, "")) s += ev(0.5, d, "Label", pop + lab);
     } else if (v.type === "chapter") {
@@ -358,8 +361,10 @@ When the video is a LIST of steps / ways / reasons / tips, give each of those sc
   async function soundBed(scenes, durs, work) {
     // (1 Jan, test 5: a cyclone video came with no sound words at all) a scene with none gets one from its own words when
     // they name a sound of nature or a place (rain, thunder, waves, wind, engine, crowd, birds, fire, splash) — whole words only
-    const NAT = [/\b(rain|rains|rainfall|storm|downpour|monsoon)\b|వర్ష/i, /\b(thunder|lightning)\b|ఉరుము|పిడుగు/i, /\b(sea|ocean|waves?|coast|beach|shore)\b|సముద్ర|అలల|తీర/i, /\b(wind|winds|cyclone|gale)\b|గాలి|తుఫాను|తుపాను/i,
-      /\b(traffic|engine|vehicles?|auto|rickshaw|bus|truck)\b/i, /\b(crowd|market|festival|people gathered)\b|జనం|సంత|జాతర/i, /\b(birds?|forest|village morning)\b|పక్షి|అడవి/i, /\b(fire|flames?)\b|మంట|అగ్ని/i, /\b(flood|flooded|splash|puddle)\b|వరద/i];
+    // (2 Jan: "చేయమంటే" (if asked to do) brought a FIRE sound — a Telugu root must start a word: no letter before it)
+    const T = w => "(?<![\\u0C00-\\u0C7F])(?:" + w + ")";
+    const NAT = [new RegExp("\\b(rain|rains|rainfall|storm|downpour|monsoon)\\b|" + T("వర్ష"), "i"), new RegExp("\\b(thunder|lightning)\\b|" + T("ఉరుము|పిడుగు"), "i"), new RegExp("\\b(sea|ocean|waves?|coast|beach|shore)\\b|" + T("సముద్ర|అలల|తీరం|బీచ్"), "i"), new RegExp("\\b(wind|winds|cyclone|gale)\\b|" + T("గాలి|తుఫాను|తుపాను"), "i"),
+      /\b(traffic|engine|vehicles?|auto|rickshaw|bus|truck)\b/i, new RegExp("\\b(crowd|market|festival|people gathered)\\b|" + T("జనం|జాతర"), "i"), new RegExp("\\b(birds?|forest|village morning)\\b|" + T("పక్షి|అడవి"), "i"), new RegExp("\\b(fire|flames?)\\b|" + T("మంటలు|మంట |అగ్ని"), "i"), new RegExp("\\b(flood|flooded|splash|puddle)\\b|" + T("వరద"), "i")];
     const NAT_WORD = ["rain", "thunder", "sea waves", "wind", "traffic engine", "crowd", "birds", "fire", "water splash"];
     for (const sc of scenes) if (!sc.sound && sc.say) { const t = String(sc.en || "") + " " + String(sc.label || "") + " " + String(sc.say || ""); const k = NAT.findIndex(re => re.test(t)); if (k >= 0) sc.sound = NAT_WORD[k]; }
     if (!scenes.some(s => s.sound)) return "";
