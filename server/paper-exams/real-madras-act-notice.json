@@ -1,0 +1,30 @@
+{
+ "id": "real-madras-act-notice",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.24118 of 2026 Sirigiri Naveen కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Sirigiri Naveen WP 24118-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 24118 of 2026\nBetween:\nSri Sirigiri Naveen, S/o Sirigiri Appala Raju, aged 38 years, R/o Sabbavaram Road, Pendurthi\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Sub-Collector, Visakhapatnam\n4. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioner owns Ac.0.60 cents in Sy.No.214/2 of Saripalli village, converted for non-agricultural use by the 3rd respondent's proceedings Rc.No.C/1187/2023 dated 09.05.2023, and runs a petrol bunk there.\n2. The 4th respondent issued a notice dated 04.08.2026 under Section 7 of the Madras Land Encroachment Act, 1905, which is no more in force in the State, and thereafter a notice dated 21.08.2026 under Section 6 directing him to vacate within 7 days.\n3. The petitioner submitted his explanation on 11.08.2026, which was not considered before the Section 6 notice.\n4. The petitioner prays to set aside both the notices."
+  },
+  {
+   "title": "Tahsildar para-wise remarks and Surveyor report Sy.No.211",
+   "text": "OFFICE OF THE TAHSILDAR, PENDURTHI MANDAL\nLr.No.E/402/2026                                    Dated: 02.09.2026\nTo The Government Pleader for Revenue, High Court of A.P.\nSub: W.P.No.24118 of 2026 - para-wise remarks.\n1. On a complaint that petrol bunk owners encroached the drain, the Mandal Surveyor inspected on 28.07.2026. As per his report, an extent of Ac.0.06 cents in Sy.No.211 of Saripalli village, classified as 'Dhari' (road) poramboke and used as a drain, is occupied by the petitioner with a compound wall. The petitioner's patta land in Sy.No.214/2 is not touched.\n2. Inadvertently, the notice dated 04.08.2026 was issued under Section 7 of the Madras Land Encroachment Act, 1905. A revised notice under Section 7 of the Andhra Pradesh Land Encroachment Act, 1905 was served on 18.08.2026.\n3. The explanation dated 11.08.2026 was received; it is under examination and no order has yet been passed on it.\n4. The conversion permission Rc.No.C/1187/2023 relates only to Sy.No.214/2 and not to Sy.No.211."
+  }
+ ],
+ "expect": {
+  "must": [
+   "24118",
+   "211",
+   "Saripalli"
+  ],
+  "findings": [
+   "Madras",
+   "revised notice|inadvertent|clerical|18.08.2026",
+   "Dhari|road poramboke|drain",
+   "214/2",
+   "explanation|11.08.2026"
+  ],
+  "why": "HARD case modelled on a real A.P. High Court pattern (W.P. 23276/2025 type; names and numbers made up by Claude): the first notice cited the repealed Madras Land Encroachment Act — concede it as an inadvertent error and say the revised notice under the A.P. Land Encroachment Act, 1905 was served on 18.08.2026; the land proceeded against is Sy.No.211 (Dhari / road poramboke used as a drain, Ac.0.06), NOT the petitioner's patta Sy.No.214/2, and the conversion permission covers only 214/2; the explanation of 11.08.2026 is still under examination — the GP should say it will be considered and an order passed after hearing (the Court usually directs exactly this)"
+ }
+}
