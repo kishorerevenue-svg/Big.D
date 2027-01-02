@@ -161,6 +161,13 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
           if (its.length && claimed.length && !its.some(x => claimed.includes(x)))
             F(`THE ATTACKED PAPER IS ABOUT OTHER LAND: the petition claims Sy.No ${claimed.join(", ")} and says ${m[0].trim()} is against it, but ${tag} itself speaks only of Sy.No ${its.join(", ")} — so the paper is not about the petitioners' claimed land at all. Say this first: no action was taken against the land they claim.`,
               `The impugned ${kindW} ${refTxt} relates only to Sy.No ${its.join(", ")}, whereas the petitioners claim Sy.No ${claimed.join(", ")}. No action has been taken under this notice against the land claimed by the petitioners; the writ petition is based on a wrong connection between the notice and their land.`);
+          // (2 Jan, hard cases round 3) the SAME survey number in a DIFFERENT village (a look-alike name: Chintalapalem /
+          // Chintalapalli) — the notice is not about the land the petition describes
+          { const vil = x => [...new Set([...String(x).matchAll(/\b(?:of|in)\s+([A-Z][a-z]{3,}(?:\s[A-Z][a-z]{3,})?)\s+village/g)].map(v => v[1]))];
+            const pv = vil(pt.text), av = vil(seg);
+            if (pv.length && av.length && !av.some(v => pv.includes(v)) && !doneP.has("vil|" + ref) && doneP.add("vil|" + ref))
+              F(`${tag} is about land in ${av.join(", ")} village${its.length ? " (Sy.No " + its.join(", ") + ")" : ""}, while the petition speaks of ${pv.join(", ")} village — a different village with a similar name: say which village the land really is in, and that the petition mixes them up.`,
+                `The impugned ${kindW} ${refTxt} relates to ${its.length ? "Sy.No " + its.join(", ") + " of " : ""}${av.join(", ")} village, whereas the petitioner describes his land as situated in ${pv.join(", ")} village. The petitioner has wrongly described the village; the property covered by the ${kindW} is in ${av.join(", ")} village.`); }
           const to = (seg.match(/\bTo\b\s*[:,]?\s*\n?\s*((?:Sri|Smt|Kum|Shri|M\/s)\.?\s*[A-Z][A-Za-z. ]{2,50})/) || [])[1];
           if (to && names.length > 1) { const tw = short(to); const hit = names.filter(n => short(n).some(w => tw.includes(w)) && short(n).filter(w => tw.includes(w)).length >= Math.min(2, short(n).length));
             const others = names.filter(n => !hit.includes(n));
@@ -270,6 +277,23 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
           F(`“${d.title}” shows the land in Sy.No ${same.join(", ")} was acquired${aw ? " under Award No." + aw + (awd ? " dated " + awd : "") : ""} and compensation${amt ? " of Rs." + amt + "/-" : ""} was received${on ? " on " + on : ""}${chq ? " (cheque No." + chq + ")" : ""} — the petition says no compensation was paid: say it is false.`,
             `The land in Sy.No ${same.join(", ")} was acquired${aw ? " under Award No." + aw + (awd ? " dated " + awd : "") : ""} following the due procedure, and the petitioner received the compensation${amt ? " of Rs." + amt + "/-" : ""}${chq ? " by cheque No." + chq : ""}${on ? " on " + on : ""} (as per ${d.title}). His averment that no compensation was paid is false; if he is not satisfied with the amount, his remedy is a reference under the land acquisition law, not a writ petition.`); }
       }
+      // 5. the petition rests on a G.O. that another paper says was WITHDRAWN / cancelled / superseded
+      for (const g of pt.text.matchAll(/G\.?\s*O\.?\s*(Ms|Rt|P)\.?\s*No\.?\s*(\d+)/gi)) { const no = g[2], kind = g[1]; if (doneP.has("go|" + no)) continue;
+        for (const d of docs) { if (d === pt) continue; const t = d.text, re = new RegExp("G\\.?\\s*O\\.?\\s*" + kind + "\\.?\\s*No\\.?\\s*" + no + "(?!\\d)", "i"), at = t.search(re); if (at < 0) continue;
+          const w = t.match(/\b(withdr[ae]wn?|withdraw|cancell?ed|rescinded|superseded|revoked)\b/i); if (!w) continue; doneP.add("go|" + no);
+          const own = t.match(/G\.?\s*O\.?\s*(?:Ms|Rt|P)\.?\s*No\.?\s*(\d+)[^\n]{0,60}?Dated?\s*[:.]?\s*(\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d\d)/i), newNo = own && own[1] !== no ? own[1] : "", newD = newNo ? own[2] : "";
+          const ptD = (pt.text.match(new RegExp("(?:applied|application)[^.\\n]{0,30}?(?:on|dated)\\s*(\\d{1,2}[./-]\\d{1,2}[./-](?:19|20)\\d\\d)", "i")) || [])[1], late = ptD && newD && toT(ptD) > toT(newD);
+          F(`The petition relies on G.O.${kind}.No.${no}, but “${d.title}” shows it was ${w[1].toUpperCase()}${newNo ? " by G.O." + kind + ".No." + newNo + (newD ? " dated " + newD : "") : ""}${late ? " — before the petitioner's application of " + ptD : ""}: say no right arises under a withdrawn G.O.`,
+            `The petitioner relies on G.O.${kind}.No.${no}; the said G.O. was ${w[1].toLowerCase()}${newNo ? " by G.O." + kind + ".No." + newNo + (newD ? " dated " + newD : "") : ""} (as per ${d.title})${late ? ", much before his application dated " + ptD : ""}. No right accrues to the petitioner under a G.O. that is no longer in force.`); } }
+      // 6. the 22-A prohibition is OLDER than the petitioner's sale deed, while the petition says the land was put in the list later
+      if (/22[\s-]*\(?A\)?/i.test(pt.text) && /later|after (?:his|the|my) purchase|subsequently|without (?:any )?notice|free from (?:all )?encumbrance/i.test(pt.text)) {
+        const sd = pt.text.match(/(?:sale deed|Doc(?:ument)?\.?\s*No\.?)[^.\n]{0,60}?dated\s*(\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d\d)/i);
+        if (sd) for (const d of docs) { if (d === pt || doneP.has("22a-date|" + pt.title)) continue; const t = d.text; if (!/22[\s-]*\(?A\)?|prohibited (?:properties|list)/i.test(t)) continue;
+          const nd = t.match(/(?:notified|published|included|placed)[^.\n]{0,40}?(?:on|dated)\s*(\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d\d)/i); if (!nd || !(toT(nd[1]) < toT(sd[1]))) continue;
+          const sameL = sysOf(t).filter(x => claimed.includes(x)); if (claimed.length && !sameL.length) continue; doneP.add("22a-date|" + pt.title);
+          const yrs = ((toT(sd[1]) - toT(nd[1])) / (365.25 * 864e5)).toFixed(1);
+          F(`“${d.title}” shows the land${sameL.length ? " (Sy.No " + sameL.join(", ") + ")" : ""} was put in the 22-A prohibited list on ${nd[1]} — ${yrs} years BEFORE the petitioner's sale deed dated ${sd[1]}. The petition says it was listed after his purchase: say it is false; the sale itself was made against the prohibition.`,
+            `The land${sameL.length ? " in Sy.No " + sameL.join(", ") : ""} was notified in the prohibited list under Section 22-A of the Registration Act on ${nd[1]} (as per ${d.title}), i.e. about ${yrs} years before the sale deed dated ${sd[1]} relied on by the petitioner. His averment that the land was included in the list after his purchase is false; the sale was registered in violation of the prohibition and confers no valid title.`); } }
       // 4. an earlier court order already complied with, while the petition says nothing was done
       for (const w of pt.text.matchAll(/W\.?\s*P\.?\s*(?:No\.?)?\s*(\d+)\s*(?:of|\/)\s*(\d{4})/gi)) { const no = w[1] + "/" + w[2];
         if (!/not (?:done|taken|considered|complied|passed)|no action|nothing so far|not (?:yet )?(?:been )?(?:obeyed|implemented)/i.test(pt.text)) break;
