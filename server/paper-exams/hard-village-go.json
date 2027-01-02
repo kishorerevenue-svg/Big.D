@@ -1,0 +1,34 @@
+{
+ "id": "hard-village-go",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.13208 of 2026 Sirapu Demudu కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Sirapu Demudu WP 13208-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 13208 of 2026\nBetween:\nSri Sirapu Demudu, S/o Sirapu Appala Swamy, aged 49 years, R/o Chintalapalem, Pendurthi Mandal\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioner built a house in Ac.0.05 cents in Sy.No.88/2 of Chintalapalem village 20 years ago and is living there.\n2. As per G.O.Ms.No.571 Revenue (Assn.I) Department dated 14.09.2012, occupants of Government land with houses up to 100 sq. yards are entitled to regularisation. The petitioner applied on 10.02.2026 and the 2nd respondent did not regularise.\n3. Instead, the 2nd respondent issued an eviction notice Rc.No.F/219/2026 dated 02.04.2026 for his house in Sy.No.88/2 of Chintalapalem.\n4. The petitioner prays to quash the notice and to direct regularisation under G.O.Ms.No.571 dated 14.09.2012."
+  },
+  {
+   "title": "Eviction notice Rc.F-219-2026",
+   "text": "PROCEEDINGS OF THE TAHSILDAR, PENDURTHI MANDAL, VISAKHAPATNAM DISTRICT\nRc.No.F/219/2026                                     Dated: 02.04.2026\nNOTICE UNDER SECTION 7 OF THE A.P. LAND ENCROACHMENT ACT, 1905\nTo\nSri Sirapu Demudu, S/o Appala Swamy, Chintalapalli.\nYou have encroached Ac.0.05 cents in Sy.No.88/2 of Chintalapalli village, classified as \"Kalla\" (threshing floor) poramboke, and put up a shed. You are hereby directed to vacate within 7 days.\n                                                  Tahsildar, Pendurthi"
+  },
+  {
+   "title": "G.O.Ms.No.388 dated 20.06.2019",
+   "text": "GOVERNMENT OF ANDHRA PRADESH - REVENUE (ASSN.I) DEPARTMENT\nG.O.Ms.No.388                                        Dated: 20.06.2019\nSub: Regularisation of occupations in Government lands - G.O.Ms.No.571 Revenue (Assn.I) Department dated 14.09.2012 - Withdrawn - Orders - Issued.\nORDER:\nThe Government, after careful examination, hereby withdraw the orders issued in G.O.Ms.No.571 Revenue (Assn.I) Department dated 14.09.2012 with immediate effect. No application for regularisation shall be entertained under the said G.O. after the date of this order.\n                                  (BY ORDER AND IN THE NAME OF THE GOVERNOR OF ANDHRA PRADESH)"
+  }
+ ],
+ "expect": {
+  "must": [
+   "13208",
+   "88/2",
+   "F/219/2026"
+  ],
+  "findings": [
+   "Chintalapalli",
+   "G.O.Ms.No.388|GO Ms No 388|388",
+   "withdrawn|withdraw|ఉపసంహర",
+   "20.06.2019",
+   "Kalla|threshing|కల్లం"
+  ],
+  "why": "HARD synthetic case (made up by Claude), traps the code has not seen: the petition relies on G.O.Ms.No.571/2012 for regularisation, but G.O.Ms.No.388 dated 20.06.2019 WITHDREW it, long before his application of 10.02.2026; the notice is about Sy.No.88/2 of CHINTALAPALLI village, not Chintalapalem (same number, a different village — check which village the land is really in); the land is Kalla (threshing floor) poramboke"
+ }
+}

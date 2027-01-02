@@ -1,0 +1,34 @@
+{
+ "id": "hard-22a-saledeed",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.14050 of 2026 Pilla Narasimha Rao కేసులో GP గారికి written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Pilla Narasimha Rao WP 14050-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 14050 of 2026\nBetween:\nSri Pilla Narasimha Rao, S/o Pilla Kannaiah, aged 44 years, R/o Gandhi Nagar, Visakhapatnam\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n4. The Sub-Registrar, Pendurthi\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioner is a bona fide purchaser of Ac.0.25 cents in Sy.No.146/3 of Sowbhagyarayapuram village under registered sale deed Doc.No.4412/2021 dated 18.11.2021 from Sri Korada Simhadri.\n2. At the time of his purchase the land was free from all encumbrances; the respondents later included it in the prohibited list under Section 22-A of the Registration Act without any notice.\n3. The Sub-Registrar is now refusing to register the petitioner's sale in favour of a third party.\n4. The petitioner prays to delete Sy.No.146/3 from the 22-A prohibited list."
+  },
+  {
+   "title": "22A prohibited list extract Sowbhagyarayapuram",
+   "text": "OFFICE OF THE DISTRICT COLLECTOR, VISAKHAPATNAM\nProhibited properties list under Section 22-A(1)(a) of the Registration Act, 1908 - Pendurthi Mandal\nNotified in the Gazette on 05.03.2019, communicated to the Sub-Registrar, Pendurthi by Lr.No.B/2204/2019 dated 07.03.2019.\nS.No. 41: Sowbhagyarayapuram village - Sy.No.146/3 - Ac.0.25 cents - Classification: Government (Assigned) land - Assignee: Korada Simhadri (DKT No.22/1987) - Condition: non-alienation."
+  },
+  {
+   "title": "Encumbrance certificate Sy.No.146-3",
+   "text": "SUB-REGISTRAR OFFICE, PENDURTHI\nENCUMBRANCE CERTIFICATE (from 01.01.2015 to 31.03.2026)\nSy.No.146/3, Sowbhagyarayapuram\n1. Doc.No.4412/2021 dated 18.11.2021 - Sale - Executant: Korada Simhadri - Claimant: Pilla Narasimha Rao - Ac.0.25 cents. Remark: registered in violation of the 22-A list; reported to the District Registrar by Lr.No.G/118/2022 dated 11.01.2022."
+  }
+ ],
+ "expect": {
+  "must": [
+   "14050",
+   "146/3",
+   "4412/2021"
+  ],
+  "findings": [
+   "05.03.2019",
+   "18.11.2021",
+   "assigned|DKT|non-alienation",
+   "after|prior|before the sale|already",
+   "void|not valid|no title|బదిలీ చెల్లదు"
+  ],
+  "why": "HARD synthetic case (made up by Claude), traps the code has not seen: the petitioner says the land was put in the 22-A list AFTER his purchase, but the list was notified on 05.03.2019 — two and a half years BEFORE his sale deed of 18.11.2021, so the sale itself was against the prohibition (and the land is assigned land with non-alienation under DKT No.22/1987, so the sale is void); the EC itself remarks the sale was registered in violation of 22-A"
+ }
+}
