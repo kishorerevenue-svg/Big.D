@@ -312,6 +312,44 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
           F(`“${d.title}”${ref ? " (" + ref.trim() + (dd ? " dated " + dd : "") + ")" : ""} shows the order in W.P.No.${no} was already COMPLIED with: the representation was considered${heard ? " after hearing him on " + heard : ""} and ${res}${served ? "; served on him on " + served : ""}. The petition says nothing was done — say it is false and suppressed.`,
             `In obedience to the orders in W.P.No.${no}, the representation of the petitioner was considered${heard ? " after hearing him on " + heard : ""} and ${res} by ${ref ? ref.trim() : "the endorsement"}${dd ? " dated " + dd : ""}${served ? ", which was served on him on " + served : ""}. The order of the Hon'ble Court has been complied with; the petitioner's averment that nothing was done is false, and he has suppressed this endorsement.`); } }
     }
+    // 7-11 (2 Jan, real A.P. High Court patterns — a repealed Act's notice later corrected, the encroachment on poramboke
+    // NEXT to the patta land, an explanation still under examination, an assignment reported suspicious with another man in
+    // possession and a confirmation awaited): the office's OWN papers answer the petition; each such sentence becomes a point.
+    // The sentence is found on a copy where "Sy." / "Rc." / "18.08" keep their dots hidden, so it is never cut at them.
+    const hide = t => String(t).replace(ABR, "$1\u00a7").replace(/(\d)\.(?=\d)/g, "$1\u00a7");
+    const sentAt = (t, re) => { const p = hide(t), m = re.exec(t); if (!m) return ""; let a = m.index; while (a > 0 && !/[.\n]/.test(p[a - 1])) a--; let b = m.index + m[0].length; while (b < p.length && !/[.\n]/.test(p[b])) b++; return t.slice(a, b + 1).replace(/\s+/g, " ").replace(/^\s*\d+\.\s*/, "").trim(); };
+    const D8 = "(\\d{1,2}[./-]\\d{1,2}[./-](?:19|20)\\d\\d)";
+    for (const pt of petitions) { const claimed = sysOf(pt.text), names = headNames(pt.text);
+      for (const d of docs) { if (d === pt || isPet(d)) continue; const t = String(d.text || ""), tag = "“" + d.title + "”";
+        // 7. a corrected / revised notice already issued, while the petition attacks the first one
+        if (/notice|order|proceedings/i.test(pt.text)) { const re = new RegExp("(?:revised|fresh|corrected|rectified|amended|modified)\\s+(?:notice|order|proceedings)[^.\\n]{0,160}?(?:served|issued|passed|sent|dated|on)\\s*(?:on\\s*)?" + D8, "i"), m = t.match(re);
+          if (m && !doneP.has("rev|" + d.title)) { doneP.add("rev|" + d.title); const inad = sentAt(t, /inadvertent|by mistake|clerical|typographical|wrongly (?:mentioned|quoted|cited)/i), s7 = sentAt(t, re);
+            F(`${tag}: ${inad && inad !== s7 ? inad + " " : ""}${s7} — concede the first mistake frankly as inadvertent and say it is already cured: the revised notice of ${m[1]} holds the field, so the challenge to the first notice does not survive.`,
+              `${inad && inad !== s7 ? inad + " " : ""}${s7} Hence the defect, if any, in the earlier notice stands cured by the revised notice dated ${m[1]}.`); } }
+        // 8. the land proceeded against is a DIFFERENT survey number (poramboke next to his patta), his patta land untouched
+        { const un = sentAt(t, /(?:patta|own|petitioner'?s?)\s+land[^.\n]{0,60}?(?:is|was)\s+not\s+(?:touched|affected|disturbed|included|involved|proceeded against)/i);
+          const other = sysOf(t).filter(x => !claimed.includes(x)), PW = "poramboke|Government land|tank bed|\\bdrain\\b|canal|vagu|Dhari|kunta";
+          // the sentence that names the OTHER survey number with its classification first, else any poramboke sentence
+          const pm = (other.length && sentAt(t, new RegExp("Sy\\.?\\s*No\\.?\\s*" + other[0].replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "\\b[^.\\n]{0,160}?(?:" + PW + ")", "i"))) || sentAt(t, new RegExp(PW, "i"));
+          if ((un || (claimed.length && other.length && pm && /encroach|occupied|compound wall|construct/i.test(pm))) && !doneP.has("oth|" + d.title) && !flags.some(f => /ABOUT OTHER LAND/.test(f))) { doneP.add("oth|" + d.title);
+            F(`${tag}: ${[pm, un].filter(Boolean).join(" ")} — the action is about ${other.length ? "Sy.No " + other.join(", ") : "other land"}, NOT the petitioner's land${claimed.length ? " in Sy.No " + claimed.join(", ") : ""}: say so first, with the classification.`,
+              `${[pm, un].filter(Boolean).join(" ")} The action is confined to the Government land${other.length ? " in Sy.No " + other.join(", ") : ""} and the petitioner's land${claimed.length ? " in Sy.No " + claimed.join(", ") : ""} is not proceeded against.`); } }
+        // 9. his explanation / representation is still under examination: it will be considered and an order passed after a hearing
+        { const re = new RegExp("(?:explanation|representation|objections?|reply|application|Mee-?Seva application)[^.\\n]{0,80}?" + D8 + "[^.\\n]{0,160}?(?:under (?:examination|consideration|process|enquiry)|no (?:final )?order|not yet (?:been )?(?:considered|disposed|decided|passed)|pending)", "i"), m = t.match(re);
+          if (m && !doneP.has("expl|" + d.title)) { doneP.add("expl|" + d.title);
+            F(`${tag}: ${sentAt(t, re)} — tell the Court it will be considered and a speaking order passed after hearing the petitioner, within a time the Court may fix (the usual direction), and that no coercive step is taken meanwhile if that is the office's stand.`,
+              `${sentAt(t, re)} The respondents will consider it on merits and pass a speaking order after giving the petitioner an opportunity of hearing.`); } }
+        // 10. someone else is in possession / the petitioner is not in possession
+        { const pos = sentAt(t, /(?:found|is|are|was)\s+in\s+(?:the\s+)?(?:actual\s+|physical\s+)?possession\s+of\s+(?:Sri|Smt|Kum|Shri)\.?\s*[A-Z][A-Za-z]+(?:\s[A-Z][A-Za-z]+)?|petitioner\s+is\s+not\s+in\s+possession/i);
+          const who = (pos.match(/possession\s+of\s+(?:Sri|Smt|Kum|Shri)\.?\s*([A-Z][A-Za-z]+(?:\s[A-Z][A-Za-z]+)?)/i) || [])[1];
+          if (pos && (!who || !names.some(n => sameMan(n, who))) && !doneP.has("pos|" + d.title)) { doneP.add("pos|" + d.title);
+            F(`${tag}: ${pos} — the petitioner is not in possession${who ? " (" + who + " is)" : ""}: state it, with the date of the local enquiry.`, pos); } }
+        // 11. the grant itself is doubted (suspicious, file not traceable, special enquiry) or a confirmation is still awaited
+        { const sus = sentAt(t, /suspicious|not traceable|fabricated|bogus|forged|special (?:enquiry )?team|doubtful genuineness/i), aw = sentAt(t, /(?:confirmation|verification|report|certificate|status)[^.\n]{0,120}?(?:is|are|still)?\s*(?:awaited|pending|not yet received)|awaited/i);
+          if ((sus || aw) && !doneP.has("sus|" + d.title)) { doneP.add("sus|" + d.title);
+            F(`${tag}: ${[sus, aw].filter(Boolean).join(" ")} — say the claim cannot be accepted until this enquiry / confirmation is complete; the application will then be decided by a speaking order after hearing the petitioner.`,
+              `${[sus, aw].filter(Boolean).join(" ")} The matter will be decided on completion of the enquiry, by a speaking order after hearing the petitioner.`); } }
+      } }
     for (const d of docs) { const n = d.text.match(NOCONSENT); if (n) { const fm = [...d.text.slice(Math.max(0, n.index - 600), n.index).matchAll(/(?:^|\n)\s*From\s*:?\s*([^\n]{4,90})/gi)].pop(), from = fm ? fm[1] : "";
       const dt = (d.text.slice(Math.max(0, n.index - 700), n.index).match(/dt\.?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i) || [])[1];
       F(`In “${d.title}”${from ? " " + from.trim() : " some petitioners"} wrote: “${d.text.slice(n.index, n.index + 110).replace(/\s+/g, " ").trim()}…” — they did not authorise the case: point it out (the petition is not maintainable for them; ask the GP to bring it to the Court's notice).`,
