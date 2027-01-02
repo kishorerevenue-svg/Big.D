@@ -374,7 +374,7 @@ async function ownLetter(q, docs) {
   const steps = [];
   const call = async (system, user, predict) => { for (let i = 0; i < 2; i++) { try { const t = String((await pcBig.call({ system, messages: [{ role: "user", content: user.slice(0, 7000) }], predict, noLesson: true, numCtx: 8192, noThink: true }, true)).text || "").trim(); if (t) return t; } catch (e) { steps.push("a piece broke off (" + String(e.message).slice(0, 110) + ")" + (i ? ", skipped" : ", retried")); } } return ""; };
   const all = docs.map(d => "=== " + d.title + " ===\n" + d.text).join("\n\n");
-  const REFX = /\b(Token\s*No\.?|Application\s*No\.?|Rc\.?\s*No\.?|Lr\.?\s*No\.?|Ref\.?\s*No\.?|Proc\.?\s*No\.?|Grievance\s*(?:ID|No\.?)|O\.?S\.?\s*No\.?|W\.?P\.?\s*No\.?|ROR Appeal No\.?|Appeal No\.?)\s*[:.]?\s*([A-Z]{0,6}[\/-]?[\w\/-]*\d[\w\/-]*)(?:\s*(?:dated|dt\.?)\s*(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4}))?/gi;
+  const REFX = /\b(Token\s*No\.?|Application\s*No\.?|Rc\.?\s*No\.?|Lr\.?\s*No\.?|Ref\.?\s*No\.?|Proc\.?\s*No\.?|Grievance\s*(?:ID|No\.?)|O\.?S\.?\s*No\.?|W\.?P\.?\s*No\.?|ROR Appeal No\.?|Appeal No\.?)\s*[:.]?\s*([A-Z]{0,6}[\/-]?[\w\/.-]*\d[\w\/-]*)(?:\s*(?:dated|dt\.?)\s*(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4}))?/gi;
   const refs = new Map(); for (const d of docs) for (const m of String(d.text || "").matchAll(REFX)) { const v = m[2].replace(/[\/.-]+$/, ""); if (v.length >= 3 && !refs.has(v)) refs.set(v, m[1].replace(/\s+/g, " ").trim() + " " + v + (m[3] ? " dated " + m[3] : "")); if (refs.size >= 6) break; }
   const sy = [...new Set(docs.flatMap(d => syNumbers(d.text)))].slice(0, 4), vil = [...new Set([...all.matchAll(VILLAGE_RX)].map(m => m[1]))].slice(0, 2);
   // the letter that CALLED for this report gives the addressee and the subject
@@ -397,10 +397,21 @@ async function ownLetter(q, docs) {
   // (2 Jan, the RTI exam: our brain's reply left out the fee, Section 6(3) and Section 2(f)) the office note's item-by-item
   // position ("Item 1: …") is the reply's item-wise part, word for word, written by code
   const items = [...all.matchAll(/^\s*Item\s*(\d{1,2})\s*[:.-]\s*([^\n]{10,400})/gim)].map(m => "  Item " + m[1] + ": " + m[2].trim());
+  // (2 Jan, the electricity-NOC exam: our brain's body came out empty, and the letter never said the land is a TANK BED) the
+  // land record's own line (RSR / Adangal / 1B: "Sy.No.44/7 - Ac.0.35 - Government - Tank bed poramboke") is written by code;
+  // and when a NOC / permission / regularisation is asked for land the record calls Government, poramboke or a water body,
+  // the code says plainly it cannot be given
+  const recs = [...new Set([...all.matchAll(/^\s*Sy\.?\s*No\.?\s*[\d\/A-Z]+\s*[-–—:]\s*Ac\.?[^\n]{5,200}/gim)].map(m => m[0].trim()))].slice(0, 4);
+  const badLand = recs.find(r => /tank|cheruvu|kunta|vagu|canal|river|poramboke|Government|water ?body|burial|road|forest|గయాలు|gayalu/i.test(r) && !/\bpatta\b/i.test(r));
+  const askPerm = /\bNOC\b|No Objection|permission|regularis|అనుమతి|క్రమబద్ధీ/i.test(q + " " + all);
+  const encroach = ((all.replace(/\b(Rc|No|Sy|Ac|Dt)\./g, "$1\u00a7").replace(/(\d)\.(?=\d)/g, "$1\u00a7").match(/encroach[^.\n]{0,180}/i) || [])[0] || "").replace(/\u00a7/g, ".");
+  if (recs.length) steps.push("land record by code: " + recs.length);
   if (items.length) steps.push("item-wise by code: " + items.length);
   const text = ["FROM: The Tahsildar, Pendurthi Mandal, Visakhapatnam District.", "TO: " + who, refs.size ? "Ref: " + [...refs.values()].join("; ") : "", "Sub: " + sub,
     (sy.length || vil.length) ? "Land: " + (sy.length ? "Sy.No " + sy.join(", ") : "") + (vil.length ? " of " + vil.join(", ") + " village" : "") : "", "", kept || "[fill — the body]", "",
     items.length ? "Item-wise position:\n" + items.join("\n") : "", items.length ? "" : "",
+    recs.length ? "As per the land records:\n" + recs.map(r => "  " + r).join("\n") : "",
+    badLand && askPerm ? "Remarks: As the land is " + (badLand.match(/(Government[^\n]*|[A-Za-z ()]*(?:poramboke|tank bed|water body)[^\n]*)$/i) || [badLand])[0].replace(/^[-–—:\s]+/, "").replace(/[.\s]+$/, "").trim() + ", the No Objection / permission asked for cannot be issued" + (encroach ? "; the occupation there is an encroachment (" + encroach.trim().replace(/\.$/, "") + ")" : "") + ", and such land cannot be regularised." : "",
     stat.length ? "Encl:\n" + stat.join("\n") : "Encl: " + docs.map(d => d.title).join("; "), "", "Tahsildar, Pendurthi"].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
   return { brain: "habit-gemma (home PC), code frame", steps, text };
 }
