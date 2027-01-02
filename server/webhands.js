@@ -157,12 +157,13 @@ module.exports = function makeWeb({ DATA_DIR, call, model, test = false, python 
       me.stdout.on("data", d => {
         buf += d; let i;
         while ((i = buf.indexOf("\n")) >= 0) {
-          const line = buf.slice(0, i); buf = buf.slice(i + 1); let r; try { r = JSON.parse(line); } catch (e) { continue; }
+          const line = buf.slice(0, i); buf = buf.slice(i + 1); let r; try { r = JSON.parse(line); } catch (e) { if (line.trim()) errTail = (errTail + "\n" + line).slice(-800); continue; }   // (2 Jan) a crash message on stdout is kept too, so "stopped" says why
           if (r.ready) { clearTimeout(t); res(); continue; }
           const w = waiting.get(r.id); if (w) { waiting.delete(r.id); w.res(r); }
         }
       });
-      me.on("exit", () => { clearTimeout(t); rej(new Error("the website helper stopped" + (errTail ? ": " + errTail.split("\n").filter(Boolean).slice(-1)[0].slice(0, 160) : ""))); if (proc === me) { proc = null; ready = null; } for (const [k, w] of waiting) { waiting.delete(k); w.rej(new Error("the website helper stopped")); } for (const s of sessions.values()) s.sid = ""; });
+      me.on("error", e => { errTail = (errTail + "\n" + (e && e.message || e)).slice(-800); });
+      me.on("exit", (code, sig) => { if (code || sig) errTail = (errTail + "\nexit " + (code == null ? "" : code) + (sig ? " " + sig : "")).slice(-800); clearTimeout(t); rej(new Error("the website helper stopped" + (errTail ? ": " + errTail.split("\n").filter(Boolean).slice(-1)[0].slice(0, 160) : ""))); if (proc === me) { proc = null; ready = null; } for (const [k, w] of waiting) { waiting.delete(k); w.rej(new Error("the website helper stopped")); } for (const s of sessions.values()) s.sid = ""; });
     });
     ready.catch(() => { });
     proc.stderr.on("data", d => { errTail = (errTail + d).slice(-800); });

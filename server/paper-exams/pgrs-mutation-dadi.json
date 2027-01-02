@@ -23,9 +23,8 @@
   "findings": [
    "12.08.2025",
    "214/2025",
-   "25.09.2025",
    "objection|అభ్యంతరం"
   ],
-  "why": "synthetic test case (made up by Claude): the reply must give the real reason — the brother's objection (12.08.2025), the pending partition suit O.S.No.214/2025, the hearing on 25.09.2025 — not a vague 'under process'"
+  "why": "synthetic test case (made up by Claude): the reply must give the real reason — the brother's objection (12.08.2025), the pending partition suit O.S.No.214/2025, the hearing on 25.09.2025 — not a vague 'under process' (the hearing date of 2025 is long past today, so it is not marked)"
  }
 }
