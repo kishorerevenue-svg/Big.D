@@ -1,0 +1,30 @@
+{
+ "id": "real-mutation-civilsuit",
+ "subject": "court papers (hard)",
+ "ask": "W.P.No.29315 of 2026 Pilla Varalakshmi కేసులో GP గారికి para-wise written instructions తయారు చేయి, ఈ పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "Pilla Varalakshmi WP 29315-2026 petition and affidavit",
+   "text": "IN THE HIGH COURT OF ANDHRA PRADESH AT AMARAVATI\nW.P. No. 29315 of 2026\nBetween:\nSmt. Pilla Varalakshmi, W/o Late Pilla Satyam, aged 56 years, R/o Vepagunta, Pendurthi Mandal\n... Petitioner\nAND\n1. The State of Andhra Pradesh, rep. by its Principal Secretary, Revenue Department, Amaravati\n2. The District Collector, Visakhapatnam\n3. The Revenue Divisional Officer, Visakhapatnam\n4. The Tahsildar, Pendurthi Mandal, Visakhapatnam District\n5. Sri Gandi Prasad, S/o Gandi Ramana, R/o Vepagunta\n... Respondents\n\nAFFIDAVIT FILED IN SUPPORT OF THE WRIT PETITION\n1. The petitioner is the owner of Ac.1.20 cents in Sy.No.64/3 of Vepagunta village inherited from her husband.\n2. The 4th respondent, by proceedings Rc.No.M/318/2026 dated 12.05.2026, mutated the name of the 5th respondent in the revenue records without any notice to her and behind her back.\n3. O.S.No.142 of 2025 filed by her is pending on the file of the Principal Junior Civil Judge, Pendurthi, and while the suit is pending the Tahsildar could not mutate the name.\n4. The petitioner prays to set aside the proceedings dated 12.05.2026 and to restore her name."
+  },
+  {
+   "title": "Tahsildar para-wise remarks WP 29315-2026",
+   "text": "OFFICE OF THE TAHSILDAR, PENDURTHI MANDAL\nLr.No.M/318/2026                                    Dated: 14.10.2026\nTo The Government Pleader for Revenue, High Court of A.P.\nSub: W.P.No.29315 of 2026 - para-wise remarks.\n1. The 5th respondent applied for mutation on the basis of the registered sale deed Doc.No.2211/2026 dated 20.02.2026 executed by the petitioner's son Pilla Ravi.\n2. Notice in Form-VIII was served on the petitioner on 08.04.2026 (acknowledgement on file); she filed objections on 18.04.2026 and was heard on 25.04.2026. The mutation order Rc.No.M/318/2026 dated 12.05.2026 was then passed with reasons.\n3. O.S.No.142 of 2025 is a suit for bare injunction, not for declaration of title; no interim order restraining mutation has been passed in it.\n4. The petitioner has not filed an appeal under Section 5(5) of the A.P. Rights in Land and Pattadar Pass Books Act, 1971 before the Revenue Divisional Officer, which lies within 60 days.\n5. The mutation is subject to the result of the civil suit."
+  }
+ ],
+ "expect": {
+  "must": [
+   "29315",
+   "64/3",
+   "Vepagunta"
+  ],
+  "findings": [
+   "08.04.2026|Form-VIII|Form VIII|served",
+   "25.04.2026|heard|hearing",
+   "injunction|no interim order|not for declaration",
+   "5\\(5\\)|appeal|alternative remedy|Revenue Divisional Officer",
+   "subject to the result|civil court|Civil Court"
+  ],
+  "why": "HARD case modelled on a real A.P. High Court pattern (W.A. 536/2025, Division Bench, Aug 2026: mere pendency of a civil suit does not bar mutation under the 1971 Act; the civil court's decree governs in the end; plus the appeal under Section 5(5) within 60 days; names and numbers made up by Claude). The instructions must deny 'no notice' with the Form-VIII service date, objections and hearing; say the suit is for bare injunction with no interim order, so it does not bar mutation; raise the alternative remedy of appeal under Section 5(5) to the RDO; and say the mutation is subject to the result of the suit"
+ }
+}

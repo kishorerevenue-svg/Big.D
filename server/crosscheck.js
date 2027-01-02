@@ -316,7 +316,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     // NEXT to the patta land, an explanation still under examination, an assignment reported suspicious with another man in
     // possession and a confirmation awaited): the office's OWN papers answer the petition; each such sentence becomes a point.
     // The sentence is found on a copy where "Sy." / "Rc." / "18.08" keep their dots hidden, so it is never cut at them.
-    const hide = t => String(t).replace(ABR, "$1\u00a7").replace(/(\d)\.(?=\d)/g, "$1\u00a7");
+    const hide = t => String(t).replace(ABR, "$1\u00a7").replace(/(\d)\.(?=\d)/g, "$1\u00a7").replace(/\b([A-Z])\.(?=\s?[A-Z(])/g, "$1\u00a7");   // "A.P." / "O.S.No" too
     const sentAt = (t, re) => { const p = hide(t), m = re.exec(t); if (!m) return ""; let a = m.index; while (a > 0 && !/[.\n]/.test(p[a - 1])) a--; let b = m.index + m[0].length; while (b < p.length && !/[.\n]/.test(p[b])) b++; return t.slice(a, b + 1).replace(/\s+/g, " ").replace(/^\s*\d+\.\s*/, "").trim(); };
     const D8 = "(\\d{1,2}[./-]\\d{1,2}[./-](?:19|20)\\d\\d)";
     for (const pt of petitions) { const claimed = sysOf(pt.text), names = headNames(pt.text);
@@ -349,6 +349,18 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
           if ((sus || aw) && !doneP.has("sus|" + d.title)) { doneP.add("sus|" + d.title);
             F(`${tag}: ${[sus, aw].filter(Boolean).join(" ")} — say the claim cannot be accepted until this enquiry / confirmation is complete; the application will then be decided by a speaking order after hearing the petitioner.`,
               `${[sus, aw].filter(Boolean).join(" ")} The matter will be decided on completion of the enquiry, by a speaking order after hearing the petitioner.`); } }
+        // 12. an appeal the law gives was not filed: the writ is not the first remedy (e.g. Section 5(5) of the 1971 ROR Act, 60 days)
+        { const ap = sentAt(t, /(?:not|never)\s+(?:filed|preferred|availed)[^.\n]{0,40}?(?:an?\s+)?(?:appeal|revision)[^.\n]{0,160}|(?:appeal|revision)[^.\n]{0,80}?(?:lies|is available|provided)[^.\n]{0,120}/i);
+          if (ap && !/\bno (?:appeal|revision)|not appealable|final and binding/i.test(ap) && !doneP.has("alt|" + d.title)) { doneP.add("alt|" + d.title);
+            F(`${tag}: ${ap} — raise the ALTERNATIVE REMEDY first: the writ is not maintainable while the statutory appeal/revision is available; the petitioner may be relegated to it.`,
+              `${ap} The petitioner has an effective alternative remedy and the writ petition is not maintainable.`); } }
+        // 13. the petition says a pending civil suit bars the revenue action, the office says the suit is only for an injunction /
+        // no interim order — a pending suit does not by itself bar mutation (A.P. High Court, W.A. 536/2025, Aug 2026); the result
+        // of the suit governs in the end
+        if (/suit|O\.?\s*S\.?\s*No/i.test(pt.text) && /pending/i.test(pt.text)) { const cs = sentAt(t, /(?:bare|permanent|mere)\s+injunction|not (?:a suit )?for declaration|no (?:interim|interlocutory|stay) order|no order (?:restraining|of stay)/i), sub = sentAt(t, /subject to (?:the )?(?:result|outcome|final decision)/i);
+          if ((cs || sub) && !doneP.has("suit|" + d.title)) { doneP.add("suit|" + d.title);
+            F(`${tag}: ${[cs, sub].filter(Boolean).join(" ")} — answer the 'suit pending' ground: mere pendency of a civil suit does not bar the revenue authorities' statutory mutation powers when no court has restrained them; the entry stays subject to the civil court's decree.`,
+              `${[cs, sub].filter(Boolean).join(" ")} Mere pendency of the civil suit does not bar the mutation proceedings, and the entry will abide by the result of the suit.`); } }
       } }
     for (const d of docs) { const n = d.text.match(NOCONSENT); if (n) { const fm = [...d.text.slice(Math.max(0, n.index - 600), n.index).matchAll(/(?:^|\n)\s*From\s*:?\s*([^\n]{4,90})/gi)].pop(), from = fm ? fm[1] : "";
       const dt = (d.text.slice(Math.max(0, n.index - 700), n.index).match(/dt\.?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i) || [])[1];
