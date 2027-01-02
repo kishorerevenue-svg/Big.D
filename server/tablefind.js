@@ -191,7 +191,11 @@ Count and list from the file itself (each part once; a part repeated under anoth
     // "మొత్తం" and the survey number; an EMI question pulled in another register by "ఎంత") a request to WRITE something or
     // a money sum is not a question about a register — unless it names a register, list or file
     const FILE_WORDS = /రిజిస్టర్|జాబితా|లిస్ట్|ఎక్సెల్|షీట్|పట్టిక|ఫైల్|ఫైలు|register|list|sheet|excel|table|file|rows|entries|assignments?|అసైన్/i;
-    if (!FILE_WORDS.test(q) && (/రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|\b(write|draft|prepare)\b/i.test(q) || /\b(emi|interest|loan)\b|వడ్డీ|ఈఎంఐ|లోన్|అప్పు/i.test(q))) return "";
+    // (2 Jan, Claude's exam: a W.P. remarks request "… 22-A list lo … proforma lo rayi" pulled a 19-row register of another
+    // village in by "list" and the land words) a record's own name (22-A list, Webland) is not a file word, and "rayi"
+    // (write, in English letters) is a request to write
+    const qf = String(q).replace(/22\s*-?\s*a\s*(list|లిస్ట్|జాబితా)|prohibit\w*\s*list|web\s*land|వెబ్\s*ల్యాండ్/gi, " ");
+    if (!FILE_WORDS.test(qf) && (/రాయి|రాసి|రాయండి|డ్రాఫ్ట్|తయారు చేయి|\b(write|draft|prepare|rayi|raayi|rayandi|rasi|raasi)\b|proforma|ప్రొఫార్మా|remarks|రిమార్క్స్/i.test(q) || /\b(emi|interest|loan)\b|వడ్డీ|ఈఎంఐ|లోన్|అప్పు/i.test(q))) return "";
     if (!/వారీగా|వారీ|wise|\bby\b|ఎన్ని|ఎంత|ఎవరు|ఎవరెవరు|ఎవరెవరి|ఎవరికి|ఎవరి |ఏవి|ఏయే|లిస్ట్|మొత్తం|ఏ ఏ|ఏమేమి|రెండుసార్లు|వివరాలు|how many|how much|who|whose|list|total|which|all the|details|twice|duplicate|rows|entries|sheet|excel|register|table|ఎక్సెల్|రిజిస్టర్|పట్టిక|జాబితా/i.test(q)) return "";
     const b = pick(q, uid, owner); if (!b) return "";
     // the file's own name is not a filter ("Pendurthi Assg" names the file, not the village Pendurthi)
