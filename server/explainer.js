@@ -503,6 +503,9 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     try { if (reels.gtts && reels.gtts.ready()) { const wav = path.join(work, "voice.wav"); await reels.gtts.speak(script.scenes.map(s => s.say).join(" "), wav, { voice: "Puck", style: "Read this Telugu explainer like a confident news explainer presenter: clear, lively, small pauses between sentences." }); if (fs.existsSync(wav)) { voiceFile = wav; by = "gemini"; } } } catch (e) { }
     // (31 Dec, the first real one came out silent: Google's voice was used up for the day) our own free Telugu voice reads
     // each scene, and each scene lasts exactly as long as its words
+    // (2 Jan: a video started a minute after a server restart came out SILENT — the free voice was still getting ready) the
+    // video waits for the free voice to finish getting ready (up to 3 minutes) before it gives up on a voice
+    if (!voiceFile && freeVoice && freeVoice.ok && !freeVoice.ok() && freeVoice.ready) { try { await Promise.race([freeVoice.ready(), new Promise(r => setTimeout(r, 180000))]); } catch (e) { } }
     if (!voiceFile && !(freeVoice && freeVoice.ok && freeVoice.ok())) console.error("Explainer: no voice — Google's is used up and our free voice isn't ready");
     if (!voiceFile && freeVoice && freeVoice.ok && freeVoice.ok()) {
       try {

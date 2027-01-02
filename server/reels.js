@@ -683,8 +683,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // (a capitalised word that is not the subject added by the explainer), the photo's title must carry THAT name
     const GENERIC = /^(the|and|with|from|india|indian|andhra|pradesh|telangana|visakhapatnam|vizag|city|beach|temple|road|museum|park|hill|river|lake|district|village|state|new)$/i;
     const proper = q.split(/\s+/).map(w => w.replace(/['’]s$/i, "").replace(/[^A-Za-z]/g, "")).filter(w => w.length >= 4 && /^[A-Z]/.test(w) && !GENERIC.test(w)).map(w => w.toLowerCase());
+    // (2 Jan, the lightning reel: "village farmers India" brought the "Farmers Arms, Wallasey Village" pub in England, "concrete
+    // house rain" an English gothic house) a search that says INDIA wants an Indian photo: an archive photo (Commons /
+    // Openverse, whose titles name their place) must name India or an Indian state or big city; a stock photo is of
+    // everyday life and is not asked this
+    const INDIA = /\b(india|indian|andhra|telangana|visakhapatnam|vizag|hyderabad|vijayawada|tirupati|guntur|kerala|tamil|chennai|karnataka|bengaluru|bangalore|mumbai|maharashtra|delhi|kolkata|bengal|odisha|orissa|gujarat|rajasthan|punjab|bihar|uttar|madhya|assam|goa|kashmir|himachal|uttarakhand|jharkhand|chhattisgarh|haryana|mysore|pune|godavari|krishna|telugu|hindu|bharat)\b/;
+    const wantsIndia = /\b(india|indian|andhra|telangana|visakhapatnam|vizag)\b/i.test(q);
     const named = x => { const t = String(x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ");
       if (proper.length && !proper.some(w => t.includes(w))) return false;
+      if (wantsIndia && !x.stock && !INDIA.test(t)) return false;
       // (2 Jan, Habit's heat reel: 4 of 8 scenes bare with the stock key set) the stock sites search by meaning and their
       // photo words ("man wiping sweat") seldom repeat the search's words: their top photos for an everyday idea are kept
       // (2 Jan, the heat reel: "buttermilk glass" brought a burning light BULB of glass, "cotton clothes" baby shoes) one
