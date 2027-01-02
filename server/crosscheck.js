@@ -379,5 +379,5 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
     for (const d of docs) for (const sn of String(d.text).replace(/\s+/g, " ").split(/(?<=[.!?])(?<!\b(?:No|Sy|Rc|Sri|Smt|Dr|Ac|Doc|Ms|Mr|Mrs|vs|Dt|dt|Kum|Sh)\.)\s+(?=[A-Z(])/)) { const t = sn.trim(); if (t.length > 25 && t.length < 400 && REFD.test(t)) out.push("• “" + String(d.title).slice(0, 50) + "”: " + t); if (out.length >= 16) break; }
     return out.length ? "\n\nWHAT THEIR PAPERS SAY, WORD FOR WORD (the sentences with a number or a date — use the ones that answer the request, with who, when and why; never a vague \"under process\" when the reason is here):\n" + out.join("\n") : "";
   }
-  return { run, compare, challenged, selfTest, stats };
+  return { run, compare, challenged, selfTest, stats, keyLines };
 };

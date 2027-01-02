@@ -365,6 +365,35 @@ async function ownPiecewise(q, docs, cc, facts = null) {
   const text = "WRITTEN INSTRUCTIONS\n\n" + rows.map((r, i) => (i + 1) + ". " + r[0] + ": " + r[1]).join("\n");
   return { brain: "habit-gemma (home PC), piece by piece", steps, crossCheck: finds, text };
 }
+// ✉️ (2 Jan, the office-letter exams: the letters were written by Gemini — the owner's motto is that Habit's OWN brain
+// answers) an office letter / report by our own PC brain: CODE writes what must be exact — the addressee, the references,
+// the land and village, the enclosures — and the brain writes only the body from the papers' own sentences; a sentence with
+// a number found in no paper is dropped. Used by the paper exams beside the pet's answer, so both are marked.
+const VILLAGE_RX = /\b(?:of|in)\s+([A-Z][a-z]{3,}(?:\s[A-Z][a-z]{3,})?)\s+village/g;
+async function ownLetter(q, docs) {
+  const steps = [];
+  const call = async (system, user, predict) => { for (let i = 0; i < 2; i++) { try { const t = String((await pcBig.call({ system, messages: [{ role: "user", content: user.slice(0, 7000) }], predict, noLesson: true, numCtx: 8192, noThink: true }, true)).text || "").trim(); if (t) return t; } catch (e) { steps.push("a piece broke off (" + String(e.message).slice(0, 110) + ")" + (i ? ", skipped" : ", retried")); } } return ""; };
+  const all = docs.map(d => "=== " + d.title + " ===\n" + d.text).join("\n\n");
+  const REFX = /\b(Token\s*No\.?|Application\s*No\.?|Rc\.?\s*No\.?|Lr\.?\s*No\.?|Ref\.?\s*No\.?|Proc\.?\s*No\.?|Grievance\s*(?:ID|No\.?)|O\.?S\.?\s*No\.?|W\.?P\.?\s*No\.?|ROR Appeal No\.?|Appeal No\.?)\s*[:.]?\s*([A-Z]{0,6}[\/-]?[\w\/-]*\d[\w\/-]*)(?:\s*(?:dated|dt\.?)\s*(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4}))?/gi;
+  const refs = new Map(); for (const d of docs) for (const m of String(d.text || "").matchAll(REFX)) { const v = m[2].replace(/[\/.-]+$/, ""); if (v.length >= 3 && !refs.has(v)) refs.set(v, m[1].replace(/\s+/g, " ").trim() + " " + v + (m[3] ? " dated " + m[3] : "")); if (refs.size >= 6) break; }
+  const sy = [...new Set(docs.flatMap(d => syNumbers(d.text)))].slice(0, 4), vil = [...new Set([...all.matchAll(VILLAGE_RX)].map(m => m[1]))].slice(0, 2);
+  // the letter that CALLED for this report gives the addressee and the subject
+  const caller = docs.find(d => /requested to send|report (?:is )?called for|called for|send (?:a )?(?:detailed )?report|referred this application/i.test(d.text));
+  const who = /RDO|Revenue Divisional|ఆర్డీవో/i.test(q + " " + (caller ? caller.text.slice(0, 200) : "")) ? "The Revenue Divisional Officer, " + ((all.match(/REVENUE DIVISIONAL OFFICER,\s*([A-Z][A-Za-z]+)/i) || [])[1] || "[fill]")
+    : /Collector|కలెక్టర్/i.test(q + " " + all) ? "The District Collector, " + ((all.match(/District Collector,\s*([A-Z][A-Za-z]+)/i) || [])[1] || "[fill]") : "[fill — to whom]";
+  const sub = ((caller ? caller.text : all).match(/Sub\s*:\s*([^\n]{10,240})/i) || [])[1] || String(q).slice(0, 120);
+  const keys = (crossCheck.keyLines ? crossCheck.keyLines(docs) : "").slice(0, 3500);
+  const body = await call("You write the BODY of a formal official report of the Tahsildar's office, in English, from the papers below. 4 to 7 numbered paragraphs: (1) what was asked and by whom, (2)-(n) what the records show — every survey number, extent, village, name, date and reference exactly as in the papers, and what is still pending or not yet received, (last) the office's clear recommendation or request. No address, no greeting, no signature, no heading. Use ONLY facts written in the papers.",
+    "REQUEST: " + q + "\n\nPAPERS:\n" + all.slice(0, 5000) + keys, 900);
+  steps.push("body: " + body.length + " letters");
+  // code: a sentence with a number in no paper was made up — it goes
+  const known = all + " " + q;
+  const kept = body.split(/(?<=[.!?])\s+(?=[A-Z0-9(])/).filter(sn => { const bad = (sn.replace(/^\s*\d+[.)]\s*/, "").match(/\d+(?:[\/.-]\d+)*/g) || []).filter(n => n.length > 1 && !known.includes(n)); if (bad.length) steps.push("made-up number(s) " + bad.join(", ") + " → sentence dropped"); return !bad.length; }).join(" ").replace(/\s+(?=\(?\d{1,2}[.)]\s)/g, "\n");
+  const text = ["FROM: The Tahsildar, Pendurthi Mandal, Visakhapatnam District.", "TO: " + who, refs.size ? "Ref: " + [...refs.values()].join("; ") : "", "Sub: " + sub,
+    (sy.length || vil.length) ? "Land: " + (sy.length ? "Sy.No " + sy.join(", ") : "") + (vil.length ? " of " + vil.join(", ") + " village" : "") : "", "", kept || "[fill — the body]", "",
+    "Encl: " + docs.map(d => d.title).join("; "), "", "Tahsildar, Pendurthi"].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+  return { brain: "habit-gemma (home PC), code frame", steps, text };
+}
 // 📏 (1 Jan, the owner: "watch how Habit learns — is it right, does it really improve") after the teacher writes a serious
 // paper, our own brain writes the same one in the background (only when the home PC is free) and CODE scores both:
 // which cross-check findings each kept, the petition's survey number, numbers found in no paper, blanks left. The scores
@@ -431,6 +460,12 @@ async function paperExam(only = "") {
           const r = await examAsk(c.ask, "auto"); by = r.brain || "?"; text = [r.reply].concat((r.actions || []).map(x => x.text || "")).join("\n\n"); }
         catch (e) { err = String(e.message || e).slice(0, 160); }
         finally { for (const id of ids) { try { learn.removeKnowledge(id); } catch (e) { } } }
+        // the same letter by OUR OWN brain, marked beside the pet's (the pet's brain may be a cloud one)
+        if (homeRelay.alive()) { const t1 = Date.now(); let t2 = "", e2 = "";
+          try { t2 = (await ownLetter(c.ask, docs)).text || ""; } catch (e) { e2 = String(e.message || e).slice(0, 160); }
+          const r2 = { at: new Date().toISOString(), id: c.id + "#own", subject: c.subject || "papers", by: "own", seconds: Math.round((Date.now() - t1) / 1000), error: e2 || undefined, mark: t2 ? paperMark(t2, c, docs, cc) : { pct: 0 } };
+          rows.push(r2); fs.appendFileSync(path.join(DATA_DIR, "paper-exam.jsonl"), JSON.stringify(r2) + "\n");
+          console.log("Paper exam " + r2.id + ": " + (r2.mark.pct || 0) + "% by our own brain in " + r2.seconds + " s"); }
       } else {
         try { const o = await ownPiecewise(c.ask, docs, cc, facts); text = o.text || ""; } catch (e) { err = String(e.message || e).slice(0, 160); }
       }
@@ -1171,6 +1206,10 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       const fileAct = (p.actions || []).find(a => a.type === "make_file" && a.content && Array.isArray(a.content.blocks)), doc = (p.actions || []).find(a => a.type === "show_text" && String(a.text || "").length > 200);
       const body = fileAct ? JSON.stringify(fileAct.content) : String(doc.text);
       const miss = [...found.entries()].filter(([v]) => !body.includes(v)).map(([, t]) => t);
+      // (2 Jan, the 22-A report exam: the letter never named the village) the land — survey number and village — is part of
+      // the reference too: added when the letter leaves the village out
+      { const vil = [...new Set(docsP.flatMap(d => [...String(d.text || "").matchAll(VILLAGE_RX)].map(m => m[1])))].slice(0, 2), syx = [...new Set(docsP.flatMap(d => syNumbers(d.text)))].slice(0, 3);
+        if (vil.length && !vil.some(v => body.includes(v))) miss.push("Land: " + (syx.length ? "Sy.No " + syx.join(", ") + " of " : "") + vil.join(", ") + " village"); }
       if (miss.length) {
         if (fileAct) { const bl = fileAct.content.blocks, ri = bl.findIndex(b => b && typeof b.ref === "string"); const add = miss.map(t => t).join("\n");
           if (ri >= 0) bl[ri].ref = bl[ri].ref + "\n" + add; else { const si = bl.findIndex(b => b && b.sub); bl.splice(si >= 0 ? si + 1 : 0, 0, { ref: "Ref: " + add }); } }
