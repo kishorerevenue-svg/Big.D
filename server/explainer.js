@@ -178,11 +178,16 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
   const pop = `{\\fscx70\\fscy70\\t(0,180,\\fscx105\\fscy105)\\t(180,280,\\fscx100\\fscy100)}`;
   const NEON = "&H0066FFB8&";   // the reel's neon green (BGR)
   /** the subtitle: the spoken line (its key word lit in neon), and the short English line under it */
-  function subtitles(sc, d) {
+  function subtitles(sc, d, W = 1280, H = 720) {
     let t = esc(sc.say); if (t.length > 110) t = t.slice(0, 108).replace(/\s+\S*$/, "") + "…";
+    // (2 Jan, an upright reel: a 3-line subtitle ran up into the English line and under the puppy) a long line on an upright
+    // screen gets smaller letters, so it stays within two lines
+    if (H > W && t.length > 60) t = `{\\fs${Math.round(W * 1.35 * 0.05 * Math.max(0.72, 60 / t.length + 0.12))}}` + t;
     const key = esc(sc.key);
     if (key && t.includes(key)) t = t.replace(key, `{\\c${NEON}\\3c&H00143A14&\\bord6}${key}{\\c&H00FFFFFF&\\3c&H00000000&\\bord3}`);
-    return ev(0.05, d, "Sub", t, 3) + (sc.en ? ev(0.15, d, "SubEn", esc(sc.en), 3) : "");
+    // (2 Jan) both lines have their own fixed place — libass moved the English line ABOVE the Telugu to avoid a collision
+    const xm = Math.round(W / 2), ys = H - Math.round(H * (H > W ? 0.1 : 0.125)), ye = H - Math.round(H * (H > W ? 0.045 : 0.06));
+    return ev(0.05, d, "Sub", `{\\an2\\pos(${xm},${ys})}` + t, 3) + (sc.en ? ev(0.15, d, "SubEn", `{\\an2\\pos(${xm},${ye})}` + esc(sc.en), 3) : "");
   }
   /** a step of a list: the "3/12 Rain Shader" chip, its small tag, and the dots across the top filled up to this step */
   function stepBar(st, W, H, d) {
@@ -198,7 +203,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     return s;
   }
   function sceneAss(sc, W, H, d, brand) {
-    let s = assHead(W, H) + frame(W, H, d) + (brand ? ev(0, d, "Brand", esc(brand)) : "") + stepBar(sc.step, W, H, d) + (sc.visual && sc.visual.type === "checklist" ? "" : subtitles(sc, d));
+    let s = assHead(W, H) + frame(W, H, d) + (brand ? ev(0, d, "Brand", esc(brand)) : "") + stepBar(sc.step, W, H, d) + (sc.visual && sc.visual.type === "checklist" ? "" : subtitles(sc, d, W, H));
     const v = sc.visual || {}, lab = esc(sc.label);
     if (v.type === "counter") {
       const n = Number(String(v.n || "").replace(/[^\d.]/g, "")) || 0, steps = 24, dur = Math.min(1.6, d * 0.5);
@@ -250,7 +255,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       items.forEach((it, k) => { const c = k % cols, r = Math.floor(k / cols), x = gx + c * (cw + 24), y = gy + r * rh, t0 = 0.3 + k * Math.min(0.25, (d - 1.5) / Math.max(1, items.length));
         s += ev(t0, d, "Draw", `{\\an7\\pos(0,0)\\1c&H0014141A&\\1a&H30&\\3c${NEON}\\bord2\\shad0\\p1}${rect(x, y, cw, rh - 10)}{\\p0}`, 2);
         s += ev(t0, d, "SubEn", `{\\an4\\pos(${x + 16},${y + Math.round((rh - 10) / 2)})\\fs${Math.round(Math.min(rh * 0.5, H * 0.05))}\\c${NEON}}✓ {\\c&H00FFFFFF&}${k + 1}. ${esc(it)}`, 3); });
-      if (v.cta) s += ev(Math.min(d - 1, 0.5 + items.length * 0.25), d, "Label", pop + esc(v.cta));
+      if (v.cta) s += ev(Math.min(d - 1, 0.5 + items.length * 0.25), d, "Label", `{\\an8\\pos(${Math.round(W / 2)},${Math.min(H - Math.round(H * 0.14), gy + rows * rh + Math.round(H * 0.04))})}` + pop + esc(v.cta));
     } else if (lab) s += ev(0.25, d, "Label", pop + lab);
     // (1 Jan, the owner's second dan.ai.telugu reel) the FIRST scene of a list video shows what is coming: a card with the
     // steps as locked numbered slots and "0/N" — people stay to see them unlock one by one
