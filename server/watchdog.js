@@ -136,7 +136,7 @@ module.exports = function makeWatchdog({ DATA_DIR, serverDir, learn, health, hom
         used + "/" + g.limit + " used, " + Math.round(share * 100) + "% by background, at " + h.toFixed(1) + " h", "cut background Gemini use (feeds, study, lab) before the evening"); } } catch (e) { }
     // the open teachers (Groq): their daily token share gone early = no teaching for our brain for the rest of the day
     try { const ms = ((learn.aiStatus() || {}).open || {}).models || [], h = istHour(), gone = ms.filter(m => m.tokenLimit && m.tokens >= 0.95 * m.tokenLimit);
-      if (ms.length) add("teachers-left", "cost", gone.length === ms.length && h < 20 ? "amber" : "green", "ఓపెన్ టీచర్ బ్రెయిన్ల (Groq) రోజువారీ కోటా మిగిలి ఉందా",
+      if (ms.length) add("teachers-left", "cost", gone.length === ms.length && h < 20 ? "amber" : gone.length && h < 12 ? "amber" : "green", "ఓపెన్ టీచర్ బ్రెయిన్ల (Groq) రోజువారీ కోటా మిగిలి ఉందా",
         ms.map(m => String(m.model).split("/").pop() + " " + Math.round(100 * (m.tokens || 0) / (m.tokenLimit || 1)) + "%" + ((m.by || []).length ? " (by " + m.by.slice(0, 3).map(([w, n]) => w + " " + Math.round(n / 1000) + "k").join(", ") + ")" : "")).join(", ") + " at " + h.toFixed(1) + " h", "who used the teachers' tokens (feeds / study / lab) — teaching our brain comes first"); } catch (e) { }
     // the owner's rule: our brain's lessons only from open-licence brains — never Claude or Gemini
     try { const pl = rd("pc-learn.json"), pairs = (pl && pl.pairs) || [], bad = pairs.filter(p => /claude|anthropic|gemini|google/i.test(String(p.by || "")));
