@@ -39,12 +39,16 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
   // a script is THIN when it is short or every scene is the plain "statement" with no photo search (1 Jan: a weak backup
   // brain answered with 7 bare statements — a blue screen for the whole video)
   let thinMin = 10;
-  const thin = j => !j || !Array.isArray(j.scenes) || j.scenes.length < thinMin || j.scenes.every(s => !s || !s.visual || (s.visual.type === "statement" && !s.visual.q));
+  // (2 Jan, the dengue reel: "5 precautions" came with no steps at all — a talk about the CDC) a list topic needs its steps
+  let listK = 0;
+  const ORDW = /^\s*(first|second|third|fourth|fifth|sixth|seventh|మొదట|ఒకటో|రెండ|మూడ|నాలుగ|నాల్గ|ఐద|ఆర[ోవ]|ఏడ|\d+[.)])/i;
+  const fewSteps = j => listK > 0 && j.scenes.filter(s => s && (s.step || ORDW.test(String(s.label || "")) || ORDW.test(String(s.say || "")))).length < listK - 1;
+  const thin = j => !j || !Array.isArray(j.scenes) || j.scenes.length < thinMin || fewSteps(j) || j.scenes.every(s => !s || !s.visual || (s.visual.type === "statement" && !s.visual.q));
   async function plan(topic, facts = "", n = 18) {
-    let j = null, by = ""; thinMin = Math.min(10, Math.max(6, n - 3));
+    let j = null, by = ""; thinMin = Math.min(10, Math.max(6, n - 3)); listK = (String(topic).match(/(\d{1,2})\s*(?:\S*\s*)?(ప్రదేశా|జాగ్రత్త|చిట్కా|మార్గా|కారణా|విషయా|స్టెప్|సూత్రా|tips?|ways?|places?|steps?|reasons?|things?)/i) || [])[1] | 0;
     for (let t = 0; t < 2 && thin(j); t++) {
       const out = await learn.callClaude({ patient: true, search: false, maxTokens: 6000, system: SYS,
-        messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." + (t ? "\n\nThe last script was too thin: give " + n + " scenes, EVERY scene with its picture kind and English searches, steps for a list." : "") }] });
+        messages: [{ role: "user", content: "TOPIC: " + topic + "\n\nFACTS (the only facts to use):\n" + String(facts || topic).slice(0, 9000) + "\n\nAbout " + n + " scenes." + (listK ? "\n\nThis is a LIST of " + listK + " items: give exactly " + listK + " scenes with \"step\" (no 1 to " + listK + "), each one item of the TOPIC itself; the facts only support them." : "") + (t ? "\n\nThe last script was too thin or missed the list: give " + n + " scenes, EVERY scene with its picture kind and English searches" + (listK ? ", and the " + listK + " steps of the topic" : "") + "." : "") }] });
       const tx = String(out.text || ""); let k = null; try { k = JSON.parse(tx.slice(tx.indexOf("{"), tx.lastIndexOf("}") + 1)); } catch (e) { }
       if (k && Array.isArray(k.scenes) && (!j || k.scenes.length > j.scenes.length || thin(j))) { j = k; by = out.model || out.by || ""; }
       if (thin(k)) console.error("Explainer: a thin script came (" + (k && k.scenes ? k.scenes.length : 0) + " scenes, by " + (out.model || "?") + ")" + (t ? "" : "; asked again"));
@@ -419,10 +423,15 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
   // ("5 ప్రదేశాలు", "7 tips") gets hook + intro + one scene a step + the ending; facts are gathered when too few came
   function scenesFor(topic) { const m = String(topic).match(/(\d{1,2})\s*(?:\S*\s*)?(ప్రదేశా|జాగ్రత్త|చిట్కా|మార్గా|కారణా|విషయా|స్టెప్|సూత్రా|tips?|ways?|places?|steps?|reasons?|things?|facts?)/i) || String(topic).match(/(?:top|టాప్)\s*(\d{1,2})/i);
     const k = m ? Number(m[1]) : 0; return k >= 2 && k <= 12 ? k + 4 : 12; }
+  // (2 Jan, the dengue reel: the facts were the US CDC's history — 1942, 1946, malaria — and the whole reel was about it)
+  // only the paragraphs that name the topic's KEY word are kept
+  const GENW = /^(tips|ways|how|with|from|that|this|prevention|prevent|control|disease|diseases|health|safety|care|measures|management|india|indian|children|kids|during|season|rainy|summer|public|methods|guide)$/;
   async function gatherFacts(topic) {
+    let keyW = [];
     let qs = /[\u0C00-\u0C7F]/.test(topic) ? [] : [topic];
-    if (!qs.length) { try { const o = await learn.callClaude({ patient: true, search: false, maxTokens: 300, system: "Give 1-3 short English Wikipedia search phrases that hold the FACTS for this video topic. JSON only: {\"searches\": [\"...\"]}",
-        messages: [{ role: "user", content: topic }] }); const t = String(o.text || ""); qs = (JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)).searches || []).map(String).filter(x => /[A-Za-z]/.test(x)).slice(0, 3); } catch (e) { } }
+    if (!qs.length) { try { const o = await learn.callClaude({ patient: true, search: false, maxTokens: 300, system: "Give 1-3 short English Wikipedia search phrases that hold the FACTS for this video topic, and the 1-3 English KEY words the facts must be about (e.g. dengue, mosquito). JSON only: {\"searches\": [\"...\"], \"key\": [\"...\"]}",
+        messages: [{ role: "user", content: topic }] }); const t = String(o.text || ""); const jj = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); qs = (jj.searches || []).map(String).filter(x => /[A-Za-z]/.test(x)).slice(0, 3); keyW = (jj.key || []).map(x => String(x).toLowerCase().trim()).filter(x => x.length > 2).slice(0, 4); } catch (e) { } }
+    if (!keyW.length) keyW = qs.join(" ").toLowerCase().split(/\s+/).filter(w => w.length > 4 && !GENW.test(w)).map(w => w.replace(/s$/, "")).slice(0, 4);
     const out = [];
     for (const q of qs) { if (out.join("\n").length > 8000) break;
       try { const r = await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=2&prop=extracts&explaintext=1&exsectionformat=plain&gsrsearch=" + encodeURIComponent(q), { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
@@ -430,7 +439,9 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
         // years into the tips) a page counts only when its TITLE shares a main word with the search
         const qw = q.toLowerCase().split(/\s+/).filter(w => w.length > 3 && !/^(tips|ways|how|with|from|that|this|prevention|india|indian|children|kids)$/.test(w)).map(w => w.replace(/s$/, ""));
         const j = await r.json(); for (const pg of Object.values((j.query || {}).pages || {})) { const tt = String(pg.title || "").toLowerCase();
-          if (pg.extract && pg.extract.length > 300 && (!qw.length || qw.some(w => tt.includes(w)))) out.push("[" + pg.title + "] " + pg.extract.slice(0, 4000)); } } catch (e) { } }
+          if (!pg.extract || pg.extract.length < 300 || (qw.length && !qw.some(w => tt.includes(w)))) continue;
+          const paras = String(pg.extract).split(/\n+/).filter(p => p.length > 60 && (!keyW.length || keyW.some(k => p.toLowerCase().includes(k))));
+          if (paras.length) out.push("[" + pg.title + "] " + paras.join("\n").slice(0, 4000)); } } catch (e) { } }
     if (out.length) console.log("Explainer: facts gathered for “" + String(topic).slice(0, 50) + "” from " + out.length + " Wikipedia page(s) (" + qs.join(" · ") + ")");
     return out.join("\n\n").slice(0, 9000);
   }
