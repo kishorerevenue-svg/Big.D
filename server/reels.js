@@ -677,7 +677,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // hill — any ONE word was enough, so "temple" or "Visakhapatnam" alone matched) when the search names a place or a thing
     // (a capitalised word that is not the subject added by the explainer), the photo's title must carry THAT name
     const GENERIC = /^(the|and|with|from|india|indian|andhra|pradesh|telangana|visakhapatnam|vizag|city|beach|temple|road|museum|park|hill|river|lake|district|village|state|new)$/i;
-    const proper = q.split(/\s+/).map(w => w.replace(/[^A-Za-z]/g, "")).filter(w => w.length >= 4 && /^[A-Z]/.test(w) && !GENERIC.test(w)).map(w => w.toLowerCase());
+    const proper = q.split(/\s+/).map(w => w.replace(/['’]s$/i, "").replace(/[^A-Za-z]/g, "")).filter(w => w.length >= 4 && /^[A-Z]/.test(w) && !GENERIC.test(w)).map(w => w.toLowerCase());
     const named = x => { const t = String(x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ");
       if (proper.length && !proper.some(w => t.includes(w))) return false;
       return !words.length || words[opt.all ? "every" : "some"](w => t.includes(w.replace(/[^a-z0-9]/g, ""))); };
