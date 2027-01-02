@@ -108,6 +108,10 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
         x.en = "If you have symptoms, do not self-medicate; see a doctor at the nearest government hospital."; x.key = "డాక్టర్‌ను కలవండి";
         x.label = "డాక్టర్‌ను కలవండి"; if (x.step) x.step.title = "డాక్టర్‌ను కలవండి"; if (x.visual) x.visual.q = "doctor patient India hospital";
         console.log("Explainer: a scene advising a vaccine / medicine was replaced by the standard see-a-doctor line"); } }
+    // (2 Jan: a tag came in Hindi — "शारीरिक श्रम" — in a Telugu reel) words in another Indian script are taken off the screen
+    const OTHER = /[\u0900-\u097F\u0B80-\u0BFF\u0C80-\u0CFF\u0D00-\u0D7F]/;
+    for (const x of j.scenes) { if (x.step && OTHER.test(x.step.tag || "")) x.step.tag = ""; if (x.step && OTHER.test(x.step.title || "")) x.step.title = String(x.label || "").replace(OTHER, "").trim().slice(0, 30);
+      if (OTHER.test(x.label || "")) x.label = x.step && x.step.title ? x.step.title : ""; if (OTHER.test(x.key || "")) x.key = ""; }
     // (2 Jan, the kids-phone reel: the big screen word was "మొదటి చిట్కా" — "first tip" — on every step) a label that is only
     // a number + "tip / step" shows the step's own title instead
     for (const x of j.scenes) if (x.step && x.step.title && /^\s*(?:\d+[.)]?|మొదటి|రెండో|రెండవ|మూడో|మూడవ|నాలుగో|నాల్గో|ఐదో|ఐదవ|ఆరో|ఏడో|first|second|third|fourth|fifth)?\s*(?:చిట్కా|జాగ్రత్త|స్టెప్|అడుగు|మార్గం|ప్రదేశం|కారణం|tip|step|way|place|reason)[ంలు]*\s*[:!.]?\s*$/i.test(x.label || "")) x.label = x.step.title;

@@ -700,11 +700,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // (2 Jan, the kids-phone reel: Commons gave 1997 Japanese phones and a 1918 family lunch for everyday ideas) a search with
     // no place or name is asked of the stock sites FIRST — their photos are of today's everyday life; Commons for the rest
     let askedPx = false, askedPb = false;
-    const askPexels = async () => { if (!PEXELS() || askedPx) return; askedPx = true; try { const r = await fetch(PEXELS_API + "/v1/search?per_page=12&orientation=landscape&query=" + encodeURIComponent(q.slice(0, 80)), { headers: { authorization: PEXELS() }, signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
+    const askPexels = async () => { if (!PEXELS() || askedPx || ((global.__hostRest || {})["images.pexels.com"] || 0) > Date.now()) return; askedPx = true; try { const r = await fetch(PEXELS_API + "/v1/search?per_page=12&orientation=landscape&query=" + encodeURIComponent(q.slice(0, 80)), { headers: { authorization: PEXELS() }, signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
       // (2 Jan) the stock key is set but scenes stayed bare: say once an hour what the stock site answered
       if ((!r.ok || !(j.photos || []).length) && Date.now() - (global.__pxSaid || 0) > 3600e3) { global.__pxSaid = Date.now(); console.error("Reels: Pexels gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
       for (const p of (j.photos || [])) lists.push({ stock: true, id: "px" + p.id, url: (p.src || {}).large2x || (p.src || {}).large, title: String(p.alt || "") + " " + String(p.url || "").replace(/.*\/photo\//, "").replace(/-\d+\/?$/, "").replace(/-/g, " ") }); } catch (e) { } };
-    const askPixabay = async () => { if (!PIXABAY() || askedPb) return; askedPb = true; try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
+    const resting = h => ((global.__hostRest || {})[h] || 0) > Date.now();
+    const askPixabay = async () => { if (!PIXABAY() || askedPb || resting("pixabay.com")) return; askedPb = true; try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
       if ((!r.ok || !(j.hits || []).length) && Date.now() - (global.__pbSaid || 0) > 3600e3) { global.__pbSaid = Date.now(); console.error("Reels: Pixabay gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
       for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.webformatURL ? String(h.webformatURL).replace(/_640(\.\w+)$/, "_960$1") : h.largeImageURL, title: String(h.tags || "") }); } catch (e) { } };
  const stockFirst = async () => { await askPixabay(); if (!fresh().length) await askPexels(); };
@@ -731,6 +732,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (await picture(x.url, out)) { usedPh.set(x.url, now); (global.__phTitle = global.__phTitle || new Map()).set(out, { q, title: String(x.title || "").replace(/\s+/g, " ").slice(0, 80) }); if (global.__phTitle.size > 500) global.__phTitle.delete(global.__phTitle.keys().next().value); const k = String(x.id || "").startsWith("px") ? "pexels" : String(x.id || "").startsWith("pb") ? "pixabay" : /openverse/i.test(String(x.url)) || x.ov ? "openverse" : "commons/other"; ps[k] = (ps[k] || 0) + 1; return out; }
       ps.failedDownload = (ps.failedDownload || 0) + 1;
     }
+    // (2 Jan: every Pixabay download was refused "429", and Commons was never asked because stock photos were "in hand") the
+    // stock photos all failed: Commons and Openverse are asked now, once
+    if (everyday && !opt._second) { const more = []; try { more.push(...(await commons(q))); } catch (e) { } try { if (more.filter(named).length < 2) more.push(...(await openverse(q, false))); } catch (e) { }
+      for (const x of more.filter(x => named(x) && (opt.reuse || !usedPh.has(x.url))).slice(0, 6)) { const out = base + ".img"; if (await picture(x.url, out)) { usedPh.set(x.url, now); (global.__phTitle = global.__phTitle || new Map()).set(out, { q, title: String(x.title || "").replace(/\s+/g, " ").slice(0, 80) }); ps["commons/other"] = (ps["commons/other"] || 0) + 1; return out; } } }
     ps.none = (ps.none || 0) + 1;
     return "";
   }
