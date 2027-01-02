@@ -715,7 +715,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const ps = global.__phStat = global.__phStat || {};
     for (const x of order.slice(0, 8)) {
       const out = base + ".img";
-      if (await picture(x.url, out)) { usedPh.set(x.url, now); const k = String(x.id || "").startsWith("px") ? "pexels" : String(x.id || "").startsWith("pb") ? "pixabay" : /openverse/i.test(String(x.url)) || x.ov ? "openverse" : "commons/other"; ps[k] = (ps[k] || 0) + 1; return out; }
+      if (await picture(x.url, out)) { usedPh.set(x.url, now); (global.__phTitle = global.__phTitle || new Map()).set(out, { q, title: String(x.title || "").replace(/\s+/g, " ").slice(0, 80) }); if (global.__phTitle.size > 500) global.__phTitle.delete(global.__phTitle.keys().next().value); const k = String(x.id || "").startsWith("px") ? "pexels" : String(x.id || "").startsWith("pb") ? "pixabay" : /openverse/i.test(String(x.url)) || x.ov ? "openverse" : "commons/other"; ps[k] = (ps[k] || 0) + 1; return out; }
       ps.failedDownload = (ps.failedDownload || 0) + 1;
     }
     ps.none = (ps.none || 0) + 1;

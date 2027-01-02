@@ -357,6 +357,8 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
         if (w && w !== String(v.q || "").toLowerCase()) { try { const got = await reels.photoFor(w, path.join(work, "pe" + i)); if (got) photos.push(got); } catch (e) { } } }
       // (2 Jan: ONE subject photo, a swimming pool, filled all 8 scenes) each subject photo stands in at most twice a video
       if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") { poolUse = poolUse || new Map(); const p = pool.find(x => (poolUse.get(x) || 0) < 2); if (p) { poolUse.set(p, (poolUse.get(p) || 0) + 1); photos.push(p); } }
+      // (2 Jan) what each scene searched and which photo came, so a wrong photo is seen without opening the video
+      sc._photo = photos.map(p => { const m = global.__phTitle && global.__phTitle.get(p); return m ? m.q + " → " + m.title : pool.includes(p) ? "(subject photo)" : "?"; }).join(" | ") || "(no photo)";
       if (!photos.length && v.type === "photo") v.type = "statement";
       // (1 Jan, test 5: a statement's photo is blurred and darkened behind it, so the frame looked like a bare blue screen)
       // a statement that found its photo is shown as a photo scene — every sentence its own picture
