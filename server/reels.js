@@ -680,6 +680,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const proper = q.split(/\s+/).map(w => w.replace(/['’]s$/i, "").replace(/[^A-Za-z]/g, "")).filter(w => w.length >= 4 && /^[A-Z]/.test(w) && !GENERIC.test(w)).map(w => w.toLowerCase());
     const named = x => { const t = String(x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ");
       if (proper.length && !proper.some(w => t.includes(w))) return false;
+      // (2 Jan, Habit's heat reel: 4 of 8 scenes bare with the stock key set) the stock sites search by meaning and their
+      // photo words ("man wiping sweat") seldom repeat the search's words: their top photos for an everyday idea are kept
+      if (x.stock && !proper.length) return true;
       // (2 Jan, the heat reel: "buttermilk glass" brought a burning light BULB of glass, "cotton clothes" baby shoes) one
       // word of a two-word search is not enough: at least two of its words must be in the title (the subject's photo is better)
       const hit = words.filter(w => t.includes(w.replace(/[^a-z0-9]/g, ""))).length;
@@ -694,9 +697,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // "drinking water bottle" — half the scenes were a bare screen) free stock photos (Pexels, then Pixabay) when a key is
     // set: their photos are of everyday things, and each carries the words that describe it
     if (!lists.filter(named).length && PEXELS()) { try { const r = await fetch(PEXELS_API + "/v1/search?per_page=12&orientation=landscape&query=" + encodeURIComponent(q.slice(0, 80)), { headers: { authorization: PEXELS() }, signal: AbortSignal.timeout(12000) }); const j = await r.json();
-      for (const p of (j.photos || [])) lists.push({ id: "px" + p.id, url: (p.src || {}).large2x || (p.src || {}).large, title: String(p.alt || "") + " " + String(p.url || "").replace(/.*\/photo\//, "").replace(/-\d+\/?$/, "").replace(/-/g, " ") }); } catch (e) { } }
+      for (const p of (j.photos || [])) lists.push({ stock: true, id: "px" + p.id, url: (p.src || {}).large2x || (p.src || {}).large, title: String(p.alt || "") + " " + String(p.url || "").replace(/.*\/photo\//, "").replace(/-\d+\/?$/, "").replace(/-/g, " ") }); } catch (e) { } }
     if (!lists.filter(named).length && PIXABAY()) { try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json();
-      for (const h of (j.hits || [])) lists.push({ id: "pb" + h.id, url: h.largeImageURL || h.webformatURL, title: String(h.tags || "") }); } catch (e) { } }
+      for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.largeImageURL || h.webformatURL, title: String(h.tags || "") }); } catch (e) { } }
     const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);
     for (const x of lists.filter(named).slice(0, 8)) {
       if (usedPh.has(x.url) && !opt.reuse) continue;   // (the subject pool may repeat a photo of an earlier video: better than an empty screen)
