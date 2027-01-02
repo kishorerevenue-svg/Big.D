@@ -1241,7 +1241,15 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
         const te = lang === "te" || /[\u0C00-\u0C7F]/.test(lastText);
         if (r.revised) { if (doc) doc.text = r.revised; else if (!fileAct) p.reply = r.revised; }   // (a Word/PDF file keeps its blocks; its findings are listed)
         const head = te ? `\n\n🧑‍⚖️ ${r.checks.length} రకాలుగా సరిచూశాను` : `\n\n🧑‍⚖️ Checked ${r.checks.length} ways`;
-        const tail = r.findings.length ? (r.revised ? (te ? ` — ${r.findings.length} విషయాలు సరిచేశాను.` : ` — fixed ${r.findings.length} things.`) : (te ? ` — ఇవి చూడండి:\n` : ` — please look at:\n`) + r.findings.slice(0, 4).map(f => "• " + f).join("\n")) : (te ? " — తేడాలు ఏమీ కనిపించలేదు." : " — nothing wrong found.");
+        // (2 Jan, Claude's exam: a Telugu person got "This part of the request may not be answered…" and "A office letter
+        // usually has…" in English) the notes are said in the person's language: the board's standard notes in Telugu, and
+        // a free-written English note is not shown to a Telugu reader (it stays in "reviewed" for the owner's view)
+        const teNote = f => { let m;
+          if ((m = f.match(/^This part of the request may not be answered: “([\s\S]*)”\.?$/))) return /ONLY A PART|judge that part/i.test(m[1]) ? "" : `మీరు అడిగిన ఈ భాగానికి జవాబు పూర్తిగా రాకపోవచ్చు: “${m[1]}”`;
+          if ((m = f.match(/^An? (.+?) usually has “(.+?)” — it is missing\.?$/))) return `${/letter/i.test(m[1]) ? "ఆఫీసు లేఖలో" : "ఈ పత్రంలో"} సాధారణంగా ఉండే “${m[2]}” భాగం ఇందులో లేదు — చేర్చండి.`;
+          return /[\u0C00-\u0C7F]/.test(f) ? f : ""; };
+        const shown = te ? r.findings.map(teNote).filter(Boolean) : r.findings;
+        const tail = r.findings.length ? (r.revised ? (te ? ` — ${r.findings.length} విషయాలు సరిచేశాను.` : ` — fixed ${r.findings.length} things.`) : shown.length ? (te ? ` — ఇవి చూడండి:\n` : ` — please look at:\n`) + shown.slice(0, 4).map(f => "• " + f).join("\n") : (te ? ` — ${r.findings.length} చిన్న సూచనలు ఉన్నాయి; ముఖ్యమైన తేడాలు లేవు.` : "")) : (te ? " — తేడాలు ఏమీ కనిపించలేదు." : " — nothing wrong found.");
         if (doc) p.reply = String(p.reply || "") + head + tail; else p.reply = String(p.reply || "") + head + tail;
         p.reviewed = { checks: r.checks, found: r.findings.length, revised: !!r.revised };
       }
