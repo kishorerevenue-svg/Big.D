@@ -143,11 +143,19 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   function challenged(docs) {
     const flags = []; const F = (flag, fact) => { flags.push(flag); if (fact) factOf.set(flag, fact); };
     const doneP = new Set();
-    const petitions = docs.filter(d => PETN.test(d.text.slice(0, 3000)));
+    // (2 Jan, a real-case exam: the Tahsildar's para-wise remarks say "the petitioner" too and were taken as a second petition,
+    // so the petition itself became "the attacked paper") a petition is a paper that reads like one at its head, and an office
+    // letter (OFFICE OF / PROCEEDINGS OF / Lr.No at its head) is never one
+    const isPet = d => { const h = String(d.text).slice(0, 1500); return PETN.test(String(d.text).slice(0, 3000)) && !/^\s*(OFFICE OF|PROCEEDINGS OF|GOVERNMENT OF|Lr\.?\s*No|Rc\.?\s*No|ENDORSEMENT|OFFICE NOTE)/i.test(h) && /HIGH COURT|AFFIDAVIT|WRIT PETITION|\.{2,}\s*Petitioner|Petitioner\(s\)|petition(?:er)?s? (?:pray|submit|state)/i.test(h); };
+    const petitions = docs.filter(isPet).length ? docs.filter(isPet) : docs.filter(d => PETN.test(d.text.slice(0, 3000)));
     for (const pt of petitions) {
       const claimed = sysOf(pt.text), names = petitionersOf(pt.text);
       for (const m of pt.text.matchAll(REF)) {
         const ref = normRef(m[1]); if (ref.length < 4 || !/\d/.test(ref)) continue;
+        // (2 Jan) only a paper the petition ATTACKS: its number stands near "quash / set aside / illegal / impugned / notice …
+        // directing" — not one the petitioner relies on (his own conversion order was called "3 years late")
+        const around = pt.text.slice(Math.max(0, m.index - 220), m.index + 260);
+        if (!/quash|set aside|illegal|arbitrar|impugned|challeng|without (?:notice|hearing|jurisdiction)|notice|eviction|order of|passed an order|cancel|resum|demolish|direct(?:ing|ed) (?:him|her|them|the petitioner)|pray/i.test(around)) continue;
         for (const d of docs) {
           if (d === pt) continue;
           const at = d.text.toUpperCase().replace(/[^A-Z0-9\/\n]/g, "").indexOf(ref); if (at < 0) continue;
