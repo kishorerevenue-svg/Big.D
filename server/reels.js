@@ -694,7 +694,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // (2 Jan, the re-runs: every photo that matched was "used in the last hour", so nothing was shown AND the stock sites were
     // never asked — they are asked while no UNUSED matching photo is in hand)
     const fresh = () => lists.filter(x => named(x) && (opt.reuse || !usedPh.has(x.url)));
-    try { lists.push(...(await commons(q))); } catch (e) { }
+    // (2 Jan, the kids-phone reel: Commons gave 1997 Japanese phones and a 1918 family lunch for everyday ideas) a search with
+    // no place or name is asked of the stock sites FIRST — their photos are of today's everyday life; Commons for the rest
+    let askedPx = false, askedPb = false;
+    const askPexels = async () => { if (!PEXELS() || askedPx) return; askedPx = true; try { const r = await fetch(PEXELS_API + "/v1/search?per_page=12&orientation=landscape&query=" + encodeURIComponent(q.slice(0, 80)), { headers: { authorization: PEXELS() }, signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
+      // (2 Jan) the stock key is set but scenes stayed bare: say once an hour what the stock site answered
+      if ((!r.ok || !(j.photos || []).length) && Date.now() - (global.__pxSaid || 0) > 3600e3) { global.__pxSaid = Date.now(); console.error("Reels: Pexels gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
+      for (const p of (j.photos || [])) lists.push({ stock: true, id: "px" + p.id, url: (p.src || {}).large2x || (p.src || {}).large, title: String(p.alt || "") + " " + String(p.url || "").replace(/.*\/photo\//, "").replace(/-\d+\/?$/, "").replace(/-/g, " ") }); } catch (e) { } };
+    const askPixabay = async () => { if (!PIXABAY() || askedPb) return; askedPb = true; try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
+      if ((!r.ok || !(j.hits || []).length) && Date.now() - (global.__pbSaid || 0) > 3600e3) { global.__pbSaid = Date.now(); console.error("Reels: Pixabay gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
+      for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.largeImageURL || h.webformatURL, title: String(h.tags || "") }); } catch (e) { } };
+ const stockFirst = async () => { await askPixabay(); if (!fresh().length) await askPexels(); };
+    const everyday = !proper.length && (PIXABAY() || PEXELS());
+    try { if (!everyday) lists.push(...(await commons(q))); } catch (e) { }
+    if (everyday) { await stockFirst(); if (!fresh().length) { try { lists.push(...(await commons(q))); } catch (e) { } } }
     // (1 Jan) Commons needs EVERY word of a search in a file: a long search ("rushikonda beach water sports Visakhapatnam")
     // often finds none — it is shortened to its first 3, then 2 words before giving up
     for (const n of [3, 2]) { if (fresh().length) break; const qq = q.split(/\s+/).slice(0, n).join(" "); if (qq !== q && qq.length >= 4) { try { lists.push(...(await commons(qq))); } catch (e) { } } }
@@ -703,13 +716,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // (2 Jan, the hand-written cyber reel: Commons and Openverse have almost no photos of ideas like "OTP message" or
     // "drinking water bottle" — half the scenes were a bare screen) free stock photos (Pexels, then Pixabay) when a key is
     // set: their photos are of everyday things, and each carries the words that describe it
-    if (!fresh().length && PEXELS()) { try { const r = await fetch(PEXELS_API + "/v1/search?per_page=12&orientation=landscape&query=" + encodeURIComponent(q.slice(0, 80)), { headers: { authorization: PEXELS() }, signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
-      // (2 Jan) the stock key is set but scenes stayed bare: say once an hour what the stock site answered
-      if ((!r.ok || !(j.photos || []).length) && Date.now() - (global.__pxSaid || 0) > 3600e3) { global.__pxSaid = Date.now(); console.error("Reels: Pexels gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
-      for (const p of (j.photos || [])) lists.push({ stock: true, id: "px" + p.id, url: (p.src || {}).large2x || (p.src || {}).large, title: String(p.alt || "") + " " + String(p.url || "").replace(/.*\/photo\//, "").replace(/-\d+\/?$/, "").replace(/-/g, " ") }); } catch (e) { } }
-    if (!fresh().length && PIXABAY()) { try { const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY())}&q=${encodeURIComponent(q.slice(0, 90))}&per_page=12&safesearch=true&image_type=photo&orientation=horizontal`, { signal: AbortSignal.timeout(12000) }); const j = await r.json().catch(() => ({}));
-      if ((!r.ok || !(j.hits || []).length) && Date.now() - (global.__pbSaid || 0) > 3600e3) { global.__pbSaid = Date.now(); console.error("Reels: Pixabay gave " + (r.ok ? "no photos" : "HTTP " + r.status) + " for “" + q.slice(0, 40) + "”"); }
-      for (const h of (j.hits || [])) lists.push({ stock: true, id: "pb" + h.id, url: h.largeImageURL || h.webformatURL, title: String(h.tags || "") }); } catch (e) { } }
+    if (!fresh().length) await askPexels();
+    if (!fresh().length) await askPixabay();
     const now = Date.now(); for (const [k, t] of usedPh) if (now - t > 3600e3) usedPh.delete(k);
     // (2 Jan) the first 8 matches were tried even when all were used ones — the fresh stock photos after them never came:
     // the unused ones go first (the subject pool may repeat a photo of an earlier video: better than an empty screen)
