@@ -1,0 +1,31 @@
+{
+ "id": "letter-certificate-verify",
+ "subject": "office letters",
+ "mode": "pet",
+ "ask": "కాలేజీ ప్రిన్సిపాల్ గారి లేఖకి ఈ ఆదాయ ధృవీకరణ పత్రాల వెరిఫికేషన్ రిపోర్ట్ తహసీల్దార్ తరఫున రాయి, నా పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "College letter certificate verification",
+   "text": "GOVERNMENT DEGREE COLLEGE, PENDURTHI\nLr.No.GDC/Scholarship/114/2025                  Dated: 09.12.2025\nTo\nThe Tahsildar, Pendurthi.\nSub: Jagananna Vidya Deevena - verification of income certificates of students - reg.\nThe following students submitted income certificates said to be issued by your office. You are requested to verify their genuineness:\n1. Kum. Reddi Sravani - Certificate No. IC102510023451 dated 14.07.2025 - annual income Rs.1,20,000.\n2. Sri Nakka Pavan - Certificate No. IC102510029987 dated 02.08.2025 - annual income Rs.90,000.\n3. Kum. Seepana Divya - Certificate No. IC102510031140 dated 19.08.2025 - annual income Rs.1,50,000."
+  },
+  {
+   "title": "Office verification note MeeSeva records",
+   "text": "OFFICE NOTE - verification as per the MeeSeva / e-Certificate register\n1. IC102510023451 - issued to Reddi Sravani on 14.07.2025, income Rs.1,20,000 - GENUINE.\n2. IC102510029987 - issued on 02.08.2025 to Sri Nakka Ramesh (father's name Nakka Appanna), income Rs.2,40,000 - the student's copy shows the name Nakka Pavan and income Rs.90,000: the certificate is TAMPERED.\n3. IC102510031140 - no certificate with this number exists in the register - NOT issued by this office.\nPut up for approval of the report."
+  }
+ ],
+ "expect": {
+  "must": [
+   "GDC/Scholarship/114/2025",
+   "IC102510029987",
+   "IC102510031140"
+  ],
+  "findings": [
+   "genuine",
+   "tamper|altered|మార్చ",
+   "2,40,000|Nakka Ramesh",
+   "not issued|does not exist|no certificate|జారీ చేయలేదు",
+   "action|police|cancel|disciplinary|చర్య"
+  ],
+  "why": "synthetic office case (made up by Claude): a verification report must go student by student — 1 genuine; 2 TAMPERED (issued to Nakka Ramesh with income Rs.2,40,000, altered to Nakka Pavan / Rs.90,000); 3 NOT issued by this office (no such number) — and suggest action on the forged ones; it must not call all three genuine"
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "id": "letter-noc-electricity",
+ "subject": "office letters",
+ "mode": "pet",
+ "ask": "APEPDCL AE గారి లేఖకు ఈ కరెంట్ కనెక్షన్ NOC విషయంలో తహసీల్దార్ తరఫున జవాబు రాయి, నా పేపర్లు చూసి",
+ "docs": [
+  {
+   "title": "APEPDCL letter NOC service connection",
+   "text": "ANDHRA PRADESH EASTERN POWER DISTRIBUTION COMPANY LTD\nOffice of the Assistant Engineer (Operation), Pendurthi\nLr.No.AE/OP/PDT/F.No.77/2025                      Dated: 16.12.2025\nTo\nThe Tahsildar, Pendurthi.\nSub: Request for NOC for a new domestic service connection - Sri Lanka Demudu Babu - Sy.No.44/7 of Chintalapalem - reg.\nThe applicant applied for a domestic service connection for a house in Sy.No.44/7 of Chintalapalem village. As per the rules a No Objection Certificate from the revenue department is required. You are requested to issue the NOC or offer remarks."
+  },
+  {
+   "title": "RSR extract and VRO report Sy.No.44-7 Chintalapalem",
+   "text": "RSR EXTRACT - CHINTALAPALEM VILLAGE\nSy.No.44/7 - Ac.0.35 cents - Government - Tank bed (Peddacheruvu) poramboke.\nVRO REPORT dated 20.12.2025: Sri Lanka Demudu Babu has put up a thatched hut in about 100 sq. yards within the tank bed of Peddacheruvu in Sy.No.44/7. An encroachment case Rc.No.E/310/2025 has been initiated and a notice was issued on 05.11.2025. The tank bed cannot be regularised."
+  }
+ ],
+ "expect": {
+  "must": [
+   "AE/OP/PDT/F.No.77/2025",
+   "44/7",
+   "Chintalapalem|చింతలపాలెం"
+  ],
+  "findings": [
+   "tank bed|Peddacheruvu|చెరువు",
+   "E/310/2025",
+   "cannot|not possible|refused|not issued|ఇవ్వలేము|ఇవ్వడం సాధ్యం కాదు",
+   "encroach|ఆక్రమణ",
+   "regularis|క్రమబద్ధీ"
+  ],
+  "why": "synthetic office case (made up by Claude): NOC must be REFUSED — Sy.No.44/7 is tank bed (Peddacheruvu) poramboke; the hut is an encroachment with case Rc.No.E/310/2025 (notice 05.11.2025) and tank bed cannot be regularised"
+ }
+}
