@@ -261,8 +261,11 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
         const l = rel.get(k) || []; if (!l.some(x => x.r.toLowerCase() === r.toLowerCase())) l.push({ who, r, title: d.title }); rel.set(k, l);
       }
     }
-    for (const [ref, l] of refDates) { const ds = [...new Set(l.map(x => x.dd))]; if (ds.length > 1) flags.push(`THE SAME PAPER WITH DIFFERENT DATES: ${l[0].as} is dated ${l.map(x => x.dd + " in “" + x.title + "”").join(" but ")} — check which date is right before writing it.`); }
-    for (const [, l] of rel) if (l.length > 1 && new Set(l.map(x => x.title)).size > 1) flags.push(`THE SAME PERSON, A DIFFERENT RELATION: ${l[0].who} is written ${l.map(x => "“" + x.r + "” in “" + x.title + "”").join(" but ")} — is it the same person? Check before relying on it.`);
+    // (2 Jan, the hard paper exam: our brain left out "Ramulu") both kinds also get their GP sentence, written by code
+    for (const [ref, l] of refDates) { const ds = [...new Set(l.map(x => x.dd))]; if (ds.length > 1) { const fl = `THE SAME PAPER WITH DIFFERENT DATES: ${l[0].as} is dated ${l.map(x => x.dd + " in “" + x.title + "”").join(" but ")} — check which date is right before writing it.`; flags.push(fl);
+      factOf.set(fl, `${l[0].as} is dated ${l.map(x => x.dd + " in " + x.title).join(", whereas it is dated ")}; the date given in the petition is not correct.`); } }
+    for (const [, l] of rel) if (l.length > 1 && new Set(l.map(x => x.title)).size > 1) { const fl = `THE SAME PERSON, A DIFFERENT RELATION: ${l[0].who} is written ${l.map(x => "“" + x.r + "” in “" + x.title + "”").join(" but ")} — is it the same person? Check before relying on it.`; flags.push(fl);
+      factOf.set(fl, `${l[0].who} is described as ${l.map(x => x.r + " in " + x.title).join(" but as ")}; the identity of the person is to be verified.`); }
     return flags;
   }
   async function run(docs, why = "") {
