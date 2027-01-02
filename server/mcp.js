@@ -323,6 +323,9 @@ ${Object.entries(q).map(([k, v]) => `<input type="hidden" name="${k}" value="${S
             global.__animJob = Object.assign(global.__animJob, { state: "ready", url: BASE() + "/explainer/" + r.name, seconds: r.seconds, scenes: r.scenes, voice: r.voice, by: j.by, sheet }); }
           catch (e) { global.__animJob = Object.assign(global.__animJob, { state: "failed", error: String(e.message || e).slice(0, 400) }); } })();
           return "Started (Habit writes the story): ask anim-last in 4-10 minutes."; }
+        // 🎨 the reels' painted pictures (vidpics.js): "vidpics" the state, "vidpics-now" asks Kaggle to paint at once
+        if (id === "vidpics" && global.__vidPics) return JSON.stringify(global.__vidPics.status(), null, 1);
+        if (id === "vidpics-now" && global.__vidPics && kaggle) { global.__vidPics.asked(); kaggle.queue("vidpics", "Claude asked (owner OK, 2 Jan)"); await kaggle.watch().catch(() => {}); return "Queued on Kaggle: " + JSON.stringify(global.__vidPics.status().waiting) + " reel(s) waiting.\n" + kaggle.report(); }
         if (id === "anim-last") { const j = global.__animJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;
           return { _content: [{ type: "text", text: JSON.stringify(t, null, 1) }, ...(img ? [{ type: "image", data: img, mimeType: "image/jpeg" }] : [])] }; }
         if (id === "explainer-last") { const j = global.__exJob; if (!j) return "None made yet."; const img = j.sheet && require("fs").existsSync(j.sheet) ? require("fs").readFileSync(j.sheet).toString("base64") : null; const t = Object.assign({}, j); delete t.sheet;

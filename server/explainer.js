@@ -336,6 +336,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
   /** the whole video from a script: { file, seconds, scenes } */
   async function render(script, opt = {}) {
     let { W = 1280, H = 720, brand = "Habit", voiceFile = "", music = "", work } = opt;
+    if (opt.aiPics && brand === "Habit") brand = "Habit · AI చిత్రాలు";   // 🤖 painted pictures are always said to be AI-made
     work = work || fs.mkdtempSync(path.join(DIR, "w-"));
     const scenes = script.scenes;
     // a list video ends on its checklist: every step ticked, then the call to action (the owner's example reel)
@@ -372,12 +373,15 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       const sc = scenes[i], v = sc.visual || {};
       const qs = v.type === "split" || v.type === "compare" ? (v.qs || []).slice(0, v.type === "compare" ? 2 : 3) : v.type === "checklist" ? [] : v.type === "map" ? [((v.places || [])[0] || {}).en].filter(Boolean) : [v.q].filter(Boolean);
       const photos = [];
+      // 🎨 (2 Jan, "వీడియో బొమ్మలు Kaggle OK") a picture painted for THIS sentence (vidpics.js) comes first; no search then
+      const ai = opt.aiPics && opt.aiPics[i] && fs.existsSync(opt.aiPics[i]) ? opt.aiPics[i] : "";
+      if (ai) { photos.push(ai); if (global.__phTitle) global.__phTitle.set(ai, { q: "🤖", title: "AI picture (Kaggle)" }); }
       // (31 Dec, the first real one: a London warehouse for "the port's fame", empty screens for "Dolphin's Nose") a search
       // carries the video's subject ("… Visakhapatnam"); nothing found → a photo of the subject itself; never an empty photo scene
       const anchor = String(opt.anchor || "").trim();
       // (2 Jan, the kids-phone reel: "mobile" added to "children reading books" brought a US Navy "Naval Mobile Construction"
       // photo) the subject's word is added only to a short search (1-2 words), and only a place or a name (capital letter)
-      for (const q0 of qs) { const aw = anchor.split(/\s+/)[0] || "", q = anchor && q0.split(/\s+/).length <= 2 && /^[A-Z]/.test(aw) && !q0.toLowerCase().includes(aw.toLowerCase()) ? q0 + " " + aw : q0;
+      if (!ai) for (const q0 of qs) { const aw = anchor.split(/\s+/)[0] || "", q = anchor && q0.split(/\s+/).length <= 2 && /^[A-Z]/.test(aw) && !q0.toLowerCase().includes(aw.toLowerCase()) ? q0 + " " + aw : q0;
         try { const got = await reels.photoFor(q, path.join(work, "ph" + i + "_" + photos.length)) || (q !== q0 ? await reels.photoFor(q0, path.join(work, "pq" + i + "_" + photos.length)) : ""); if (got) photos.push(got); } catch (e) { } }
       // (2 Jan) the search from the scene's English line was taken out again: it brought a drum kit for "water drums" and a
       // least-squares diagram for "three least hour" — a subject photo is better than a wrong one
@@ -547,6 +551,12 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     if (opt.series && !opt.day) opt.day = "DAY " + ((ser[opt.series] || 0) + 1);
     const r = await render(script, Object.assign({ anchor }, opt, { voiceFile, work, music: opt.music || (reels.musicFile ? reels.musicFile("news") : "") }));
     if (opt.series) { ser[opt.series] = (ser[opt.series] || 0) + 1; try { fs.writeFileSync(SER, JSON.stringify(ser)); } catch (e) { } }
+    // 🎨 the same reel asks Kaggle for painted pictures of its scenes; when they come back it is made again with them
+    if (!opt.aiPics && opt.vidpics !== false && global.__vidPics && process.env.VIDPICS !== "0") {
+      try { const keep = JSON.parse(JSON.stringify(script)); keep.scenes.forEach(x => { delete x._photo; delete x._sec; });
+        const o = {}; for (const k of ["W", "H", "series", "day"]) if (opt[k] != null) o[k] = opt[k];
+        r.vidpics = global.__vidPics.add({ title: script.title || topic, subject: script.subject || "", scenes: script.scenes, kind: "explainer", ref: path.basename(r.file), script: keep, opt: Object.assign(o, { topic }) }).id; } catch (e) { }
+    }
     return Object.assign(r, { title: script.title, script, voice: by });
   }
   return { plan, render, make, KINDS, mapFor, soundBed };

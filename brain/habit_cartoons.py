@@ -198,6 +198,88 @@ def paint_stories(hf, user, steps, limit):
     return done
 
 
+# ---------------------------------------------------------------- 🎨 reel pictures (2 Jan, the owner: "వీడియో బొమ్మలు Kaggle OK")
+# the server lists the reels whose scenes wait for a painted picture (bigdai.tech/api/vidpics/jobs); each scene is painted
+# as a vertical 3D picture (SDXL), kept in <you>/habit-cartoons/vidpics/<id>/NN.jpg; then, while the run has time, short
+# moving clips of the same scenes (Wan 2.1 1.3B) go beside them as NN.mp4. The server makes each reel again with them.
+VIDPICS_JOBS = "https://bigdai.tech/api/vidpics/jobs"
+
+
+def paint_vidpics(hf, user, steps, limit, clip_hours=6.0, clips=True):
+    import json as _j
+    import urllib.request
+    import torch
+    from diffusers import StableDiffusionXLPipeline, AutoencoderKL
+    from huggingface_hub import HfApi
+    try:
+        jobs = _j.loads(urllib.request.urlopen(urllib.request.Request(VIDPICS_JOBS, headers={"User-Agent": "habit-cartoons"}), timeout=30).read().decode())["jobs"][:limit]
+    except Exception as e:
+        say(f"couldn't get the reels from the server: {str(e)[:120]}")
+        return 0
+    if not jobs:
+        say("no reels are waiting for pictures.")
+        return 0
+    say(f"🎨 painting {len(jobs)} reels ({sum(1 for j in jobs for s in j['scenes'] if s['prompt'])} pictures)…")
+    vae = AutoencoderKL.from_pretrained("madebyollin/sdxl-vae-fp16-fix", torch_dtype=torch.float16)
+    pipe = StableDiffusionXLPipeline.from_pretrained("stabilityai/stable-diffusion-xl-base-1.0", vae=vae, torch_dtype=torch.float16,
+                                                     variant="fp16", use_safetensors=True).to("cuda")
+    vae_slices(pipe)
+    pipe.set_progress_bar_config(disable=True)
+    import numpy as np
+    api = HfApi(token=hf)
+    repo = f"{user}/habit-cartoons"
+    api.create_repo(repo, repo_type="dataset", private=False, exist_ok=True)
+    base = "/kaggle/working" if os.path.isdir("/kaggle/working") else "."
+    done = 0
+    for j in jobs:
+        d = os.path.join(base, "vidpics", j["id"])
+        os.makedirs(d, exist_ok=True)
+        seed = sum(ord(c) for c in j["id"]) * 131                    # one seed family per reel: one look across its scenes
+        for sc in j["scenes"]:
+            if not sc["prompt"]:
+                continue
+            img = None
+            for tryno in range(2):
+                g = torch.Generator("cuda").manual_seed(seed + sc["k"] * 7 + tryno * 1000)
+                try:
+                    img = pipe(sc["prompt"], negative_prompt=j.get("negative", ""), width=768, height=1344, num_inference_steps=steps, guidance_scale=6.5, generator=g).images[0]
+                except Exception as e:
+                    say(f"  scene {sc['k'] + 1} failed: {str(e)[:100]}")
+                    img = None
+                a = np.asarray(img).astype("float32") if img is not None else None
+                if a is not None and np.isfinite(a).all() and a.mean() > 12 and a.std() > 8:
+                    break
+                img = None
+            if img is not None:
+                img.convert("RGB").save(os.path.join(d, f"{sc['k']:02d}.jpg"), quality=90)
+                say(f"  “{j['title'][:40]}” picture {sc['k'] + 1} ✓")
+        api.upload_folder(folder_path=d, path_in_repo=f"vidpics/{j['id']}", repo_id=repo, repo_type="dataset", commit_message=f"reel pictures {j['id']}")
+        done += 1
+        say(f"✅ pictures of “{j['title'][:50]}” sent ({done}/{len(jobs)})")
+    del pipe
+    torch.cuda.empty_cache()
+    # moving clips of the same scenes, while the run has time (T4: a few minutes each; a failure keeps the pictures)
+    if clips:
+        try:
+            items = [{"id": f"{j['id']}_{sc['k']:02d}", "motion": sc["prompt"] + ", gentle camera move, subtle natural motion", "job": j["id"], "k": sc["k"]}
+                     for j in jobs for sc in j["scenes"] if sc["prompt"]]
+            t_end = time.time() + clip_hours * 3600
+            for j in jobs:
+                mine = [it for it in items if it["job"] == j["id"]]
+                if time.time() > t_end:
+                    break
+                d = os.path.join(base, "vidpics", j["id"])
+                got = wan_clips(mine, d, 33, t_end=t_end)
+                for it in got:
+                    os.replace(os.path.join(d, it["video"]), os.path.join(d, f"{it['k']:02d}.mp4"))
+                if got:
+                    api.upload_folder(folder_path=d, path_in_repo=f"vidpics/{j['id']}", repo_id=repo, repo_type="dataset", allow_patterns=["*.mp4"], commit_message=f"reel clips {j['id']}")
+                    say(f"✅ {len(got)} clips of “{j['title'][:40]}” sent")
+        except Exception as e:
+            say(f"clips could not be made on this GPU ({str(e)[:120]}) — the pictures are enough")
+    return done
+
+
 # ---------------------------------------------------------------- clips (Wan 2.1, or a gentle zoom of the picture)
 def ffmpeg():
     exe = shutil.which("ffmpeg")
@@ -218,7 +300,7 @@ def zoom_clip(img_path, out_path, secs=6):
                     "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", out_path], check=True)
 
 
-def wan_clips(items, out_dir, frames):
+def wan_clips(items, out_dir, frames, t_end=None):
     import torch
     from diffusers import AutoencoderKLWan, WanPipeline
     from diffusers.utils import export_to_video
@@ -232,6 +314,9 @@ def wan_clips(items, out_dir, frames):
     made = []
     for k, it in enumerate(items):
         t = time.time()
+        if t_end and t > t_end:
+            say("  the run's time for clips is used up")
+            break
         try:
             out = pipe(prompt=it["motion"], negative_prompt=NEGATIVE, height=832, width=480, num_frames=frames, guidance_scale=5.0,
                        num_inference_steps=30, generator=torch.Generator("cpu").manual_seed(2000 + k)).frames[0]
@@ -288,6 +373,7 @@ def main():
     ap.add_argument("--clips", type=int, default=-1)
     ap.add_argument("--no-wan", action="store_true", help="clips as a gentle zoom of the picture only")
     ap.add_argument("--stories", type=int, default=0, help="paint this many waiting story Shorts (each 10-16 scenes) and stop")
+    ap.add_argument("--vidpics", type=int, default=0, help="paint the scenes of this many waiting reels (and clips while time allows) and stop")
     a = ap.parse_args()
     n_pic = a.pictures or (4 if a.test else 20)
     n_clip = a.clips if a.clips >= 0 else (1 if a.test else 6)
@@ -312,6 +398,13 @@ def main():
         except Exception as e:
             stop("Hugging Face didn't accept HF_TOKEN (" + str(e)[:120] + "). Make a new token with Write access.")
         say(f"Hugging Face: {user} ✓")
+
+    if a.vidpics:
+        if not hf:
+            stop("reel pictures need HF_TOKEN (the pictures go to your dataset).")
+        n = paint_vidpics(hf, user, 28, a.vidpics, clips=not a.no_wan)
+        print(f"\n✅ done: pictures for {n} reels. The server makes the reels again by itself within an hour.\n", flush=True)
+        return
 
     if a.stories:
         if not hf:

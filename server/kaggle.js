@@ -38,6 +38,10 @@ module.exports = function makeKaggle({ DATA_DIR, SERVER_DIR, baseUrl }) {
     // 📖 (31 Dec, the owner: "Kaggle stories OK") the story Shorts' scenes painted (SDXL, GPU, ~1 hour for 3 stories)
     stories: { name: "📖 story pictures", script: "habit_cartoons.py", args: "--stories 3", gpu: true, env: "KAGGLE_STORIES_NOTEBOOK",
       pick: k => /habit[-_ ]?stories/i.test(k.ref + " " + k.title), create: "habit-stories" },
+    // 🎨 (2 Jan, the owner: "వీడియో బొమ్మలు Kaggle OK") every reel's scenes painted as 3D pictures (SDXL) and, where time
+    // allows, short moving clips (Wan 2.1 1.3B) — the list comes from bigdai.tech/api/vidpics/jobs (GPU, ~1-3 hours)
+    vidpics: { name: "🎨 reel pictures", script: "habit_cartoons.py", args: "--vidpics 4", gpu: true, env: "KAGGLE_VIDPICS_NOTEBOOK",
+      pick: k => /habit[-_ ]?vidpics/i.test(k.ref + " " + k.title), create: "habit-vidpics" },
     speechct2: { name: "🗣 speech ear — fast copy", script: "habit_speech_ct2.py", args: "", gpu: false, env: "KAGGLE_SPEECHCT2_NOTEBOOK",
       pick: k => /habit[-_ ]?speech[-_ ]?ct2/i.test(k.ref + " " + k.title), create: "habit-speech-ct2" }
   };

@@ -1092,6 +1092,18 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
           reply: te ? "ఈ కేసు పేపర్లు నా దగ్గర లేవు — ఊహించి రాస్తే GP గారికి తప్పు సమాచారం వెళ్తుంది. సరిగ్గా రాయాలంటే ఇవి కావాలి:\n1. రిట్ పిటిషన్ + అఫిడవిట్ కాపీ (W.P. నంబర్‌తో), వాళ్ళ ప్రేయర్\n2. వాళ్ళు సవాలు చేస్తున్న నోటీసు / ఆర్డర్ కాపీ\n3. భూమి రికార్డులు — అడంగల్/పహాణీ, RSR/SFA, FMB, వెబ్‌ల్యాండ్, 22-A లిస్ట్\n4. మీ ఆఫీసు ఇప్పటివరకు చేసిన చర్యలు (నోటీసులు, ఎంక్వైరీ రిపోర్ట్, ఆర్డర్లు)\n5. భూమి ఇప్పుడు ఎవరి స్వాధీనంలో ఉంది\nఇవి 'నా ఫైళ్లు'లో పెట్టి మళ్ళీ అడగండి — లేదా ముఖ్య వివరాలు ఇక్కడే చెప్పండి (సర్వే నంబర్, నోటీసు నంబర్, ఏమి జరిగింది). పేపర్లు చదివి, అవి ఒకదానితో ఒకటి సరిపోతున్నాయో చూసి, 14 పాయింట్ల ప్రొఫార్మాలో రాస్తాను. ఖాళీ ప్రొఫార్మా మాత్రమే కావాలంటే 'ఖాళీ ప్రొఫార్మా ఇవ్వు' అనండి."
             : "I don't have this case's papers — writing from guesses would send wrong facts to the GP. To write it properly I need:\n1. The writ petition + affidavit (with the W.P. number) and its prayer\n2. The notice / order they challenge\n3. The land records — Adangal/Pahani, RSR/SFA, FMB, Webland, the 22-A list\n4. What your office has done so far (notices, enquiry report, orders)\n5. Who is in possession of the land now\nPut them in 'My files' and ask again — or tell me the main facts here (survey number, notice number, what happened). I'll read the papers, check them against each other and write it in the 14-point proforma. For just a blank proforma, say 'give the blank proforma'.", actions: [] };
       }
+      // ⚖️ (2 Jan, the owner: "ok for all" — court cases answered by OUR OWN brain in the app) with the papers on the table and
+      // the home PC's brain there, our own brain writes the instructions piece by piece (3-6 minutes, longer than the phone
+      // waits): the job goes to the queue at once with a plain "our own brain is writing it" and comes into their files;
+      // the big brain's maker is the backup when our brain can't. COURT_OWN_FIRST=0 turns it off.
+      const pcOk = () => homeRelay.alive() && ((homeRelay.status() || {}).models || []).some(m => /^habit-gemma/.test(m));
+      if (docs.length && process.env.COURT_OWN_FIRST !== "0" && pcOk()) {
+        if (!ctx.fromQueue && ctx.uid) { ctx.ownCourt = true; ctx.thinkFirst = true; ctx.straightToQueue = true; ownOnly = true; console.log("Court instructions: our own brain will write them (queued)"); throw new Error("__own_court_queued"); }
+        if (ctx.fromQueue) { try { const o = await ownPiecewise(lastText, docs, ctx.crossCheck || "", ctx.crossFacts);
+          if (o.text && /\n9\. Brief facts: \n\s+1\./.test(o.text)) { console.log("Court instructions: written by our own brain first, piece by piece");
+            return { emotion: "happy", brain: "habit-gemma", own: true, reply: "⚖️ మన సొంత బ్రెయిన్ (ఇంటి PC) మీ " + docs.length + " పేపర్లు చదివి, ఒకదానితో ఒకటి పోల్చి ఇన్‌స్ట్రక్షన్లు రాసింది — కింద చూడండి.",
+              actions: [{ type: "show_text", title: "Written instructions (own brain)", text: o.text }] }; } } catch (e) { console.error("Court instructions, own brain first:", e.message); } }
+      }
       // (1 Jan) the cross-check goes FIRST: in a follow-up the earlier talk is long, the request is cut at 7900 letters, and
       // the findings at the end fell off ("only Shaik Jani" dropped in the follow-up test)
       const words = (ctx.crossCheck ? ctx.crossCheck.slice(0, 3200) + "\n\n" : "") + (ctx.pastTalk ? ctx.pastTalk.slice(0, 2600) + "\n\nNOW: " : "") + messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").filter(Boolean).join("\n");
@@ -1116,7 +1128,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       // (1 Jan, the exam: the maker timed out at ~55 s, then the small brain was still asked (ownOnly) and its answer thrown
       // away by the queue — 126 s in all, the phone had long given up) the queue takes it AT ONCE, no more brain calls
       if (!ctx.fromQueue) { ownOnly = true; if (ctx.uid) ctx.straightToQueue = true; }
-    } catch (e) { console.error("Court instructions in the chat:", String(e.message || e).slice(0, 120)); }
+    } catch (e) { if (e.message !== "__own_court_queued") console.error("Court instructions in the chat:", String(e.message || e).slice(0, 120)); }
   }
   // 🚑 (31 Dec, the exam: "father fell, head injury, can't speak properly" took 33 s) an emergency is answered at once, by rules
   // (1 Jan, the exam: "amma kindapadindi, spruha ledu, oopiri sariga teesukovatledu" — Telugu in English letters — went to
@@ -1179,7 +1191,8 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       // (2 Jan, Claude's exam: "…verify cheyyalsina points matrame cheppu, full draft vaddu" was told "this is a serious
       // document" — "draft" was read, "vaddu" (don't) was not) a document word they say NO to is not a document asked
       return { emotion: "thinking", own: true, brain: "queue", actions: [], queued: j.id,
-        reply: te ? (askDoc ? "ఇది సీరియస్ డాక్యుమెంట్ — చిన్న బ్రెయిన్‌తో తప్పుగా రాయను." : "ఇది ముఖ్యమైన చట్ట/భూమి ప్రశ్న — చిన్న బ్రెయిన్‌తో తప్పు జవాబు చెప్పను.") + " పెద్ద బ్రెయిన్లు ఈ నిమిషం బిజీగా ఉన్నాయి. ఖాళీ కాగానే (సాధారణంగా కొన్ని నిమిషాల్లో) పూర్తిగా ఆలోచించి రాసి మీ 'నా ఫైళ్లు'లో పెడతాను; మీరు తర్వాత నాతో మాట్లాడినప్పుడు ఇక్కడే చూపిస్తాను. ఈలోపు పేపర్లు ఏమైనా ఉంటే 'నా ఫైళ్లు'లో పెట్టండి. 🙏"
+        reply: ctx.ownCourt ? (te ? "⚖️ మన సొంత బ్రెయిన్ (ఇంటి PC) మీ పేపర్లు చదివి, ఒకదానితో ఒకటి పోల్చి ఇన్‌స్ట్రక్షన్లు రాస్తోంది — 3 నుంచి 6 నిమిషాలు పడుతుంది. రాయగానే మీ 'నా ఫైళ్లు'లో పెట్టి, మీరు నాతో మాట్లాడినప్పుడు ఇక్కడే చూపిస్తాను. 🙏" : "⚖️ Our own brain (the home PC) is reading your papers, comparing them and writing the instructions — 3 to 6 minutes. I'll keep it in your 'My files' and show it here when you next talk to me. 🙏")
+          : te ? (askDoc ? "ఇది సీరియస్ డాక్యుమెంట్ — చిన్న బ్రెయిన్‌తో తప్పుగా రాయను." : "ఇది ముఖ్యమైన చట్ట/భూమి ప్రశ్న — చిన్న బ్రెయిన్‌తో తప్పు జవాబు చెప్పను.") + " పెద్ద బ్రెయిన్లు ఈ నిమిషం బిజీగా ఉన్నాయి. ఖాళీ కాగానే (సాధారణంగా కొన్ని నిమిషాల్లో) పూర్తిగా ఆలోచించి రాసి మీ 'నా ఫైళ్లు'లో పెడతాను; మీరు తర్వాత నాతో మాట్లాడినప్పుడు ఇక్కడే చూపిస్తాను. ఈలోపు పేపర్లు ఏమైనా ఉంటే 'నా ఫైళ్లు'లో పెట్టండి. 🙏"
           : (askDoc ? "This is a serious document — I won't write it with the small brain." : "This is an important law / land question — I won't answer it with the small brain.") + " The big brains are busy this minute; as soon as one is free (usually in a few minutes) I'll think it through, write it in full and keep it in your 'My files', and show it here the next time you talk to me. Meanwhile, put any papers in 'My files'. 🙏" };
     }
     if (p && ctx.uid && !ctx.fromQueue) { const done = bigJobs.ready(ctx.uid); if (done.length) {
@@ -1757,7 +1770,28 @@ const youtube = require("./youtube.js")({ DATA_DIR, media, ownBrain, h: { send, 
 // short news videos to share (WhatsApp status…), made in the background with ffmpeg
 const reels = require("./reels.js")({ DATA_DIR, media, voice, freeVoice });
 const explainer = require("./explainer.js")({ DATA_DIR, learn, reels, freeVoice });
-global.__animStory = require("./animstory.js")({ DATA_DIR, reels, freeVoice, learn });   // 🎞️ animated cut-away stories (toon/<world>.py)   // 🎬 explainer videos: a picture of its own for every sentence
+global.__animStory = require("./animstory.js")({ DATA_DIR, reels, freeVoice, learn });
+// 🎨 (2 Jan, the owner: "వీడియో బొమ్మలు Kaggle OK") every reel's scenes are painted on Kaggle and the reel is made again with them
+const vidPics = global.__vidPics = require("./vidpics.js")({ DATA_DIR });
+async function vidPicsTick() {
+  try {
+    // ask Kaggle to paint when reels wait (at most once in 8 hours; one run paints up to 4 reels)
+    if (vidPics.waiting().length && Date.now() - vidPics.lastAsk > 8 * 3600e3 && process.env.KAGGLE_VIDPICS !== "0") { vidPics.asked(); kaggle.queue("vidpics", "reels wait for their pictures (owner OK, 2 Jan)"); kaggle.watch().catch(() => {}); }
+    for (const j of vidPics.waiting().slice(0, 4)) { try { await vidPics.fetchPainted(j); } catch (e) { } }
+    // a painted reel is made again with its pictures (one at a time, while nothing else is being made)
+    const j = vidPics.painted()[0];
+    if (j && j.kind === "explainer" && j.script && !(global.__exJob && global.__exJob.state === "making")) {
+      vidPics.mark(j.id, "making");
+      const r = await require("./busy").during("explainer video (AI pictures)", () => explainer.make(j.opt && j.opt.topic || j.title, "", Object.assign({}, j.opt || {}, { script: j.script, aiPics: j.pics || [], vidpics: false })));
+      const url = (process.env.PUBLIC_BASE_URL || "https://bigdai.tech") + "/explainer/" + path.basename(r.file);
+      vidPics.mark(j.id, "made", { url, madeAt: Date.now() });
+      console.log("Video pictures: “" + j.title + "” made again with its painted pictures → " + url);
+    }
+  } catch (e) { console.error("Video pictures:", String(e.message || e).slice(0, 200));
+    for (const x of vidPics.status().jobs.filter(x => x.state === "making")) { const full = vidPics.mark(x.id, "painted"); if (full) { full.tries = (full.tries || 0) + 1; if (full.tries >= 3) vidPics.mark(x.id, "failed", { error: String(e.message || e).slice(0, 200) }); } } }
+}
+setInterval(() => vidPicsTick(), 20 * 60e3).unref();
+setTimeout(() => vidPicsTick(), 8 * 60e3).unref();   // 🎞️ animated cut-away stories (toon/<world>.py)   // 🎬 explainer videos: a picture of its own for every sentence
 const storyShorts = require("./storyshorts.js")({ DATA_DIR, learn, reels, yt: ytUpload });   // 📖 painted story Shorts
 const ytChannels = require("./ytchannels.js")({ DATA_DIR, yt: ytUpload, media, reels, ownBrain, learn, stories: storyShorts });
 // 📖 the owner said "Kaggle stories OK" (31 Dec): when 2+ stories wait for their pictures, the painting run is queued
@@ -2572,7 +2606,8 @@ Reply with JSON only: {"text":"the fixed message"}`;
     return send(res, 200, drill.report(), origin);
   }
   if (req.method === "GET" && url.pathname.startsWith("/ig/") && instagram.serve(url.pathname, res)) return;
-  if (req.method === "GET" && url.pathname === "/api/story/jobs") return send(res, 200, { jobs: storyShorts.jobs() }, origin);   // 📖 what Kaggle paints next
+  if (req.method === "GET" && url.pathname === "/api/story/jobs") return send(res, 200, { jobs: storyShorts.jobs() }, origin);
+  if (req.method === "GET" && url.pathname === "/api/vidpics/jobs") return send(res, 200, { jobs: vidPics.jobs() }, origin);   // 🎨 what Kaggle paints for the reels   // 📖 what Kaggle paints next
   if (req.method === "GET" && url.pathname === "/api/yt/callback") {   // ▶️ Google sends the owner back here after "Allow"
     let r; try { r = await ytUpload.callback(url.searchParams); } catch (e) { r = { ok: false, msg: "Something went wrong: " + e.message }; }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
