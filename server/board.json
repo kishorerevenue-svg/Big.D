@@ -3,6 +3,22 @@
  "note": "⭐ మీరు చేయాల్సినవి మిస్ అయినవి 'Your work' పైన విడిగా ఉన్నాయి",
  "todo": [
   {
+   "id": "o-pexels-key",
+   "who": "you",
+   "prio": "now",
+   "title": "🖼 రీల్స్ ఫోటోల కోసం Pexels ఉచిత కీ (సుమారు 5 నిమిషాలు, డబ్బు లేదు)",
+   "steps": [
+    "1. ఫోన్ Chrome లో pexels.com/api తెరవండి › 'Get Started' (లేదా 'Your API Key') నొక్కండి.",
+    "2. 'Join' › 'Continue with Google' › bigdai.new@gmail.com ఎంచుకోండి.",
+    "3. ఫారమ్‌లో: What are you building? → Habit AI – free Telugu educational reels · Website → https://bigdai.tech · 'I agree' టిక్ చేసి 'Generate API Key' నొక్కండి.",
+    "4. కనిపించే పొడవైన కీ పక్కన 'Copy' నొక్కండి. స్క్రీన్‌షాట్ తీయకండి, ఎవరికీ (Claude కి కూడా) పంపకండి.",
+    "5. సర్వర్ టెర్మినల్ తెరవండి › ఇది టైప్ చేయండి:  bash /root/Big.D/server/set-key.sh PEXELS_API_KEY  › Enter › పేస్ట్ చేయండి › Enter.",
+    "6. Claude కి 'pexels key set' అని చెప్పండి. తర్వాత ప్రతి రీల్‌లో ఈ కాలపు సరైన ఫోటోలు వస్తాయి."
+   ],
+   "why": "2 Jan: రీల్స్‌లో ఫోటోలు పాత Wikimedia ఫోటోలు (1918, 1997 ఫోన్లు) లేదా ఖాళీ తెరలు. Pixabay మన సర్వర్‌ని 'too many' అని ఆపేసింది. Pexels ఉచితం, గంటకు 200 ఫోటోలు ఇస్తుంది.",
+   "missed": 0
+  },
+  {
    "id": "o-glow-release",
    "who": "you",
    "prio": "now",
