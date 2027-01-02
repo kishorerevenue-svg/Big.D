@@ -1122,7 +1122,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // (1 Jan, the exam: "amma kindapadindi, spruha ledu, oopiri sariga teesukovatledu" — Telugu in English letters — went to
   // the small brain for 18 s and it said "పాపకు") the same alarms, also written in English letters
   const EMERG = new RegExp(String.raw`స్పృహ (తప్పి|లేదు|కోల్పో)|ఊపిరి (ఆడట్లేదు|ఆడటం లేదు|తీసుకోలేక)|ఛాతీ ?(లో)? ?నొప్పి|గుండె ?(లో)? ?నొప్పి|మాట (సరిగ్గా )?(రావట్లేదు|రావడం లేదు|ముద్ద)|మూతి వంకర|రక్తం (బాగా|చాలా|ఆగకుండా)|పాము కాటు|విషం (తాగ|మింగ)|ఊపిరి సరిగ్గా|ఊపిరి సరిగా|ఊపిరి ఆడ|unconscious|not breathing|can'?t breathe|chest pain|can'?t speak|slurred speech|heavy bleeding|snake ?bite|swallowed poison|\bsp?ru?ha\s*(ledu|thapp|tapp|kolpo|poyindi)|\b(oo|u)piri\s*(ledu|aadat|adat|sariga|sarigga|teesukol|tisukol|teesukova|tisukova)|\b(chaat?hi|chati|gunde)\s*(lo\s*)?noppi|\bmaata\s*(sariga\s*)?raavat|\bpaa?mu\s*kaa?tu|\bvisham\s*(taa?g|ming)|\brakth?am\s*(aagat|agat|baaga|chaala)`, "i");
-  const TE_LATIN = /\b(ledu|ledhu|cheyyi|chey|vachindi|padindi|kindapadi|amma|nanna|enti|emi|undi|ayyindi|teesukovatledu|sariga|chala|baaga|kaadu|vaddu|cheppu)\b/i;
+  const TE_LATIN = /\b(ledu|ledhu|cheyyi|chey|vachindi|padindi|kindapadi|amma|nanna|enti|emi|undi|ayyindi|teesukovatledu|sariga|chala|baaga|kaadu|vaddu|cheppu|kavali|kaavali|rayi|raayi|unnayi|unnaru|antunnaru|matrame|cheyyali|cheyandi|rayandi)\b/i;
   if (EMERG.test(lastText) && !/కథ|సినిమా|story|movie|novel/i.test(lastText)) {
     const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te" || TE_LATIN.test(lastText);
     console.log("Emergency: answered at once");
@@ -1166,7 +1166,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // own files, and given to them with their next message
   try {
     if (p && ctx.thinkFirst && (p.own || ownOnly) && ctx.uid && !ctx.fromQueue) {
-      const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te";
+      const te = /[\u0C00-\u0C7F]/.test(lastText) || lang === "te" || TE_LATIN.test(lastText);   // (2 Jan: Telugu in English letters got the English message)
       const j = bigJobs.add(ctx.uid, messages, lang, lastText);
       console.log("Big jobs: serious work waits for a big brain (" + bigJobs.waiting() + " waiting)");
       // (2 Jan, Claude's exam: a person's law QUESTION — "my father's assigned land is in the 22-A list, my brother sold it,
@@ -1174,7 +1174,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       // document request that it is a document
       // (2 Jan, Claude's exam: "…verify cheyyalsina points matrame cheppu, full draft vaddu" was told "this is a serious
       // document" — "draft" was read, "vaddu" (don't) was not) a document word they say NO to is not a document asked
-      const askDoc = /రాయ|రాసి|తయారు చే|డ్రాఫ్ట్|draft|write|prepare|letter|లెటర్|లేఖ|petition|పిటిషన్|instructions|దరఖాస్తు|application|notice|నోటీసు|counter|affidavit|report|రిపోర్ట్|memo/i.test(String(lastText).replace(NEG_DOC, " ")) || (ctx.docs || []).length > 0;
+      const askDoc = /రాయ|రాసి|తయారు చే|డ్రాఫ్ట్|\b(?:rayi|raayi|rasi|raasi|rayandi|rayali)\b|proforma|ప్రొఫార్మా|remarks|రిమార్క్స్|draft|write|prepare|letter|లెటర్|లేఖ|petition|పిటిషన్|instructions|దరఖాస్తు|application|notice|నోటీసు|counter|affidavit|report|రిపోర్ట్|memo/i.test(String(lastText).replace(NEG_DOC, " ")) || (ctx.docs || []).length > 0;
       return { emotion: "thinking", own: true, brain: "queue", actions: [], queued: j.id,
         reply: te ? (askDoc ? "ఇది సీరియస్ డాక్యుమెంట్ — చిన్న బ్రెయిన్‌తో తప్పుగా రాయను." : "ఇది ముఖ్యమైన చట్ట/భూమి ప్రశ్న — చిన్న బ్రెయిన్‌తో తప్పు జవాబు చెప్పను.") + " పెద్ద బ్రెయిన్లు ఈ నిమిషం బిజీగా ఉన్నాయి. ఖాళీ కాగానే (సాధారణంగా కొన్ని నిమిషాల్లో) పూర్తిగా ఆలోచించి రాసి మీ 'నా ఫైళ్లు'లో పెడతాను; మీరు తర్వాత నాతో మాట్లాడినప్పుడు ఇక్కడే చూపిస్తాను. ఈలోపు పేపర్లు ఏమైనా ఉంటే 'నా ఫైళ్లు'లో పెట్టండి. 🙏"
           : (askDoc ? "This is a serious document — I won't write it with the small brain." : "This is an important law / land question — I won't answer it with the small brain.") + " The big brains are busy this minute; as soon as one is free (usually in a few minutes) I'll think it through, write it in full and keep it in your 'My files', and show it here the next time you talk to me. Meanwhile, put any papers in 'My files'. 🙏" };

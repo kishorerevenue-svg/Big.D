@@ -131,13 +131,20 @@ module.exports = function makeTableFind({ learn }) {
       for (let i = 0; i < ws.length - 1; i++) { qWords.add(ws[i] + ws[i + 1]); qWords.add(stem(ws[i] + ws[i + 1])); if (i < ws.length - 2) qWords.add(ws[i] + ws[i + 1] + ws[i + 2]); } }
     // a long title word counts alone only when it is RARE among the files (a village name in 20 titles names none of them)
     const wordFiles = new Map(); for (const it of vis) for (const w of new Set(String(it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/))) wordFiles.set(w, (wordFiles.get(w) || 0) + 1);
+    const nearFileWord = (qq, w) => { const ws = String(qq).toLowerCase().replace(/22\s*-?\s*a\s*(list|లిస్ట్|జాబితా)|prohibit\w*\s*list|web\s*land|వెబ్\s*ల్యాండ్/g, " ").split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(Boolean);
+      const at = ws.findIndex(x => x === w || stem(x) === w || x.startsWith(w)); if (at < 0) return false;
+      return ws.slice(Math.max(0, at - 3), at + 4).some(x => /^(ఫైల్|ఫైలు|file|విషయం|register|రిజిస్టర్|slip|slips|list|జాబితా)|^(ఫైల్|file|list)/.test(x)); };
     const rareLong = w => w.length >= 7 && qWords.has(w) && (wordFiles.get(w) || 0) <= 2;
     let best = null;
     for (const it of vis) {
       const titleWords = String(it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(w => w.length >= 3 && !COMMON.test(w) && !/^\d+$/.test(w));
       const nHit = titleWords.filter(w => qWords.has(w) || qWords.has(stem(w))).length;
       // one long, distinctive title word ("checkslips", 7+ letters) said with a file word is enough to name it
-      const named = titleWords.length && (nHit >= Math.min(2, titleWords.length) || (nHit === 1 && titleWords.some(rareLong) && /ఫైల్|ఫైలు|file|విషయం|register|రిజిస్టర్|slip|list|జాబితా/i.test(ql)));
+      // (2 Jan, Claude's exam: "…Sy.No.269/2 Pendurthi village … 22-A list lo…" took "Pendurthi" + "list" as naming the
+      // file "Final Lr to Police Pendurthi", whose whole text came into a court remark) one rare title word names a file
+      // only when the file word stands right by it ("Revenue Checkslips ఫైల్లో"), and a record's own name (22-A list,
+      // Webland) is not a file word
+      const named = titleWords.length && (nHit >= Math.min(2, titleWords.length) || (nHit === 1 && titleWords.some(w => rareLong(w) && nearFileWord(q, w))));
       if (!named && !terms.length) continue;
       const t = tableOf(it.id);
       if (!t) {
