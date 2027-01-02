@@ -407,6 +407,14 @@ module.exports = function makeSelfBrain({ media, answers, learn, trends, PETS = 
       // what it learned from Claude, and the owner's library
       // (1 Jan, the exam: with their check-slip file on the table and Gemini out, a kept general answer was given as if
       // from the file) a kept answer is never given when their file, papers or an earlier talk is on the table
+      // 📋 (2 Jan, Claude's exam: "… list lo VROs enthamandi?" — the big brains timed out and the library gave back a
+      // paragraph of the file's cover letter) when code has already read EVERY row of their register and found the rows,
+      // the count and the rows are the answer: given as they are, no brain needed
+      { const tb = ctx && typeof ctx.tableHits === "string" ? ctx.tableHits : "";
+        if (/^WHOLE-FILE SEARCH/.test(tb)) { const L = tb.split("\n"); const f = (L.find(l => /^File: “/.test(l)) || "").match(/^File: “([^”]+)”/);
+          const ri = L.findIndex(l => /^Rows matching (ALL|ANY) of: .*: \d+/.test(l)); const n = ri >= 0 ? Number((L[ri].match(/: (\d+)(?:\s|$)/g) || []).pop().replace(/\D/g, "")) : 0;
+          if (f && n > 0) { const rows = L.slice(ri + 1).filter(l => /^  \S/.test(l)).map(l => "• " + l.trim()).slice(0, 40);
+            return R("table", say(te, `📋 మీ ఫైల్ "${f[1]}" లో ప్రతి వరుస చదివాను: ${n} వరుసలు సరిపోయాయి —\n`, `📋 I read every row of your file "${f[1]}": ${n} rows match —\n`) + rows.join("\n") + (n > rows.length ? say(te, `\n… ఇంకా ${n - rows.length}`, `\n… and ${n - rows.length} more`) : ""), "thinking"); } } }
       const learnedHit = answers && answers.lookup && !(ctx && ctx.onTable) ? answers.lookup(q, { min: strong ? 0.75 : 0.6 }) : null;
       if (learnedHit) { if (answers.used) answers.used(learnedHit.id); return R("learned", learnedHit.answer, "happy", { sources: learnedHit.sources || [], learned: true }); }
       const k = learn && learn.searchKnowledge ? learn.searchKnowledge(q, 1, false, (ctx && ctx.uid) || "")[0] : null;

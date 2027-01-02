@@ -1758,6 +1758,14 @@
     [
      "asking for the missing facts instead of giving a form with blanks when someone wants a finished office reply (RTI, petition reply)",
      "పూర్తి జవాబు కావాలన్నప్పుడు ఖాళీలు ఉన్న ఫారం ఇవ్వకుండా, లేని వివరాలు అడగడం"
+    ],
+    [
+     "reading a staff or beneficiary list by designation: a short form (VRO, VS) and the same post written in full (Village Revenue Officer) are counted together, and the word every row has is not a filter",
+     "ఉద్యోగుల / లబ్ధిదారుల జాబితాలో హోదా వారీగా లెక్కించడం: చిన్న పేరు (VRO, VS), పూర్తి పేరు (Village Revenue Officer) రెండూ కలిపి లెక్కించడం; ప్రతి వరుసలో ఉండే పదం వడపోత కాదు"
+    ],
+    [
+     "a follow-up that asks how much less or more after a changed sum: giving the new figure and the difference from the earlier one",
+     "లెక్క మార్చి ఎంత తగ్గుతుంది / పెరుగుతుంది అని అడిగితే కొత్త అంకెతో పాటు ముందు అంకెతో తేడా కూడా చెప్పడం"
     ]
    ]
   }

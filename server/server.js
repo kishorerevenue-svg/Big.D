@@ -987,7 +987,12 @@ const ownFirst = { n: 0, missed: 0 };
 // action are taken out, and a reply that still says the work is done while no action goes to the phone says so honestly.
 const FAKE_ACT = /\*{0,2}\(\s*[^()\n]{0,80}?\b(?:invoked|triggered|routing trigger|trigger avtundi|action (?:done|called|executed|sent))[^()\n]{0,80}\)\*{0,2}/gi;
 // (31 Dec, Claude's exam: "I made the RTI reply as a Word file" — and no file came) a file said to be made is checked too
-const COURT_ASK = /written instructions|వ్రాతపూర్వక సూచనలు|రాతపూర్వక సూచనలు|ఇన్‌స్ట్రక్షన్స్|ఇన్స్ట్రక్షన్స్|para-?wise|పేరా ?వారీ|counter affidavit|కౌంటర్/i;
+// (2 Jan, Claude's exam: "W.P.No.8003 of 2017 … para wise remarks kavali … 14 points proforma lo rayi" — "para wise" with a
+// space, and "remarks" / "14 points proforma" were not read as the court ask, so the pet wrote its own table with made-up
+// rows and a broken label, not the court maker's proforma) the whole sentence decides: a writ petition named with
+// remarks / a proforma asked, or the 14-point proforma itself, is the court ask however it is spelt
+const NEG_DOC = /(?:full\s+|పూర్తి\s+|whole\s+)?(?:draft|డ్రాఫ్ట్|letter|లెటర్|లేఖ|document|డాక్యుమెంట్|report|రిపోర్ట్|file|ఫైల్)\s*(?:vaddu|vadhu|వద్దు|akkarledu|akkaraledu|అక్కర్లేదు|అక్కరలేదు|not needed|is not needed|no need)|(?:no|not a|don'?t (?:write|make|need) (?:a |the )?)(?:full\s+)?(?:draft|letter|document|report|file)/gi;
+const COURT_ASK = /written instructions|వ్రాతపూర్వక సూచనలు|రాతపూర్వక సూచనలు|ఇన్‌స్ట్రక్షన్స్|ఇన్స్ట్రక్షన్స్|para[-\s]?wise|పేరా ?వారీ|counter affidavit|కౌంటర్|\b14[-\s]?(?:points?|పాయింట్ల?)\s*(?:proforma|ప్రొఫార్మా)|(?:\bw\.?\s?p\.?\s?(?:no\.?)?\s*\d|\bwrit\b|రిట్)[\s\S]{0,300}(?:remarks|రిమార్క్స్|proforma|ప్రొఫార్మా|instructions)|(?:remarks|రిమార్క్స్|proforma|ప్రొఫార్మా)[\s\S]{0,300}(?:\bw\.?\s?p\.?\s?(?:no\.?)?\s*\d|\bwrit\b|రిట్)/i;
 const SAID_FILE = /(వర్డ్|ఎక్సెల్|పీడీఎఫ్|word|excel|pdf)\s*(ఫైల్|file)(గా|\s*గా)?\s*(తయారు చేశాను|తయారు చేసాను|సిద్ధం చేశాను|రెడీ చేశాను)|(made|created|prepared) (a|the|your) (word|excel|pdf|docx) (file|document)/i;
 const SAID_DONE = /సెట్ చేశా|సెట్ చేస్తున్నా|అలారం పెట్టాను|రిమైండర్ పెట్టాను|ప్లే చేస్తున్నా|ఓపెన్ చేస్తున్నా|తెరుస్తున్నా|కాల్ చేస్తున్నా|కలుపుతున్నా|సేవ్ చేశా|నోట్ చేశా|జోడించా|చేర్చా|లిస్ట్‌లో పెట్టా|\b(i'?ve set|reminder (is )?set|alarm (is )?set|timer (is )?set|(?:has been|is) added|added .{1,60} to your (?:list|to-?do|tasks)|calling \S+ now|opening (?:the |your )?\S+ (?:page|app|now)|(?:open|set|add|call|save|play|navigate)\s*(?:chestunnanu|chestunna|chesanu|chesa|chesesanu)|pettanu)\b/i;
 // (1 Jan, blueprint skill 7 "a small check on every answer") "I'll check and tell you later" with nothing queued is a
@@ -1073,7 +1078,7 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
   // while the Work page already had the careful 4-step court maker: facts from the papers → grounds (judgments only from
   // the checked list) → the 14-point proforma → a self-check of every number.) The same maker now answers in the chat too,
   // with the person's own papers and the cross-check's findings.
-  if ((ctx.thinkFirst || ctx.courtFollow) && !ownOnly && (COURT_ASK.test(lastText) || ctx.courtFollow) && extras && extras._courtDraftForTest) {
+  if ((ctx.thinkFirst || ctx.courtFollow) && !ownOnly && ((COURT_ASK.test(lastText) && !/\b(ela|elaa|how (?:to|do|should|can))\b|ఎలా (?:రాయాలి|రాస్తారు|వ్రాయాలి)|అంటే ఏమిటి|what is/i.test(lastText)) || ctx.courtFollow) && extras && extras._courtDraftForTest) {
     try {
       const docs = ctx.papersDocs || [];
       // (31 Dec, the exam: with NO papers and no facts it still filled a proforma — 12 blanks and grounds made up from
@@ -1167,7 +1172,9 @@ async function askPetCore(messages, lang, ctx, ownOnly = false) {
       // (2 Jan, Claude's exam: a person's law QUESTION — "my father's assigned land is in the 22-A list, my brother sold it,
       // do I get a share?" — was told "this is a serious document") a question is told it is a serious question, a
       // document request that it is a document
-      const askDoc = /రాయ|రాసి|తయారు చే|డ్రాఫ్ట్|draft|write|prepare|letter|లెటర్|లేఖ|petition|పిటిషన్|instructions|దరఖాస్తు|application|notice|నోటీసు|counter|affidavit|report|రిపోర్ట్|memo/i.test(lastText) || (ctx.docs || []).length > 0;
+      // (2 Jan, Claude's exam: "…verify cheyyalsina points matrame cheppu, full draft vaddu" was told "this is a serious
+      // document" — "draft" was read, "vaddu" (don't) was not) a document word they say NO to is not a document asked
+      const askDoc = /రాయ|రాసి|తయారు చే|డ్రాఫ్ట్|draft|write|prepare|letter|లెటర్|లేఖ|petition|పిటిషన్|instructions|దరఖాస్తు|application|notice|నోటీసు|counter|affidavit|report|రిపోర్ట్|memo/i.test(String(lastText).replace(NEG_DOC, " ")) || (ctx.docs || []).length > 0;
       return { emotion: "thinking", own: true, brain: "queue", actions: [], queued: j.id,
         reply: te ? (askDoc ? "ఇది సీరియస్ డాక్యుమెంట్ — చిన్న బ్రెయిన్‌తో తప్పుగా రాయను." : "ఇది ముఖ్యమైన చట్ట/భూమి ప్రశ్న — చిన్న బ్రెయిన్‌తో తప్పు జవాబు చెప్పను.") + " పెద్ద బ్రెయిన్లు ఈ నిమిషం బిజీగా ఉన్నాయి. ఖాళీ కాగానే (సాధారణంగా కొన్ని నిమిషాల్లో) పూర్తిగా ఆలోచించి రాసి మీ 'నా ఫైళ్లు'లో పెడతాను; మీరు తర్వాత నాతో మాట్లాడినప్పుడు ఇక్కడే చూపిస్తాను. ఈలోపు పేపర్లు ఏమైనా ఉంటే 'నా ఫైళ్లు'లో పెట్టండి. 🙏"
           : (askDoc ? "This is a serious document — I won't write it with the small brain." : "This is an important law / land question — I won't answer it with the small brain.") + " The big brains are busy this minute; as soon as one is free (usually in a few minutes) I'll think it through, write it in full and keep it in your 'My files', and show it here the next time you talk to me. Meanwhile, put any papers in 'My files'. 🙏" };

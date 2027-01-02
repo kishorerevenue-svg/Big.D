@@ -368,7 +368,7 @@ For an Excel file: {"title":"...","format":"xlsx","content":{"sheets":[{"name":"
   // Four steps, like a careful senior assistant: 1) read the papers and pull out the facts (with where each came from),
   // 2) think out the grounds (deep thinking; judgments only from court-law.json, the checked list),
   // 3) fill the 14-point proforma exactly, 4) check its own draft against the papers and list what the officer must verify.
-  const COURT_RE = /\bwrit\b|\bw\.?\s?p\.?\s?(no|\(|\d)|written instructions|para-?wise|counter affidavit|government pleader|govt\.?\s?pleader|\bG\.?P\b.*(instruction|writ)|రిట్|కౌంటర్|వ్రాతపూర్వక సూచనలు/i;
+  const COURT_RE = /\bwrit\b|\bw\.?\s?p\.?\s?(no|\(|\d)|written instructions|para[-\s]?wise|\b14[-\s]?points?\s*proforma|counter affidavit|government pleader|govt\.?\s?pleader|\bG\.?P\b.*(instruction|writ)|రిట్|కౌంటర్|వ్రాతపూర్వక సూచనలు/i;
   const isCourt = body => body && body.mode === "office" && COURT_RE.test(str(body.docType, 60) + " " + str(body.request, 8000));
   function courtLaw() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "court-law.json"), "utf8")); } catch (e) { return { law: [], statutes: [] }; } }
   const COURT_FACTS = today => `You are a careful senior assistant in a Tahsildar (Revenue) office in Andhra Pradesh. A writ petition was filed in the High Court and the office must send written instructions to the Government Pleader. Today is ${today}.

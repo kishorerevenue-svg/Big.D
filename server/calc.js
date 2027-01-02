@@ -425,6 +425,21 @@ function mergeFollowUp(prev, q) {
 function followUp(prevUser, q, lang, now) {
   if (safe(q, now)) return null;
   const merged = mergeFollowUp(prevUser, q); if (!merged || !safe(prevUser, now)) return null;
-  const r = direct(merged, lang, now); return r ? Object.assign(r, { merged }) : null;
+  const r = direct(merged, lang, now); if (!r) return null;
+  // (2 Jan, Claude's exam: "ade loan 3 years ki teesukunte EMI entha? interest entha taggutundi?" — the new EMI came, the
+  // "how much less" they also asked was dropped) a follow-up that asks how much less / more / the difference gets the
+  // difference from the earlier sum too, worked out here
+  if (/తగ్గు|ఆదా|తేడా|ఎక్కువ|పెరుగు|taggu|tagg|aadaa|aada|teda|tedaa|ekkuva|perugu|save|saving|less|more|differ|compare|extra/i.test(String(q))) {
+    const a = safe(prevUser, now), b = safe(merged, now);
+    const int = x => { const m = String((x && x.en) || "").match(/of which interest ₹([\d,]+(?:\.\d+)?)/); return m ? Number(m[1].replace(/,/g, "")) : null; };
+    const emiOf = x => { const m = String((x && x.en) || "").match(/EMI is about ₹([\d,]+)/); return m ? Number(m[1].replace(/,/g, "")) : null; };
+    const i1 = int(a), i2 = int(b), e1 = emiOf(a), e2 = emiOf(b);
+    if (i1 !== null && i2 !== null && i1 !== i2) {
+      const rs = v => "₹" + Math.round(Math.abs(v)).toLocaleString("en-IN"), te = isTe(String(q), lang), less = i2 < i1;
+      r.reply += "\n" + (te ? `ముందు లెక్కతో పోలిస్తే వడ్డీ ${rs(i1 - i2)} ${less ? "తగ్గుతుంది" : "పెరుగుతుంది"} (${rs(i1)} → ${rs(i2)})` + (e1 && e2 ? `; నెల EMI ${rs(e1)} → ${rs(e2)}.` : ".")
+        : `Compared with the earlier sum, the interest is ${rs(i1 - i2)} ${less ? "less" : "more"} (${rs(i1)} → ${rs(i2)})` + (e1 && e2 ? `; the EMI goes ${rs(e1)} → ${rs(e2)}.` : "."));
+    }
+  }
+  return Object.assign(r, { merged });
 }
 module.exports = { direct, block, missing, solve: safe, tableProblems, followUp, mergeFollowUp };

@@ -77,15 +77,32 @@ module.exports = function makeTableFind({ learn }) {
     return out.length ? "COLUMNS (worked out by code on the sheet's own columns: " + cols.names.filter(Boolean).join(" | ") + "):\n" + out.join("\n") + "\n" : "";
   }
   const isSy = w => /^\d{1,4}(?:[-\/]\d{0,4}[A-Za-z]?){0,3}$/.test(w);
+  // (2 Jan, Claude's exam: "census … list lo VROs enthamandi unnaru? vaalla perlu, ye sachivalayam cheppu" matched 31 of 40
+  // rows — every row says "Sachivalayam" — and not one VRO: "VROs" is "VRO" said many, "enthamandi/unnaru/vaalla/perlu" are
+  // Telugu question words in English letters, and "Village Revenue Officer" is a VRO written out) the question's words
+  // work the way a clerk reads the register: Telugu-in-English question words are not names, a plural is its one, a short
+  // capital word also matches the words it stands for, and a word found in most rows names a column, not the rows wanted
+  const LATIN_STOP = /^(enni|entha|enta|enthamandi|entamandi|evaru|evaro|evari|evariki|ekkada|eppudu|emi|emiti|enti|ela|elaa|undi|unnayi|unnaru|unnara|unnaya|vaalla|valla|vallu|vaallu|vaari|vari|perlu|peru|perlatho|cheppu|cheppandi|chupinchu|chupinchandi|ivvu|ivvandi|kavali|kaavali|mottam|motham|list|lo|loni|ki|ku|ni|nu|ye|ee|aa|ayina|ante|kuda|kooda|matrame|matram|okka|rayi|raayi|ivala|ninna|repu)$/i;
+  const single = w => /^[A-Za-z]{3,}s$/.test(w) && !/ss$/i.test(w) ? w.slice(0, -1) : "";
+  /** "VRO" in "Village Revenue Officer": a 2-5 letter capital word also matches full words whose first letters spell it */
+  const spelled = (abbr, toks) => { const a = String(abbr).toLowerCase(); if (a.length < 2 || a.length > 5) return false;
+    for (let i = 0; i + a.length <= toks.length; i++) { let ok = true;
+      for (let j = 0; j < a.length; j++) { const t = toks[i + j]; if (!/^[A-Za-z]{3,}$/.test(t) || t[0].toLowerCase() !== a[j]) { ok = false; break; } }
+      if (ok) return true; }
+    return false; };
   function termsOf(q) {
     const words = String(q).replace(/[?,.!()"“”]/g, " ").split(/\s+/).filter(Boolean);
     const out = [];
-    for (let w of words) {
-      if (TE_STOP.test(w)) continue;
+    for (let wi = 0; wi < words.length; wi++) { let w = words[wi];
+      if (TE_STOP.test(w) || LATIN_STOP.test(w)) continue;
       w = w.replace(/^(sy\.?no\.?|s\.no\.?|సర్వే|నంబర్|నెంబర్)/i, "").replace(/(లో|కి|కు|లోని|గారి|గారికి|వారి)$/, "");
       if (!w || TE_STOP.test(w)) continue;
       if (/^\d/.test(w) && isSy(w) && !/^(19|20)\d\d$/.test(w)) out.push({ kind: "sy", v: w.replace(/\//g, "-") });
-      else if (/^[A-Za-z][A-Za-z.]{2,}$/.test(w) && !STOP.has(w.toLowerCase())) out.push({ kind: "en", v: w.toLowerCase().replace(/\.$/, ""), s: skelEn(w) });
+      else if (/^[A-Za-z][A-Za-z.]{2,}$/.test(w) && !STOP.has(w.toLowerCase())) { const one = single(w.replace(/\.$/, ""));
+        const caps = /^[A-Z]{2,5}s?$/.test(w) ? w.replace(/s$/, "") : "";
+        // "Village Surveyors" is also written "VS" in a register: the first letters of this word and the one or two before it
+        const ini = [1, 2].map(k => words.slice(Math.max(0, wi - k), wi + 1)).filter(a => a.length >= 2 && a.every(x => /^[A-Za-z]{3,}$/.test(x) && !LATIN_STOP.test(x) && !/^(the|and|for|with|from|what|how|many|much|list|all|show|give|tell|in|of|to|is|are|who|which)$/i.test(x))).map(a => a.map(x => x[0].toUpperCase()).join(""));
+        out.push({ kind: "en", v: w.toLowerCase().replace(/\.$/, ""), s: skelEn(w), one: one.toLowerCase(), abbr: caps, ini }); }
       else if (/[\u0C00-\u0C7F]/.test(w) && !TE_STOP.test(w) && w.length >= 3) { const s = skelTe(w); if (s.length >= 3) out.push({ kind: "te", v: w, s }); }
     }
     return out;
@@ -93,7 +110,7 @@ module.exports = function makeTableFind({ learn }) {
   const rowToks = r => r.split(/[\s|\t,]+/).filter(Boolean);
   function hit(term, toks) {
     if (term.kind === "sy") { const v = term.v; return toks.some(t => { const x = t.replace(/\//g, "-"); return x === v || x === v + "-" || (!v.includes("-") && x.startsWith(v + "-")) || (v.includes("-") && x === v); }); }
-    if (term.kind === "en") return toks.some(t => t.toLowerCase().replace(/[.,]$/, "") === term.v || (term.s.length >= 3 && skelEn(t) === term.s));
+    if (term.kind === "en") return toks.some(t => { const x = t.toLowerCase().replace(/[.,]$/, ""); return x === term.v || (term.one && (x === term.one || single(x) === term.one)) || (term.s.length >= 3 && skelEn(t) === term.s); }) || (!!term.abbr && spelled(term.abbr, toks)) || (!!(term.ini && term.ini.length) && toks.some(t => term.ini.includes(t)));
     const loose = term.s.replace(/[yv]/g, "");
     return toks.some(t => /^[A-Za-z]/.test(t) && skelEn(t).length >= 3 && (skelEn(t) === term.s || (loose.length >= 3 && skelEn(t).replace(/[yv]/g, "") === loose)));
   }
@@ -172,7 +189,10 @@ Count and list from the file itself (each part once; a part repeated under anoth
     const b = pick(q, uid, owner); if (!b) return "";
     // the file's own name is not a filter ("Pendurthi Assg" names the file, not the village Pendurthi)
     const tw = new Set(String(b.it.title || "").toLowerCase().split(/[^a-z0-9\u0C00-\u0C7F]+/).filter(w => w.length >= 3));
-    const terms = termsOf(q).filter(tm => !(b.named && tw.has(String(tm.v).toLowerCase()))).filter(tm => b.t.rows.some(r => hit(tm, rowToks(r))));
+    let terms = termsOf(q).filter(tm => !(b.named && tw.has(String(tm.v).toLowerCase()))).filter(tm => b.t.rows.some(r => hit(tm, rowToks(r))));
+    // a word in most rows ("Sachivalayam", the one village of the whole register) names a column, not the rows asked for
+    { const many = tm => b.t.rows.filter(r => hit(tm, rowToks(r))).length > b.t.rows.length * 0.6;
+      const narrow = terms.filter(tm => !many(tm)); if (narrow.length && narrow.length < terms.length) terms = narrow; }
     let rows = terms.length ? b.t.rows.filter(r => { const k = rowToks(r); return terms.every(tm => hit(tm, k)); }) : [];
     let how = "matching ALL of: " + terms.map(t => t.v).join(", ");
     if (!rows.length && terms.length > 1) { rows = b.t.rows.filter(r => { const k = rowToks(r); return terms.some(tm => hit(tm, k)); }); how = "matching ANY of: " + terms.map(t => t.v).join(", ") + " (no row has all of them)"; }
