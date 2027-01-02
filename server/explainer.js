@@ -108,6 +108,17 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
         x.en = "If you have symptoms, do not self-medicate; see a doctor at the nearest government hospital."; x.key = "డాక్టర్‌ను కలవండి";
         x.label = "డాక్టర్‌ను కలవండి"; if (x.step) x.step.title = "డాక్టర్‌ను కలవండి"; if (x.visual) x.visual.q = "doctor patient India hospital";
         console.log("Explainer: a scene advising a vaccine / medicine was replaced by the standard see-a-doctor line"); } }
+    // (2 Jan, Habit's lightning reel: "24,000 die worldwide every year" and "75% of survivors have problems" — world figures
+    // that help no one in a village) in a reel that is not about the world, a scene built on a WORLD figure is dropped (a
+    // step never is); an India / state figure stays
+    if (!/world|global|ప్రపంచ|countries|దేశాల/i.test(String(topic))) { const keep = []; let dropped = 0, prevOut = false;
+      j.scenes.forEach((x, i) => { const t = String(x.say || "") + " " + String(x.en || "");
+        const fixed = x.step || i === 0 || i === j.scenes.length - 1;
+        const world = /ప్రపంచ|worldwide|globally|around the world|in the world|world over|across the world|\bglobal\b/i.test(t) && !/india|భారత|ఆంధ్ర|andhra|telangana|తెలంగాణ|రాష్ట్ర/i.test(t);
+        // the figure that leans on the one just dropped ("75% of those who survive…") goes with it
+        const lean = prevOut && /of those|of them|among (?:them|those)|survivors?|వారిలో|వీరిలో|అలాగే/i.test(t) && !/india|భారత|ఆంధ్ర|andhra/i.test(t);
+        if (!fixed && (world || lean)) { dropped++; prevOut = true; } else { keep.push(x); prevOut = false; } });
+      if (dropped) { j.scenes = keep; console.log("Explainer: " + dropped + " scene(s) with a world figure taken out (not about the world)"); } }
     // (2 Jan: a tag came in Hindi — "शारीरिक श्रम" — in a Telugu reel) words in another Indian script are taken off the screen
     const OTHER = /[\u0900-\u097F\u0B80-\u0BFF\u0C80-\u0CFF\u0D00-\u0D7F]/;
     for (const x of j.scenes) { if (x.step && OTHER.test(x.step.tag || "")) x.step.tag = ""; if (x.step && OTHER.test(x.step.title || "")) x.step.title = String(x.label || "").replace(OTHER, "").trim().slice(0, 30);
@@ -341,7 +352,10 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     const XF = 0.35, clips = [];
     // (1 Jan, test 3: half the scenes were a bare blue screen) a small pool of the SUBJECT's own photos, found once and
     // used in turn, is the picture of any scene whose own search found nothing
-    const pool = []; let poolUse = null;
+    // (2 Jan, Habit's lightning reel: a "lightning arrester on a powerhouse wall" — found by the one word "lightning" — stood
+    // behind two of the five steps) a photo found by ONE word of the subject may stand behind the opening or the closing
+    // scene, never behind a step: a step with no photo of its own is shown clean, with its big title
+    const pool = [], loosePool = new Set(); let poolUse = null;
     { const an = String(opt.anchor || "").trim(), tries = [...new Set([an, an.split(/\s+/).slice(-2).join(" ")])].filter(x => x && x.length > 2);
       for (const q of tries) { if (pool.length >= 4) break; try { const got = await reels.photoFor(q, path.join(work, "pool" + pool.length), { all: true }); if (got) pool.push(got); } catch (e) { } }
       // nothing whose title names every word: the whole subject once more, a title naming one of its words is enough
@@ -351,7 +365,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       if (!pool.length && an) { try { const got = await reels.photoFor(an, path.join(work, "poolb"), { reuse: true }); if (got) pool.push(got); } catch (e) { } }
       // (2 Jan, Habit's heat reel: 7 of 10 scenes bare — no photo title says "heat stroke") last, any photo naming ONE main
       // word of the subject ("heat", "summer") is still the subject's picture
-      for (const q of tries) { if (pool.length >= 2) break; try { const got = await reels.photoFor(q, path.join(work, "pooll" + pool.length), { reuse: true, loose: true }); if (got) pool.push(got); } catch (e) { } } }
+      for (const q of tries) { if (pool.length >= 2) break; try { const got = await reels.photoFor(q, path.join(work, "pooll" + pool.length), { reuse: true, loose: true }); if (got) { pool.push(got); loosePool.add(got); } } catch (e) { } } }
     // ((1 Jan, test 6) a Bengal CAT came from the word "Bengal" alone: the pool searches the whole subject and its last two
     // words, and a photo counts only when its title names EVERY main word)
     for (let i = 0; i < scenes.length; i++) {
@@ -368,7 +382,7 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
       // (2 Jan) the search from the scene's English line was taken out again: it brought a drum kit for "water drums" and a
       // least-squares diagram for "three least hour" — a subject photo is better than a wrong one
       // (2 Jan: ONE subject photo, a swimming pool, filled all 8 scenes) each subject photo stands in at most twice a video
-      if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") { poolUse = poolUse || new Map(); const p = pool.find(x => (poolUse.get(x) || 0) < 2); if (p) { poolUse.set(p, (poolUse.get(p) || 0) + 1); photos.push(p); } }
+      if (!photos.length && pool.length && v.type !== "map" && v.type !== "checklist") { poolUse = poolUse || new Map(); const p = pool.find(x => (poolUse.get(x) || 0) < 2 && !(sc.step && loosePool.has(x))); if (p) { poolUse.set(p, (poolUse.get(p) || 0) + 1); photos.push(p); } }
       // (2 Jan) what each scene searched and which photo came, so a wrong photo is seen without opening the video
       sc._photo = photos.map(p => { const m = global.__phTitle && global.__phTitle.get(p); return m ? m.q + " → " + m.title : pool.includes(p) ? "(subject photo)" : "?"; }).join(" | ") || "(no photo)";
       if (!photos.length && v.type === "photo") v.type = "statement";
