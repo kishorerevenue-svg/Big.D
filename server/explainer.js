@@ -31,7 +31,7 @@ For EVERY scene choose the picture that explains that sentence best:
 "sound" (optional): 1-4 English words for the real sound under that scene, only where it helps the feeling (e.g. "heavy rain", "auto engine", "water splash", "sea waves", "crowd", "wind", "whoosh", "clock ticking", "heartbeat", "birds"); leave it out for plain talk.
 When the video is a LIST of steps / ways / reasons / tips, give each of those scenes "step": {"no": 1, "of": total, "title": "2-4 word name of the step", "tag": "a tiny 'from → to' or key phrase, e.g. 'పొడి → వాన'"} — the screen shows a step tracker and the last screen ticks them all.
 "subject": the video's main place or thing in 1-3 plain ENGLISH words, the way a photo site would name it (e.g. "Visakhapatnam", "Jordan", "monsoon flood") — every photo search carries it.
-Every scene must say something a viewer can USE or CHECK: a name, a number, a time, a place, a helpline (108 ambulance, 100 / 112 police, 1930 cyber crime, 14416 Tele-MANAS) where it fits — never an empty line like "be careful" or "it is special". In a list video each step is ONE scene with its own concrete fact (what to do, where, when), and the "q" of a step names the real thing a photographer would photograph ("buttermilk glass", "RK Beach Visakhapatnam"), never an idea ("safety", "trip").
+Every scene must say something a viewer can USE or CHECK: what exactly to do (e.g. "no phone at the dinner table", "drink water before you feel thirsty"), or a name, number, time, place or helpline (108 ambulance, 100 / 112 police, 1930 cyber crime, 14416 Tele-MANAS) where it fits — never an empty line like "be careful" or "it is special". A number or a year goes in ONLY when the facts give it FOR THIS TOPIC: never tie in unrelated history, people or years from the facts (a tip about children's phones has no "park opened in 1968"). In a list video each step is ONE scene with its own concrete fact (what to do, where, when), and the "q" of a step names the real thing a photographer would photograph ("buttermilk glass", "RK Beach Visakhapatnam"), never an idea ("safety", "trip").
 The viewers are Telugu people in India: use facts about India / Andhra Pradesh / Telangana; leave out another country's numbers unless the video is about that country.
 The last scene asks the viewer to share it with family or to follow (the channel's call).
 About the number of scenes asked (a reel is short: no extra filler scenes). Answer JSON only: {"title": "Telugu title", "subject": "English", "scenes": [{"say": "", "label": "", "visual": {"type": "", …}}]}`;
@@ -81,6 +81,9 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
           const te = String(x.say || "").includes(":") ? String(x.say).split(":")[1].trim().split(/\s+/).slice(0, 3).join(" ").replace(/[,.;!]+$/, "").replace(/\s+(మరియు|and|ఇంకా)$/i, "") : "";
           x.step = { no: k + 1, of, title: String(lab && lab.length >= 2 && !/^(జాగ్రత్త|చిట్కా|స్టెప్|అడుగు|మార్గం|ప్రదేశం|కారణం|tip|step|way|place|reason)[ంలు]*$/i.test(lab) ? lab : te || title).slice(0, 30), tag: "" }; }); }
     }
+    // (2 Jan, the kids-phone reel: the big screen word was "మొదటి చిట్కా" — "first tip" — on every step) a label that is only
+    // a number + "tip / step" shows the step's own title instead
+    for (const x of j.scenes) if (x.step && x.step.title && /^\s*(?:\d+[.)]?|మొదటి|రెండో|రెండవ|మూడో|మూడవ|నాలుగో|నాల్గో|ఐదో|ఐదవ|ఆరో|ఏడో|first|second|third|fourth|fifth)?\s*(?:చిట్కా|జాగ్రత్త|స్టెప్|అడుగు|మార్గం|ప్రదేశం|కారణం|tip|step|way|place|reason)[ంలు]*\s*[:!.]?\s*$/i.test(x.label || "")) x.label = x.step.title;
     return j;
   }
 
@@ -423,7 +426,11 @@ About the number of scenes asked (a reel is short: no extra filler scenes). Answ
     const out = [];
     for (const q of qs) { if (out.join("\n").length > 8000) break;
       try { const r = await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=2&prop=extracts&explaintext=1&exsectionformat=plain&gsrsearch=" + encodeURIComponent(q), { headers: { "User-Agent": "Habit-AI/1.0 (https://bigdai.tech)" }, signal: AbortSignal.timeout(15000) });
-        const j = await r.json(); for (const pg of Object.values((j.query || {}).pages || {})) if (pg.extract && pg.extract.length > 300) out.push("[" + pg.title + "] " + pg.extract.slice(0, 4000)); } catch (e) { } }
+        // (2 Jan, the kids-phone reel: a search brought "Luna Park" and Michael Jackson pages, and the script stuffed their
+        // years into the tips) a page counts only when its TITLE shares a main word with the search
+        const qw = q.toLowerCase().split(/\s+/).filter(w => w.length > 3 && !/^(tips|ways|how|with|from|that|this|prevention|india|indian|children|kids)$/.test(w)).map(w => w.replace(/s$/, ""));
+        const j = await r.json(); for (const pg of Object.values((j.query || {}).pages || {})) { const tt = String(pg.title || "").toLowerCase();
+          if (pg.extract && pg.extract.length > 300 && (!qw.length || qw.some(w => tt.includes(w)))) out.push("[" + pg.title + "] " + pg.extract.slice(0, 4000)); } } catch (e) { } }
     if (out.length) console.log("Explainer: facts gathered for “" + String(topic).slice(0, 50) + "” from " + out.length + " Wikipedia page(s) (" + qs.join(" · ") + ")");
     return out.join("\n\n").slice(0, 9000);
   }

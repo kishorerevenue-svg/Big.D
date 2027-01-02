@@ -394,8 +394,13 @@ async function ownLetter(q, docs) {
   const stat = [...all.matchAll(/^\s*\(?([a-z0-9]{1,2})[.)]\s*([^\n]{3,80}?)\s*[-–—:]\s*((?:NOT yet received|not received|awaited|pending|ready|received|enclosed)[^\n]{0,140})/gim)]
     .map(m => "  " + m[1] + ") " + m[2].trim() + " — " + (/not yet|not received|awaited|pending/i.test(m[3]) ? "NOT enclosed: " + m[3].trim().replace(/^NOT yet received/i, "not yet received") + "; it will be sent on receipt" : "enclosed (" + m[3].trim() + ")"));
   if (stat.length) steps.push("enclosures by code: " + stat.length);
+  // (2 Jan, the RTI exam: our brain's reply left out the fee, Section 6(3) and Section 2(f)) the office note's item-by-item
+  // position ("Item 1: …") is the reply's item-wise part, word for word, written by code
+  const items = [...all.matchAll(/^\s*Item\s*(\d{1,2})\s*[:.-]\s*([^\n]{10,400})/gim)].map(m => "  Item " + m[1] + ": " + m[2].trim());
+  if (items.length) steps.push("item-wise by code: " + items.length);
   const text = ["FROM: The Tahsildar, Pendurthi Mandal, Visakhapatnam District.", "TO: " + who, refs.size ? "Ref: " + [...refs.values()].join("; ") : "", "Sub: " + sub,
     (sy.length || vil.length) ? "Land: " + (sy.length ? "Sy.No " + sy.join(", ") : "") + (vil.length ? " of " + vil.join(", ") + " village" : "") : "", "", kept || "[fill — the body]", "",
+    items.length ? "Item-wise position:\n" + items.join("\n") : "", items.length ? "" : "",
     stat.length ? "Encl:\n" + stat.join("\n") : "Encl: " + docs.map(d => d.title).join("; "), "", "Tahsildar, Pendurthi"].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
   return { brain: "habit-gemma (home PC), code frame", steps, text };
 }

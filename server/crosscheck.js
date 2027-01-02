@@ -377,7 +377,7 @@ module.exports = function makeCrossCheck({ DATA_DIR, learn }) {
   function keyLines(docs) {
     // (2 Jan, the RDO report exam: "cultivation … up to 2022-23" and "FMB sketch — NOT yet received" were left out) a crop
     // year (2022-23) and a line saying what is still pending / not received count too
-    const out = [], REFD = /\b(?:(?:Rc|O\.?S|W\.?P|C\.?C|Doc|Application|Token|G\.?O|Ms|Crl|File|Case|Sy|Proc)\.?\s*No\.?|MUT\/|PGRS\/)|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b|\b(?:19|20)\d\d-\d\d\b|\bnot yet (?:received|done|sent)|\bawaited\b|\bpending\b/i;
+    const out = [], REFD = /\b(?:(?:Rc|O\.?S|W\.?P|C\.?C|Doc|Application|Token|G\.?O|Ms|Crl|File|Case|Sy|Proc)\.?\s*No\.?|MUT\/|PGRS\/)|\b\d{1,2}[.\/-]\d{1,2}[.\/-](?:19|20)\d\d\b|\b(?:19|20)\d\d-\d\d\b|\bnot yet (?:received|done|sent)|\bawaited\b|\bpending\b|\bSection\s*\d|\bRs\.?\s*\d|^\s*Item\s*\d/i;
     for (const d of docs) for (const sn of String(d.text).replace(/\s+/g, " ").split(/(?<=[.!?])(?<!\b(?:No|Sy|Rc|Sri|Smt|Dr|Ac|Doc|Ms|Mr|Mrs|vs|Dt|dt|Kum|Sh)\.)\s+(?=[A-Z(])/)) { const t = sn.trim(); if (t.length > 25 && t.length < 400 && REFD.test(t)) out.push("• “" + String(d.title).slice(0, 50) + "”: " + t); if (out.length >= 16) break; }
     return out.length ? "\n\nWHAT THEIR PAPERS SAY, WORD FOR WORD (the sentences with a number or a date — use the ones that answer the request, with who, when and why; never a vague \"under process\" when the reason is here):\n" + out.join("\n") : "";
   }
